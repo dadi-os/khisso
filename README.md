@@ -233,7 +233,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Harness | Swift Testing suite that mounts 70-odd scenes (pages, sheets, drawers, states) over a stubbed *.dadi URLProtocol with typed fixtures, or over a recorded snapshot of the real services that refuses every write, and photographs each to a PNG (`khisso-tools/shots.sh`, which sets `KHISSO_SHOTS`); `smokeScenesRender` mounts the scenes that need no data on every DadiTests run, CI included. `KHISSO_BOARD_FIXTURES` points at the design boards' fixtures.json when it is not in the workspace | DadiTests/Harness/PreviewHarness.swift; DadiTests/Harness/Scenes.swift; DadiTests/Harness/Hosts.swift; DadiTests/Harness/StubProtocol.swift; DadiTests/Harness/Fixtures.swift | stubbed Hath, Yaad, Nas, Ghar, Chaavi | scenarios: normal, asking, flaky, dead; HATH state list |
+| Harness | Swift Testing suite that mounts 90-odd scenes (landscape ones turn the simulator to landscape, 956 by 440 pt on the Pro Max) (pages, sheets, drawers, states) over a stubbed *.dadi URLProtocol with typed fixtures, or over a recorded snapshot of the real services that refuses every write, and photographs each to a PNG (`khisso-tools/shots.sh`, which sets `KHISSO_SHOTS`); `smokeScenesRender` mounts the scenes that need no data on every DadiTests run, CI included. `KHISSO_BOARD_FIXTURES` points at the design boards' fixtures.json when it is not in the workspace | DadiTests/Harness/PreviewHarness.swift; DadiTests/Harness/Scenes.swift; DadiTests/Harness/Hosts.swift; DadiTests/Harness/StubProtocol.swift; DadiTests/Harness/Fixtures.swift | stubbed Hath, Yaad, Nas, Ghar, Chaavi | scenarios: normal, asking, flaky, dead; HATH state list |
 | Architecture rules | One suite that reads the sources: documentation, layers, naming, Spacing, fonts, Reduce Motion, clients only behind stores, no networking in views, view files under 300 lines; each rule's allowlist only shrinks and ends with the entries justified in the file | DadiTests/Architecture/ArchitectureTests.swift; DadiTests/Architecture/ArchitectureAllowlist.swift | - | - |
 | Parity | Every source path the Capabilities tables cite exists, and every file under Components is named in the Shared UI ecosystem table | DadiTests/ReadmeParityTests.swift | - | - |
 | Unit suites | 260 tests over setup codes, errors, events, planner layout, task logic, timeline items, folders, Chaavi items, Nas status, agent facts, wakes, routines, links, math, replies, pinned tasks, files and camera drafts | DadiTests/*.swift | - | - |
@@ -278,11 +278,11 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Controls/TabReselect.swift | tab re-tap detection and reset rules | Home |
 | Components/Files/BoxLink.swift | box:// parsing and building | Thread, Inbox, FileViewer, watch |
 | Components/Files/FileViewer.swift | FileChip, BoxFiles, the boxLinks modifier, the QuickLook sheet | Thread, agent sheet |
-| Components/Markdown/AgentMarkdown.swift | markdown renderer and InlineMarkdown for user bubbles | Thread, wakes, routines, charter |
-| Components/Markdown/LinkFormat.swift | how links are worded | AgentMarkdown, watch |
 | Components/Layout/LandscapeLayout.swift | LandscapeLayout and `\.landscape`: the one test of landscape (compact height) every page reads | shell, every landscape page |
 | Components/Layout/Pane.swift | a titled panel on the raised surface, filling the room it is given | Ghar, Chaavi, System landscape |
 | Components/Layout/SplitPane.swift | two panes with a hairline between, the leading one a share of the width | Planner, Ghar, Chaavi landscape |
+| Components/Markdown/AgentMarkdown.swift | markdown renderer and InlineMarkdown for user bubbles | Thread, wakes, routines, charter |
+| Components/Markdown/LinkFormat.swift | how links are worded | AgentMarkdown, watch |
 | Components/Markdown/MathDelimiters.swift | thaali's single-dollar math rule | AgentMarkdown, UnicodeMath, watch |
 | Components/Markdown/UnicodeMath.swift | LaTeX to Unicode for previews | Agent previews, watch |
 | Components/Markdown/View+ChatLinks.swift | link styling for markdown | AgentMarkdown |

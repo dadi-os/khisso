@@ -7,6 +7,8 @@ struct Scene {
     let name: String
     let view: AnyView
     var wait: TimeInterval?
+    /// True when the simulator is turned to landscape for the scene, as the phone is turned in the hand.
+    var landscape = false
     /// Taps and typing after the first shot, each followed by a shot of its own.
     var steps: [Step] = []
 }
@@ -132,6 +134,6 @@ enum Scenes {
                 SkeletonRows(count: 3)
                 EmptyState(title: "No devices yet", detail: "Add devices from the Ghar page on your Mac or the box.")
             }.padding(20).frame(maxHeight: .infinity, alignment: .top).padding(.top, 80).background(Color.bone))),
-        ]
+        ] + landscape(services)
     }
 }

@@ -129,6 +129,47 @@ final class ScreenshotTour: XCTestCase {
         shot("live-system-lower")
     }
 
+    /// Landscape on real data (`TEST=testLandscape sim-live.sh`): every tab turns with its tab bar still there and still
+    /// selected, the Planner's Someday sheet stays open through a turn each way, and the Agents search takes the keyboard.
+    func testLandscape() {
+        app.launchArguments = ["-liveReadOnly"]
+        launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(3)
+        for name in ["Agents", "Planner", "Ghar", "Chaavi", "System"] {
+            tab(name)
+            settle(2)
+            shot("landscape-\(name.lowercased())")
+            XCTAssertTrue(app.tabBars.buttons[name].firstMatch.isSelected, "\(name) is not the selected tab in landscape")
+        }
+        tab("Planner")
+        let someday = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Someday'")).firstMatch
+        need(someday, "Someday button")
+        someday.tap()
+        settle(3)
+        shot("landscape-someday")
+        XCUIDevice.shared.orientation = .portrait
+        settle(3)
+        shot("portrait-someday-after-turn")
+        XCTAssertTrue(app.staticTexts["Someday"].firstMatch.exists, "the Someday sheet closed when the phone turned upright")
+        XCTAssertTrue(app.tabBars.buttons["Planner"].firstMatch.isSelected, "the tab changed when the phone turned upright")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(3)
+        XCTAssertTrue(app.staticTexts["Someday"].firstMatch.exists, "the Someday sheet closed when the phone turned to landscape")
+        shot("landscape-someday-after-turn")
+        XCUIDevice.shared.orientation = .portrait
+        settle(2)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        settle(2)
+        tab("Agents")
+        let search = app.textFields["Search agents"].firstMatch
+        need(search, "Search agents")
+        search.tap()
+        settle(1)
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "tapping Search agents brought up no keyboard")
+        shot("agents-search-keyboard")
+    }
+
     /// The Agents surface on real data (`TEST=testAgents sim-live.sh`): holding a card offers its menu, the long thread opens
     /// with text, and the composer survives its plus and closes cleanly. Each step leaves a shot; a missing menu or composer fails.
     func testAgents() {
@@ -329,7 +370,7 @@ final class ScreenshotTour: XCTestCase {
         shot("planner-month-empty\(suffix)")
         XCUIDevice.shared.orientation = .landscapeLeft
         settle(3)
-        shot("planner-week-landscape\(suffix)")
+        shot("planner-landscape\(suffix)")
         XCUIDevice.shared.orientation = .portrait
         settle(3)
         let openDay = app.buttons["Open day"].firstMatch
@@ -356,7 +397,7 @@ final class ScreenshotTour: XCTestCase {
         if !dark {
             XCUIDevice.shared.orientation = .landscapeLeft
             settle(2)
-            shot("ghar-landscape-stays-portrait")
+            shot("ghar-landscape")
             XCUIDevice.shared.orientation = .portrait
             settle(2)
         }

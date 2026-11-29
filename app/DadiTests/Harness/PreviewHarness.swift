@@ -35,6 +35,7 @@ import UIKit
         let homeZone = NSTimeZone.default
         for scene in scenes where chosen?.contains(scene.name) ?? only?.contains(scene.name) ?? true {
             NSTimeZone.default = homeZone
+            try await Self.turn(toLandscape: scene.landscape)
             window.rootViewController = UIHostingController(rootView: AnyView(scene.view.environment(\.scenePhase, .active)))
             window.makeKeyAndVisible()
             try await Task.sleep(for: .seconds(scene.wait ?? wait))
@@ -52,7 +53,18 @@ import UIKit
                 try after.pngData()!.write(to: URL(fileURLWithPath: "\(shotsDir)/\(step.shot).png"))
             }
         }
+        try await Self.turn(toLandscape: false)
         return taken
+    }
+
+    /// Turns the window's scene to landscape or back to portrait, as a person turns the phone, and waits for it to settle.
+    private static func turn(toLandscape landscape: Bool) async throws {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let want: UIInterfaceOrientation = landscape ? .landscapeLeft : .portrait
+        guard scene.effectiveGeometry.interfaceOrientation != want else { return }
+        AppOrientation.allow(landscape ? .landscape : .portrait)
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: landscape ? .landscapeLeft : .portrait))
+        try await Task.sleep(for: .seconds(2))
     }
 
     /// Every scene, as PNGs in `shotsDir`.
