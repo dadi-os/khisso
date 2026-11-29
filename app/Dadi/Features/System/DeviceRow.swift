@@ -27,7 +27,6 @@ struct DeviceRow: View {
         .fixedSize()
     }
     .accessibilityElement(children: .combine)
-    .padding(.vertical, Spacing.x2)
     .contentShape(.rect)
     }
 

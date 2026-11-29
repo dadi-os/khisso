@@ -31,7 +31,7 @@ struct LightSheet: View {
             SituationLine(tone: situation.tone, text: situation.text)
         } accessory: {
             if device.has("on_off") {
-                GharSwitch(isOn: device.isOn == true, label: "Switch \(device.name)") { store.toggle(device) }
+                Toggle("Switch \(device.name)", isOn: Binding { device.isOn == true } set: { _ in store.toggle(device) }).labelsHidden()
                     .disabled(!device.online)
             }
         } controls: {

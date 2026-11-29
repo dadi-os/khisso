@@ -1,35 +1,45 @@
 import SwiftUI
 
-/// The box at a glance: whether dadi is healthy, how long it has been up, and the CPU, memory and disk rings.
+/// The box at a glance, as the first rows of System: whether dadi is healthy and how long it has been up, then the CPU,
+/// memory and disk as system capacity gauges that turn amber past 65 percent and red past 85.
 struct SystemOverview: View {
     let status: NasStatus
     /// True while every module's health check passes.
     let healthy: Bool
 
     var body: some View {
-    VStack(spacing: Spacing.x4) {
-        HStack(spacing: Spacing.x2) {
-                            Image(systemName: healthy ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                .font(.title2)
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(healthy ? "dadi is healthy" : "Something's down").font(.headline)
+                Text("Up \(SystemPage.uptime(status.uptimeSeconds))").font(.subheadline).foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: healthy ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(healthy ? Color.sageDeep : .danger)
                 .symbolEffect(.bounce, value: healthy)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(healthy ? "dadi is healthy" : "Something's down")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.ink)
-                Text("Up \(SystemPage.uptime(status.uptimeSeconds))")
-                    .font(.footnote)
-                    .foregroundStyle(.inkMuted)
-            }
-            Spacer()
         }
-        HStack(spacing: 0) {
-            SystemRing(title: "CPU", percent: status.cpu.usedPercent)
-            SystemRing(title: "Memory", percent: status.memory.usedPercent)
-            SystemRing(title: "Disk", percent: status.disk.usedPercent)
+        HStack {
+            gauge("CPU", status.cpu.usedPercent)
+            gauge("Memory", status.memory.usedPercent)
+            gauge("Disk", status.disk.usedPercent)
         }
+        .padding(.vertical, Spacing.x2)
     }
-    .padding(Spacing.x5)
-    .glassEffect(.regular, in: .rect(cornerRadius: 28))
+
+    private func gauge(_ title: String, _ percent: Double) -> some View {
+        VStack(spacing: Spacing.x2) {
+            Gauge(value: min(max(percent, 0), 100), in: 0...100) {
+                Text(title)
+            } currentValueLabel: {
+                Text("\(Int(percent.rounded()))").monospacedDigit()
+            }
+            .gaugeStyle(.accessoryCircularCapacity)
+            .tint(percent > 85 ? Color.danger : percent > 65 ? .clay : .sageDeep)
+            .animation(Motion.settle, value: percent)
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title) \(Int(percent)) percent used")
     }
 }

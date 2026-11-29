@@ -39,7 +39,7 @@ struct TagSlab: View {
                         }
                         Spacer()
                         if summary.total > 0 {
-                            GharSwitch(isOn: summary.on > 0, label: "Switch the whole tag") { switchTag(summary.on == 0) }
+                            Toggle("Switch the whole tag", isOn: Binding { summary.on > 0 } set: { switchTag($0) }).labelsHidden()
                         }
                     }
                     Spacer()

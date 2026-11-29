@@ -164,7 +164,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Overview | What is on at a glance, All off, Evening, tag chips, tag with switch, brightness and tiles; tap tile toggles, hold opens the light sheet, tap a tag name opens the tag page | Features/Ghar/GharPage.swift; LightTile.swift; GharSwitch.swift; LevelBar.swift; GharLayout.swift | Ghar GET /devices, SSE /changes, POST /devices/:id/command | skeleton; No devices yet; error label |
+| Overview | What is on at a glance, All off and Evening as bordered buttons, tags as capsule buttons, the chosen group with a system Toggle, a brightness Slider and its tiles; tap tile toggles, hold opens the light sheet, tap a tag name opens the tag page | Features/Ghar/GharPage.swift; LightTile.swift; LevelBar.swift; GharLayout.swift | Ghar GET /devices, SSE /changes, POST /devices/:id/command | skeleton; No devices yet; error label |
 | Light sheet | On or off, brightness pill, warmth and color sliders, preset swatches, tags menu (New tag), rename | Features/Ghar/LightSheet.swift | Ghar POST /devices/:id/command, PATCH /devices/:id | command put back with a toast on refusal |
 | Tags (no rooms) | Devices carry any number of tags and show under each; the tag page has a group brightness drag, rename, add lights, delete (devices stay). There is no room concept | Features/Ghar/TagPage.swift; GharStore.swift | Ghar POST /tags, /tags/:id/devices, PATCH /tags/:id, DELETE /tags/:id | toast per failed change |
 | Scenes | All off and Evening (every light at one brightness in warm white); also from the bar's menu | Stores/GharStore.swift; GharMenu.swift | Ghar POST /devices/:id/command | toast |
@@ -175,13 +175,13 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Overview | Rings for processor, memory, disk and uptime | Features/System/SystemPage.swift (overview) | Nas GET /status (every 2 s while open) | skeleton; stale banner; module banner; error card |
-| Services | Health card per module; hold: Show its errors or Copy status | Features/System/SystemPage.swift | Nas GET /status | same |
+| Overview | The page is one inset grouped list, as Settings: health and uptime, then system capacity gauges for processor, memory and disk (amber past 65 percent, red past 85) | Features/System/SystemPage.swift; SystemOverview.swift | Nas GET /status (every 2 s while open) | placeholder rows; stale banner; module banner; error state |
+| Services | One row per module with its health; hold: Show its errors or Copy status | Features/System/SystemPage.swift; ServiceRow.swift | Nas GET /status | same |
 | Drives | Model, free space, used bar (red over 85 percent), mount | Features/System/SystemPage.swift | Nas GET /status | same |
 | Tasks | Browser and terminal helper tasks not asleep, with owner; tap opens the task sheet | Features/System/SystemPage.swift; Components/Tasks/TaskRow.swift | Nas GET /tasks, SSE /events | hidden when empty |
 | Devices on dadi | Every device but the box, online first; hold: Copy address or name. Read-only | Features/System/SystemPage.swift; SystemStore.swift | Nas GET /clients (every 2 s) | hidden when empty |
 | Recent errors | Latest error log lines grouped; narrow to a module; tap for the raw JSON line; hold copies the line | Features/System/SystemPage.swift; SystemStore.swift | Nas GET /logs?level=error (every 10 s) | error state |
-| Landscape | A dashboard of panes: health with the CPU, memory and disk rings in one row, services beside the drives, and a scroll away the devices on dadi, the helper tasks and the recent errors in three columns; the bar's menu still jumps to a section | Features/System/SystemLandscape.swift; DriveRow.swift; SystemPage.swift | Nas GET /status, /tasks, /clients, /logs | as Overview |
+| Landscape | The same list turned; the bar's menu still jumps to a section | Features/System/SystemPage.swift | Nas GET /status, /tasks, /clients, /logs | as Overview |
 | System jump menu | The bar's menu, headed by the box's health and uptime: each section with what it holds, scrolling the page to it | Features/System/SystemMenu.swift | - | - |
 
 ### Toasts, haptics, notifications

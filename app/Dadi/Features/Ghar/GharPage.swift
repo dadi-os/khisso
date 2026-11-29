@@ -25,7 +25,6 @@ struct GharPage: View {
     @State private var naming = false
     @State private var switched = 0
     @Namespace private var zoom
-    @Namespace private var chip
     @Environment(\.landscape) private var landscape
 
     var body: some View {
@@ -77,13 +76,11 @@ struct GharPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: Spacing.x1) {
                     Text(GharLayout.headline(GharLayout.summary(store.devices)))
-                        .font(.title.weight(.bold))
-                        .tracking(-0.5)
-                        .foregroundStyle(.ink)
+                        .font(.headline)
                         .contentTransition(.numericText())
                     Text(GharLayout.whereabouts(store.devices))
                         .font(.subheadline)
-                        .foregroundStyle(.inkMuted)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(.top, Spacing.x4)
                 .padding(.bottom, Spacing.x1)
@@ -105,7 +102,8 @@ struct GharPage: View {
                         }
                     }
                 }
-                .buttonStyle(GharButtonStyle())
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
                 .padding(.top, Spacing.x3)
                 .padding(.bottom, Spacing.x1)
 
@@ -148,12 +146,10 @@ struct GharPage: View {
                             Button("Turn off", systemImage: "lightbulb") { switched += 1; store.setOn(false, set.devices) }
                         }
                 }
-                Button {
-                    naming = true
-                } label: {
-                    Chip(title: "New tag", symbol: "plus", dashed: true)
-                }
-                .buttonStyle(.plain)
+                Button("New tag", systemImage: "plus") { naming = true }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.secondary)
             }
             .padding(.horizontal, Spacing.x5)
             .padding(.vertical, 2)
@@ -164,15 +160,16 @@ struct GharPage: View {
 
     private func chipButton(_ target: Filter, title: String, symbol: String? = nil) -> some View {
         let selected = filter == target
-        return Button {
+        let button = Button {
             withAnimation(Motion.snap) { filter = target }
         } label: {
-            Chip(title: title, symbol: symbol, selected: selected)
-                .background {
-                    if selected { Capsule().fill(Color.sageDeep).matchedGeometryEffect(id: "chip", in: chip) }
-                }
+            if let symbol { Label(title, systemImage: symbol) } else { Text(title) }
         }
-        .buttonStyle(.plain)
+        return Group {
+            if selected { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+        }
+        .buttonBorderShape(.capsule)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .sensoryFeedback(.pick, trigger: selected)
     }
 
@@ -193,9 +190,8 @@ struct GharPage: View {
                 }
                 Spacer()
                 if summary.total > 0 {
-                    GharSwitch(isOn: summary.on > 0, label: "Switch \(title)") {
-                        store.setOn(summary.on == 0, devices)
-                    }
+                    Toggle("Switch \(title)", isOn: Binding { summary.on > 0 } set: { store.setOn($0, devices) })
+                        .labelsHidden()
                 }
             }
             .padding(.top, Spacing.x6)
@@ -221,7 +217,7 @@ struct GharPage: View {
             HStack(spacing: Spacing.x1) {
                 Text(title)
                     .font(.title3.weight(.bold))
-                    .foregroundStyle(.ink)
+                    .foregroundStyle(Color.primary)
                 if chevron {
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.bold))

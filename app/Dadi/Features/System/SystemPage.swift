@@ -30,19 +30,12 @@ struct SystemPage: View {
     /// The module whose errors the list is narrowed to.
     @State private var errorsFrom: String?
     @State private var copies = 0
-    @Environment(\.landscape) private var landscape
 
     private let refresh: Duration = .seconds(2)
     private let logRefresh: Duration = .seconds(10)
 
     var body: some View {
-        Group {
-            if landscape {
-                SystemLandscape(store: store, focus: $focus, nameOf: nameOf, online: online, errorsFrom: $errorsFrom, errors: shownErrors, openLog: { opened = $0 }, copy: copy(_:))
-            } else {
-                portrait
-            }
-        }
+        list
         .refreshable { await store.load() }
         .sensoryFeedback(.done, trigger: copies)
         .sheet(item: Binding(get: { opened.map(LogSheetItem.init) }, set: { opened = $0?.entry })) { item in
@@ -68,125 +61,103 @@ struct SystemPage: View {
         }
     }
 
-    /// The page in portrait: every section in one scroll.
-    private var portrait: some View {
+    /// Every section in one inset grouped list, in both orientations, as Settings lays out a device.
+    private var list: some View {
         ScrollViewReader { reader in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.x5) {
-                    if store.status != nil, let problem = store.problem {
+            List {
+                if store.status != nil, let problem = store.problem {
+                    SwiftUI.Section {
                         if online {
                             ModuleBanner(module: "nas", why: problem)
                         } else if let since = store.lastRead {
                             StaleBanner(since: since)
                         }
                     }
-                    if let problem = store.problem, store.status == nil {
-                        ErrorCard(service: "nas", status: store.problemStatus, message: problem) { Task { await store.load() } }
-                    }
-                    if let status = store.status {
+                }
+                if let status = store.status {
+                    SwiftUI.Section {
                         SystemOverview(status: status, healthy: store.healthy)
-                            .id(Section.overview)
-                        section(.services) {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Spacing.x2)], spacing: Spacing.x2) {
-                                ForEach(status.services, id: \.name) { service in
-                                    ServiceCard(service: service)
-                                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-                                        .contextMenu {
-                                            Button {
-                                                withAnimation(Motion.settle) { errorsFrom = service.name }
-                                                focus = .errors
-                                            } label: { Label("Show its errors", systemImage: "exclamationmark.bubble") }
-                                            Button { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") } label: { Label("Copy status", systemImage: "doc.on.doc") }
-                                        }
-                                }
-                            }
-                        }
-                        section(.drives) {
-                            VStack(spacing: Spacing.x2) {
-                                ForEach(status.disks, id: \.name) { disk in
-                                    DriveRow(disk: disk)
-                                        .padding(Spacing.x3)
-                                        .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
-                                }
-                            }
-                        }
-                    } else if store.problem == nil {
-                        RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.sageLine.opacity(0.28)).frame(height: 190)
-                        section(.services) { SkeletonRows(count: 3, height: 48) }
-                        section(.drives) { SkeletonRows(count: 2, height: 82) }
+                    } header: {
+                        heading(.overview)
                     }
-                    if !store.tasks.isEmpty {
-                        section(.tasks, detail: "\(store.tasks.filter { $0.status == "working" }.count) working") {
-                            VStack(spacing: 0) {
-                                ForEach(store.tasks) { task in
-                                    TaskRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
-                                    if task.id != store.tasks.last?.id { Hairline() }
+                    SwiftUI.Section {
+                        ForEach(status.services, id: \.name) { service in
+                            ServiceRow(service: service)
+                                .contextMenu {
+                                    Button {
+                                        withAnimation(Motion.settle) { errorsFrom = service.name }
+                                        focus = .errors
+                                    } label: { Label("Show its errors", systemImage: "exclamationmark.bubble") }
+                                    Button { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") } label: { Label("Copy status", systemImage: "doc.on.doc") }
                                 }
-                            }
-                            .padding(.horizontal, Spacing.x3)
-                            .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
                         }
+                    } header: {
+                        heading(.services)
                     }
-                    if !store.devices.isEmpty {
-                        section(.devices) {
-                            VStack(spacing: 0) {
-                                ForEach(store.devices) { device in
-                                    DeviceRow(device: device)
-                                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-                                        .contextMenu {
-                                            if let address = device.ipAddresses.first {
-                                                Button { copy(address) } label: { Label("Copy address", systemImage: "doc.on.doc") }
-                                            }
-                                            Button { copy(device.nodeName) } label: { Label("Copy name", systemImage: "textformat") }
-                                        }
-                                    if device.id != store.devices.last?.id { Hairline() }
-                                }
-                            }
-                            .padding(.horizontal, Spacing.x3)
-                            .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
+                    SwiftUI.Section {
+                        ForEach(status.disks, id: \.name) { DriveRow(disk: $0) }
+                    } header: {
+                        heading(.drives)
+                    }
+                } else if store.problem == nil {
+                    SwiftUI.Section { SkeletonRows(count: 4, height: 44) }
+                }
+                if !store.tasks.isEmpty {
+                    SwiftUI.Section {
+                        ForEach(store.tasks) { task in
+                            TaskRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
                         }
+                    } header: {
+                        heading(.tasks, detail: "\(store.tasks.filter { $0.status == "working" }.count) working")
                     }
-                    if !store.errors.isEmpty {
-                        section(.errors) {
-                            VStack(spacing: Spacing.x2) {
-                                if let errorsFrom {
-                                    Button { withAnimation(Motion.settle) { self.errorsFrom = nil } } label: {
-                                        Label("From \(errorsFrom.capitalized)", systemImage: "xmark.circle.fill")
-                                            .font(.footnote.weight(.semibold))
-                                            .foregroundStyle(.sageText)
-                                            .padding(.horizontal, Spacing.x3)
-                                            .padding(.vertical, Spacing.x1)
-                                            .background(.sage.opacity(0.16), in: .capsule)
+                }
+                if !store.devices.isEmpty {
+                    SwiftUI.Section {
+                        ForEach(store.devices) { device in
+                            DeviceRow(device: device)
+                                .contextMenu {
+                                    if let address = device.ipAddresses.first {
+                                        Button { copy(address) } label: { Label("Copy address", systemImage: "doc.on.doc") }
                                     }
-                                    .buttonStyle(.plain)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    Button { copy(device.nodeName) } label: { Label("Copy name", systemImage: "textformat") }
+                                }
+                        }
+                    } header: {
+                        heading(.devices)
+                    }
+                }
+                if !store.errors.isEmpty {
+                    SwiftUI.Section {
+                        if let errorsFrom, shownErrors.isEmpty {
+                            Text("No recent errors from \(errorsFrom.capitalized).").foregroundStyle(.secondary)
+                        }
+                        ForEach(shownErrors) { group in
+                            ErrorRow(group: group) { opened = $0 }
+                                .contextMenu {
+                                    Button { copy(group.entry.raw) } label: { Label("Copy line", systemImage: "doc.on.doc") }
+                                }
+                        }
+                    } header: {
+                        HStack {
+                            heading(.errors, detail: errorsFrom.map { "from \($0.capitalized)" })
+                            if errorsFrom != nil {
+                                Button("Show all") { withAnimation(Motion.settle) { errorsFrom = nil } }
+                                    .font(.subheadline)
+                                    .textCase(nil)
                                     .accessibilityLabel("Show errors from every module")
-                                    if shownErrors.isEmpty {
-                                        Text("No recent errors from \(errorsFrom.capitalized).")
-                                            .font(.footnote)
-                                            .foregroundStyle(.inkMuted)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                }
-                                ForEach(shownErrors) { group in
-                                    ErrorRow(group: group) { opened = $0 }
-                                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-                                        .contextMenu {
-                                            Button { copy(group.entry.raw) } label: { Label("Copy line", systemImage: "doc.on.doc") }
-                                        }
-                                }
                             }
                         }
                     }
                 }
-                .padding(.horizontal, Spacing.x5)
-                .padding(.bottom, 40)
-                .frame(maxWidth: 820)
-                .frame(maxWidth: .infinity)
-                .containerRelativeFrame(.horizontal)
-                .animation(Motion.settle, value: store.status)
-                .animation(Motion.settle, value: errorsFrom)
             }
+            .listStyle(.insetGrouped)
+            .overlay {
+                if let problem = store.problem, store.status == nil {
+                    ErrorCard(service: "nas", status: store.problemStatus, message: problem) { Task { await store.load() } }
+                }
+            }
+            .animation(Motion.settle, value: store.status)
+            .animation(Motion.settle, value: errorsFrom)
             .onChange(of: focus) {
                 guard let focus else { return }
                 withAnimation(Motion.settle) { reader.scrollTo(focus, anchor: .top) }
@@ -207,17 +178,12 @@ struct SystemPage: View {
         Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide, maximumUnitCount: 2))
     }
 
-    private func section<Content: View>(_ section: Section, detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.x2) {
-            HStack {
-                Text(section.rawValue.uppercased())
-                    .font(.caption2.weight(.semibold))
-                    .tracking(1.4)
-                    .foregroundStyle(.inkFaint)
-                Spacer()
-                if let detail { Text(detail).font(.caption).foregroundStyle(.inkMuted) }
-            }
-            content()
+    /// A section's header, which the jump menu scrolls to, with what it holds when that is worth saying.
+    private func heading(_ section: Section, detail: String? = nil) -> some View {
+        HStack {
+            Text(section.rawValue)
+            Spacer()
+            if let detail { Text(detail).textCase(nil) }
         }
         .id(section)
     }

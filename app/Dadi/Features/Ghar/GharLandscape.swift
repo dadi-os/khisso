@@ -69,7 +69,7 @@ struct GharLandscape: View {
                         Button("Open tag") { openTag(tag) }.buttonStyle(GharButtonStyle(height: 36))
                     }
                     if summary.total > 0 {
-                        GharSwitch(isOn: summary.on > 0, label: "Switch \(set?.name ?? "Everywhere")") { store.setOn(summary.on == 0, shown) }
+                        Toggle("Switch \(set?.name ?? "Everywhere")", isOn: Binding { summary.on > 0 } set: { store.setOn($0, shown) }).labelsHidden()
                     }
                 }
                 if let error = store.error { ProblemLabel(error, font: .callout) }

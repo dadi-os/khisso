@@ -26,9 +26,8 @@ struct ErrorRow: View {
                 Text(detail).font(.caption).foregroundStyle(.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
             }
         }
-        .padding(Spacing.x3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.danger.opacity(0.06), in: .rect(cornerRadius: Radius.control, style: .continuous))
+        .contentShape(.rect)
     }
     .buttonStyle(.plain)
     }
