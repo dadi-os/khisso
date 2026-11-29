@@ -20,6 +20,12 @@ struct Step {
 }
 
 enum Scenes {
+    /// The Someday sheet over the checklist, with `planner` as the fixture mode.
+    @MainActor
+    static func someday(_ services: Services, planner: String = "busy", online: Bool = true, action: SomedayAction = .none) -> some View {
+        ClockHost(hour: 13) { ScenarioHost(scenario: "normal", planner: planner) { SomedayHost(services: services, online: online, action: action) } }
+    }
+
     @MainActor
     static func all(_ services: Services) -> [Scene] {
         [
@@ -69,6 +75,14 @@ enum Scenes {
             Scene(name: "plannerChecklistDark", view: AnyView(DarkHost { ClockHost(hour: 13) { ScenarioHost(scenario: "normal") { PlannerSheetHost(services: services, checklist: true) } } }), wait: 6),
             Scene(name: "plannerDrawerChecklist", view: AnyView(ClockHost(hour: 13) { ScenarioHost(scenario: "normal") { PlannerDrawerHost(services: services) } }), wait: 5),
             Scene(name: "plannerSheetDark", view: AnyView(DarkHost { ClockHost(hour: 13) { ScenarioHost(scenario: "normal") { PlannerSheetHost(services: services, pick: .plan("lab")) } } }), wait: 7),
+            Scene(name: "somedayArmed", view: AnyView(someday(services, action: .arm)), wait: 8),
+            Scene(name: "somedayAsked", view: AnyView(someday(services, action: .ask)), wait: 9),
+            Scene(name: "somedaySendFailed", view: AnyView(someday(services, planner: "sendfail", action: .ask)), wait: 4.6),
+            Scene(name: "somedayEmpty", view: AnyView(someday(services, planner: "empty")), wait: 6),
+            Scene(name: "somedayError", view: AnyView(someday(services, planner: "fail")), wait: 6),
+            Scene(name: "somedayLoading", view: AnyView(someday(services, planner: "hang")), wait: 6),
+            Scene(name: "somedayOffline", view: AnyView(someday(services, online: false)), wait: 8),
+            Scene(name: "somedayStruck", view: AnyView(someday(services, action: .tick)), wait: 5),
             Scene(name: "plannerSomedayDark", view: AnyView(DarkHost { ClockHost(hour: 13) { ScenarioHost(scenario: "normal") { PlannerSheetHost(services: services, checklist: true, pick: .someday) } } }), wait: 8),
             Scene(name: "ghar", view: AnyView(ShellHost(services: services, page: .ghar))),
             Scene(name: "gharTag", view: AnyView(ShellHost(services: services, page: .ghar)), wait: 6, steps: [Step(tap: "Ankur's bed lights", shot: "gharTagChosen", wait: 2)]),

@@ -40,6 +40,7 @@ enum Fixtures {
 
     static func response(host: String, method: String, path: String, body: [String: Any]) -> Any? {
         switch (host, method, path) {
+        case ("hath.dadi", "POST", "/messages"): return plannerMode == "sendfail" ? nil : ["to_agent_id": body["to_agent_id"] ?? "", "content": body["content"] ?? "", "seq": 11, "created_at": ago(0)]
         case ("hath.dadi", "GET", "/threads") where BoardFixtures.get("threads") != nil: return ["threads": BoardFixtures.get("threads")!]
         case ("nas.dadi", "GET", "/tasks") where BoardFixtures.get("nasTasks") != nil:
             guard let tasks = BoardFixtures.get("nasTasks") as? [[String: Any]] else { return BoardFixtures.get("nasTasks")! }

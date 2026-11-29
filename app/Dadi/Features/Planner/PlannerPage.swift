@@ -141,7 +141,7 @@ struct PlannerPage: View {
                 .animation(Motion.settle, value: actions.attendedFailure)
         }
         .onPreferenceChange(PlannerLabelKey.self) { label = $0 }
-        .plannerSheets(actions: actions)
+        .plannerSheets(actions: actions, online: online)
         .onAppear {
             actions.openDay = { day in
                 actions.sheet = nil

@@ -222,10 +222,12 @@ struct PlannerSheetHost: View {
     var checklist = false
     var pick: Pick?
     var someday = false
+    /// Whether dadi answers.
+    var online = true
 
     var body: some View {
         StoreHost(services: services) { stores, _ in
-            PlannerSheets(store: stores.planner, mode: mode, checklist: checklist, pick: pick)
+            PlannerSheets(store: stores.planner, mode: mode, checklist: checklist, pick: pick, online: online)
         }
     }
 }
@@ -236,9 +238,11 @@ private struct PlannerSheets: View {
     let mode: PlannerMode
     let checklist: Bool
     let pick: Pick?
+    let online: Bool
     @State private var actions: PlannerActions
 
-    init(store: PlannerStore, mode: PlannerMode, checklist: Bool, pick: Pick?) {
+    init(store: PlannerStore, mode: PlannerMode, checklist: Bool, pick: Pick?, online: Bool) {
+        self.online = online
         self.store = store
         self.mode = mode
         self.checklist = checklist
@@ -260,7 +264,7 @@ private struct PlannerSheets: View {
         .padding(.top, 60)
         .padding(.bottom, mode == .day ? 90 : 0)
         .background { FieldBloom() }
-        .plannerSheets(actions: actions)
+        .plannerSheets(actions: actions, online: online)
         .task {
             try? await Task.sleep(for: .seconds(3))
             let day = Calendar.current.startOfDay(for: .now)
@@ -485,5 +489,64 @@ struct ChaaviItemHost: View {
             await made.load()
             store = made
         }
+    }
+}
+
+/// What a Someday scene does once the list has loaded.
+enum SomedayAction {
+    /// Nothing: the list as it opens.
+    case none
+    /// The first task's Schedule is armed, so the strip waits for a day.
+    case arm
+    /// The first task is asked to be scheduled tomorrow, through the fixture transport.
+    case ask
+    /// The first task is ticked, still on its strike.
+    case tick
+}
+
+/// The Someday sheet's content on its own full-height surface, doing `action` once it has loaded.
+struct SomedayHost: View {
+    let services: Services
+    var online = true
+    var action = SomedayAction.none
+    var body: some View {
+        StoreHost(services: services) { stores, _ in
+            SomedayFrame(store: stores.planner, asks: stores.somedayAsks, online: online, action: action)
+        }
+    }
+}
+
+private struct SomedayFrame: View {
+    let online: Bool
+    let asks: SomedayAsks
+    let action: SomedayAction
+    @State private var actions: PlannerActions
+    @State private var model = SomedayModel()
+
+    init(store: PlannerStore, asks: SomedayAsks, online: Bool, action: SomedayAction) {
+        self.online = online
+        self.asks = asks
+        self.action = action
+        _actions = State(initialValue: PlannerActions(store: store, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }))
+    }
+
+    var body: some View {
+        SomedaySheet(actions: actions, online: online, model: model)
+            .padding(.top, 60)
+            .background(Color.boneRaised.ignoresSafeArea())
+            .task {
+                try? await Task.sleep(for: .seconds(3))
+                guard let task = model.tasks.first(where: { $0.id == "passport" }) else { return }
+                switch action {
+                case .none: break
+                case .arm: model.armed = task.id
+                case .ask:
+                    model.armed = task.id
+                    let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))!
+                    await asks.ask(task: task.id, title: task.title, agentId: task.owner, agentName: task.owner, day: tomorrow)
+                    model.armed = nil
+                case .tick: actions.ticker.tick(id: task.id, title: task.title, done: true)
+                }
+            }
     }
 }

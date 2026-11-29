@@ -12,18 +12,26 @@ enum SomedayCount {
     }
 }
 
-/// Someday: "25 things with no time yet", as Tasks and Plans, identical titles grouped ("Gym training split ×12") in
-/// the shared Expandable with their dates inside. A row names its keeper only when an agent keeps it and "checked 3d
-/// ago" only from a day on.
+/// Someday as a grouped list in a full-height sheet: Tasks as quiet rows (ring, title, keeper and "Checked 3d ago"), repeated
+/// titles folded into one counted expandable row, loose plans in their own section, and a strip of the next seven days at the
+/// foot. A task is given a day by asking the agent that keeps it: drop its row on a tile, or tap its Schedule then a tile, and
+/// `SomedayAsks` sends that agent `Please schedule "…" for Fri, Nov 27.` as Ankur. Tapping the ring ticks it with an Undo.
 struct SomedaySheet: View {
     @Environment(PlannerStore.self) private var planner
+    @Environment(SomedayAsks.self) private var asks
+    @Environment(Toaster.self) private var toaster
     let actions: PlannerActions
+    /// False while dadi is out of reach: what is shown is the last answer and no ask can be sent.
+    let online: Bool
 
-    @State private var tasks: [PlanTask] = []
-    @State private var plans: [Plan] = []
-    @State private var loaded = false
-    @State private var error: String?
-    @State private var open: Set<String> = []
+    @State private var model: SomedayModel
+
+    /// - Parameter model: what the sheet holds between reads; a scene passes one already armed.
+    init(actions: PlannerActions, online: Bool, model: SomedayModel = SomedayModel()) {
+        self.actions = actions
+        self.online = online
+        _model = State(initialValue: model)
+    }
 
     /// How far ahead the loose plans are looked for.
     nonisolated static let lookAheadDays = 60
@@ -32,36 +40,89 @@ struct SomedaySheet: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             content(now: context.date)
         }
-        .task { await load() }
+        .task(id: planner.changes) { await model.load(planner, ticker: actions.ticker) }
+        .toasts(toaster, inset: Spacing.x3)
+        .sensoryFeedback(.pick, trigger: model.armed)
+        .sensoryFeedback(.done, trigger: asks.sent)
+        .sensoryFeedback(.fail, trigger: asks.failed)
+        .sensoryFeedback(.done, trigger: actions.ticker.ticks)
+        .presentationDetents([.large])
+    }
+
+    private func keeper(_ owner: String) -> String? {
+        PlanOwner.keptBy(owner).map { actions.name(of: $0) }
     }
 
     private func content(now: Date) -> some View {
-        let openTasks = actions.ticker.placed(tasks).filter { !$0.done }
-        let count = openTasks.count + plans.count
-        return DetailSheet(title: "Someday", hasFacts: false, hasRail: false) {
-            SituationLine(tone: .rest, text: loaded ? "\(count) \(count == 1 ? "thing" : "things") with no time yet" : "Loading")
-        } facts: {
-            EmptyView()
-        } rail: {
-            EmptyView()
-        } sections: {
-            if let error, !loaded {
-                Text(error).font(.footnote).foregroundStyle(.danger)
-            } else if loaded && count == 0 {
-                EmptyState(title: "Nothing someday", detail: "Things with no time yet appear here.")
+        let tasks = model.shownTasks(keeper: { keeper($0.owner) }, isDone: actions.ticker.isDone)
+        let plans = model.shownPlans(keeper: { keeper($0.owner) })
+        let total = model.tasks.count + model.plans.count
+        let armed = model.armed.flatMap { id in model.tasks.first { $0.id == id } }
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: SheetLayout.gap) {
+                SheetHeader(title: "Someday") {
+                    SituationLine(tone: .rest, text: model.loaded ? "\(total) \(total == 1 ? "thing" : "things") with no time yet" : "Loading")
+                }
+                if total > 0 { SearchField(prompt: "Search by title or keeper", text: $model.query) }
             }
-            if !openTasks.isEmpty {
-                InsetCard(title: "Tasks", count: "\(openTasks.count)") {
-                    ForEach(TaskLogic.groupByTitle(openTasks)) { group in
-                        grouped(group, prefix: "t") { task in taskRow(task, now: now) }
-                    }
+            .padding(.horizontal, SheetLayout.inset)
+            .padding(.top, SheetLayout.inset)
+            .padding(.bottom, SheetLayout.gap)
+            ScrollView {
+                VStack(alignment: .leading, spacing: SheetLayout.inner) {
+                    if !online, let readAt = model.readAt { StaleBanner(since: readAt) }
+                    list(tasks: tasks, plans: plans, now: now)
+                }
+                .padding(.horizontal, SheetLayout.inset)
+                .padding(.bottom, SheetLayout.inset)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            if total > 0 {
+                SomedayDock(days: SomedayBoard.days(from: now), now: now, armedTitle: armed?.title, enabled: online, pick: { day in
+                    if let armed { schedule(armed, on: day) }
+                }, drop: { id, day in
+                    guard let task = model.tasks.first(where: { $0.id == id }) else { return false }
+                    return schedule(task, on: day)
+                })
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func list(tasks: [PlanTask], plans: [Plan], now: Date) -> some View {
+        switch model.phase {
+        case .loading:
+            SkeletonRows(count: 6, height: 56)
+        case .failed(let message) where !model.loaded:
+            ErrorCard(service: "Yaad", status: nil, message: message) { Task { await model.load(planner, ticker: actions.ticker) } }
+        case .failed(let message):
+            ProblemLabel(message)
+            sections(tasks: tasks, plans: plans, now: now)
+        case .empty where !online:
+            EmptyState(title: "dadi is unreachable", detail: "Someday will load when dadi answers again.")
+        case .empty:
+            EmptyState(title: "Nothing someday", detail: "Things with no time yet appear here.")
+        case .ready:
+            sections(tasks: tasks, plans: plans, now: now)
+        }
+    }
+
+    @ViewBuilder
+    private func sections(tasks: [PlanTask], plans: [Plan], now: Date) -> some View {
+        if tasks.isEmpty && plans.isEmpty {
+            EmptyState(title: "No match", detail: "Nothing in Someday matches “\(model.query)”.")
+        }
+        if !tasks.isEmpty {
+            InsetCard(title: "Tasks", count: "\(tasks.count)") {
+                ForEach(TaskLogic.groupByTitle(tasks)) { group in
+                    grouped(group, prefix: "t") { task in taskRow(task, now: now) }
                 }
             }
-            if !plans.isEmpty {
-                InsetCard(title: "Plans", count: "\(plans.count)") {
-                    ForEach(TaskLogic.groupByTitle(plans)) { group in
-                        grouped(group, prefix: "p") { plan in planRow(plan, now: now) }
-                    }
+        }
+        if !plans.isEmpty {
+            InsetCard(title: "Plans", count: "\(plans.count)") {
+                ForEach(TaskLogic.groupByTitle(plans)) { group in
+                    grouped(group, prefix: "p") { plan in planRow(plan) }
                 }
             }
         }
@@ -73,7 +134,7 @@ struct SomedaySheet: View {
             row(group.items[0])
         } else {
             let key = "\(prefix):\(group.id)"
-            Expandable(isOpen: Binding(get: { open.contains(key) }, set: { if $0 { open.insert(key) } else { open.remove(key) } }), look: .row) {
+            Expandable(isOpen: Binding(get: { model.open.contains(key) }, set: { if $0 { model.open.insert(key) } else { model.open.remove(key) } }), look: .row) {
                 Text(group.label)
             } trailing: {
                 Text("×\(group.items.count)")
@@ -86,70 +147,49 @@ struct SomedaySheet: View {
     }
 
     private func taskRow(_ task: PlanTask, now: Date) -> some View {
-        let keeper = PlanOwner.keptBy(task.owner)
-        let meta = [keeper.map { actions.name(of: $0) }, TaskLogic.checkedAgo(task, now: now)].compactMap { $0 }.joined(separator: " · ")
-        return HStack(spacing: Spacing.x3) {
-            Button { actions.ticker.tick(id: task.id, title: task.title, done: true) } label: { CheckCircle(done: actions.ticker.isDone(task)) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Check off \(task.title)")
-            Button { actions.sheet = .task(task) } label: {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(task.title).font(.callout).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(.inkMuted).lineLimit(1) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            if actions.agent(for: task.owner) != nil {
-                Button { actions.messageOwner(task.owner) } label: { Image(systemName: "bubble.left").font(.footnote).foregroundStyle(.inkMuted).frame(width: 36, height: 36) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Message agent")
-            }
-        }
-        .frame(minHeight: 44)
+        let meta = [keeper(task.owner), TaskLogic.checkedAgo(task, now: now)].compactMap { $0 }.joined(separator: " · ")
+        return SomedayRow(
+            title: task.title,
+            meta: meta,
+            asked: asks.pending(for: task.id, at: now)?.text,
+            struck: actions.ticker.isDone(task),
+            armed: model.armed == task.id,
+            dragging: task.id,
+            tick: { tick(task) },
+            schedule: { model.armed = model.armed == task.id ? nil : task.id },
+            open: { actions.sheet = .task(task) }
+        )
+        .transition(.opacity)
     }
 
-    private func planRow(_ plan: Plan, now: Date) -> some View {
-        let keeper = PlanOwner.keptBy(plan.owner)
+    private func planRow(_ plan: Plan) -> some View {
         let when = "\(plan.startAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(Phrase.clock(plan.startAt))"
-        let meta = [when, keeper.map { actions.name(of: $0) }].compactMap { $0 }.joined(separator: " · ")
-        return HStack(spacing: Spacing.x3) {
-            Button { actions.sheet = .plan(plan) } label: {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(plan.title).font(.callout).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(meta).font(.caption).foregroundStyle(.inkMuted).lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            if actions.agent(for: plan.owner) != nil {
-                Button { actions.messageOwner(plan.owner) } label: { Image(systemName: "bubble.left").font(.footnote).foregroundStyle(.inkMuted).frame(width: 36, height: 36) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Message agent")
-            }
-        }
-        .frame(minHeight: 44)
-        .padding(.leading, 2)
+        return SomedayRow(title: plan.title, meta: [when, keeper(plan.owner)].compactMap { $0 }.joined(separator: " · "), open: { actions.sheet = .plan(plan) })
     }
 
-    private func load() async {
-        let today = Calendar.current.startOfDay(for: .now)
-        guard let end = Calendar.current.date(byAdding: .day, value: Self.lookAheadDays, to: today) else { return }
-        do {
-            async let t = planner.somedayTasks()
-            async let p = planner.plans(from: today, to: end)
-            let (fetchedTasks, fetchedPlans) = try await (t, p)
-            actions.ticker.settle()
-            tasks = fetchedTasks
-            plans = PlanFilter.loose(fetchedPlans)
-            error = nil
-            loaded = true
-        } catch is CancellationError {
-            return
-        } catch {
-            self.error = error.localizedDescription
+    /// Asks the keeper of `task` to schedule it on `day`; a task nobody keeps says so instead. True when an ask was made.
+    @discardableResult
+    private func schedule(_ task: PlanTask, on day: Date) -> Bool {
+        model.armed = nil
+        guard let agent = actions.agent(for: task.owner) else {
+            toaster.show(Toast(key: "someday-nobody", title: "No agent keeps this task", detail: task.title, symbol: "person.slash"))
+            return false
+        }
+        Task { await asks.ask(task: task.id, title: task.title, agentId: agent, agentName: actions.name(of: agent), day: day) }
+        return true
+    }
+
+    /// Ticks the task: struck through for 700 ms, then its row collapses, with an Undo toast that brings it back.
+    private func tick(_ task: PlanTask) {
+        actions.ticker.tick(id: task.id, title: task.title, done: true)
+        toaster.show(Toast(key: "someday-done-\(task.id)", title: "Checked off", detail: task.title, symbol: "checkmark.circle.fill", action: ToastAction(title: "Undo") {
+            actions.ticker.tick(id: task.id, title: task.title, done: false)
+            withAnimation(Motion.exit) { model.restore(task.id) }
+        }))
+        Task {
+            do { try await Task.sleep(for: SomedayModel.strike) } catch { return }
+            guard actions.ticker.isDone(task) else { return }
+            withAnimation(Motion.exit) { model.finish(task.id) }
         }
     }
 }

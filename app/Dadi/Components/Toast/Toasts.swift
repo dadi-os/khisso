@@ -17,6 +17,13 @@ enum ToastModule {
     }
 }
 
+/// A button on a toast, such as Retry: it runs `run` and puts the toast away.
+struct ToastAction {
+    let title: String
+    /// What the button does.
+    let run: @MainActor () -> Void
+}
+
 /// One toast: a title and detail, folded with an earlier toast of the same key.
 struct Toast: Identifiable, Equatable {
     /// Toasts with the same key fold into one.
@@ -29,6 +36,8 @@ struct Toast: Identifiable, Equatable {
     var failure = false
     /// Runs when the toast is tapped.
     var open: (@MainActor () -> Void)?
+    /// A button at the toast's trailing edge, such as Retry.
+    var action: ToastAction?
 
     var id: String { key }
 
@@ -107,35 +116,45 @@ struct ToastStack: View {
     var body: some View {
         VStack(spacing: Spacing.x2) {
             ForEach(toaster.toasts) { toast in
-                Button {
-                    toast.open?()
-                    toaster.dismiss(toast.key)
-                } label: {
-                    HStack(alignment: .top, spacing: Spacing.x2) {
-                        Image(systemName: toast.symbol)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(toast.failure ? Color.danger : .sageDeep)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(toast.title)
+                HStack(spacing: Spacing.x2) {
+                    Button {
+                        toast.open?()
+                        toaster.dismiss(toast.key)
+                    } label: {
+                        HStack(alignment: .top, spacing: Spacing.x2) {
+                            Image(systemName: toast.symbol)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(toast.failure ? Color.danger : .ink)
-                                .lineLimit(1)
-                            if let detail = toast.detail {
-                                Text(detail)
-                                    .font(.footnote)
-                                    .foregroundStyle(.inkMuted)
-                                    .lineLimit(2)
+                                .foregroundStyle(toast.failure ? Color.danger : .sageDeep)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(toast.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(toast.failure ? Color.danger : .ink)
+                                    .lineLimit(1)
+                                if let detail = toast.detail {
+                                    Text(detail)
+                                        .font(.footnote)
+                                        .foregroundStyle(.inkMuted)
+                                        .lineLimit(2)
+                                }
                             }
+                            Spacer(minLength: 0)
                         }
-                        Spacer(minLength: 0)
+                        .contentShape(.rect)
                     }
-                    .padding(.horizontal, Spacing.x3)
-                    .padding(.vertical, Spacing.x2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: .rect(cornerRadius: Radius.panel, style: .continuous))
-                    .contentShape(.rect(cornerRadius: Radius.panel))
+                    .buttonStyle(.plain)
+                    if let action = toast.action {
+                        Button(action.title) {
+                            toaster.dismiss(toast.key)
+                            action.run()
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .tint(.sageDeep)
+                    }
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, Spacing.x3)
+                .padding(.vertical, Spacing.x2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassEffect(.regular, in: .rect(cornerRadius: Radius.panel, style: .continuous))
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }

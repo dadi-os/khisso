@@ -55,6 +55,7 @@ final class StubProtocol: URLProtocol {
                 return
             }
         }
+        if host == "yaad.dadi", Fixtures.plannerMode == "hang", path.hasPrefix("/planner") { return }
         let body: Any? = streaming ? nil : Fixtures.response(host: host, method: request.httpMethod ?? "GET", path: path, body: request.httpMethod == "GET" ? queryItems(url) : bodyData())
         let status = body == nil && !streaming ? 404 : 200
         let sent = request.httpMethod == "GET" ? "" : " \(String(decoding: (try? JSONSerialization.data(withJSONObject: bodyData())) ?? Data(), as: UTF8.self))"

@@ -128,18 +128,15 @@ final class PlannerActions {
 }
 
 extension View {
-    /// Presents whatever sheet `actions` holds: a plan, a task, a day card or Someday, each in the one anatomy.
-    func plannerSheets(actions: PlannerActions) -> some View {
+    /// Presents whatever sheet `actions` holds: a plan, a task, a day card or Someday, each in the one anatomy. `online` is whether dadi answers.
+    func plannerSheets(actions: PlannerActions, online: Bool) -> some View {
         sheet(item: Bindable(actions).sheet) { sheet in
-            Group {
-                switch sheet {
-                case .plan(let plan): PlanSheet(plan: plan, actions: actions)
-                case .task(let task): PlanTaskSheet(task: task, actions: actions)
-                case .day(let day): DayCardSheet(day: day, actions: actions)
-                case .someday: SomedaySheet(actions: actions)
-                }
+            switch sheet {
+            case .plan(let plan): PlanSheet(plan: plan, actions: actions).sheetSurface(.thinMaterial)
+            case .task(let task): PlanTaskSheet(task: task, actions: actions).sheetSurface(.thinMaterial)
+            case .day(let day): DayCardSheet(day: day, actions: actions).sheetSurface(.thinMaterial)
+            case .someday: SomedaySheet(actions: actions, online: online).presentationBackground(.thinMaterial)
             }
-            .sheetSurface(.thinMaterial)
         }
     }
 }

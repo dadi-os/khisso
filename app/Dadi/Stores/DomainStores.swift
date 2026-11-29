@@ -11,6 +11,9 @@ final class DomainStores {
     let chaavi: ChaaviStore
     let system: SystemStore
     let files: FilesStore
+    let toaster: Toaster
+    /// The asks to schedule a Someday task, kept for the app so a guard outlives the sheet.
+    let somedayAsks: SomedayAsks
     private let events: EventRouter
 
     /// - Parameter toaster: where Ghar's refused commands appear.
@@ -22,6 +25,8 @@ final class DomainStores {
         chaavi = ChaaviStore(chaavi: services.chaavi)
         system = SystemStore(nas: services.nas)
         files = FilesStore(nas: services.nas)
+        self.toaster = toaster
+        somedayAsks = SomedayAsks(threads: threads, toaster: toaster)
         events = EventRouter(hath: services.hath, threads: threads, agents: agents)
     }
 
@@ -48,5 +53,7 @@ extension View {
             .environment(stores.chaavi)
             .environment(stores.system)
             .environment(stores.files)
+            .environment(stores.toaster)
+            .environment(stores.somedayAsks)
     }
 }

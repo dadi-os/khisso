@@ -143,10 +143,10 @@ enum TaskLogic {
         return trimmed.isEmpty ? title : trimmed
     }
 
-    /// "checked 3d ago" for a Someday task last verified a day or more ago; nil otherwise.
+    /// "Checked 3d ago" for a Someday task last verified a day or more ago; nil otherwise.
     static func checkedAgo(_ task: PlanTask, now: Date) -> String? {
         guard let at = task.verifiedAt, now.timeIntervalSince(at) >= 86_400 else { return nil }
-        return "checked \(Int(now.timeIntervalSince(at) / 86_400))d ago"
+        return "Checked \(Int(now.timeIntervalSince(at) / 86_400))d ago"
     }
 
     /// The course a task row names after its status, or nil when the title already says it: a title that starts

@@ -270,7 +270,7 @@ struct TaskLogicTests {
     }
 
     @Test func aSomedayTaskShowsCheckedAgoOnlyFromADayOn() {
-        #expect(TaskLogic.checkedAgo(Day.task("a", verified: Day.at("12:00", "2026-11-12")), now: Day.noon) == "checked 3d ago")
+        #expect(TaskLogic.checkedAgo(Day.task("a", verified: Day.at("12:00", "2026-11-12")), now: Day.noon) == "Checked 3d ago")
         #expect(TaskLogic.checkedAgo(Day.task("a", verified: Day.at("06:00")), now: Day.noon) == nil)
         #expect(TaskLogic.checkedAgo(Day.task("a"), now: Day.noon) == nil)
     }
@@ -829,4 +829,48 @@ struct OrientationPolicyTests {
         #expect(DayCardSheet.relation(Day.at("00:00", "2026-11-21"), now: now, calendar: calendar) == "In 6 days")
         #expect(DayCardSheet.relation(Day.at("00:00", "2026-11-03"), now: now, calendar: calendar) == "12 days ago")
     }
+}
+
+extension Recorded {
+/// Asking an agent to give a Someday task a day: the words, the guard, and the one POST /messages it makes.
+@MainActor
+struct SomedayAskRecordedTests {
+    private let friday: Date = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar.date(from: DateComponents(year: 2026, month: 11, day: 27))!
+    }()
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    @Test func oneAskPostsTheExactWordsToTheOwnerAsAMessage() async {
+        let hath = HathClient(session: Recording.session(reply: #"{"to_agent_id":"schedule-specialist","content":"x","seq":4,"created_at":"2026-11-27T10:00:00.000Z"}"#))
+        let threads = ThreadsStore(hath: hath)
+        let asks = SomedayAsks(threads: threads, toaster: Toaster())
+        await asks.ask(task: "t1", title: "Plan a weekend trip to Detroit", agentId: "schedule-specialist", agentName: "schedule-specialist", day: friday, calendar: calendar)
+        #expect(Recording.seen.count == 1 && Recording.seen[0].method == "POST" && Recording.seen[0].path == "/messages")
+        let body = try? JSONSerialization.jsonObject(with: Data(Recording.seen[0].body.utf8)) as? [String: String]
+        #expect(body == ["to_agent_id": "schedule-specialist", "content": "Please schedule \"Plan a weekend trip to Detroit\" for Fri, Nov 27."])
+        #expect(asks.pending(for: "t1", at: friday)?.text == "Asked schedule-specialist to schedule · Fri, Nov 27")
+        await asks.ask(task: "t1", title: "Plan a weekend trip to Detroit", agentId: "schedule-specialist", agentName: "schedule-specialist", day: friday, calendar: calendar)
+        #expect(Recording.seen.count == 1)
+    }
+
+    @Test func aFailedSendPutsTheTaskBackWithARetryToast() async {
+        let hath = HathClient(session: Recording.session(status: 502, reply: #"{"error":{"type":"upstream","message":"Hath is down"}}"#))
+        let toaster = Toaster()
+        let asks = SomedayAsks(threads: ThreadsStore(hath: hath), toaster: toaster)
+        await asks.ask(task: "t1", title: "Fix the gate", agentId: "a", agentName: "a", day: friday, now: friday, calendar: calendar)
+        #expect(asks.pending(for: "t1", at: friday) == nil && asks.failed == 1)
+        let toast = toaster.toasts.first
+        #expect(toast?.failure == true && toast?.title == "Couldn't send to a" && toast?.action?.title == "Retry")
+        await asks.ask(task: "t1", title: "Fix the gate", agentId: "a", agentName: "a", day: friday, now: friday, calendar: calendar)
+        #expect(Recording.seen.count == 2)
+    }
+}
 }

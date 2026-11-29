@@ -98,7 +98,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Plan long-press menu | Details, Attended, Didn't attend, Going, Not going, Message agent, Join call, Directions | Features/Planner/DayView.swift (PlanMenu) | Yaad PUT attended | - |
 | Task sheet | Opens, Closes, Done, Course, Owner, Last confirmed; Mark done and Message agent | Features/Planner/PlanTaskSheet.swift | Yaad PUT /planner/tasks/done | tick failure banner |
 | Day card | Tap a Month or Week day: how far it is, plans, free time, tasks closing, rows with status, Open day | Features/Planner/DayCardSheet.swift | Yaad POST /planner/plans, tasks | loading; empty day |
-| Someday | Open tasks with no close and plans with a start but no end, identical titles grouped, from the drawer or Checklist header | Features/Planner/SomedaySheet.swift | Yaad POST /planner/tasks (no close), plans | loading; empty; error |
+| Someday | Full-height sheet, a grouped list not a board: Tasks as quiet rows (ring, title in up to 3 lines, keeper and Checked Nd ago), identical titles folded into one counted expandable row, loose plans in their own section, search by title or keeper. A strip of day tiles (today to +6) and a date picker sit at the foot: long-press a row and drop it on a tile, or tap its Schedule then a tile, and Khisso sends the keeper agent `Please schedule "TITLE" for Fri, Nov 27.` as Ankur (Hath POST /messages through the Threads store, no composer); the row reads Asked AGENT to schedule · DATE and breathes until the task gains a close, a failed send comes back with a Retry toast, one task and day sends once for 10 minutes, a task nobody keeps says so. The ring ticks with a 700 ms strike, then collapses with an Undo toast | Features/Planner/SomedaySheet.swift; SomedayRow.swift; SomedayDock.swift; SomedayModel.swift; SomedayBoard.swift; Stores/SomedayAsks.swift | Yaad POST /planner/tasks (no close), plans; Hath POST /messages | skeleton; empty; no match; error card; stale banner and disabled strip offline |
 | Read-only boundary | No create, edit, delete or reschedule of plans or tasks anywhere; the only writes are tick and attended | Features/Planner/ | Yaad | - |
 
 ### Chat, threads, files in messages
@@ -308,7 +308,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Thread/Inbox.swift | the upload of staged files to the month's Inbox and the message that links them | Composer, thread draft, router dock |
 | Components/Thread/HeldPhotos.swift | what was taken in several-photo mode, with Done | CameraPanel |
 | Components/Thread/Viewfinder.swift | the camera preview layer | CameraPanel |
-| Components/Toast/Toasts.swift | Toast, Toaster, ToastStack; one Toaster for the app, shown by the newest surface that calls `.toasts` | Home, Ghar sheets |
+| Components/Toast/Toasts.swift | Toast, Toaster, ToastStack; one Toaster for the app, shown by the newest surface that calls `.toasts`; a toast may carry one action such as Retry or Undo | Home, Ghar sheets |
 | Design/FieldBloom.swift | the ambient field every screen sits on | all pages |
 | Design/Font+Dadi.swift | the type scale as text styles, Font.fitted, wordmark and ink centring | all pages |
 | Design/Motion.swift | Motion, ReducedMotion, dadiAnimation and ambient | all pages |

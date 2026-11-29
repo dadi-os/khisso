@@ -77,7 +77,7 @@ struct PlannerDrawer: View {
         }
         .padding(.horizontal, Spacing.x4)
         .animation(Motion.snap, value: route.section)
-        .plannerSheets(actions: actions)
+        .plannerSheets(actions: actions, online: online)
         .task(id: Reload(month: month, change: planner.changes)) { await load() }
         .onChange(of: route.day) { _, day in
             if let day { month = MonthPaging.first(of: day) }

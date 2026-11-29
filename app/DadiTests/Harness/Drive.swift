@@ -12,7 +12,7 @@ enum Drive {
     }
 
     static func find(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
-        guard depth < 60 else { return nil }
+        guard depth < 200 else { return nil }
         if root.isAccessibilityElement, root.accessibilityLabel == label { return root }
         let count = root.accessibilityElementCount()
         if count != NSNotFound, count > 0 {
