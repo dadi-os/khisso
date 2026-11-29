@@ -68,17 +68,17 @@ targets:
     platform: watchOS
     sources:
       - DadiWatch
-      - Dadi/Shared/Watch
-      - Dadi/Shared/Design/Typography.swift
-      - Dadi/Shared/Design/Motion.swift
-      - Dadi/Shared/Design/Haptics.swift
-      - Dadi/Shared/Design/Metrics.swift
-      - Dadi/Shared/Components/AgentActivity.swift
-      - Dadi/Shared/Components/Agent.swift
-      - Dadi/Shared/Components/LinkFormat.swift
-      - Dadi/Shared/Components/BoxLink.swift
-      - Dadi/Shared/Components/UnicodeMath.swift
-      - Dadi/Shared/Components/MathDelimiters.swift
+      - Dadi/Core/Watch
+      - Dadi/Design/Typography.swift
+      - Dadi/Design/Motion.swift
+      - Dadi/Design/Haptics.swift
+      - Dadi/Design/Metrics.swift
+      - Dadi/Components/AgentActivity.swift
+      - Dadi/Components/Agent.swift
+      - Dadi/Components/LinkFormat.swift
+      - Dadi/Components/BoxLink.swift
+      - Dadi/Components/UnicodeMath.swift
+      - Dadi/Components/MathDelimiters.swift
       - Dadi/Types/Hath.swift
       - Dadi/Fonts/NotoSansGujarati.ttf
       - path: Dadi/Assets.xcassets
