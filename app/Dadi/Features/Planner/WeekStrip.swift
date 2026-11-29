@@ -8,6 +8,8 @@ struct WeekStrip: View {
     let day: Date
     /// Shows `date` below the strip.
     let select: (Date) -> Void
+    /// True in landscape, where each day is one line (initial and number) so the strip costs half the height.
+    let compact: Bool
 
     /// The week the strip has paged to, by its Monday.
     @State private var week: Date?
@@ -15,9 +17,10 @@ struct WeekStrip: View {
     /// How many weeks either side of this one the strip reaches.
     nonisolated static let reach = 104
 
-    init(day: Date, select: @escaping (Date) -> Void) {
+    init(day: Date, select: @escaping (Date) -> Void, compact: Bool = false) {
         self.day = day
         self.select = select
+        self.compact = compact
         _week = State(initialValue: PlannerCalendar.monday(of: day))
     }
 
@@ -46,7 +49,7 @@ struct WeekStrip: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $week)
-        .frame(height: 62)
+        .frame(height: compact ? 34 : 62)
         .onChange(of: week) { _, paged in
             guard let paged, paged != PlannerCalendar.monday(of: day), let next = Self.day(in: paged, keeping: day) else { return }
             select(next)
@@ -72,7 +75,7 @@ struct WeekStrip: View {
         let shown = Calendar.current.isDate(date, inSameDayAs: day)
         let today = Calendar.current.isDateInToday(date)
         return Button { select(date) } label: {
-            VStack(spacing: 3) {
+            (compact ? AnyLayout(HStackLayout(spacing: Spacing.x1)) : AnyLayout(VStackLayout(spacing: 3))) {
                 Text(date, format: .dateTime.weekday(.narrow))
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(shown ? Color.bone.opacity(0.8) : .inkFaint)

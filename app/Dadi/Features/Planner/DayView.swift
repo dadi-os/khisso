@@ -27,8 +27,9 @@ struct DayView: View {
     @State private var nudge = 0
     @Environment(\.landscape) private var landscape
 
-    /// Points per minute on the axis: 56 pt an hour.
+    /// Points per minute on the axis: 56 pt an hour, 44 in landscape where the height is the scarce side.
     static let scale: CGFloat = 56.0 / 60
+    private var hourScale: CGFloat { landscape ? 44.0 / 60 : Self.scale }
     /// Width of the hour-label column.
     static let axisWidth: CGFloat = 64
     private static let topPad: CGFloat = 12
@@ -52,7 +53,7 @@ struct DayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            WeekStrip(day: day, select: go(to:))
+            WeekStrip(day: day, select: go(to:), compact: landscape)
                 .padding(.horizontal, Spacing.x5)
                 .padding(.bottom, Spacing.x2)
             timeline
@@ -104,7 +105,7 @@ struct DayView: View {
         } else {
             VStack(spacing: Spacing.x2) {
                 FeedBanner(online: online, error: error, readAt: readAt).padding(.horizontal, Spacing.x5)
-                AllDayBand(days: [day], plans: PlanFilter.band(actions.shown(plans)), height: 32, axisWidth: Self.axisWidth, actions: actions)
+                AllDayBand(days: [day], plans: PlanFilter.band(actions.shown(plans)), height: landscape ? 26 : 32, axisWidth: Self.axisWidth, actions: actions)
                     .padding(.horizontal, Spacing.x5)
                 grid
                     .opacity(online ? 1 : 0.6)
@@ -133,7 +134,7 @@ struct DayView: View {
         let shown = actions.shown(plans)
         let segments = PlannerLayout.segments(PlanFilter.grid(shown), on: day)
         let today = Calendar.current.isDateInToday(day)
-        let height = 1440 * Self.scale + Self.topPad * 2
+        let height = 1440 * hourScale + Self.topPad * 2
         let opening = PlannerLayout.opening(segments, nowMinute: today ? PlannerLayout.minute(of: .now) : nil)
         return ScrollView {
             TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -151,7 +152,7 @@ struct DayView: View {
         .task(id: Positioning(day: day, loaded: loaded, nudge: nudge)) {
             guard loaded else { return }
             try? await Task.sleep(for: .milliseconds(60))
-            position.scrollTo(y: max(0, CGFloat(opening) * Self.scale + Self.topPad - 6))
+            position.scrollTo(y: max(0, CGFloat(opening) * hourScale + Self.topPad - 6))
         }
         .overlay { jump(today: today) }
         .refreshable { retries += 1 }
@@ -163,7 +164,7 @@ struct DayView: View {
         let nudge: Int
     }
 
-    private func y(_ minute: Int) -> CGFloat { CGFloat(minute) * Self.scale + Self.topPad }
+    private func y(_ minute: Int) -> CGFloat { CGFloat(minute) * hourScale + Self.topPad }
 
     private func canvas(_ segments: [PlannerLayout.Segment], shown: [Plan], now: Date, today: Bool) -> some View {
         let nextID = today ? PlanTime.nextPlanID(PlanFilter.grid(shown), now: now) : nil
@@ -174,7 +175,7 @@ struct DayView: View {
                     ZStack(alignment: .topLeading) {
                         Hairline().padding(.leading, Self.axisWidth - Spacing.x1)
                         Text(hourLabel(hour))
-                            .opacity(today && abs(CGFloat(hour * 60 - PlannerLayout.minute(of: now)) * Self.scale) < 28 ? 0 : 1)
+                            .opacity(today && abs(CGFloat(hour * 60 - PlannerLayout.minute(of: now)) * hourScale) < 28 ? 0 : 1)
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.inkMuted)
                             .frame(width: Self.axisWidth - 10, alignment: .trailing)
@@ -189,17 +190,17 @@ struct DayView: View {
                         .padding(.horizontal, Spacing.x2)
                         .padding(.vertical, 1)
                         .background(Color.bone.opacity(0.9), in: .capsule)
-                        .frame(width: lane, height: CGFloat(gap.endMin - gap.startMin) * Self.scale)
+                        .frame(width: lane, height: CGFloat(gap.endMin - gap.startMin) * hourScale)
                         .offset(x: Self.axisWidth, y: y(gap.startMin))
                         .allowsHitTesting(false)
                 }
                 if today {
-                    NowLine(origin: 0, scale: Self.scale, axisWidth: Self.axisWidth, span: 1440, inset: Self.topPad)
+                    NowLine(origin: 0, scale: hourScale, axisWidth: Self.axisWidth, span: 1440, inset: Self.topPad)
                 }
                 ForEach(segments) { segment in
                     let width = lane / CGFloat(segment.lanes)
                     let state = PlanTime.state(segment.block, now: now, nextID: nextID)
-                    BlockView(segment: segment, state: state, now: now, height: max(Self.minimumBlock, CGFloat(segment.drawnEndMin - segment.startMin) * Self.scale - 3), width: width - 8, actions: actions)
+                    BlockView(segment: segment, state: state, now: now, height: max(Self.minimumBlock, CGFloat(segment.drawnEndMin - segment.startMin) * hourScale - 3), width: width - 8, actions: actions)
                         .frame(width: width - 8)
                         .offset(x: Self.axisWidth + width * CGFloat(segment.lane) + 4, y: y(segment.startMin) + 1.5)
                 }

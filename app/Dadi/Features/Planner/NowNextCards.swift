@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// What is on now and what is next today as two quiet lines in one panel, each opening its plan's sheet; a line with nothing says so.
+/// What is on now and what is next today side by side in one slim panel (a caption with the timing over the title), each half
+/// opening its plan's sheet; a half with nothing says so.
 struct NowNextCards: View {
     @Environment(PlannerStore.self) private var planner
     let actions: PlannerActions
@@ -12,34 +13,34 @@ struct NowNextCards: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let glance = PlannerDrawer.nowNext(actions.shown(plans), now: context.date)
-            VStack(spacing: 0) {
-                line("Now", plan: glance.current, detail: glance.current.map { PlanTime.status($0, now: context.date, state: .now) }, empty: "Nothing on now")
-                Hairline()
-                line("Next", plan: glance.next, detail: glance.next.map { PlanTime.status($0, now: context.date, state: .next) }, empty: "Nothing else today")
+            HStack(spacing: 0) {
+                half("Now", plan: glance.current, detail: glance.current.map { PlanTime.status($0, now: context.date, state: .now) }, empty: "Nothing on now")
+                Rectangle().fill(.rule).frame(width: 1, height: 32)
+                half("Next", plan: glance.next, detail: glance.next.map { PlanTime.status($0, now: context.date, state: .next) }, empty: "Nothing next")
             }
-            .padding(.horizontal, Spacing.x3)
             .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
             .opacity(online ? 1 : 0.6)
         }
         .task(id: planner.changes) { await load() }
     }
 
-    private func line(_ label: String, plan: Plan?, detail: String?, empty: String) -> some View {
+    private func half(_ label: String, plan: Plan?, detail: String?, empty: String) -> some View {
         Button {
             if let plan { actions.sheet = .plan(plan) }
         } label: {
-            HStack(spacing: Spacing.x3) {
-                Text(label).font(.caption.weight(.semibold)).foregroundStyle(plan == nil ? Color.inkFaint : .sageDeep).frame(width: 36, alignment: .leading)
-                if let plan, let detail {
-                    Text(plan.title).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
-                    Spacer(minLength: Spacing.x2)
-                    Text(detail).font(.caption).foregroundStyle(.inkMuted).lineLimit(1)
-                } else {
-                    Text(empty).font(.subheadline).foregroundStyle(.inkMuted)
-                    Spacer(minLength: 0)
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(detail.map { "\(label) \u{00B7} \($0)" } ?? label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(plan == nil ? Color.inkFaint : .sageDeep)
+                    .lineLimit(1)
+                Text(plan?.title ?? empty)
+                    .font(.subheadline.weight(plan == nil ? .regular : .semibold))
+                    .foregroundStyle(plan == nil ? Color.inkMuted : .ink)
+                    .lineLimit(1)
             }
-            .frame(minHeight: 40)
+            .padding(.horizontal, Spacing.x3)
+            .padding(.vertical, Spacing.x2)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
