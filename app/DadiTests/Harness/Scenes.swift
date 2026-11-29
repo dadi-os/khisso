@@ -116,10 +116,12 @@ enum Scenes {
             Scene(name: "chaaviScoped", view: AnyView(ChaaviScopedHost(services: services)), wait: 4),
             Scene(name: "chaaviItem", view: AnyView(ChaaviItemHost(services: services).background(Color.boneRaised)), wait: 4),
             Scene(name: "fileFolder", view: AnyView(StoreHost(services: services, follow: false) { _, _ in FileViewer(link: BoxLink(path: "/var/home/dadi/Inbox/2026-11", folder: true)) }), wait: 4),
+            Scene(name: "reconnectPulse", view: AnyView(ShellHost(services: services, page: .dadi, online: false).reconnecting(.pulse, retry: {})), wait: 4),
+            Scene(name: "reconnectLine", view: AnyView(ShellHost(services: services, page: .dadi, online: false).reconnecting(.line, retry: {})), wait: 4),
+            Scene(name: "reconnectFailed", view: AnyView(ShellHost(services: services, page: .dadi, online: false).reconnecting(.failure("The node could not start: no route to the control server."), retry: {})), wait: 4),
             Scene(name: "links", view: AnyView(LinksHost()), wait: 4),
             Scene(name: "linksDark", view: AnyView(LinksHost().preferredColorScheme(.dark)), wait: 4),
             Scene(name: "states", view: AnyView(VStack(spacing: 28) {
-                OfflinePill(since: .now.addingTimeInterval(-180))
                 SkeletonRows(count: 3)
                 EmptyState(title: "No devices yet", detail: "Add devices from the Ghar page on your Mac or the box.")
             }.padding(20).frame(maxHeight: .infinity, alignment: .top).padding(.top, 80).background(Color.bone))),

@@ -29,31 +29,32 @@ struct DadiApp: App {
         UITabBarItem.appearance().badgeColor = UIColor(Color.sageDeep)
     }
 
+    /// Home as the connection allows: the full-screen connecting view until the first connection, then Home, which stays on screen
+    /// under the quiet reconnecting state while the node comes back.
+    private func shell(_ connection: Connection) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let elapsed = connection.interruptedAt.map { context.date.timeIntervalSince($0) } ?? 0
+            let presentation = ReconnectPresentation.of(connection.state, everOnline: connection.everOnline, elapsed: elapsed)
+            if presentation == .splash {
+                ConnectingView(connection: connection, wordmark: wordmark)
+                    .transition(.opacity)
+            } else if let services = connection.liveServices {
+                HomeView(services: services, online: presentation == .none)
+                    .id(connection.liveGeneration)
+                    .reconnecting(presentation, retry: connection.retry)
+                    .transition(.opacity)
+            }
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ZStack {
-                switch holding ? held.state : connection.state {
-                case .needsSetup:
+                if (holding ? held : connection).state == .needsSetup {
                     JoinView(connection: connection, wordmark: wordmark)
                         .transition(.opacity)
-                case .connecting, .failed:
-                    if let services = connection.services, let since = connection.offlineSince {
-                        HomeView(services: services, online: false)
-                            .saturation(0.5)
-                            .overlay(alignment: .top) {
-                                OfflinePill(since: since)
-                                    .padding(.top, Spacing.x1)
-                                    .transition(.move(edge: .top).combined(with: .opacity))
-                            }
-                    } else {
-                        ConnectingView(connection: holding ? held : connection, wordmark: wordmark)
-                            .transition(.opacity)
-                    }
-                case .online:
-                    if let services = connection.services {
-                        HomeView(services: services, online: true)
-                            .transition(.opacity)
-                    }
+                } else {
+                    shell(holding ? held : connection)
                 }
             }
             .animation(Motion.settle, value: connection.state)

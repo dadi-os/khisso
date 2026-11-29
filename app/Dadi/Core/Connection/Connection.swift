@@ -22,14 +22,23 @@ final class Connection {
         case failed(message: String)
     }
 
-    private(set) var state: State = .connecting(detail: nil)
+    private(set) var state: State = .connecting(detail: nil) {
+        didSet { stateChanged(from: oldValue) }
+    }
     /// dadi's services over this device's node; set once the node is running.
     private(set) var services: Services?
     /// This device's name on dadi.
     private(set) var nodeName: String?
-    /// When an online connection stopped hearing from dadi; nil while online or
-    /// before it has ever been online. Home stays on screen, dimmed, while set.
-    private(set) var offlineSince: Date?
+    /// Whether this launch has been online yet: until it has, the full-screen connecting view is shown; after, Home stays on screen.
+    private(set) var everOnline = false
+    /// When an online connection stopped hearing from dadi; nil while online or before it has ever been online.
+    private(set) var interruptedAt: Date?
+    /// The services Home was last live on, which Home keeps showing while the node reconnects.
+    private(set) var liveServices: Services?
+    /// Changes when the node was replaced and is back online, so Home is rebuilt on the new node's services.
+    private(set) var liveGeneration = 0
+    /// Counts the nodes started, to tell a restarted node from a connection that merely missed a check.
+    private var nodeGeneration = 0
 
     private var node: InAppNode?
     private var checking = false
@@ -157,6 +166,7 @@ final class Connection {
             Task { @MainActor in self?.nodeChanged() }
         }
         node = started
+        nodeGeneration += 1
         services = Services(session: started.session)
         log.info("node started as \(code.nodeName, privacy: .public)")
     }
@@ -200,7 +210,6 @@ final class Connection {
                 _ = try await hath.health(timeout: online ? Self.onlineTimeout : Self.connectingTimeout)
                 misses = 0
                 unansweredSince = nil
-                offlineSince = nil
                 awaitingFirstAnswerAfterForeground = false
                 state = .online
             } catch is CancellationError {
@@ -218,7 +227,6 @@ final class Connection {
                 log.error("hath health: \(error.localizedDescription, privacy: .public)")
                 if online {
                     if misses >= Self.allowedMisses {
-                        offlineSince = .now
                         state = .connecting(detail: "dadi isn't answering: \(error.localizedDescription)")
                     }
                 } else if ContinuousClock.now - since >= Self.quietBeforeSaying {
@@ -226,6 +234,25 @@ final class Connection {
                 }
             }
         } while recheck && state != .online
+    }
+
+    /// Keeps what Home needs across states: when it went quiet, that it was online, and which services it is live on.
+    private func stateChanged(from old: State) {
+        switch state {
+        case .online:
+            everOnline = true
+            interruptedAt = nil
+            if liveServices == nil || liveGeneration != nodeGeneration {
+                liveServices = services
+                liveGeneration = nodeGeneration
+            }
+        case .needsSetup:
+            everOnline = false
+            interruptedAt = nil
+            liveServices = nil
+        case .connecting, .failed:
+            if old == .online { interruptedAt = .now }
+        }
     }
 
     private func stopNode() {
