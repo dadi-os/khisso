@@ -64,6 +64,14 @@ final class Connection {
 
     /// Loads the saved setup code and starts the node, or asks for a code.
     func start() {
+        #if DEBUG && targetEnvironment(simulator)
+        if LiveReadOnly.active {
+            nodeName = "simulator (read-only)"
+            services = Services(session: LiveReadOnly.session())
+            if state != .online { state = .connecting(detail: nil) }
+            return
+        }
+        #endif
         do {
             guard let code = try SetupStore.load() else {
                 state = .needsSetup

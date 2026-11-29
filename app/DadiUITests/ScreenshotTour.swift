@@ -85,6 +85,42 @@ final class ScreenshotTour: XCTestCase {
         add(note)
     }
 
+    /// The simulator tour over real data (`-liveReadOnly`: the app refuses every write); khisso-tools/sim-live.sh runs it.
+    func testLive() {
+        app.launchArguments = ["-liveReadOnly"]
+        launch()
+        tab("Chats")
+        shot("live-chats")
+        let card = app.buttons["chat-card"].firstMatch
+        need(card, "first chat card")
+        card.tap()
+        need(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Message '")).firstMatch, "the thread's message bar")
+        settle(10)
+        shot("live-thread")
+        app.scrollViews.firstMatch.swipeDown(velocity: .fast)
+        settle(2)
+        shot("live-thread-up")
+        tab("Chats")
+        tab("Planner")
+        settle(3)
+        shot("live-planner-day")
+        chooseMode("Month")
+        settle(3)
+        shot("live-planner-month")
+        tab("Ghar")
+        settle(2)
+        shot("live-ghar")
+        tab("Chaavi")
+        settle(2)
+        shot("live-chaavi")
+        tab("System")
+        settle(3)
+        shot("live-system")
+        app.swipeUp()
+        settle()
+        shot("live-system-lower")
+    }
+
     func testTour() {
         launch()
         pages(suffix: "")
