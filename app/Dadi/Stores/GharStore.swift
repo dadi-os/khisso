@@ -23,6 +23,7 @@ final class GharStore {
         self.toaster = toaster
     }
 
+    /// The device with this id, while Ghar lists it.
     func device(_ id: String) -> GharDevice? { devices.first { $0.id == id } }
 
     /// The tag with this id, while any device carries it. Ghar drops a tag

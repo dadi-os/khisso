@@ -66,8 +66,11 @@ struct GharDevice: Decodable, Sendable, Hashable, Identifiable {
     /// if the command fails.
     var state: [String: Attribute]
 
+    /// Whether the device offers `capability`, such as `on_off` or `level`.
     func has(_ capability: String) -> Bool { capabilities.contains { $0.capability == capability } }
+    /// The configuration the device reports for `capability`, such as the color modes it supports.
     func config(_ capability: String) -> [String: JSONValue]? { capabilities.first { $0.capability == capability }?.config }
+    /// The numeric state value under `key`, such as `level` or `color_temp`.
     func number(_ key: String) -> Double? { state[key]?.value.number }
 
     /// Whether it is on, for devices that switch.

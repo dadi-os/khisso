@@ -18,7 +18,24 @@ import Testing
     // MARK: Documentation
 
     private static var declaration: Regex<(Substring, Substring, Substring, Substring)> { #/^\s*(?:@\w+(?:\([^)]*\))?\s+)*((?:[a-z]+\s+)*?)(struct|class|enum|actor|protocol|typealias|func)\s+([^\s(<:{=]+)/# }
-    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "photoOutput", "init"]
+    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "photoOutput", "numberOfPreviewItems", "previewController", "gestureRecognizer", "application", "encode", "init"]
+
+    /// Whether the declaration on `lines[index]` sits inside a function's body, where it is not an export.
+    private static func isLocal(_ line: String, at index: Int, in lines: [String]) -> Bool {
+        var indent = line.prefix { $0 == " " }.count
+        var above = index - 1
+        while indent > 0, above >= 0 {
+            let candidate = lines[above]
+            let trimmed = candidate.trimmingCharacters(in: .whitespaces)
+            let candidateIndent = candidate.prefix { $0 == " " }.count
+            if !trimmed.isEmpty, !trimmed.hasPrefix("//"), candidateIndent < indent {
+                if trimmed.range(of: #"(^|\s)(func|init)\b"#, options: .regularExpression) != nil { return true }
+                indent = candidateIndent
+            }
+            above -= 1
+        }
+        return false
+    }
 
     @Test func everyNonPrivateTypeAndFunctionIsDocumented() {
         var offenders: Set<String> = []
@@ -27,6 +44,7 @@ import Testing
                 guard let match = try? Self.declaration.firstMatch(in: line) else { continue }
                 let modifiers = match.output.1
                 let kind = String(match.output.2), name = String(match.output.3)
+                if Self.isLocal(line, at: index, in: file.lines) { continue }
                 if modifiers.contains("private") || modifiers.contains("override") || Self.witnesses.contains(name) || line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { continue }
                 var above = index - 1
                 while above >= 0, file.lines[above].trimmingCharacters(in: .whitespaces).hasPrefix("@") { above -= 1 }

@@ -61,6 +61,7 @@ struct TabReselectProbe: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: Probe, context: Context) { controller.reselected = reselected }
 
+    /// A controller that finds the tab bar it sits under and reports a tap on the tab already selected.
     final class Probe: UIViewController, UIGestureRecognizerDelegate {
         var reselected: (HomeView.Tab) -> Void
         private weak var attached: UITabBar?

@@ -253,6 +253,7 @@ private struct QuickLookPreview: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: QLPreviewController, context: Context) {}
 
+    /// The one file a QuickLook controller previews.
     final class Source: NSObject, QLPreviewControllerDataSource {
         let url: URL
 

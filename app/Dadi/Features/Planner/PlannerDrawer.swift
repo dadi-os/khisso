@@ -121,7 +121,7 @@ struct PlannerDrawer: View {
     private var pages: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(PlannerSection.allCases, id: \.self) { section in
-                row(section.rawValue, symbol: section.symbol, current: route.section == section) { choose(Self.picking(section, from: route)) }
+                DrawerRow(title: section.rawValue, symbol: section.symbol, current: route.section == section, emphasis: .weight) { choose(Self.picking(section, from: route)) }
             }
         }
     }
@@ -138,31 +138,8 @@ struct PlannerDrawer: View {
     }
 
     private var someday: some View {
-        Button { actions.sheet = .someday } label: {
-            rowLabel("Someday", symbol: PlannerMode.somedaySymbol, detail: somedayCount.map(String.init), current: false)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Someday\(somedayCount.map { ", \($0)" } ?? "")")
-    }
-
-    private func row(_ title: String, symbol: String, current: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { rowLabel(title, symbol: symbol, detail: nil, current: current) }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(current ? .isSelected : [])
-    }
-
-    /// A drawer row: a symbol, a title and a trailing value; the page shown is set apart by sage and weight, not a fill.
-    private func rowLabel(_ title: String, symbol: String, detail: String?, current: Bool) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.subheadline.weight(.medium)).foregroundStyle(current ? Color.sageDeep : .inkMuted).frame(width: 24)
-            Text(title).font(.body.weight(current ? .semibold : .regular)).foregroundStyle(.ink).lineLimit(1)
-            Spacer()
-            if let detail { Text(detail).font(.subheadline.monospacedDigit()).foregroundStyle(.inkMuted).contentTransition(.numericText()) }
-        }
-        .padding(.horizontal, 8)
-        .frame(minHeight: 44)
-        .contentShape(.rect)
-        .animation(Motion.snap, value: current)
+        DrawerRow(title: "Someday", symbol: PlannerMode.somedaySymbol, detail: somedayCount.map(String.init), current: false, emphasis: .weight) { actions.sheet = .someday }
+            .accessibilityLabel("Someday\(somedayCount.map { ", \($0)" } ?? "")")
     }
 
     private struct Reload: Hashable {

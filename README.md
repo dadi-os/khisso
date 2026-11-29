@@ -257,9 +257,10 @@ Every file in `app/Dadi/Components` plus `Design`:
 | Composer.swift | the one composer: `.router` (glass field, send, in-place viewfinder) and `.thread` (compact bar) | router composer, thread dock composer |
 | FileStrip.swift | staged photos and files as removable tiles with upload state | Composer, Thread |
 | AttachPickers.swift, AttachMenu.swift | the plus menu and the photo and document pickers both composers share | Composer, Thread |
-| DetailSheet.swift | shared sheet anatomy (header, facts, rail, inset cards) and SheetLayout | plan, task, agent, Chaavi item, System log line |
+| DetailSheet.swift | shared sheet anatomy (header, facts, rail, problem line, inset cards, optional full-width screen), SheetRule and SheetLayout | plan, task, agent, Chaavi item, System log line |
 | Expandable.swift | the app's one disclosure row | wakes, routines, charter, Someday, Checklist done |
 | FileViewer.swift | FileChip, BoxFiles, boxLinks modifier, QuickLook sheet | Thread, agent sheet |
+| DrawerRow.swift | one drawer row: symbol, title, trailing value, current by fill or by weight | Chats, Planner and Chaavi drawers |
 | FittedSheet.swift | sheet sized to content | Planner, Ghar tag, Chaavi |
 | Frosted.swift | frostedBacking behind glass | Home, Thread, dock |
 | LinkFormat.swift | how links are worded | AgentMarkdown, watch |
@@ -278,12 +279,7 @@ Every file in `app/Dadi/Components` plus `Design`:
 
 | Pattern | Finding | file:line |
 | --- | --- | --- |
-| Inline error label | 20+ copies of Label(error, systemImage: exclamationmark...) in danger ink; should be one InlineError | Features/Dadi/ChatsView.swift:42, Ghar/GharPage.swift:263, Agent/AgentSheet.swift:133, Agent/TaskSheet.swift:77, Agent/TaskRow.swift:138, Agent/WakeRow.swift:78, Agent/WakeEntries.swift:194, System/SystemDrawer.swift:62, Thread/HostPin.swift:37, Thread/ThreadView.swift:92, Chaavi/NewItemSheet.swift:93, Camera/CameraPanel.swift:210, Join/JoinView.swift:201 |
-| Hairline divider | Rectangle().fill(.rule).frame(height: 1) row separators repeated | Features/Agent/HelperTasks.swift:22, System/SystemPage.swift:99, System/SystemPage.swift:117, Planner/PlannerFeed.swift:35, Planner/DayView.swift:175 |
-| Search field | Glass search field with magnifier and clear button built twice | Features/Dadi/ChatsView.swift:98, Chaavi/ChaaviPage.swift:85 |
 | Reconnect backoff | Two copies of the 1 s to 30 s SSE reopen loop | Features/Home/HomeView.swift:224, Stores/LiveData.swift:57 |
-| Drawer rows | Each drawer has its own row builder | Features/Planner/PlannerDrawer.swift:148, Ghar/GharDrawer.swift:66, Chaavi/ChaaviDrawer.swift:77, Dadi/ChatsDrawer.swift:36 |
-| Sheet anatomy | LightSheet and TaskSheet use SheetHeader and SheetLayout directly instead of DetailSheet; TagPage and NewItemSheet use their own layout | Features/Ghar/LightSheet.swift:5, Agent/TaskSheet.swift:7, Ghar/TagPage.swift, Chaavi/NewItemSheet.swift:8 |
 | Swipe row | Hand-built swipe in Chaavi while Checklist uses swipeActions | Features/Chaavi/ChaaviPage.swift:237, Planner/ChecklistView.swift:299 |
 | Copy to clipboard | Five ad hoc UIPasteboard calls, one local-only with expiry | Features/Chaavi/ChaaviPage.swift:225, System/SystemPage.swift:330, Planner/PlanSheet.swift:127, Planner/ChecklistView.swift:318, Thread/ThreadView.swift:236 |
 | Skeletons | Planner has four bespoke skeleton views beside SkeletonRows | Features/Planner/PlannerFeed.swift:30-88, Agent/WakeSkeleton.swift:5 |

@@ -9,6 +9,7 @@ import os
 final class InAppNode: @unchecked Sendable {
     /// The node's state as the app shows it (node.Status in Go).
     struct Status: Decodable, Sendable, Equatable {
+        /// One peer on the mesh, with its address and whether it is reachable.
         struct Peer: Decodable, Sendable, Equatable {
             let name: String
             let ip: String

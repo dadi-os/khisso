@@ -58,30 +58,18 @@ struct TaskSheet: View {
 
     var body: some View {
         let situation = Self.situation(of: task, owner: owner)
-        VStack(alignment: .leading, spacing: SheetLayout.gap) {
-            SheetHeader(title: task.purpose) { SituationLine(tone: situation.tone, text: situation.text) }
-                .padding(.horizontal, SheetLayout.inset)
-            VStack(spacing: 0) {
-                ForEach(Self.facts(of: task, owner: owner), id: \.label) { row in
-                    FactRow(label: row.label, value: row.value, wrap: row.label == "Now" || row.label == "Page", long: row.label == "Now")
-                }
+        DetailSheet(title: task.purpose, hasRail: task.stoppable, hasSections: false, problem: problem, bottomInset: terminal ? 0 : SheetLayout.inset) {
+            SituationLine(tone: situation.tone, text: situation.text)
+        } facts: {
+            ForEach(Self.facts(of: task, owner: owner), id: \.label) { row in
+                FactRow(label: row.label, value: row.value, wrap: row.label == "Now" || row.label == "Page", long: row.label == "Now")
             }
-            .padding(.horizontal, SheetLayout.inset)
-            if task.stoppable {
-                Divider().overlay(Color.rule).padding(.horizontal, SheetLayout.inset)
-                ActionRail(items: rail)
-                    .padding(.horizontal, SheetLayout.inset)
-                    .disabled(busy)
-            }
-            if let problem {
-                ProblemLabel(problem)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, SheetLayout.inset)
-            }
+        } rail: {
+            ActionRail(items: rail).disabled(busy)
+        } sections: {
+        } screen: {
             screen
         }
-        .padding(.top, SheetLayout.inset)
-        .padding(.bottom, terminal ? 0 : SheetLayout.inset)
         .frame(maxHeight: terminal ? .infinity : nil, alignment: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !terminal { fitted = $0 } }
         .presentationDetents(terminal ? [.height(Self.terminalHeight), .large] : [.height(fitted)])

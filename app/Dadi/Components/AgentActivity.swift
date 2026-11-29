@@ -204,6 +204,7 @@ enum ActivityLabel {
     /// The most targets the label names before it counts the rest.
     static let named = 2
 
+    /// The label for what the agent is doing, or nil at rest: working with the tool-call count, or waiting on its targets.
     static func text(_ running: AgentRecord.Running, counts: WakeCounts?) -> String? {
         if running.working {
             let calls = counts?.toolCalls ?? 0

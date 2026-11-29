@@ -21,6 +21,7 @@ struct CheckCircle: View {
 
 /// A check mark path, drawn by trimming it.
 struct CheckStroke: Shape {
+    /// The check mark fitted to `rect`.
     func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: rect.minX + rect.width * 0.1, y: rect.minY + rect.height * 0.55))

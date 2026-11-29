@@ -236,13 +236,13 @@ struct DevicePicker: View {
                         }
                         .buttonStyle(.plain)
                         .sensoryFeedback(.pick, trigger: picked)
-                        Divider().overlay(Color.rule)
+                        SheetRule()
                     }
                 }
             }
             .frame(maxHeight: 360)
             .fixedSize(horizontal: false, vertical: true)
-            Divider().overlay(Color.rule)
+            SheetRule()
             ActionRail(items: [.action(title: working ? "Working…" : action, symbol: nil, emphasis: true) {
                 working = true
                 Task {

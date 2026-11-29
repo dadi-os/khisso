@@ -18,7 +18,7 @@ struct ChaaviDrawer: View {
                 ForEach(ChaaviStore.Kind.allCases, id: \.self) { kind in
                     let count = store.count(kind)
                     if kind == .all || count > 0 {
-                        row(kind.rawValue, symbol: kind.symbol, count: count, current: store.kind == kind && (kind != .all || store.scope == nil)) {
+                        DrawerRow(title: kind.rawValue, symbol: kind.symbol, detail: "\(count)", current: store.kind == kind && (kind != .all || store.scope == nil)) {
                             choose(kind, nil)
                         }
                     }
@@ -28,7 +28,7 @@ struct ChaaviDrawer: View {
                 VStack(alignment: .leading, spacing: 2) {
                     heading("FOLDERS")
                     ForEach(folders) { folder in
-                        row(folder.name, symbol: "folder", count: folder.count, current: store.kind == .all && store.scope.map { FolderTree.isWithin($0, folder.path) } == true) {
+                        DrawerRow(title: folder.name, symbol: "folder", detail: "\(folder.count)", current: store.kind == .all && store.scope.map { FolderTree.isWithin($0, folder.path) } == true) {
                             choose(.all, folder.path)
                         }
                     }
@@ -72,30 +72,5 @@ struct ChaaviDrawer: View {
             .foregroundStyle(.inkFaint)
             .padding(.horizontal, 6)
             .padding(.bottom, 4)
-    }
-
-    private func row(_ title: String, symbol: String, count: Int, current: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.sageDeep)
-                    .frame(width: 22)
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.ink)
-                    .lineLimit(1)
-                Spacer()
-                Text("\(count)")
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(.inkMuted)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(current ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.control, style: .continuous))
-            .contentShape(.rect(cornerRadius: Radius.control))
-        }
-        .buttonStyle(.plain)
-        .animation(Motion.snap, value: current)
     }
 }

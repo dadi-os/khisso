@@ -122,6 +122,7 @@ struct WakeToolCall: Decodable, Sendable, Hashable, Identifiable {
 
 /// A message the agent received or sent, as an entry of a wake.
 struct WakeMessageEntry: Decodable, Sendable, Hashable {
+    /// Whether the agent sent the message or received it.
     enum Direction: String, Decodable, Sendable, Hashable {
         case sent
         case received

@@ -105,6 +105,7 @@ struct PostRouterResponse: Decodable, Sendable {
 
 /// GET /router: the router runs in flight, none when it is idle.
 struct RouterRuns: Decodable, Sendable {
+    /// One router run in flight and when it began.
     struct Run: Decodable, Sendable, Hashable {
         let runId: String
         let at: Date
@@ -298,6 +299,7 @@ struct AgentRecord: Decodable, Sendable, Hashable, Identifiable {
 
     /// The browser and terminal tasks an agent owns or last steered, most recently active first.
     struct Sessions: Decodable, Sendable, Hashable {
+        /// One helper task, by its address.
         struct Task: Decodable, Sendable, Hashable {
             /// The task's address, such as `task/browser/3`.
             let id: String
@@ -322,6 +324,7 @@ struct AgentRecord: Decodable, Sendable, Hashable, Identifiable {
 /// One piece of work an agent is on, as its wake sees it (`running.job` on GET /agents): opened by a
 /// message, closed when the requester has been told.
 struct JobLedger: Decodable, Sendable, Hashable {
+    /// The message that opened the job.
     struct Opened: Decodable, Sendable, Hashable {
         let seq: Int
         let at: Date
@@ -357,6 +360,7 @@ struct JobLedger: Decodable, Sendable, Hashable {
         let preview: String
     }
 
+    /// How a job ended without being answered: when, and by whom.
     struct Stopped: Decodable, Sendable, Hashable {
         let at: Date
         /// `ankur` for Ankur's own stop, else the agent id.

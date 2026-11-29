@@ -89,6 +89,7 @@ struct TasksQuery: Encodable, Sendable {
     let on: String?
     let someday: Bool?
 
+    /// The query for one day's checklist, by its `YYYY-MM-DD` key.
     static func day(_ key: String) -> TasksQuery { TasksQuery(on: key, someday: nil) }
     static let someday = TasksQuery(on: nil, someday: true)
 }

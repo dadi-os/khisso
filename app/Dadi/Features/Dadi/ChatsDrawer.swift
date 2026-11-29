@@ -32,26 +32,7 @@ struct ChatsDrawer: View {
     }
 
     private func row(_ option: ChatGroups.Filter) -> some View {
-        let chosen = filter == option
-        return Button { choose(option) } label: {
-            HStack(spacing: 12) {
-                Text(option.rawValue)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.ink)
-                Spacer(minLength: 8)
-                Text("\(option.count(in: store.threads) { store.running(of: $0).state })")
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(.inkMuted)
-                    .contentTransition(.numericText())
-            }
-            .padding(.horizontal, 10)
-            .frame(minHeight: 44)
-            .background(chosen ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
-            .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
+        DrawerRow(title: option.rawValue, detail: "\(option.count(in: store.threads) { store.running(of: $0).state })", current: filter == option) { choose(option) }
     }
 
     private var talkToDadi: some View {

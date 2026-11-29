@@ -137,6 +137,7 @@ struct NasTask: Decodable, Sendable, Hashable, Identifiable {
 
 /// One file, folder or symlink in the dadi home, from GET /fs/stat and GET /fs/list.
 struct NasFileEntry: Decodable, Sendable, Hashable, Identifiable {
+    /// What the entry is.
     enum Kind: String, Decodable, Sendable {
         case file, folder, symlink
     }

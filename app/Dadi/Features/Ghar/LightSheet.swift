@@ -89,7 +89,7 @@ struct LightSheet: View {
                 .animation(Motion.snap, value: device.state)
             }
 
-            Divider().overlay(Color.rule)
+            SheetRule()
             VStack(spacing: 0) {
                 FactRow(label: "Tags") { tagsMenu(device) }
                 if let model = device.productName { FactRow(label: "Model", value: model) }
