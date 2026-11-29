@@ -115,7 +115,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Router composer | Talk to Dadi over the page: Dadi chooses the agent; success toasts Sent to NAME (tap opens thread); failure keeps the draft, copies it to the clipboard and toasts | Features/Dadi/RouterDock.swift (RouterCompose); Components/Thread/Composer.swift; App/PhoneHome.sendToRouter | Hath POST /router | second send waits while routing; failure toast |
 | Uploads to Inbox | Staged photos and files upload to ~/Inbox/yyyy-mm/ then the message carries one box:// link per file before the text; a retry skips files already uploaded; each tile shows progress and its own error; limit 8 per message | Components/Thread/Inbox.swift; Components/Thread/DraftFile.swift; FileStrip.swift | Nas POST /fs/upload | per-file upload state; failure keeps draft |
 | Camera, photos, files | Plus menu: camera (pinch zoom, double-tap flip, torch, single or several mode), photo library, document picker | Components/Thread/CameraPanel.swift; CameraModel.swift; AttachMenu.swift; AttachPickers.swift | - | permission and add-failure alerts |
-| Status pill | Above the composer: working with tool-call count, or waiting on up to two targets plus N; nothing at rest. It does not say Needs your input; that tag sits on the agent's newest message (Needs your input or Blocked) | Components/Agent/ActivityPill.swift (ActivityLabel, ActivityPill); Thread/ThreadView.swift (standingTag) | Hath SSE wake_*; GET /agents/:id/messages, /wakes | hidden at rest |
+| Status pill | Above the composer: three flowing sage dots and `working`, or a still outlined `waiting` that never says what it waits on (a run both working and waiting says `working`); no tool counts; nothing at rest. It does not say Needs your input; that tag sits on the agent's newest message (Needs your input or Blocked) | Components/Agent/ActivityPill.swift (ActivityLabel, ActivityPill); Thread/ThreadView.swift (standingTag) | Hath SSE wake_*; GET /agents/:id/messages, /wakes | hidden at rest |
 | Live updates | New messages from Hath append in order with a haptic; thread marks read through newest seq on every device | Features/Thread/ThreadView.swift; App/HomeView.swift (markRead) | Hath SSE message, thread_read; POST /agents/:id/read | reload on reconnect |
 | Pinned host | Newest live browser and terminal of the agent as small previews above the thread; tap opens the task card; browsers re-read every 2 s | Features/Thread/HostPin.swift; PinnedTasks.swift | Nas GET /tasks, SSE /events, /browsers/:id/stream, /terminals/:id/capture | problem label |
 | Dock behaviour | Tab bar minimises on scroll up in a thread; the thread bar lowers beside it; keyboard dismisses on drawer open, tab change, interactive scroll | App/PhoneHome.swift (tabBarMinimizeBehavior, dismissKeyboard) | - | - |
@@ -210,7 +210,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Light and dark | Colour tokens are asset-catalog colour sets with dark variants; no in-app override | Assets.xcassets (Bone, Ink, Sage, Tide, Late, Slab families); Design/Motion.swift | - | - |
 | Tokens and type | Named colours (bone, ink, sage, tide, late, danger, slab), Noto Sans Gujarati for the wordmark with ink-centring; a 4 pt Spacing scale (x1 to x8) and Radius for every gap and corner | Design/Font+Dadi.swift; Design/Spacing.swift; Design/Radius.swift; Fonts/NotoSansGujarati.ttf | - | - |
 | Motion | Motion.settle (0.55 s), snap (0.32 s), pop, breath; FieldBloom ambient background | Design/Motion.swift; Design/FieldBloom.swift; Design/Reveal.swift | - | - |
-| Reduce Motion | Read only in Design/Motion.swift (`@ReducedMotion`, `.dadiAnimation`, `.ambient`); sheen, skeleton, FieldBloom, reveal and router mark hold still; an architecture rule keeps it there | Design/Motion.swift | - | - |
+| Reduce Motion | Read only in Design/Motion.swift (`@ReducedMotion`, `.dadiAnimation`, `.ambient`); skeleton, FieldBloom, reveal and router mark hold still; an architecture rule keeps it there | Design/Motion.swift | - | - |
 | Dynamic Type | Every font is a text style (`.system(size:)` lives only in Design); frame-bound text uses Font.fitted; dense surfaces clamp at accessibility2; TitleFit measures at the reader's size | Design/Font+Dadi.swift; Features/Planner/TitleFit.swift | - | - |
 | Reduce Transparency | Honoured only by the scroll-edge veil | Components/Surfaces/ScrollEdge.swift | - | - |
 
@@ -257,7 +257,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | --- | --- | --- |
 | Components/Agent/ActivityPill.swift | ActivityLabel and ActivityPill, the status above the composer | Thread, watch |
 | Components/Agent/Agent.swift | one-line message previews and agent naming | Chats list, Thread quote card, watch |
-| Components/Agent/ProcessingMark.swift | ProcessingMark and the working sheen | Chats, Thread, watch |
+| Components/Agent/ProcessingMark.swift | ProcessingMark, the three flowing dots | Chats, Thread, watch |
 | Components/Agent/StateDot.swift | the state dot: sage pulse working, tide waiting, late ring | Chats, Thread, Chats drawer, watch |
 | Components/Agent/WakeFormat.swift | how wakes, outcomes and tool results are worded | Agent sheet, task sheet |
 | Components/Controls/CheckCircle.swift | animated round checkbox | Checklist, task sheet |

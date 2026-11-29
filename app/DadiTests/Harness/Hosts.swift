@@ -419,3 +419,19 @@ struct LinksHost: View {
         .background(Color.bone.ignoresSafeArea())
     }
 }
+
+/// The thread's activity pill in each of its states, one above the other.
+struct ActivityPillsHost: View {
+    @Namespace private var glass
+    var body: some View {
+        let waiting = AgentRecord.Running(working: false, waitingOn: .init(targets: ["finance-specialist", "task/browser/1", "task/terminal/2"], since: .now, wakesBy: .now), job: nil)
+        VStack(spacing: 24) {
+            ActivityPill(running: AgentRecord.Running(working: true, waitingOn: nil, job: nil), glass: glass)
+            ActivityPill(running: waiting, glass: glass)
+            ActivityPill(running: AgentRecord.Running(working: true, waitingOn: waiting.waitingOn, job: nil), glass: glass)
+            ActivityPill(running: .quiet, glass: glass)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.bone.ignoresSafeArea())
+    }
+}

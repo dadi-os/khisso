@@ -70,7 +70,7 @@ enum ChatGroups {
         if running.mark(at: now) == .stopped, let stopped = running.job?.stopped {
             return "Stopped \(AgentTime.relative(stopped.at, now: now))"
         }
-        return ActivityLabel.text(running, counts: nil) ?? ((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
+        return ActivityLabel.text(running) ?? ((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
     }
 
     /// A conversation's last activity for the right edge of its row: the time today, "Yesterday", else the day.

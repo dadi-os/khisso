@@ -53,8 +53,6 @@ struct ThreadView: View {
     private var name: String { threads.name(of: agentId) }
     /// What the agent is doing now.
     private var running: AgentRecord.Running { agents.running(of: agentId) }
-    /// What the running wake has done so far.
-    private var counts: WakeCounts? { agents.counts(of: agentId) }
     /// Changes each time Home's event stream reconnects; the thread reloads to catch what arrived while it was down.
     private var connections: Int { threads.connections }
 
@@ -151,7 +149,7 @@ struct ThreadView: View {
                             .glassEffectID("caret", in: glass)
                             .accessibilityLabel("Scroll to newest message")
                         }
-                        ActivityPill(running: running, counts: counts, glass: glass)
+                        ActivityPill(running: running, glass: glass)
                     }
                 }
                 .animation(.spring(response: 0.42, dampingFraction: 0.82), value: awayFromBottom)

@@ -94,10 +94,12 @@ struct AgentSurfaceTests {
         #expect(AgentBrief.of(agent, now: .now).tone == .stopped && AgentBrief.of(agent, now: .now).answerBy == nil)
         agent.running = .init(working: false, waitingOn: .init(targets: ["b", "task/browser/1"], since: .now, wakesBy: .now), job: nil)
         #expect(agent.running.state == .waiting)
-        #expect(ActivityLabel.text(agent.running, counts: nil) == "waiting on b, task/browser/1")
+        #expect(ActivityLabel.text(agent.running) == "waiting")
+        agent.running = .init(working: true, waitingOn: .init(targets: ["b"], since: .now, wakesBy: .now), job: nil)
+        #expect(ActivityLabel.text(agent.running) == "working")
         agent.running = .init(working: true, waitingOn: nil, job: nil)
-        #expect(ActivityLabel.text(agent.running, counts: WakeCounts(toolCalls: 3, messagesSent: 0, messagesReceived: 0)) == "working · 3 tool calls")
-        #expect(ActivityLabel.text(.quiet, counts: nil) == nil)
+        #expect(ActivityLabel.text(agent.running) == "working")
+        #expect(ActivityLabel.text(.quiet) == nil)
     }
 
     @Test func rowsLeadWithTheAskWhileWorkingAndTheStopWhenStopped() throws {
