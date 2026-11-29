@@ -4,7 +4,9 @@ import SwiftUI
 struct PlannerViewPicker: View {
     @Binding var route: PlannerRoute
 
-    private enum Choice: String, CaseIterable {
+    /// The three views the landscape bar offers; internal, not private, because Xcode 26.6's compiler crashes generating
+    /// the closure thunk for a private type bound through `Picker`.
+    enum Choice: String, CaseIterable {
         case week = "Week", day = "Day", month = "Month"
     }
 
@@ -13,7 +15,7 @@ struct PlannerViewPicker: View {
     }
 
     var body: some View {
-        Picker("Planner view", selection: Binding(get: { choice }, set: choose(_:))) {
+        Picker("Planner view", selection: Binding(get: { choice }, set: { next in choose(next) })) {
             ForEach(Choice.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }
         .pickerStyle(.segmented)
