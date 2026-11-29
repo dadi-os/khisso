@@ -10,6 +10,8 @@ struct DrawerRow: View {
 
     let title: String
     var symbol: String?
+    /// Drawn in the symbol's place when there is no symbol, such as an agent's state dot.
+    var leading: AnyView?
     var detail: String?
     /// Whether the page the row leads to is the one shown.
     let current: Bool
@@ -25,6 +27,8 @@ struct DrawerRow: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(emphasis == .fill || current ? Color.sageDeep : .inkMuted)
                         .frame(width: 24)
+                } else if let leading {
+                    leading.frame(width: 24)
                 }
                 Text(title)
                     .font(emphasis == .fill ? .subheadline.weight(.semibold) : .body.weight(current ? .semibold : .regular))

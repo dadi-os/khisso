@@ -77,6 +77,19 @@ final class ThreadsStore {
         }
     }
 
+    /// How many of the newest threads keep their messages read ahead, so tapping one pushes at once.
+    static let warmThreads = 8
+
+    /// Reads ahead the messages of the newest `warmThreads` threads that have none held yet, one at a time, so opening any of
+    /// them pushes a thread that is already laid out. Live messages keep them current (`apply`); the thread reads again as
+    /// it opens. A failed read is left for the tap, which reads before it pushes.
+    func warmHistories() async {
+        for thread in threads.prefix(Self.warmThreads) where history[thread.agentId] == nil {
+            guard !Task.isCancelled else { return }
+            await preloadThread(agentId: thread.agentId)
+        }
+    }
+
     /// `agentId`'s messages, oldest first.
     func messages(agentId: String) async throws -> [DurableMessage] {
         try await hath.messages(agentId: agentId)
@@ -93,6 +106,21 @@ final class ThreadsStore {
             return
         } catch {
             sideProblem = "Couldn't mark \(agentId) read: \(error.localizedDescription)"
+        }
+    }
+
+    /// Marks `agentId`'s thread read through its newest message, as opening it would, from the list's hold menu. The messages
+    /// are read first, since the list knows only the unread count; a failure is a side problem, like any read mark's.
+    func markAllRead(agentId: String) async {
+        do {
+            let messages = try await hath.messages(agentId: agentId).shown
+            history[agentId] = messages
+            guard let newest = messages.last?.seq else { return }
+            await markRead(agentId: agentId, through: newest)
+        } catch is CancellationError {
+            return
+        } catch {
+            sideProblem = "Couldn't mark \(name(of: agentId)) read: \(error.localizedDescription)"
         }
     }
 
@@ -116,8 +144,12 @@ final class ThreadsStore {
     /// Applies one of Hath's events to the threads and the router.
     func apply(_ event: HathEvent) async {
         switch event {
-        case .message:
+        case .message(let agentId, let message):
             live = event
+            if message.inHumanThread, message.kind != .notice, message.kind != .utterance, var held = history[agentId], !held.contains(where: { $0.seq == message.seq }) {
+                held.append(message)
+                history[agentId] = held.sorted { $0.seq < $1.seq }
+            }
             await load()
         case .threadRead(let agentId, let readSeq, let unread):
             setRead(agentId, readSeq: readSeq, unread: unread)

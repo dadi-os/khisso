@@ -72,7 +72,7 @@ enum Fixtures {
         case ("hath.dadi", "GET", let p) where p.contains("/wakes/"): return ["wake": wakes.first { p.hasSuffix(($0["id"] as? String) ?? "") } ?? wakes[0], "entries": p.hasSuffix("/w1") ? wakeEntries : wakeEntriesPast]
         case ("hath.dadi", "GET", let p) where p.hasPrefix("/agents/"):
             return agents[0]
-        case ("hath.dadi", "POST", let p) where p.hasSuffix("/read"): return ["agent_id": "x", "read_seq": 10, "unread": 0]
+        case ("hath.dadi", "POST", let p) where p.hasSuffix("/read"): return ["agent_id": p.split(separator: "/").dropLast().last.map(String.init) ?? "x", "read_seq": 10_000, "unread": 0]
         case ("yaad.dadi", _, _) where plannerMode == "fail" && !path.hasSuffix("/events"): return nil
         case ("yaad.dadi", "POST", "/planner/plans"): return ["items": plannerPlans(body: body)]
         case ("yaad.dadi", "POST", "/planner/tasks"): return ["items": tasks(body: body)]

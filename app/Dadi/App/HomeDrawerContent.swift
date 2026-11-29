@@ -12,8 +12,10 @@ struct HomeDrawerContent: View {
     /// True while a sideways drag is moving the drawer and just after, so the row a swipe ends on is not taken as a tap.
     let swiping: Bool
     let close: () -> Void
-    /// Opens the router composer.
-    let compose: () -> Void
+    /// Opens an agent's thread, in place of the thread open.
+    let openThread: (String) -> Void
+    /// Opens an agent's sheet.
+    let details: (String) -> Void
     /// Opens the Agents list.
     let showAgents: () -> Void
     /// Opens the thread of an agent a Planner item belongs to, with Ankur's RSVP ready in its composer when given.
@@ -56,10 +58,13 @@ struct HomeDrawerContent: View {
                 close()
             }
         case .dadi:
-            AgentsDrawer(filter: agentsFilter) {
+            AgentsDrawerContent(filter: agentsFilter) { agentId in
                 guard !swiping else { return }
                 close()
-                compose()
+                openThread(agentId)
+            } details: { agentId in
+                close()
+                details(agentId)
             } choose: { next in
                 guard !swiping else { return }
                 withAnimation(Motion.snap) { agentsFilter = next }

@@ -113,6 +113,7 @@ enum Scenes {
             Scene(name: "agentsEdges", view: AnyView(ShellHost(services: services, page: .dadi)), wait: 6),
             Scene(name: "agentsEdgesDark", view: AnyView(ShellHost(services: services, page: .dadi).preferredColorScheme(.dark)), wait: 6),
             Scene(name: "dadiDrawerDark", view: AnyView(AgentsDrawerHost(services: services).preferredColorScheme(.dark))),
+            Scene(name: "agentsDrawerCaughtUp", view: AnyView(AgentsDrawerHost(services: services, caughtUp: true)), wait: 4),
             Scene(name: "activityPills", view: AnyView(ActivityPillsHost()), wait: 2),
             Scene(name: "breadcrumbs", view: AnyView(BreadcrumbsHost()), wait: 2),
             Scene(name: "chaaviScoped", view: AnyView(ChaaviScopedHost(services: services)), wait: 4),

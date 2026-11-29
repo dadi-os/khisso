@@ -17,6 +17,9 @@ struct ThreadView: View {
     let history: [DurableMessage]?
     /// Opens the agent's sheet, where its activity is.
     let details: () -> Void
+    /// True in portrait, where the dock's accessory is the closed composer and the field shows only while it has the keyboard;
+    /// false in a landscape pane, which has no dock, so the bar stays at the foot of the pane.
+    var docked = true
 
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
@@ -41,10 +44,11 @@ struct ThreadView: View {
     /// The camera the composer's plus opens, prepared ahead.
     @State private var camera = CameraModel()
 
-    init(agentId: String, draft: ThreadDraft, history: [DurableMessage]?, details: @escaping () -> Void) {
+    init(agentId: String, draft: ThreadDraft, history: [DurableMessage]?, docked: Bool = true, details: @escaping () -> Void) {
         self.agentId = agentId
         self.draft = draft
         self.history = history
+        self.docked = docked
         self.details = details
         _messages = State(initialValue: history ?? [])
         _loaded = State(initialValue: history != nil)
@@ -172,18 +176,15 @@ struct ThreadView: View {
                     viewfinder
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
-                if draft.focusing {
-                    Composer(form: .thread, text: drafting.text, files: drafting.files, placeholder: "Message \(name)\u{2026}", busy: draft.sending, focusing: true, focusLost: { draft.focusing = false }, choose: { draft.attaching = $0 }) { draft.send(threads: threads, files: fileStore, to: agentId) }
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
             }
             .animation(Motion.snap, value: draft.focusing)
             .animation(Motion.settle, value: draft.files)
             .animation(Motion.settle, value: draft.attaching)
             .padding(.horizontal, Spacing.x4)
             .padding(.top, Spacing.x2)
-            .padding(.bottom, Spacing.x2)
+            .padding(.bottom, composing ? 0 : Spacing.x2)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .navigationTitle(name)
         .attachPickers(files: drafting.files, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), camera: camera, alerting: true)
         .boxLinks()
@@ -205,6 +206,23 @@ struct ThreadView: View {
         .onChange(of: draft.delivered) { _, message in
             if let message { insert(message) }
         }
+    }
+
+    /// Whether the field is on screen: while it has the keyboard, or always in a pane.
+    private var composing: Bool { draft.focusing || !docked }
+
+    /// The thread's composer, mounted for as long as the thread is: closing collapses it in the same motion as the keyboard
+    /// going down (whatever closed it: a tap on the thread, a swipe down, a send, a tab change, the drawer), so no frame lacks it
+    /// and nothing jumps. The plus's menu is drawn in place and leaves the keyboard up.
+    private var composer: some View {
+        Composer(form: .thread, text: drafting.text, files: drafting.files, placeholder: "Message \(name)\u{2026}", busy: draft.sending, focusing: draft.focusing, focusLost: { draft.focusing = false }, focusGained: { draft.focusing = true }, choose: { draft.attaching = $0 }) { draft.send(threads: threads, files: fileStore, to: agentId) }
+            .padding(.horizontal, Spacing.x4)
+            .padding(.bottom, Spacing.x2)
+            .frame(height: composing ? nil : 0, alignment: .top)
+            .opacity(composing ? 1 : 0)
+            .allowsHitTesting(composing)
+            .accessibilityHidden(!composing)
+            .animation(Motion.snap, value: composing)
     }
 
     private var empty: some View {

@@ -68,7 +68,7 @@ struct HostPin: View {
 
 /// One pin: a browser drawn as a window (three dots, an address pill showing the active tab's address, then
 /// the live page) or a terminal (its address, then its last lines). Only active tasks are pinned, so the card
-/// carries no status. The whole card is the button that opens the task card.
+/// carries no status. The whole card is the button that opens the task card; holding it lifts it with Open and Copy address.
 private struct PinCard: View {
     let task: NasTask
     let owner: String
@@ -86,6 +86,12 @@ private struct PinCard: View {
         .buttonStyle(.plain)
         .frame(maxWidth: Self.width)
         .accessibilityLabel(task.kind == "browser" ? "Open the browser" : "Open the terminal")
+        .liftMenu(corner: Radius.chip) {
+            Button { acting = true } label: { Label(task.kind == "browser" ? "Open browser" : "Open terminal", systemImage: "rectangle.portrait.and.arrow.forward") }
+            if let address = task.activeUrl {
+                Button { UIPasteboard.general.string = address } label: { Label("Copy address", systemImage: "link") }
+            }
+        }
         .taskSheet(isPresented: $acting, task: task, owner: owner, changed: changed)
     }
 

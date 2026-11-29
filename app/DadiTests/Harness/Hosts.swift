@@ -136,6 +136,7 @@ struct PreloadedThreadHost: View {
     var body: some View {
         StoreHost(services: services) { stores, toaster in
             PhoneHome(toaster: toaster, online: true, page: $page)
+                .liftMenuHost()
                 .task { await stores.threads.load() }
                 .task {
                     await stores.threads.preloadThread(agentId: agentId)
@@ -157,6 +158,7 @@ struct ShellHost: View {
     var body: some View {
         StoreHost(services: services) { stores, toaster in
             PhoneHome(toaster: toaster, online: online, page: $page, drafts: drafts)
+                .liftMenuHost()
                 .task {
                     try? (routing ? "running" : "ok").write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
                     await stores.threads.loadRouter()
@@ -184,13 +186,19 @@ struct DrawerHost<Content: View>: View {
     }
 }
 
-/// The Dadi drawer with loaded stores.
+/// The Agents drawer with loaded stores: the unread agents, then the filters.
 struct AgentsDrawerHost: View {
     let services: Services
+    /// Marks every thread read once loaded, for All caught up.
+    var caughtUp = false
     var body: some View {
         StoreHost(services: services) { stores, _ in
-            DrawerHost { AgentsDrawer(filter: .all, talk: {}, choose: { _ in }) }
-                .task { await stores.threads.load() }
+            DrawerHost { AgentsDrawerContent(filter: .all, open: { _ in }, details: { _ in }, choose: { _ in }) }
+                .task {
+                    await stores.threads.load()
+                    guard caughtUp else { return }
+                    for thread in stores.threads.threads where thread.unread > 0 { await stores.threads.markRead(agentId: thread.agentId, through: 1_000_000) }
+                }
         }
     }
 }
@@ -391,6 +399,7 @@ struct ComposeHost: View {
     var body: some View {
         StoreHost(services: services) { stores, toaster in
             PhoneHome(toaster: toaster, online: online, page: $page)
+                .liftMenuHost()
                 .task { await stores.threads.load() }
         }
     }

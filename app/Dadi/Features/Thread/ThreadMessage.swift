@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One message in a thread: Ankur's words in a sage bubble, with the files and quote they carry, or the agent's text running
-/// the full width as markdown with its time and, on its newest message, what it leaves open. Holding either lifts it with its
-/// actions.
+/// the full width as markdown with its time and, on its newest message, what it leaves open. Holding either lifts it in
+/// place (`liftMenu`) with its actions.
 struct ThreadMessage: View {
     let message: DurableMessage
     /// True for the first message of a run from one side, which gets the room above and, for the agent, its name.
@@ -53,8 +53,7 @@ struct ThreadMessage: View {
                     .padding(.horizontal, Spacing.x3)
                     .padding(.vertical, Spacing.x2)
                     .background(.sageDeep, in: .rect(cornerRadius: Radius.panel, style: .continuous))
-                    .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.panel, style: .continuous))
-                    .contextMenu { actions }
+                    .liftMenu(corner: Radius.panel) { actions }
                 }
                 time(message)
             }
@@ -67,12 +66,7 @@ struct ThreadMessage: View {
                     Text(agentName).font(.footnote.weight(.semibold)).foregroundStyle(.inkMuted)
                 }
                 AgentMarkdown(source: message.content, selectable: false)
-                    .contextMenu { actions } preview: {
-                        AgentMarkdown(source: message.content, selectable: false)
-                            .padding(Spacing.x4)
-                            .frame(width: 340, alignment: .leading)
-                            .background(Color.boneRaised)
-                    }
+                    .liftMenu(corner: Radius.chip, inset: Spacing.x3) { actions }
                 HStack(spacing: Spacing.x2) {
                     time(message)
                     if let tag = standingTag(message) { tag }

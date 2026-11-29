@@ -76,7 +76,7 @@ struct PhoneHome: View {
             ZStack(alignment: .leading) {
                 FieldBloom()
                 Drawer {
-                    HomeDrawerContent(tab: page.tab, planner: $planner, gharFilter: $gharFilter, agentsFilter: $agentsFilter, systemFocus: $systemFocus, online: online, swiping: swiping, close: { set(open: false) }, compose: { router.compose() }, showAgents: { show(.dadi) }, message: plannerMessage(_:ready:))
+                    HomeDrawerContent(tab: page.tab, planner: $planner, gharFilter: $gharFilter, agentsFilter: $agentsFilter, systemFocus: $systemFocus, online: online, swiping: swiping, close: { set(open: false) }, openThread: { show(.thread($0)) }, details: { agentSheet = $0 }, showAgents: { show(.dadi) }, message: plannerMessage(_:ready:))
                 }
                     .frame(width: width)
                     .opacity(progress > 0 ? 1 : 0)
@@ -254,8 +254,9 @@ struct PhoneHome: View {
         show(.thread(agentId))
     }
 
-    /// Opens `next`, in its own tab.
+    /// Opens `next`, in its own tab; a thread whose messages are not held yet is read first, so it never slides in empty.
     private func show(_ next: HomeView.Page) {
+        if case .thread(let agentId) = next, threads.history[agentId] == nil { Task { await threads.preloadThread(agentId: agentId); withAnimation(Motion.settle) { (dadiPage, page) = (next, next) } }; return }
         withAnimation(Motion.settle) {
             if next.tab == .dadi { dadiPage = next }
             page = next

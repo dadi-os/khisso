@@ -14,19 +14,25 @@ struct AgentsView: View {
     let error: String?
     /// True until the first answer.
     let loading: Bool
-    /// Reads the threads again.
-    let retry: () -> Void
+    /// Reads the threads again, from Try again or a pull.
+    let reload: () async -> Void
     /// Opens an agent's thread.
     let open: (String) -> Void
     /// Opens an agent's sheet.
     let details: (String) -> Void
+    /// Marks an agent's thread read through its newest message.
+    let markRead: (String) -> Void
+    /// The agent whose thread the landscape detail shows, its card set apart; nil in portrait.
+    var selected: String?
+    /// True in landscape's list pane: the filters sit as chips under the search, which has no menu button beside it.
+    var pane = false
 
     @State private var query = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x3) {
-                if filter != .all {
+                if filter != .all, !pane {
                     Button { filter = .all } label: {
                         Label("Showing \(filter.rawValue.lowercased()) agents. Show all", systemImage: "line.3.horizontal.decrease")
                             .font(.footnote.weight(.medium))
@@ -40,7 +46,7 @@ struct AgentsView: View {
                 if let error {
                     VStack(alignment: .leading, spacing: Spacing.x3) {
                         ProblemLabel(error, font: .callout)
-                        Button("Try again", action: retry).buttonStyle(.glass)
+                        Button("Try again") { Task { await reload() } }.buttonStyle(.glass)
                     }
                     .padding(.horizontal, Spacing.x1)
                 } else if phase != .ready {
@@ -72,12 +78,16 @@ struct AgentsView: View {
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
+        .refreshable { await reload() }
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectHidden(true, for: .all)
         .scrollEdge(.top, size: ScrollEdge.listTop)
         .scrollEdge(.bottom, size: ScrollEdge.listBottom)
         .safeAreaInset(edge: .top, spacing: 0) {
-            search
+            VStack(alignment: .leading, spacing: Spacing.x2) {
+                search
+                if pane { chips }
+            }
                 .padding(.horizontal, Spacing.x4)
                 .padding(.top, Spacing.x1)
                 .padding(.bottom, Spacing.x2)
@@ -90,7 +100,24 @@ struct AgentsView: View {
 
     private var search: some View {
         SearchField(prompt: "Search agents", text: $query)
-            .padding(.leading, 60)
+            .padding(.leading, pane ? 0 : 60)
+    }
+
+    /// The drawer's filters as one row of chips, the chosen one on sage.
+    private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Spacing.x2) {
+                ForEach(AgentGroups.Filter.allCases) { option in
+                    Button { filter = option } label: {
+                        Chip(title: option.rawValue, selected: filter == option, height: 30)
+                            .background { if filter == option { Capsule().fill(Color.sageDeep) } }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(filter == option ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
     }
 
     private var phase: LoadPhase { LoadPhase(loaded: !loading, error: error, isEmpty: threads.isEmpty) }
@@ -134,13 +161,17 @@ struct AgentsView: View {
             .animation(Motion.pop, value: thread.unread)
             .padding(.horizontal, Spacing.x4)
             .padding(.vertical, Spacing.x2)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Radius.panel, style: .continuous))
+            .glassEffect(thread.agentId == selected ? .regular.tint(Color.sage.opacity(0.35)) : .regular, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+            .contentShape(.rect(cornerRadius: Radius.panel, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("agent-card")
-        .contextMenu {
+        .liftMenu(corner: Radius.panel) {
             Button { open(thread.agentId) } label: { Label("Open thread", systemImage: "bubble.left.and.text.bubble.right") }
             Button { details(thread.agentId) } label: { Label("Agent details", systemImage: "info.circle") }
+            if thread.unread > 0 {
+                Button { markRead(thread.agentId) } label: { Label("Mark read", systemImage: "checkmark.circle") }
+            }
         }
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }

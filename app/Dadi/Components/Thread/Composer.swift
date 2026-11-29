@@ -28,6 +28,8 @@ struct Composer: View {
     var focusing = false
     /// Called when the field loses the keyboard, so its owner can stop wanting it.
     var focusLost: (() -> Void)?
+    /// Called when the field takes the keyboard by a tap on it, so its owner knows it is wanted.
+    var focusGained: (() -> Void)?
     /// Thread form: called with the source the plus chose. The router form handles its sources itself.
     var choose: ((AttachSource) -> Void)?
     /// Sends the message.
@@ -141,7 +143,7 @@ struct Composer: View {
 
     private var bar: some View {
         HStack(spacing: Spacing.x1) {
-            AttachMenu(choose: { choose?($0) }) {
+            AttachMenu(corner: 18, choose: { choose?($0) }) {
                 Image(systemName: "plus")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.inkMuted)
@@ -163,7 +165,7 @@ struct Composer: View {
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
         .animation(Motion.snap, value: showsSend)
         .onChange(of: focusing, initial: true) { _, now in focused = now }
-        .onChange(of: focused) { _, has in if !has { focusLost?() } }
+        .onChange(of: focused) { _, has in if has { focusGained?() } else { focusLost?() } }
     }
 
     // MARK: Router
@@ -212,7 +214,7 @@ struct Composer: View {
                         removal: .opacity.animation(.easeIn(duration: 0.2).delay(0.12))
                     ))
             case .closed:
-                AttachMenu(choose: chooseSource) {
+                AttachMenu(corner: 23, choose: chooseSource) {
                     Image(systemName: "plus")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.sageDeep)
