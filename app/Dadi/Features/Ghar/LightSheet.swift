@@ -74,7 +74,7 @@ struct LightSheet: View {
                         let current = preset.matches(device)
                         Button { store.apply(preset, to: device) } label: {
                             Circle()
-                                .fill(preset.swatch)
+                                .fill(Color(red: preset.swatch.red, green: preset.swatch.green, blue: preset.swatch.blue))
                                 .frame(width: 44, height: 44)
                                 .overlay(Circle().strokeBorder(current ? Color.sageDeep : .rule, lineWidth: current ? 2 : 1))
                                 .contentShape(.circle)

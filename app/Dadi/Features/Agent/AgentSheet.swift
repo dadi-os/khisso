@@ -135,7 +135,7 @@ struct AgentSheet: View {
 
     private func loadStanding() async {
         do {
-            standing = try await Standing.read(hath: services.hath, agentId: agentId)
+            standing = try await services.hath.standing(agentId: agentId)
             standingError = nil
         } catch is CancellationError {
             return

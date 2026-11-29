@@ -70,7 +70,7 @@ import Testing
 
     @Test func viewFilesStayUnderTheLineLimit() {
         var offenders: Set<String> = []
-        for file in SourceTree.files(in: ["Features", "Components"]) where file.lines.count > Self.lineLimit {
+        for file in SourceTree.files(in: ["App", "Features", "Components"]) where file.lines.count > Self.lineLimit {
             let limit = ArchitectureAllowlist.longFiles[file.path] ?? Self.lineLimit
             if file.lines.count > limit { offenders.insert("\(file.path) is \(file.lines.count) lines, over \(limit)") }
         }
@@ -89,7 +89,7 @@ import Testing
         var duplicated: Set<String> = []
         for file in files {
             for line in file.lines {
-                guard let match = try? #/^(?:@\w+\s+)*(?:(?:final|private|fileprivate|indirect)\s+)*(?:struct|class|enum|actor|protocol)\s+(\w+)/#.firstMatch(in: line) else { continue }
+                guard let match = try? #/^(?:@\w+\s+)*(?:(?:final|indirect)\s+)*(?:struct|class|enum|actor|protocol)\s+(\w+)/#.firstMatch(in: line) else { continue }
                 let name = String(match.output.1)
                 if found[name] != nil { duplicated.insert(name) }
                 found[name] = file
@@ -123,6 +123,18 @@ import Testing
         enforce("features", "a feature composes shared components; promote what two features share to Components or Stores", offenders: offenders, allowed: ArchitectureAllowlist.featuresUsingFeatures)
     }
 
+    @Test func nothingUsesTheApp() {
+        let app = Self.topLevelTypes(in: SourceTree.files(in: ["App"]))
+        var offenders: Set<String> = []
+        for file in SourceTree.files where file.layer != "App" {
+            let code = file.code.joined(separator: "\n")
+            for name in app.keys where code.contains(name) && (try? Regex("\\b\(name)\\b").firstMatch(in: code)) != nil {
+                offenders.insert("\(file.path) uses \(name)")
+            }
+        }
+        #expect(offenders.isEmpty, "App is the shell that assembles the features; nothing below it may use it:\n    \(offenders.sorted().joined(separator: "\n    "))")
+    }
+
     @Test func typesAreContractsOnly() {
         let offenders = Set(SourceTree.files(in: ["Types"]).filter { $0.code.contains { $0.hasPrefix("import SwiftUI") || $0.hasPrefix("import UIKit") } }.map(\.path))
         #expect(offenders.isEmpty, "Types holds contracts the watch also compiles; no UI imports:\n    \(offenders.sorted().joined(separator: "\n    "))")
@@ -131,9 +143,9 @@ import Testing
     // MARK: Layout and naming
 
     @Test func foldersFollowTheLayout() {
-        let layers: Set<String> = ["Design", "Core", "Components", "Stores", "Features", "Types"]
-        let stray = SourceTree.files.filter { !layers.contains($0.layer) && $0.path != "DadiApp.swift" }.map(\.path)
-        #expect(stray.isEmpty, "Swift files belong in Design, Core, Components, Stores, Features or Types:\n    \(stray.joined(separator: "\n    "))")
+        let layers: Set<String> = ["Design", "Core", "Components", "Stores", "Features", "Types", "App"]
+        let stray = SourceTree.files.filter { !layers.contains($0.layer) }.map(\.path)
+        #expect(stray.isEmpty, "Swift files belong in Design, Core, Components, Stores, Features, Types or App:\n    \(stray.joined(separator: "\n    "))")
         let deep = SourceTree.files(in: ["Features"]).filter { $0.path.split(separator: "/").count != 3 }.map(\.path)
         #expect(deep.isEmpty, "Features/<Domain>/File.swift, one folder deep:\n    \(deep.joined(separator: "\n    "))")
     }
@@ -147,7 +159,7 @@ import Testing
 
     @Test func aFileDeclaresATypeNamedLikeItself() {
         var offenders: Set<String> = []
-        for file in SourceTree.files where file.path != "DadiApp.swift" {
+        for file in SourceTree.files {
             let stem = String(file.name.dropLast(".swift".count))
             let declared = file.code.contains { line in
                 (try? #/^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|fileprivate|final|indirect)\s+)*(?:struct|class|enum|actor|protocol|typealias|extension)\s+(\w+)/#.firstMatch(in: line))

@@ -73,15 +73,15 @@ targets:
       - Dadi/Design/Motion.swift
       - Dadi/Design/SensoryFeedback+Haptics.swift
       - Dadi/Design/Radius.swift
-      - Dadi/Components/AgentState.swift
-      - Dadi/Components/StateDot.swift
-      - Dadi/Components/ProcessingMark.swift
-      - Dadi/Components/ActivityPill.swift
-      - Dadi/Components/Agent.swift
-      - Dadi/Components/LinkFormat.swift
-      - Dadi/Components/BoxLink.swift
-      - Dadi/Components/UnicodeMath.swift
-      - Dadi/Components/MathDelimiters.swift
+      - Dadi/Components/Agent/AgentState.swift
+      - Dadi/Components/Agent/StateDot.swift
+      - Dadi/Components/Agent/ProcessingMark.swift
+      - Dadi/Components/Agent/ActivityPill.swift
+      - Dadi/Components/Agent/Agent.swift
+      - Dadi/Components/Markdown/LinkFormat.swift
+      - Dadi/Components/Files/BoxLink.swift
+      - Dadi/Components/Markdown/UnicodeMath.swift
+      - Dadi/Components/Markdown/MathDelimiters.swift
       - Dadi/Types/Hath.swift
       - Dadi/Fonts/NotoSansGujarati.ttf
       - path: Dadi/Assets.xcassets

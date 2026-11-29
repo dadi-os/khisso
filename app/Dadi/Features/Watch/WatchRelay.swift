@@ -125,7 +125,7 @@ final class WatchRelay: NSObject {
         try await withThrowingTaskGroup(of: (String, WatchSnapshot.Thread.Attention?).self) { group in
             for agentId in agentIds {
                 group.addTask {
-                    switch try await Standing.read(hath: hath, agentId: agentId)?.kind {
+                    switch try await hath.standing(agentId: agentId)?.kind {
                     case .needsInput: (agentId, .needsInput)
                     case .blocked: (agentId, .blocked)
                     case nil: (agentId, nil)

@@ -208,7 +208,7 @@ struct ThreadView: View {
         .sensoryFeedback(.arrive, trigger: received)
         .task(id: connections) { await load() }
         .task(id: StandingKey(connections: connections, working: running.working, newest: messages.last?.seq)) {
-            standing = try? await Standing.read(hath: hath, agentId: agentId)
+            standing = try? await hath.standing(agentId: agentId)
         }
         .onChange(of: live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
