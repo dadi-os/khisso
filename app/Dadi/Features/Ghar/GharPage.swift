@@ -91,7 +91,6 @@ struct GharPage: View {
         }
         .refreshable { await store.load() }
         .sensoryFeedback(.press, trigger: switched)
-        .toasts(store.toaster, shown: focused == nil && filling == nil && !naming && opened == nil)
         .sheet(item: $focused) { device in
             LightSheet(store: store, deviceId: device.id)
                 .fittedSheet()

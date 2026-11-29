@@ -270,7 +270,7 @@ Every file in `app/Dadi/Components` plus `Design`:
 | SkeletonBar.swift | single loading bar | Planner skeletons |
 | States.swift | EmptyState, SkeletonRows, OfflinePill, StaleBanner, ModuleBanner, ErrorCard | every page |
 | TabReselect.swift | tab re-tap detection and reset rules | Home |
-| Toasts.swift | Toast, Toaster, ToastStack | Home, Ghar |
+| Toasts.swift | Toast, Toaster, ToastStack; one Toaster for the app, shown by the newest surface (page or sheet) that calls `.toasts` | Home, Ghar sheets |
 | UnicodeMath.swift | LaTeX to Unicode for previews | Agent previews, watch |
 | Design/Design.swift, FieldBloom.swift, Reveal.swift | Motion, Gujarati ink centring, ambient field, Arrive and reveal transitions | all pages; Arrive used by WakeRow only |
 
@@ -278,7 +278,6 @@ Every file in `app/Dadi/Components` plus `Design`:
 
 | Pattern | Finding | file:line |
 | --- | --- | --- |
-| Two toast stacks | Home's Toaster and Ghar's private Toaster show separate stacks | Features/Home/PhoneHome.swift:42, Stores/GharStore.swift:17 |
 | Inline error label | 20+ copies of Label(error, systemImage: exclamationmark...) in danger ink; should be one InlineError | Features/Dadi/ChatsView.swift:42, Ghar/GharPage.swift:263, Agent/AgentSheet.swift:133, Agent/TaskSheet.swift:77, Agent/TaskRow.swift:138, Agent/WakeRow.swift:78, Agent/WakeEntries.swift:194, System/SystemDrawer.swift:62, Thread/HostPin.swift:37, Thread/ThreadView.swift:92, Chaavi/NewItemSheet.swift:93, Camera/CameraPanel.swift:210, Join/JoinView.swift:201 |
 | Hairline divider | Rectangle().fill(.rule).frame(height: 1) row separators repeated | Features/Agent/HelperTasks.swift:22, System/SystemPage.swift:99, System/SystemPage.swift:117, Planner/PlannerFeed.swift:35, Planner/DayView.swift:175 |
 | Search field | Glass search field with magnifier and clear button built twice | Features/Dadi/ChatsView.swift:98, Chaavi/ChaaviPage.swift:85 |

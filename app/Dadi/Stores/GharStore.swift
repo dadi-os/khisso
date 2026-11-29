@@ -3,8 +3,7 @@ import SwiftUI
 /// Ghar's devices and their tags for the Ghar pages, and every change made to them.
 /// A command changes what the pages show at once and is put back, with Ghar's
 /// reason, if Ghar refuses it; a rename or retag waits for Ghar's
-/// answer. Every failure of a change is a toast on `toaster`, which the Ghar
-/// pages show over their content.
+/// answer. Every failure of a change is a toast on the app's one `toaster`.
 @Observable @MainActor
 final class GharStore {
     let ghar: GharClient
@@ -13,14 +12,15 @@ final class GharStore {
     private(set) var loaded = false
     /// Why the last read of Ghar failed.
     private(set) var error: String?
-    /// The failures of changes, which fade by themselves.
-    let toaster = Toaster()
+    /// Where the failures of changes appear, which fade by themselves.
+    let toaster: Toaster
     /// Commands in flight per device. A read keeps the page's version of these
     /// devices so a light does not flicker back while Ghar is still switching it.
     private var inFlight: [String: Int] = [:]
 
-    init(ghar: GharClient) {
+    init(ghar: GharClient, toaster: Toaster) {
         self.ghar = ghar
+        self.toaster = toaster
     }
 
     func device(_ id: String) -> GharDevice? { devices.first { $0.id == id } }

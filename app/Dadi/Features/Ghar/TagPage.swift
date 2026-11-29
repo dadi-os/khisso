@@ -102,7 +102,6 @@ struct TagPage: View {
             }
         }
         .sensoryFeedback(.press, trigger: switched)
-        .toasts(store.toaster, shown: focused == nil && !filling && !making)
         .sheet(item: $focused) { device in
             LightSheet(store: store, deviceId: device.id)
                 .fittedSheet()

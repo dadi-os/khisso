@@ -49,6 +49,9 @@ final class Toaster {
     private static let limit = 3
 
     private(set) var toasts: [Toast] = []
+    /// The views showing the toasts, oldest first; the last is the one that is on top.
+    fileprivate var surfaces: [UUID] = []
+    fileprivate var topSurface: UUID? { surfaces.last }
     private var holds: [String: Task<Void, Never>] = [:]
 
     /// Shows `toast`, folding it into one already up under its key.
@@ -74,12 +77,26 @@ final class Toaster {
 }
 
 extension View {
-    /// Floats `toaster`'s toasts at the top of the safe area, over the content, which they never move.
-    /// `shown` is false for a surface another one covers, so a toast appears once.
-    func toasts(_ toaster: Toaster, shown: Bool = true) -> some View {
-        overlay(alignment: .top) {
-            if shown { ToastStack(toaster: toaster).padding(.top, 8) }
-        }
+    /// Floats `toaster`'s toasts `inset` points under the top of the safe area, over the content, which they never move.
+    /// Every surface that calls this (the page, a sheet over it) registers with the toaster, and only the newest one that is
+    /// on screen shows the stack, so a toast appears once and above whatever covers the page.
+    func toasts(_ toaster: Toaster, inset: CGFloat = 8) -> some View {
+        modifier(ToastSurface(toaster: toaster, inset: inset))
+    }
+}
+
+private struct ToastSurface: ViewModifier {
+    let toaster: Toaster
+    let inset: CGFloat
+    @State private var surface = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if toaster.topSurface == surface { ToastStack(toaster: toaster).padding(.top, inset) }
+            }
+            .onAppear { toaster.surfaces.append(surface) }
+            .onDisappear { toaster.surfaces.removeAll { $0 == surface } }
     }
 }
 

@@ -39,7 +39,7 @@ struct PhoneHome: View {
     /// Each thread's draft, which the dock's accessory writes while its thread is open.
     @State private var drafts = ThreadDrafts()
     /// The toasts over the page.
-    @State private var toaster = Toaster()
+    private let toaster: Toaster
     /// The period the Planner shows, printed in its top bar.
     @State private var plannerLabel = ""
     /// The dock's re-select of the tab already open.
@@ -76,7 +76,9 @@ struct PhoneHome: View {
         self.store = store
         self.online = online
         _page = page
-        _ghar = State(initialValue: GharStore(ghar: services.ghar))
+        let toaster = Toaster()
+        self.toaster = toaster
+        _ghar = State(initialValue: GharStore(ghar: services.ghar, toaster: toaster))
         _chaavi = State(initialValue: ChaaviStore(chaavi: services.chaavi))
         _system = State(initialValue: SystemStore(nas: services.nas))
     }
@@ -176,10 +178,7 @@ struct PhoneHome: View {
         .overlay {
             RouterCompose(dock: router, active: store.routing, send: sendToRouter)
         }
-        .overlay(alignment: .top) {
-            ToastStack(toaster: toaster)
-                .padding(.top, 64)
-        }
+        .toasts(toaster, inset: 64)
         .sensoryFeedback(.done, trigger: router.handedOff)
         .onChange(of: store.sideProblem) { _, problem in
             guard let problem else { return }
