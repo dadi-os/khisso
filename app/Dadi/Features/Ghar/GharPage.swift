@@ -34,12 +34,12 @@ struct GharPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(GharLayout.headline(GharLayout.summary(store.devices)))
-                        .font(.system(size: 30, weight: .bold))
+                        .font(.title.weight(.bold))
                         .tracking(-0.5)
                         .foregroundStyle(.ink)
                         .contentTransition(.numericText())
                     Text(GharLayout.whereabouts(store.devices))
-                        .font(.system(size: 15))
+                        .font(.subheadline)
                         .foregroundStyle(.inkMuted)
                 }
                 .padding(.top, 18)
@@ -96,7 +96,7 @@ struct GharPage: View {
             .frame(maxWidth: .infinity)
         }
         .refreshable { await store.load() }
-        .sensoryFeedback(.impact(weight: .medium), trigger: switched)
+        .sensoryFeedback(.press, trigger: switched)
         .toasts(store.toaster, shown: focused == nil && filling == nil && !naming && opened == nil)
         .sheet(item: $focused) { device in
             LightSheet(store: store, deviceId: device.id)
@@ -168,7 +168,7 @@ struct GharPage: View {
                 }
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: selected)
+        .sensoryFeedback(.pick, trigger: selected)
     }
 
     /// What the chips chose, on the field: its name (a tag's opens the tag
@@ -215,16 +215,16 @@ struct GharPage: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 19, weight: .bold))
+                    .font(.title3.weight(.bold))
                     .foregroundStyle(.ink)
                 if chevron {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(.inkFaint)
                 }
             }
             Text(GharLayout.status(summary))
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(.inkMuted)
                 .contentTransition(.numericText())
         }
@@ -250,8 +250,8 @@ struct GharPage: View {
 
     private var addTile: some View {
         VStack(spacing: 6) {
-            Image(systemName: "plus").font(.system(size: 18, weight: .semibold))
-            Text("Add a device here").font(.system(size: 14, weight: .semibold))
+            Image(systemName: "plus").font(.body.weight(.semibold))
+            Text("Add a device here").font(.subheadline.weight(.semibold))
         }
         .foregroundStyle(.sageDeep)
         .frame(maxWidth: .infinity, minHeight: 124)

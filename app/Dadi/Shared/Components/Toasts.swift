@@ -115,8 +115,8 @@ struct ToastStack: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 20, style: .continuous))
-                    .contentShape(.rect(cornerRadius: 20))
+                    .glassEffect(.regular, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+                    .contentShape(.rect(cornerRadius: Radius.panel))
                 }
                 .buttonStyle(.plain)
                 .transition(.move(edge: .top).combined(with: .opacity))

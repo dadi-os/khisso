@@ -102,8 +102,8 @@ private struct PinCard: View {
         } else if let resource = task.resource {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
-                    Image(systemName: "terminal").font(.system(size: 10)).foregroundStyle(.inkMuted)
-                    Text("\(task.route) \u{00B7} \(resource)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.inkMuted).lineLimit(1)
+                    Image(systemName: "terminal").font(.caption2).foregroundStyle(.inkMuted)
+                    Text("\(task.route) \u{00B7} \(resource)").font(.caption2.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 8)
@@ -112,9 +112,9 @@ private struct PinCard: View {
                     .frame(height: Self.screenHeight, alignment: .bottom)
                     .clipped()
             }
-            .background(.boneRaised, in: .rect(cornerRadius: 12, style: .continuous))
-            .clipShape(.rect(cornerRadius: 12, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1) }
+            .background(.boneRaised, in: .rect(cornerRadius: Radius.chip, style: .continuous))
+            .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1) }
         }
     }
 }

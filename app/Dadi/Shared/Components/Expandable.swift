@@ -34,27 +34,27 @@ struct Expandable<Title: View, Secondary: View, Trailing: View, Content: View>: 
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(.inkMuted)
                         .frame(width: 12, height: 17)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .animation(reduceMotion ? nil : Motion.snap, value: isOpen)
                     if let icon {
-                        Image(systemName: icon).font(.system(size: 13)).foregroundStyle(.sageDeep).frame(width: 18, height: 17)
+                        Image(systemName: icon).font(.footnote).foregroundStyle(.sageDeep).frame(width: 18, height: 17)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         title()
-                            .font(.system(size: card ? 13.5 : 12.5, weight: card ? .semibold : .regular))
+                            .font((card ? Font.footnote : Font.caption).weight(card ? .semibold : .regular))
                             .foregroundStyle(.ink)
                             .multilineTextAlignment(.leading)
                         secondary()
-                            .font(.system(size: 12))
+                            .font(.caption)
                             .foregroundStyle(.inkMuted)
                             .multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     trailing()
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.inkMuted)
                         .padding(.top, 1)
@@ -76,11 +76,11 @@ struct Expandable<Title: View, Secondary: View, Trailing: View, Content: View>: 
             }
         }
         .background {
-            if card { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isOpen ? Color.boneRaised : .clear) }
+            if card { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(isOpen ? Color.boneRaised : .clear) }
         }
         .overlay {
             if card {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     .strokeBorder(late ? Color.lateLine : isOpen ? Color.rule : .clear, lineWidth: 1)
             }
         }

@@ -40,7 +40,7 @@ struct ChaaviDrawer: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: store.vault.isOpen ? "lock.open.fill" : "lock.fill")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.sageDeep)
                         .frame(width: 32, height: 32)
                         .background(.sage.opacity(0.2), in: .circle)
@@ -54,15 +54,15 @@ struct ChaaviDrawer: View {
                     Spacer()
                 }
                 .padding(10)
-                .background(.sage.opacity(0.14), in: .rect(cornerRadius: 16, style: .continuous))
-                .contentShape(.rect(cornerRadius: 16))
+                .background(.sage.opacity(0.14), in: .rect(cornerRadius: Radius.card, style: .continuous))
+                .contentShape(.rect(cornerRadius: Radius.card))
             }
             .buttonStyle(.plain)
             .disabled(!store.vault.isOpen)
         }
         .padding(.horizontal, 14)
         .animation(Motion.snap, value: store.vault.isOpen)
-        .sensoryFeedback(.impact(weight: .medium), trigger: locked)
+        .sensoryFeedback(.press, trigger: locked)
     }
 
     private func heading(_ text: String) -> some View {
@@ -78,7 +78,7 @@ struct ChaaviDrawer: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.sageDeep)
                     .frame(width: 22)
                 Text(title)
@@ -92,8 +92,8 @@ struct ChaaviDrawer: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 10)
-            .background(current ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: 14, style: .continuous))
-            .contentShape(.rect(cornerRadius: 14))
+            .background(current ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.control, style: .continuous))
+            .contentShape(.rect(cornerRadius: Radius.control))
         }
         .buttonStyle(.plain)
         .animation(Motion.snap, value: current)

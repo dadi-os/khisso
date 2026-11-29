@@ -103,8 +103,8 @@ struct MonthView: View {
         .onChange(of: month) { _, next in
             if let next { selected = MonthPaging.selection(keeping: selected, in: next, now: .now) }
         }
-        .sensoryFeedback(.selection, trigger: month)
-        .sensoryFeedback(.selection, trigger: selected)
+        .sensoryFeedback(.pick, trigger: month)
+        .sensoryFeedback(.pick, trigger: selected)
     }
 
     private func choose(_ day: Date) {
@@ -156,7 +156,7 @@ struct MonthView: View {
         return Button { choose(day) } label: {
             VStack(spacing: 4) {
                 Text(day, format: .dateTime.day())
-                    .font(.system(size: 17, weight: chosen || today ? .semibold : .regular).monospacedDigit())
+                    .font(.body.weight(chosen || today ? .semibold : .regular).monospacedDigit())
                     .foregroundStyle(chosen ? Color.bone : today ? .sageDeep : .ink)
                     .frame(width: 36, height: 36)
                     .background {

@@ -149,7 +149,7 @@ struct PlannerPage: View {
                 show(day)
             }
         }
-        .sensoryFeedback(.selection, trigger: route)
+        .sensoryFeedback(.pick, trigger: route)
         .navigationTitle("Planner")
     }
 

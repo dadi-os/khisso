@@ -11,10 +11,10 @@ private struct RailSegment: View {
     var body: some View {
         Button(action: run) {
             HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 13, weight: .medium)) }
+                if let symbol { Image(systemName: symbol).font(.footnote.weight(.medium)) }
                 Text(title).lineLimit(1)
             }
-            .font(.system(size: 12.5, weight: .semibold))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(chosen ? Color.ink : emphasis ? Color.sageDeep : .inkMuted)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)

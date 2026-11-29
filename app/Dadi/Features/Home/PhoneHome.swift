@@ -166,8 +166,8 @@ struct PhoneHome: View {
                     .presentationBackground(.boneRaised)
             }
         }
-        .sensoryFeedback(.selection, trigger: opened)
-        .sensoryFeedback(.selection, trigger: page.tab)
+        .sensoryFeedback(.pick, trigger: opened)
+        .sensoryFeedback(.pick, trigger: page.tab)
         .onAppear { withAnimation(Motion.settle.delay(0.35)) { arrived = true } }
         .onChange(of: page, initial: true) {
             if page.tab == .dadi { dadiPage = page }
@@ -180,7 +180,7 @@ struct PhoneHome: View {
             ToastStack(toaster: toaster)
                 .padding(.top, 64)
         }
-        .sensoryFeedback(.success, trigger: router.handedOff)
+        .sensoryFeedback(.done, trigger: router.handedOff)
         .onChange(of: store.sideProblem) { _, problem in
             guard let problem else { return }
             toaster.show(Toast(key: "side-problem", title: "Chats may be out of date", detail: problem, symbol: "exclamationmark.triangle.fill", failure: true))
@@ -225,6 +225,7 @@ struct PhoneHome: View {
         .tabBarMinimizeBehavior(page.isThread ? .onScrollUp : .onScrollDown)
         .tabViewBottomAccessory(isEnabled: !wide) {
             DockAccessory(presentation: presentation, router: router, active: store.routing, online: online, thread: threadAccessory)
+                .denseDynamicType()
         }
         .tint(.sageDeep)
         .environment(reselect)
@@ -390,7 +391,7 @@ struct PhoneHome: View {
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .accessibilityLabel("Planner view: \(planner.mode.rawValue)")
-                .sensoryFeedback(.selection, trigger: planner.mode)
+                .sensoryFeedback(.pick, trigger: planner.mode)
             } else if shown.isThread {
                 RouterMark(active: store.routing)
                     .frame(width: 52, height: 52)

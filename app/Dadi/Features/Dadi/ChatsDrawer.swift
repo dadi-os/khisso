@@ -30,7 +30,7 @@ struct ChatsDrawer: View {
         }
         .padding(.horizontal, 14)
         .animation(Motion.snap, value: filter)
-        .sensoryFeedback(.selection, trigger: filter)
+        .sensoryFeedback(.pick, trigger: filter)
     }
 
     private func row(_ option: ChatGroups.Filter) -> some View {
@@ -49,8 +49,8 @@ struct ChatsDrawer: View {
             }
             .padding(.horizontal, 10)
             .frame(minHeight: 44)
-            .background(chosen ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: 16, style: .continuous))
-            .contentShape(.rect(cornerRadius: 16, style: .continuous))
+            .background(chosen ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -93,7 +93,7 @@ struct ChatsDrawer: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
-            .contentShape(.rect(cornerRadius: 16))
+            .contentShape(.rect(cornerRadius: Radius.card))
         }
         .buttonStyle(.plain)
     }

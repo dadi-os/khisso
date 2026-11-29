@@ -57,7 +57,7 @@ struct ThreadDockBar: View {
         Button { draft.focusing = true } label: {
             HStack(spacing: 10) {
                 Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.inkMuted)
                 Text(draft.text.isEmpty ? "Message \(name)\u{2026}" : draft.text)
                     .font(.body)

@@ -152,7 +152,7 @@ struct ChecklistView: View {
                 Button { actions.sheet = .someday } label: {
                     HStack(spacing: 4) {
                         Text("Someday · \(somedayCount)").font(.subheadline.weight(.medium)).monospacedDigit()
-                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
                     }
                     .foregroundStyle(.inkMuted)
                     .padding(.horizontal, 6)
@@ -231,7 +231,7 @@ struct ChecklistView: View {
         .scrollIndicators(.hidden)
         .environment(\.defaultMinListRowHeight, 1)
         .opacity(online ? 1 : 0.6)
-        .animation(PlannerMotion.exit, value: entries.map(\.id))
+        .animation(Motion.exit, value: entries.map(\.id))
         .refreshable { retries += 1 }
     }
 
@@ -272,7 +272,7 @@ struct ChecklistView: View {
             taskRow(task, now: now)
         case .done(let done):
             Expandable(isOpen: $doneOpen, look: .row) {
-                Text("Done").font(.system(size: 12.5, weight: .semibold))
+                Text("Done").font(.caption.weight(.semibold))
             } trailing: {
                 Text("\(done.count)")
             } content: {

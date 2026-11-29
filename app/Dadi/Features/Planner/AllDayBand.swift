@@ -34,7 +34,7 @@ struct AllDayBand: View {
                     ForEach(Array(shown.enumerated()), id: \.offset) { row, lane in
                         ZStack(alignment: .topLeading) {
                             Text(row == 0 ? "ALL DAY" : "")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.caption2.weight(.semibold))
                                 .tracking(1.2)
                                 .foregroundStyle(.inkMuted)
                                 .frame(width: axisWidth - 8, height: height, alignment: .trailing)
@@ -81,7 +81,7 @@ struct AllDayBand: View {
                 Spacer(minLength: 0)
                 if last.after { Text("›") }
             }
-            .font(.system(size: height > 28 ? 13.5 : 11.5, weight: .semibold))
+            .font((height > 28 ? Font.footnote : Font.caption2).weight(.semibold))
             .foregroundStyle(look.ink)
             .padding(.horizontal, height > 28 ? 12 : 6)
             .frame(width: width * CGFloat(columns.count) - 6, height: height, alignment: .leading)

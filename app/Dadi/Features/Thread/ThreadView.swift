@@ -108,7 +108,7 @@ struct ThreadView: View {
                         .id(message.seq)
                         .background {
                             if highlighted == message.seq {
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                                     .fill(Color.sage.opacity(0.2))
                                     .padding(.horizontal, -6)
                                     .transition(.opacity)
@@ -149,7 +149,7 @@ struct ThreadView: View {
                                 withAnimation(Motion.settle) { position.scrollTo(edge: .bottom) }
                             } label: {
                                 Image(systemName: "chevron.down")
-                                    .font(.system(size: 15, weight: .bold))
+                                    .font(.subheadline.weight(.bold))
                                     .foregroundStyle(.sageText)
                                     .frame(width: ActivityPill.height, height: ActivityPill.height)
                                     .contentShape(.circle)
@@ -203,9 +203,9 @@ struct ThreadView: View {
         .onDisappear { if draft.attaching == .camera { draft.attaching = nil } }
         .animation(Motion.snap, value: draft.quote)
         .animation(Motion.snap, value: draft.sendError)
-        .sensoryFeedback(.impact(weight: .light), trigger: draft.sent)
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: quoted)
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: received)
+        .sensoryFeedback(.touch, trigger: draft.sent)
+        .sensoryFeedback(.arrive, trigger: quoted)
+        .sensoryFeedback(.arrive, trigger: received)
         .task(id: connections) { await load() }
         .task(id: StandingKey(connections: connections, working: running.working, newest: messages.last?.seq)) {
             standing = try? await Standing.read(hath: hath, agentId: agentId)
@@ -267,8 +267,8 @@ struct ThreadView: View {
                     }
                     .padding(.horizontal, 15)
                     .padding(.vertical, 10)
-                    .background(.sageDeep, in: .rect(cornerRadius: 20, style: .continuous))
-                    .contentShape(.contextMenuPreview, .rect(cornerRadius: 20, style: .continuous))
+                    .background(.sageDeep, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+                    .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.panel, style: .continuous))
                     .contextMenu { actions(message) }
                 }
                 time(message)
@@ -407,8 +407,8 @@ struct ReplyQuoteBlock: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background((onSage ? Color.bone : .sage).opacity(onSage ? 0.14 : 0.1), in: .rect(cornerRadius: 12, style: .continuous))
-            .contentShape(.rect(cornerRadius: 12, style: .continuous))
+            .background((onSage ? Color.bone : .sage).opacity(onSage ? 0.14 : 0.1), in: .rect(cornerRadius: Radius.chip, style: .continuous))
+            .contentShape(.rect(cornerRadius: Radius.chip, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Reply to: \(text)")

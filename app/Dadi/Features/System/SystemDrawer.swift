@@ -27,7 +27,7 @@ struct SystemDrawer: View {
                     Spacer()
                 }
                 .padding(12)
-                .background((store.healthy ? Color.sage : .danger).opacity(0.12), in: .rect(cornerRadius: 16, style: .continuous))
+                .background((store.healthy ? Color.sage : .danger).opacity(0.12), in: .rect(cornerRadius: Radius.card, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sections")
@@ -39,7 +39,7 @@ struct SystemDrawer: View {
                     Button { choose(section) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: symbol(section))
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.sageDeep)
                                 .frame(width: 22)
                             Text(section.rawValue)
@@ -53,7 +53,7 @@ struct SystemDrawer: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 10)
-                        .contentShape(.rect(cornerRadius: 14))
+                        .contentShape(.rect(cornerRadius: Radius.control))
                     }
                     .buttonStyle(.plain)
                 }

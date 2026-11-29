@@ -48,8 +48,8 @@ struct JoinView: View {
                 .allowsHitTesting(false)
         }
         .animation(.smooth(duration: 0.7), value: stage)
-        .sensoryFeedback(.success, trigger: accepted)
-        .sensoryFeedback(.selection, trigger: torch)
+        .sensoryFeedback(.done, trigger: accepted)
+        .sensoryFeedback(.pick, trigger: torch)
         .onChange(of: onCamera) { _, camera in if !camera { setTorch(false) } }
         .onDisappear { setTorch(false) }
         .task { await openCamera() }
@@ -159,7 +159,7 @@ struct JoinView: View {
         if Torch.available {
             Button { setTorch(!torch) } label: {
                 Image(systemName: torch ? "flashlight.on.fill" : "flashlight.off.fill")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(torch ? Color.daylight : .white)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 22, height: 22)
@@ -204,7 +204,7 @@ struct JoinView: View {
                         .multilineTextAlignment(.leading)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
-                        .glassEffect(.regular.tint(.danger.opacity(0.55)), in: .rect(cornerRadius: 16))
+                        .glassEffect(.regular.tint(.danger.opacity(0.55)), in: .rect(cornerRadius: Radius.card))
                         .frame(maxWidth: 340)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else {
@@ -254,8 +254,8 @@ struct JoinView: View {
                 .foregroundStyle(.ink)
                 .textFieldStyle(.plain)
                 .padding(16)
-                .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.sageLine.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+                .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(.sageLine.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
             if let problem {
@@ -346,7 +346,7 @@ private struct Reticle: View {
                 .strokeBorder(accepted ? Color.sageLine : .sageLine.opacity(0.95), style: StrokeStyle(lineWidth: accepted ? 6 : 4, lineCap: .round, dash: accepted ? [] : [20, 14], dashPhase: phase))
                 .shadow(color: .black.opacity(0.35), radius: 14)
             Image(systemName: "checkmark")
-                .font(.system(size: 64, weight: .semibold))
+                .font(.largeTitle.weight(.semibold))
                 .foregroundStyle(.white)
                 .opacity(accepted ? 1 : 0)
                 .scaleEffect(accepted ? 1 : 0.4)

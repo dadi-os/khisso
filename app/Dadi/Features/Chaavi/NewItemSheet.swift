@@ -117,8 +117,8 @@ struct NewItemSheet: View {
             }
             .animation(Motion.snap, value: problem)
         }
-        .sensoryFeedback(.success, trigger: saved)
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: made)
+        .sensoryFeedback(.done, trigger: saved)
+        .sensoryFeedback(.arrive, trigger: made)
         .task {
             naming = true
             await generate()

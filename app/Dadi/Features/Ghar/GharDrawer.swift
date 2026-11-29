@@ -50,7 +50,7 @@ struct GharDrawer: View {
         }
         .padding(.horizontal, 14)
         .animation(Motion.snap, value: store.devices)
-        .sensoryFeedback(.impact(weight: .medium), trigger: switched)
+        .sensoryFeedback(.press, trigger: switched)
     }
 
     private func heading(_ text: String) -> some View {
@@ -98,7 +98,7 @@ struct GharDrawer: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(current ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: 16, style: .continuous))
+        .background(current ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .animation(Motion.snap, value: current)
     }
 }

@@ -59,7 +59,7 @@ struct SiteTile: View {
                 Image(uiImage: image).resizable().scaledToFit().padding(size * 0.18)
             } else {
                 Text(String(seed.prefix(1)).uppercased())
-                    .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
+                    .font(.fitted(size * 0.4, weight: .bold, design: .rounded))
                     .foregroundStyle(hue)
             }
         }

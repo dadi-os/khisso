@@ -56,7 +56,7 @@ struct BreadcrumbBar: View {
         HStack(spacing: 6) {
             ForEach(Array(pieces.enumerated()), id: \.element.id) { index, piece in
                 if index > 0 {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.inkFaint)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.inkFaint)
                 }
                 let current = index == pieces.count - 1
                 switch piece {
@@ -68,7 +68,7 @@ struct BreadcrumbBar: View {
                     Menu {
                         ForEach(hidden) { segment in Button(segment.title) { browse(segment.path) } }
                     } label: {
-                        Text("…").font(.system(size: 15, weight: .semibold)).foregroundStyle(.inkMuted).frame(minWidth: 28, minHeight: 32)
+                        Text("…").font(.subheadline.weight(.semibold)).foregroundStyle(.inkMuted).frame(minWidth: 28, minHeight: 32)
                     }
                     .accessibilityLabel("Folders in between")
                 }
@@ -80,7 +80,7 @@ struct BreadcrumbBar: View {
 
     private func title(_ text: String, current: Bool) -> some View {
         Text(text)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(current ? Color.ink : .inkMuted)
             .lineLimit(1)
             .truncationMode(.middle)

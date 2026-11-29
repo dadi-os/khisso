@@ -71,7 +71,7 @@ struct Composer: View {
         }
         .animation(Motion.settle, value: files)
         .animation(Motion.snap, value: problem)
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: opened)
+        .sensoryFeedback(.arrive, trigger: opened)
         .frame(maxWidth: 680)
         .photosPicker(isPresented: $libraryOpen, selection: $picked, maxSelectionCount: max(1, DraftFile.limit - files.count), matching: .images)
         .onChange(of: picked) { _, items in
@@ -112,7 +112,7 @@ struct Composer: View {
             case .closed:
                 AttachMenu(choose: choose) {
                     Image(systemName: "plus")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.sageDeep)
                         .frame(width: 46, height: 46)
                         .contentShape(.circle)
@@ -158,7 +158,7 @@ struct Composer: View {
                                 ProgressView().controlSize(.small).tint(.bone)
                             } else {
                                 Image(systemName: "arrow.up")
-                                    .font(.system(size: 17, weight: .bold))
+                                    .font(.body.weight(.bold))
                                     .foregroundStyle(.bone)
                             }
                         }
@@ -279,13 +279,13 @@ struct FileStrip: View {
     }
 
     private func tile(_ file: DraftFile) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
         return ZStack {
             if let thumbnail = file.thumbnail {
                 Image(uiImage: thumbnail).resizable().scaledToFill()
             } else {
                 VStack(spacing: 4) {
-                    Image(systemName: "doc").font(.system(size: 18)).foregroundStyle(.sageDeep)
+                    Image(systemName: "doc").font(.body).foregroundStyle(.sageDeep)
                     Text(file.name).font(.caption2).foregroundStyle(.ink).lineLimit(2).truncationMode(.middle)
                 }
                 .padding(6)
@@ -313,7 +313,7 @@ struct FileStrip: View {
         case .uploading:
             ProgressView().controlSize(.small).tint(.bone).padding(8).background(.ink.opacity(0.55), in: .circle)
         case .uploaded:
-            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.bone).padding(7).background(.sageDeep, in: .circle)
+            Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.bone).padding(7).background(.sageDeep, in: .circle)
         case .pending, .failed:
             EmptyView()
         }
@@ -325,7 +325,7 @@ struct FileStrip: View {
             files.removeAll { $0.id == file.id }
         } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 9, weight: .heavy))
+                .font(.caption2.weight(.heavy))
                 .foregroundStyle(.bone)
                 .frame(width: 20, height: 20)
                 .background(.ink.opacity(0.75), in: .circle)

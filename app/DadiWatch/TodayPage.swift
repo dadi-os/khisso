@@ -49,7 +49,7 @@ private struct NowCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("RIGHT NOW")
-                .font(.system(size: 11, weight: .bold))
+                .font(.caption2.weight(.bold))
                 .tracking(1)
                 .foregroundStyle(.sage)
             Text(block.title)
@@ -81,7 +81,7 @@ private struct NextCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("UP NEXT · \(until(block.startAt, now: now))")
-                .font(.system(size: 11, weight: .bold))
+                .font(.caption2.weight(.bold))
                 .tracking(1)
                 .foregroundStyle(.secondary)
             Text(block.title).font(.footnote.weight(.semibold)).lineLimit(2)

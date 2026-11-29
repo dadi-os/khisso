@@ -16,7 +16,7 @@ struct WakeEntryList: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(WakeFormat.inMinutes(entries)) { group in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(group.clock).font(.system(size: 11.5)).monospacedDigit().foregroundStyle(.inkFaint)
+                    Text(group.clock).font(.caption2).monospacedDigit().foregroundStyle(.inkFaint)
                     ForEach(group.entries) { entry in
                         switch entry {
                         case .message(let message): MessageBubble(entry: message, nameOf: nameOf, selectAgent: selectAgent)
@@ -73,11 +73,11 @@ private struct MessageBubble: View {
                     Text(tag.lowercased()).fontWeight(.medium).foregroundStyle(entry.message.status == .blocked ? Color.lateInk : .tideText)
                 }
             }
-            .font(.system(size: 11.5))
+            .font(.caption2)
             .foregroundStyle(.inkMuted)
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.message.content)
-                    .font(.system(size: 13))
+                    .font(.footnote)
                     .foregroundStyle(.ink)
                     .lineLimit(open ? nil : 5)
                     .textSelection(.enabled)
@@ -89,12 +89,12 @@ private struct MessageBubble: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(note ? .clear : received ? Color.sage.opacity(0.12) : Color.ink.opacity(0.04), in: .rect(cornerRadius: 14, style: .continuous))
+            .background(note ? .clear : received ? Color.sage.opacity(0.12) : Color.ink.opacity(0.04), in: .rect(cornerRadius: Radius.control, style: .continuous))
             .overlay {
                 if note {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.sageLine, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.sageLine, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 } else if !received {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.rule, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.rule, lineWidth: 1)
                 }
             }
         }
@@ -130,7 +130,7 @@ private struct TurnBlock: View {
                     } trailing: {
                         EmptyView()
                     } content: {
-                        Text(thinking).font(.system(size: 12)).foregroundStyle(.inkMuted).textSelection(.enabled)
+                        Text(thinking).font(.caption).foregroundStyle(.inkMuted).textSelection(.enabled)
                     }
                 }
                 ForEach(turn.calls) { call in
@@ -160,8 +160,8 @@ private struct CallRow: View {
     var body: some View {
         Expandable(isOpen: $open, look: .row) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(call.name).font(.system(size: 12, design: .monospaced)).foregroundStyle(call.result?.isError == true ? Color.lateInk : .ink).lineLimit(1).fixedSize()
-                Text(WakeFormat.target(call.input)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.inkMuted).lineLimit(1)
+                Text(call.name).font(.caption.monospaced()).foregroundStyle(call.result?.isError == true ? Color.lateInk : .ink).lineLimit(1).fixedSize()
+                Text(WakeFormat.target(call.input)).font(.caption2.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
             }
         } trailing: {
             if call.result == nil {
@@ -200,7 +200,7 @@ private struct CallRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(.inkFaint)
             Text(text)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.caption2.monospaced())
                 .foregroundStyle(failed ? Color.lateInk : .ink)
                 .textSelection(.enabled)
         }

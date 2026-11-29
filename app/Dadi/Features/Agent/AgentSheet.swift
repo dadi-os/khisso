@@ -116,7 +116,7 @@ struct AgentSheet: View {
             if let standingError { problem("Couldn't read what the thread waits on: \(standingError)") }
             CharterRow(agent: agent)
         }
-        .sensoryFeedback(.warning, trigger: stop.pending)
+        .sensoryFeedback(.caution, trigger: stop.pending)
         .boxLinks(nas: services.nas)
     }
 

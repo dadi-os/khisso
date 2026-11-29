@@ -111,7 +111,7 @@ private struct TapRow: View {
                 FactRow(label: label, value: value, wrap: wrap, long: wrap)
                 if open != nil {
                     Group {
-                        if copied { Text("Copied").font(.caption.weight(.semibold)) } else { Image(systemName: glyph).font(.system(size: 12, weight: .semibold)) }
+                        if copied { Text("Copied").font(.caption.weight(.semibold)) } else { Image(systemName: glyph).font(.caption.weight(.semibold)) }
                     }
                     .foregroundStyle(copied ? Color.sageDeep : .inkMuted)
                     .frame(minWidth: 24, minHeight: 32)

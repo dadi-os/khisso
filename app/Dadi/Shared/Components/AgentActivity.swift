@@ -233,7 +233,7 @@ struct ActivityPill: View {
         ZStack {
             if let label = ActivityLabel.text(running, counts: counts) {
                 Text(label)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .tracking(0.3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)

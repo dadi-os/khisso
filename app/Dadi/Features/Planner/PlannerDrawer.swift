@@ -154,7 +154,7 @@ struct PlannerDrawer: View {
     /// A drawer row: a symbol, a title and a trailing value; the page shown is set apart by sage and weight, not a fill.
     private func rowLabel(_ title: String, symbol: String, detail: String?, current: Bool) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(current ? Color.sageDeep : .inkMuted).frame(width: 24)
+            Image(systemName: symbol).font(.subheadline.weight(.medium)).foregroundStyle(current ? Color.sageDeep : .inkMuted).frame(width: 24)
             Text(title).font(.body.weight(current ? .semibold : .regular)).foregroundStyle(.ink).lineLimit(1)
             Spacer()
             if let detail { Text(detail).font(.subheadline.monospacedDigit()).foregroundStyle(.inkMuted).contentTransition(.numericText()) }

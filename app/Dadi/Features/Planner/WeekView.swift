@@ -45,7 +45,7 @@ struct WeekView: View {
         }
         .preference(key: PlannerLabelKey.self, value: title)
         .task(id: PeriodReload(start: start, change: live?.yaad ?? 0, retry: retries)) { await load() }
-        .sensoryFeedback(.selection, trigger: start)
+        .sensoryFeedback(.pick, trigger: start)
     }
 
     private func move(by weeks: Int) {
@@ -147,6 +147,7 @@ private struct WeekBody: View {
             }
             pinned
         }
+        .denseDynamicType()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
     }
 
@@ -188,7 +189,7 @@ private struct WeekBody: View {
             if overflow, let first = lanes.dropFirst(M.maxBarRows).flatMap({ $0 }).map(\.columns.lowerBound).min() {
                 let hidden = lanes.dropFirst(M.maxBarRows).reduce(0) { $0 + $1.count }
                 Button { actions.sheet = .day(days[first]) } label: {
-                    Text("+\(hidden) more").font(.system(size: 12)).foregroundStyle(.inkMuted).frame(height: M.moreRow).contentShape(.rect)
+                    Text("+\(hidden) more").font(.caption).foregroundStyle(.inkMuted).frame(height: M.moreRow).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .padding(.trailing, M.blockInset + M.cardPad)
@@ -200,7 +201,7 @@ private struct WeekBody: View {
 
     private func weekArrow(_ symbol: String, label: String, by weeks: Int) -> some View {
         Button { page(weeks) } label: {
-            Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(.inkMuted).frame(width: 24, height: M.dayHead).contentShape(.rect)
+            Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(.inkMuted).frame(width: 24, height: M.dayHead).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -215,18 +216,18 @@ private struct WeekBody: View {
         let ink: Color = today ? .sageDeep : past ? .inkMuted : .ink
         return HStack(spacing: 8) {
             VStack(spacing: 0) {
-                Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased()).font(.system(size: 11, weight: .semibold)).tracking(1.2).foregroundStyle(.inkMuted)
-                Text(day, format: .dateTime.day()).font(.system(size: 20, weight: .semibold).monospacedDigit()).foregroundStyle(ink)
+                Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased()).font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(.inkMuted)
+                Text(day, format: .dateTime.day()).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(ink)
             }
             .padding(.horizontal, 8)
             .background { if today { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.sageDeep.opacity(0.55), lineWidth: 1.5) } }
             if let tasks, tasks.open > 0 || tasks.allDone {
                 HStack(spacing: 4) {
                     if tasks.open == 0 {
-                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.sageDeep)
+                        Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Color.sageDeep)
                     } else {
                         Circle().fill(tasks.urgent ? Color.lateDot : ink.opacity(0.6)).frame(width: 5, height: 5)
-                        Text("\(tasks.open)").font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundStyle(.inkMuted)
+                        Text("\(tasks.open)").font(.caption.weight(.medium).monospacedDigit()).foregroundStyle(.inkMuted)
                     }
                 }
             }
@@ -241,7 +242,7 @@ private struct WeekBody: View {
         let look = BarLook(plan)
         return Button { actions.sheet = .plan(plan) } label: {
             Text(plan.title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(look.ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
@@ -264,7 +265,7 @@ private struct WeekBody: View {
         return ZStack(alignment: .topLeading) {
             ForEach(0...24, id: \.self) { hour in
                 Text("\(hour % 12 == 0 ? 12 : hour % 12) \(hour % 24 >= 12 ? "PM" : "AM")")
-                    .font(.system(size: 12).monospacedDigit())
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(.inkMuted)
                     .opacity(nowY.map { abs(y(hour * 60) - $0) < M.nowHides } == true ? 0 : 1)
                     .frame(width: M.axis, alignment: .trailing)
@@ -272,7 +273,7 @@ private struct WeekBody: View {
             }
             if let nowY {
                 Text(Date.now.formatted(.dateTime.hour().minute()))
-                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                    .font(.caption2.weight(.bold).monospacedDigit())
                     .foregroundStyle(Color.bone)
                     .frame(width: M.nowPill.width, height: M.nowPill.height)
                     .background(Color.sageDeep, in: .capsule)
@@ -322,7 +323,7 @@ private struct WeekBody: View {
                 if !cluster.folded.isEmpty, let last = cluster.placed.max(by: { $0.segment.startMin < $1.segment.startMin }) {
                     let bottom = y(last.segment.startMin) + blockHeight(last.segment)
                     Button { actions.sheet = .day(day) } label: {
-                        Text("+\(cluster.folded.count)").font(.system(size: 11)).foregroundStyle(.inkMuted).frame(minWidth: 28, minHeight: 24).contentShape(.rect)
+                        Text("+\(cluster.folded.count)").font(.caption2).foregroundStyle(.inkMuted).frame(minWidth: 28, minHeight: 24).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(cluster.folded.count) more: \(cluster.folded.map(\.title).joined(separator: ", "))")
@@ -373,12 +374,12 @@ private struct WeekBlock: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .top, spacing: M.dotGap) {
                     if look.check {
-                        Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.sageDeep).frame(height: 16)
+                        Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Color.sageDeep).frame(height: 16)
                     } else if !narrow {
                         Circle().fill(plan.tone).frame(width: M.dot, height: M.dot).padding(.top, 5)
                     }
                     Text(plan.title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(plan.declined || state == .past || look.struck ? Color.inkMuted : .ink)
                         .strikethrough(look.struck)
                         .lineLimit(lines)
@@ -386,17 +387,17 @@ private struct WeekBlock: View {
                         .multilineTextAlignment(.leading)
                 }
                 if timed, !narrow, meetingLink(plan) != nil {
-                    Image(systemName: "video").font(.system(size: 10, weight: .semibold)).foregroundStyle(.inkFaint).padding(.leading, M.dot + M.dotGap)
+                    Image(systemName: "video").font(.caption2.weight(.semibold)).foregroundStyle(.inkFaint).padding(.leading, M.dot + M.dotGap)
                 }
                 if captioned, let caption = look.caption {
-                    Text(caption).font(.system(size: 12, weight: .semibold)).foregroundStyle(look.check ? Color.sageDeep : .inkMuted).lineLimit(1).padding(.leading, look.check ? 20 : M.dot + M.dotGap)
+                    Text(caption).font(.caption.weight(.semibold)).foregroundStyle(look.check ? Color.sageDeep : .inkMuted).lineLimit(1).padding(.leading, look.check ? 20 : M.dot + M.dotGap)
                 }
                 if timed, let end = plan.endAt {
                     ViewThatFits(in: .horizontal) {
                         Text("\(Phrase.clock(plan.startAt)) – \(Phrase.clock(end))")
                         Text(Phrase.clock(plan.startAt))
                     }
-                    .font(.system(size: 12).monospacedDigit())
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(.inkMuted)
                     .lineLimit(1)
                     .padding(.leading, look.check ? 20 : M.dot + M.dotGap)

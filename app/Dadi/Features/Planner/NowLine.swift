@@ -27,7 +27,7 @@ struct NowLine: View {
                 ZStack(alignment: .topLeading) {
                     Rectangle().fill(Color.sageDeep).frame(height: 2).padding(.leading, axisWidth - 4).opacity(lineOpacity)
                     Text(short ? context.date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()) : context.date.formatted(.dateTime.hour().minute()))
-                        .font(.system(size: 11, weight: .bold).monospacedDigit())
+                        .font(.caption2.weight(.bold).monospacedDigit())
                         .foregroundStyle(Color.bone)
                         .lineLimit(1)
                         .padding(.horizontal, 8)

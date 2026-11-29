@@ -55,7 +55,7 @@ struct MiniCalendar: View {
         Button {
             if let next = Calendar.current.date(byAdding: .month, value: months, to: month) { month = next }
         } label: {
-            Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(.inkMuted).frame(width: 44, height: 44).contentShape(.rect)
+            Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(.inkMuted).frame(width: 44, height: 44).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -69,7 +69,7 @@ struct MiniCalendar: View {
         return Button { pick(day) } label: {
             VStack(spacing: 3) {
                 Text(day, format: .dateTime.day())
-                    .font(.system(size: 14, weight: chosen || today ? .bold : .medium).monospacedDigit())
+                    .font(.subheadline.weight(chosen || today ? .bold : .medium).monospacedDigit())
                     .foregroundStyle(chosen ? Color.bone : today ? .sageDeep : .ink)
                     .frame(width: 30, height: 30)
                     .background {

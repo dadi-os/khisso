@@ -50,10 +50,10 @@ struct ChaaviPage: View {
                         Button { withAnimation(Motion.settle) { store.scope = folder.path } } label: {
                             HStack(spacing: 14) {
                                 Image(systemName: "folder.fill")
-                                    .font(.system(size: 17))
+                                    .font(.body)
                                     .foregroundStyle(.sageDeep)
                                     .frame(width: 42, height: 42)
-                                    .background(.sage.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
+                                    .background(.sage.opacity(0.14), in: .rect(cornerRadius: Radius.chip, style: .continuous))
                                 Text(folder.name).font(.body.weight(.semibold)).foregroundStyle(.ink)
                                 Spacer()
                                 Text("\(folder.count)").font(.footnote.monospacedDigit()).foregroundStyle(.inkFaint)
@@ -112,7 +112,7 @@ struct ChaaviPage: View {
             }
         }
         .animation(Motion.snap, value: copied)
-        .sensoryFeedback(.success, trigger: copies)
+        .sensoryFeedback(.done, trigger: copies)
         .refreshable { await store.load() }
         .sheet(item: $opened) { item in
             ItemDetail(item: item, chaavi: store.chaavi, vault: store.vault, copy: copy)
@@ -273,7 +273,7 @@ private struct ItemSwipe: ViewModifier {
                         withAnimation(Motion.snap) { offset = 0 }
                     }
             )
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: abs(offset) >= reach)
+            .sensoryFeedback(.arrive, trigger: abs(offset) >= reach)
     }
 }
 
@@ -329,7 +329,7 @@ private struct ItemRow: View {
             SiteTile(item: item, icons: icons)
                 .overlay(alignment: .topTrailing) {
                     if item.favorite {
-                        Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.clay).offset(x: 4, y: -4)
+                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(.clay).offset(x: 4, y: -4)
                     }
                 }
             VStack(alignment: .leading, spacing: 2) {
@@ -343,7 +343,7 @@ private struct ItemRow: View {
             if item.login?.hasPassword == true {
                 Button(action: copy) {
                     Image(systemName: "doc.on.doc")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.glass)
@@ -383,7 +383,7 @@ private struct ItemDetail: View {
             if login?.hasPassword == true {
                 FactRow(label: "Password", hint: password == nil ? "Tap to show" : "Tap to hide") {
                     Button(action: togglePassword) {
-                        Text(password ?? "••••••••••••").font(.system(size: 13, design: .monospaced)).blur(radius: password == nil ? 3 : 0)
+                        Text(password ?? "••••••••••••").font(.footnote.monospaced()).blur(radius: password == nil ? 3 : 0)
                     }
                     .buttonStyle(.plain)
                     .animation(Motion.settle, value: password == nil)
@@ -392,7 +392,7 @@ private struct ItemDetail: View {
             if login?.hasTotp == true {
                 FactRow(label: "One-time code", hint: totp.map { "\($0.remaining) s" }) {
                     if let totp {
-                        Text(totp.code.chunked).font(.system(size: 13, design: .monospaced)).contentTransition(.numericText())
+                        Text(totp.code.chunked).font(.footnote.monospaced()).contentTransition(.numericText())
                     } else {
                         Button("Show") { run { totp = try await chaavi.totp(of: item.id) } }.buttonStyle(.plain)
                     }

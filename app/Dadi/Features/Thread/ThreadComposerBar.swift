@@ -45,7 +45,7 @@ struct ThreadComposerBar: View {
                     ProgressView().controlSize(.small).tint(.bone)
                 } else {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.bone)
                 }
             }
@@ -80,7 +80,7 @@ struct AttachButton: View {
     var body: some View {
         AttachMenu(choose: choose) {
             Image(systemName: "plus")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(.inkMuted)
                 .frame(width: 36, height: 36)
                 .background(.ink.opacity(0.06), in: .circle)

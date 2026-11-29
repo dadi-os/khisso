@@ -43,7 +43,7 @@ struct RoutinesSection: View {
                 case .loading:
                     SkeletonRows(count: 1, height: 14)
                 case .failed(let reason):
-                    Text(reason).font(.system(size: 13)).foregroundStyle(.danger).textSelection(.enabled)
+                    Text(reason).font(.footnote).foregroundStyle(.danger).textSelection(.enabled)
                 case .ready(let routines):
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(RoutineFormat.active(routines.routines)) { routine in
@@ -59,7 +59,7 @@ struct RoutinesSection: View {
                             .transition(.opacity)
                         }
                         Button(action: message) {
-                            Text("To change or add one, message the agent.").font(.system(size: 12.5)).foregroundStyle(.sageDeep)
+                            Text("To change or add one, message the agent.").font(.caption).foregroundStyle(.sageDeep)
                         }
                         .buttonStyle(.plain)
                         .frame(minHeight: 32)
@@ -110,7 +110,7 @@ private struct RoutineRow: View {
                 if let detail { AgentMarkdown(source: detail, compact: true) }
                 if confirming {
                     HStack(spacing: 8) {
-                        Text(warning).font(.system(size: 12.5)).foregroundStyle(.inkMuted)
+                        Text(warning).font(.caption).foregroundStyle(.inkMuted)
                         Spacer(minLength: 4)
                         Button(confirm, role: .destructive, action: run).buttonStyle(.bordered).disabled(pending)
                         Button("Keep") { confirming = false }.buttonStyle(.plain).foregroundStyle(.inkMuted).frame(minHeight: 44)
@@ -123,11 +123,11 @@ private struct RoutineRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Cancel \(title)")
                 }
-                if let problem { Text(problem).font(.system(size: 12.5)).foregroundStyle(.danger).textSelection(.enabled) }
+                if let problem { Text(problem).font(.caption).foregroundStyle(.danger).textSelection(.enabled) }
             }
         }
         .animation(Motion.snap, value: confirming)
-        .sensoryFeedback(.success, trigger: cancelled)
+        .sensoryFeedback(.done, trigger: cancelled)
     }
 
     private func run() {

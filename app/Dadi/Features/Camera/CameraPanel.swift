@@ -86,7 +86,7 @@ struct CameraPanel: View {
             picked = []
             Task { await load(items) }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: shutter)
+        .sensoryFeedback(.press, trigger: shutter)
         .sensoryFeedback(.impact(flexibility: .rigid), trigger: flips)
         .task { await camera.start() }
         .onDisappear { camera.release() }
@@ -103,7 +103,7 @@ struct CameraPanel: View {
         case .starting, .running:
             ZStack {
                 Image(systemName: "camera.fill")
-                    .font(.system(size: 30))
+                    .font(.title)
                     .foregroundStyle(.white.opacity(0.18))
                 Viewfinder(session: camera.session)
                     .opacity(camera.state == .running ? 1 : 0)
@@ -247,7 +247,7 @@ struct CameraPanel: View {
     private func sideButton(_ symbol: String, label: String, lit: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .bold))
+                .font(.body.weight(.bold))
                 .foregroundStyle(lit ? Color.black : .white)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: Self.button, height: Self.button)

@@ -55,7 +55,7 @@ struct WeekStrip: View {
             let monday = PlannerCalendar.monday(of: shown)
             if week != monday { withAnimation(Motion.settle) { week = monday } }
         }
-        .sensoryFeedback(.selection, trigger: week)
+        .sensoryFeedback(.pick, trigger: week)
     }
 
     private func page(of monday: Date) -> some View {
@@ -84,12 +84,12 @@ struct WeekStrip: View {
             .padding(.vertical, 6)
             .background {
                 if shown {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.sageDeep)
+                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Color.sageDeep)
                 } else if today {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.sageDeep.opacity(0.55), lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.sageDeep.opacity(0.55), lineWidth: 1.5)
                 }
             }
-            .contentShape(.rect(cornerRadius: 14))
+            .contentShape(.rect(cornerRadius: Radius.control))
         }
         .buttonStyle(.plain)
         .accessibilityLabel((today ? "Today, " : "") + date.formatted(.dateTime.weekday(.wide).month().day()))

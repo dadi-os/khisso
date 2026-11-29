@@ -30,7 +30,7 @@ struct TagPage: View {
                     }
                     .padding(.top, 14)
                     Text("Drag up or down to set every light in this tag at once.")
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundStyle(.inkMuted)
                         .padding(.horizontal, 4)
                         .padding(.top, 8)
@@ -39,7 +39,7 @@ struct TagPage: View {
                     .padding(.top, 22)
                 if devices.isEmpty {
                     Text("No lights carry this tag.")
-                        .font(.system(size: 15))
+                        .font(.subheadline)
                         .foregroundStyle(.inkMuted)
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
@@ -101,7 +101,7 @@ struct TagPage: View {
                 .padding(.bottom, 8)
             }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: switched)
+        .sensoryFeedback(.press, trigger: switched)
         .toasts(store.toaster, shown: focused == nil && !filling && !making)
         .sheet(item: $focused) { device in
             LightSheet(store: store, deviceId: device.id)
@@ -187,7 +187,7 @@ struct TagPage: View {
 
     private func heading(_ text: String) -> some View {
         Text(text.uppercased())
-            .font(.system(size: 13, weight: .semibold))
+            .font(.footnote.weight(.semibold))
             .tracking(1.2)
             .foregroundStyle(.inkMuted)
             .padding(.bottom, 10)
@@ -204,10 +204,10 @@ struct TagPage: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "tag")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(summary.color.map { AnyShapeStyle($0.color) } ?? AnyShapeStyle(Color.sageDeep))
                 Text("\(set.name) · \(set.devices.count)")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.sageDeep)
             }
             .padding(.horizontal, 14)
@@ -250,12 +250,12 @@ private struct TagSlab: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(GharLayout.status(summary))
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(tinted ? light.mixed(with: .black, by: 0.65).color : Color.ink)
                                 .contentTransition(.numericText())
                             if let colors = GharLayout.colorNames(devices) {
                                 Text(colors)
-                                    .font(.system(size: 13))
+                                    .font(.footnote)
                                     .foregroundStyle(tinted ? light.mixed(with: .black, by: 0.52).color : Color.inkMuted)
                             }
                         }
@@ -267,13 +267,13 @@ private struct TagSlab: View {
                     Spacer()
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(lit ? "\(Int(level))%" : "Off")
-                            .font(.system(size: 52, weight: .bold))
+                            .font(.largeTitle.weight(.bold))
                             .tracking(-1.5)
                             .foregroundStyle(tinted ? GharInk.deep(light) : Color.ink)
                             .contentTransition(.numericText())
                         if lit {
                             Text("brightness")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(tinted ? light.mixed(with: .black, by: 0.6).color : Color.inkMuted)
                         }
                     }
@@ -293,7 +293,7 @@ private struct TagSlab: View {
             )
         }
         .frame(height: 176)
-        .sensoryFeedback(.selection, trigger: Int(level / 10))
+        .sensoryFeedback(.pick, trigger: Int(level / 10))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tag brightness")
         .accessibilityValue(summary.on > 0 ? "\(Int(level)) percent" : "Off")

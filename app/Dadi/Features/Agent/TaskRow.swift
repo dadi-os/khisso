@@ -79,7 +79,7 @@ struct TaskRow: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.tide.opacity(0.1), in: .rect(cornerRadius: 12, style: .continuous))
+            .background(.tide.opacity(0.1), in: .rect(cornerRadius: Radius.chip, style: .continuous))
             .padding(.leading, 24)
             .padding(.bottom, 10)
         }
@@ -138,11 +138,11 @@ struct TaskTerminal: View {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
             } else if let output {
                 Text(output)
-                    .font(.system(size: fontSize, design: .monospaced))
+                    .font(.fitted(fontSize, design: .monospaced))
                     .foregroundStyle(.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(.sage.opacity(0.08), in: .rect(cornerRadius: 12))
+                    .background(.sage.opacity(0.08), in: .rect(cornerRadius: Radius.chip))
             } else {
                 ProgressView().controlSize(.small)
             }

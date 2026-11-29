@@ -151,7 +151,7 @@ struct ChatsView: View {
             .animation(Motion.pop, value: thread.unread)
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20, style: .continuous))
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Radius.panel, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("chat-card")

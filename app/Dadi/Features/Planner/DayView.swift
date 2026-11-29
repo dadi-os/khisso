@@ -57,10 +57,11 @@ struct DayView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
             timeline
+                .denseDynamicType()
                 .frame(maxHeight: .infinity)
         }
         .preference(key: PlannerLabelKey.self, value: "\(title) · \(day.formatted(.dateTime.month(.abbreviated).day()))")
-        .sensoryFeedback(.selection, trigger: day)
+        .sensoryFeedback(.pick, trigger: day)
         .task(id: Reload(day: day, change: live?.yaad ?? 0, retry: retries)) { await load() }
         .onChange(of: scrollNow) {
             go(to: .now)
@@ -285,7 +286,7 @@ private struct BlockView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if look.check {
-                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.sageDeep).frame(width: 7)
+                        Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Color.sageDeep).frame(width: 7)
                     } else {
                         Circle().fill(plan.tone).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                     }
@@ -295,7 +296,7 @@ private struct BlockView: View {
                         .strikethrough(look.struck)
                         .lineLimit(TitleFit.lines(plan.title, width: width - 20 - 15, size: 13, weight: .semibold, maxLines: narrow ? max(1, Int((height - 8) / 17)) : compact ? 1 : 2))
                         .multilineTextAlignment(.leading)
-                    if meetingLink(plan) != nil { Image(systemName: "video").font(.system(size: 10, weight: .semibold)).foregroundStyle(.inkFaint) }
+                    if meetingLink(plan) != nil { Image(systemName: "video").font(.caption2.weight(.semibold)).foregroundStyle(.inkFaint) }
                     Spacer(minLength: 0)
                     if !narrow, let end = plan.endAt, compact || height < 76 {
                         ViewThatFits(in: .horizontal) {
@@ -318,7 +319,7 @@ private struct BlockView: View {
             .padding(.vertical, compact ? 0 : 8)
             .frame(height: height, alignment: compact ? .leading : .topLeading)
             .overlay(alignment: .bottom) { if state == .now && !look.check { progress(plan) } }
-            .clipShape(.rect(cornerRadius: 12, style: .continuous))
+            .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
             .planCardSurface(look, radius: 12)
             .contentShape(.rect)
         }

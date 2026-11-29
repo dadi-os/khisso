@@ -44,13 +44,13 @@ struct SkeletonRows: View {
     var body: some View {
         VStack(spacing: 10) {
             ForEach(0..<count, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
                     .fill(Color.sageLine.opacity(0.28))
                     .overlay {
                         LinearGradient(colors: [.clear, Color.sageLine.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
                             .offset(x: sweep ? 320 : -320)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
                     .frame(height: height)
             }
         }
@@ -121,8 +121,8 @@ struct StaleBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.sageLine, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
-        .background(.sage.opacity(0.12), in: .rect(cornerRadius: 16, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Color.sageLine, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+        .background(.sage.opacity(0.12), in: .rect(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -147,7 +147,7 @@ struct ModuleBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.danger.opacity(0.08), in: .rect(cornerRadius: 16, style: .continuous))
+        .background(.danger.opacity(0.08), in: .rect(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

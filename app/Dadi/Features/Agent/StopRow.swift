@@ -19,7 +19,7 @@ struct StopConfirm: View {
         VStack(alignment: .leading, spacing: 6) {
             if confirming {
                 HStack(spacing: 8) {
-                    Text("Ends the run and its helper tasks.").font(.system(size: 13)).foregroundStyle(.inkMuted)
+                    Text("Ends the run and its helper tasks.").font(.footnote).foregroundStyle(.inkMuted)
                     Spacer(minLength: 4)
                     Button("Stop", role: .destructive) {
                         confirming = false
@@ -35,19 +35,19 @@ struct StopConfirm: View {
                 .controlSize(.small)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
-                .background(Color.sage.opacity(0.12), in: .rect(cornerRadius: 12, style: .continuous))
+                .background(Color.sage.opacity(0.12), in: .rect(cornerRadius: Radius.chip, style: .continuous))
                 .transition(.opacity.combined(with: .offset(y: -4)))
             }
             if let result = stop.result {
                 ForEach(result.haltFailed, id: \.task) { failed in
                     Text("Could not halt \(failed.task.replacingOccurrences(of: "task/", with: "")): \(failed.error)")
-                        .font(.system(size: 12.5))
+                        .font(.caption)
                         .foregroundStyle(.danger)
                         .textSelection(.enabled)
                 }
             }
             if let error = stop.error {
-                Text(error).font(.system(size: 12.5)).foregroundStyle(.danger).textSelection(.enabled)
+                Text(error).font(.caption).foregroundStyle(.danger).textSelection(.enabled)
             }
         }
         .animation(Motion.snap, value: confirming)

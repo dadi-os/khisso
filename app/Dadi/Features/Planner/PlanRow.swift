@@ -24,7 +24,7 @@ struct PlanRow: View {
             ZStack {
                 Rectangle().fill(Color.rule).frame(width: 1)
                 if look.check {
-                    Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.sageDeep).padding(2).background(Color.slabAttended, in: .circle)
+                    Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Color.sageDeep).padding(2).background(Color.slabAttended, in: .circle)
                 } else {
                     Circle().fill(current ? Color.sageDeep : plan.tone).frame(width: 7, height: 7)
                 }
@@ -33,7 +33,7 @@ struct PlanRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(plan.title).font(.subheadline.weight(.semibold)).foregroundStyle(plan.declined || look.struck ? Color.inkMuted : .ink).strikethrough(look.struck).lineLimit(1)
-                    if meetingLink(plan) != nil { Image(systemName: "video").font(.system(size: 10, weight: .semibold)).foregroundStyle(.inkFaint) }
+                    if meetingLink(plan) != nil { Image(systemName: "video").font(.caption2.weight(.semibold)).foregroundStyle(.inkFaint) }
                 }
                 Text(fact(end: end, caption: look.caption)).font(.caption.weight(look.check ? .semibold : .regular)).foregroundStyle(current || look.check ? Color.sageDeep : .inkMuted).lineLimit(1)
             }
@@ -51,7 +51,7 @@ struct PlanRow: View {
                 .frame(height: 2)
             }
         }
-        .clipShape(.rect(cornerRadius: 12, style: .continuous))
+        .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
         .planCardSurface(rowLook(look), radius: 12)
         .contentShape(.rect)
         .contextMenu { PlanMenu(plan: plan, actions: actions) }

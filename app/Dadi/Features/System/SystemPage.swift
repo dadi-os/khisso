@@ -82,7 +82,7 @@ struct SystemPage: View {
                                         Text(disk.mount).font(.caption2.monospaced()).foregroundStyle(.inkFaint)
                                     }
                                     .padding(14)
-                                    .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 16, style: .continuous))
+                                    .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
                                 }
                             }
                         }
@@ -100,7 +100,7 @@ struct SystemPage: View {
                                 }
                             }
                             .padding(.horizontal, 14)
-                            .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 16, style: .continuous))
+                            .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
                         }
                     }
                     if !store.devices.isEmpty {
@@ -118,7 +118,7 @@ struct SystemPage: View {
                                 }
                             }
                             .padding(.horizontal, 14)
-                            .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 16, style: .continuous))
+                            .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
                         }
                     }
                     if !store.errors.isEmpty {
@@ -168,7 +168,7 @@ struct SystemPage: View {
             }
         }
         .refreshable { await store.load() }
-        .sensoryFeedback(.success, trigger: copies)
+        .sensoryFeedback(.done, trigger: copies)
         .sheet(item: Binding(get: { opened.map(LogSheetItem.init) }, set: { opened = $0?.entry })) { item in
             LogDetail(entry: item.entry)
                 .presentationDetents([.medium, .large])
@@ -210,8 +210,8 @@ struct SystemPage: View {
                 .foregroundStyle(service.healthy ? Color.inkMuted : .danger)
         }
         .padding(14)
-        .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 16, style: .continuous))
-        .contentShape(.rect(cornerRadius: 16))
+        .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .contentShape(.rect(cornerRadius: Radius.card))
     }
 
     private func deviceRow(_ device: NasClientDevice) -> some View {
@@ -263,7 +263,7 @@ struct SystemPage: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.danger.opacity(0.06), in: .rect(cornerRadius: 14, style: .continuous))
+            .background(.danger.opacity(0.06), in: .rect(cornerRadius: Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -348,7 +348,7 @@ private struct Ring: View {
                     .rotationEffect(.degrees(-90))
                     .animation(Motion.settle, value: percent)
                 Text("\(Int(percent.rounded()))%")
-                    .font(.system(size: diameter / 5, weight: .bold).monospacedDigit())
+                    .font(.fitted(diameter / 5, weight: .bold).monospacedDigit())
                     .foregroundStyle(.ink)
                     .contentTransition(.numericText())
             }

@@ -16,7 +16,7 @@ struct LightTile: View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             Image(systemName: GharLayout.symbol(device.kind, on: on))
-                .font(.system(size: 18, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(on ? light.mixed(with: .black, by: 0.65).color : Color.inkFaint)
                 .symbolEffect(.bounce, value: on)
                 .frame(width: 40, height: 40)
@@ -24,12 +24,12 @@ struct LightTile: View {
             Spacer(minLength: 6)
             VStack(alignment: .leading, spacing: 2) {
                 Text(device.name)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(GharLayout.status(device))
-                    .font(.system(size: 13))
+                    .font(.footnote)
                     .foregroundStyle(on ? GharInk.soft(light, scheme) : Color.inkMuted)
                     .lineLimit(1)
                     .contentTransition(.numericText())
@@ -91,7 +91,7 @@ struct GharSwitch: View {
         }
         .buttonStyle(.plain)
         .animation(.spring(response: 0.32, dampingFraction: 0.78), value: isOn)
-        .sensoryFeedback(.impact(weight: .medium), trigger: taps)
+        .sensoryFeedback(.press, trigger: taps)
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? "On" : "Off")
         .accessibilityAddTraits(.isToggle)
@@ -123,7 +123,7 @@ struct LevelBar: View {
                 } icon: {
                     Image(systemName: "sun.max")
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.ink)
                 .padding(.leading, 16)
             }
@@ -140,7 +140,7 @@ struct LevelBar: View {
             )
         }
         .frame(height: 46)
-        .sensoryFeedback(.selection, trigger: Int(level / 10))
+        .sensoryFeedback(.pick, trigger: Int(level / 10))
         .accessibilityElement()
         .accessibilityLabel("Brightness")
         .accessibilityValue(lit ? "\(Int(level)) percent" : "Off")
@@ -164,10 +164,10 @@ struct GharChip: View {
         let shape = Capsule()
         HStack(spacing: 6) {
             if let symbol {
-                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                Image(systemName: symbol).font(.caption2.weight(.semibold))
             }
             Text(title)
-                .font(.system(size: 13, weight: selected || dashed ? .semibold : .medium))
+                .font(.footnote.weight(selected || dashed ? .semibold : .medium))
                 .lineLimit(1)
         }
         .fixedSize()
@@ -193,7 +193,7 @@ struct GharButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 14, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(prominent ? Color.bone : .ink)
             .padding(.horizontal, 16)
             .frame(height: height)
@@ -231,14 +231,14 @@ struct DevicePicker: View {
             }
             if let naming {
                 TextField(naming, text: $name)
-                    .font(.system(size: 15))
+                    .font(.subheadline)
                     .padding(.horizontal, 16)
                     .frame(height: 46)
                     .overlay(Capsule().strokeBorder(Color.sageLine, lineWidth: 1))
             }
             if devices.isEmpty {
                 Text("There are no other devices to choose.")
-                    .font(.system(size: 15))
+                    .font(.subheadline)
                     .foregroundStyle(.inkMuted)
             }
             ScrollView {
@@ -252,17 +252,17 @@ struct DevicePicker: View {
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: GharLayout.symbol(device.kind, on: false))
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.inkMuted)
                                     .frame(width: 34, height: 34)
                                     .background(Color.boneDeep, in: .circle)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(device.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(.ink)
-                                    Text(device.tagNames.isEmpty ? "Untagged" : device.tagNames.joined(separator: ", ")).lineLimit(1).font(.system(size: 13)).foregroundStyle(.inkMuted)
+                                    Text(device.name).font(.subheadline.weight(.semibold)).foregroundStyle(.ink)
+                                    Text(device.tagNames.isEmpty ? "Untagged" : device.tagNames.joined(separator: ", ")).lineLimit(1).font(.footnote).foregroundStyle(.inkMuted)
                                 }
                                 Spacer()
                                 Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 22))
+                                    .font(.title2)
                                     .foregroundStyle(picked ? Color.sageDeep : .inkFaint)
                                     .contentTransition(.symbolEffect(.replace))
                             }
@@ -270,7 +270,7 @@ struct DevicePicker: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .sensoryFeedback(.selection, trigger: picked)
+                        .sensoryFeedback(.pick, trigger: picked)
                         Divider().overlay(Color.rule)
                     }
                 }

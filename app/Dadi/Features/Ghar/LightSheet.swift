@@ -80,7 +80,7 @@ struct LightSheet: View {
                                 .contentShape(.circle)
                         }
                         .buttonStyle(.plain)
-                        .sensoryFeedback(.selection, trigger: current)
+                        .sensoryFeedback(.pick, trigger: current)
                         .accessibilityLabel(preset.name)
                         .accessibilityAddTraits(current ? .isSelected : [])
                     }
@@ -177,9 +177,9 @@ private struct BrightnessPill: View {
                     .frame(height: proxy.size.height * level / 100)
                 VStack(spacing: 4) {
                     Image(systemName: lit ? "sun.max" : "sun.min")
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.title2.weight(.semibold))
                     Text(lit ? "\(Int(level))%" : "Off")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.title3.weight(.bold))
                         .contentTransition(.numericText())
                 }
                 .foregroundStyle(lit && level >= 22 ? GharInk.deep(light) : Color.ink)
@@ -198,7 +198,7 @@ private struct BrightnessPill: View {
             )
         }
         .frame(width: 128, height: 276)
-        .sensoryFeedback(.selection, trigger: Int(level / 10))
+        .sensoryFeedback(.pick, trigger: Int(level / 10))
         .accessibilityElement()
         .accessibilityLabel("Brightness")
         .accessibilityValue(on ? "\(Int(level)) percent" : "Off")
@@ -228,7 +228,7 @@ private struct GradientSlider: View {
                 Spacer()
                 Text(value(dragging)).foregroundStyle(.inkMuted).contentTransition(.numericText())
             }
-            .font(.system(size: 13, weight: .semibold))
+            .font(.footnote.weight(.semibold))
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))

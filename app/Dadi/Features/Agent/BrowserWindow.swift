@@ -17,9 +17,9 @@ struct BrowserWindow: View {
             bar
             BrowserView(nas: nas, browserId: browserId, cornerRadius: 0)
         }
-        .background(.boneRaised, in: .rect(cornerRadius: 12, style: .continuous))
-        .clipShape(.rect(cornerRadius: 12, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1) }
+        .background(.boneRaised, in: .rect(cornerRadius: Radius.chip, style: .continuous))
+        .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1) }
     }
 
     private var bar: some View {
@@ -28,8 +28,8 @@ struct BrowserWindow: View {
                 ForEach(0..<3, id: \.self) { _ in Circle().fill(Color.sageLine).frame(width: dot, height: dot) }
             }
             HStack(spacing: 4) {
-                Image(systemName: "lock.fill").font(.system(size: textSize - 2))
-                Text(PinnedTasks.pageAddress(address)).font(.system(size: textSize)).lineLimit(1)
+                Image(systemName: "lock.fill").font(.fitted(textSize - 2))
+                Text(PinnedTasks.pageAddress(address)).font(.fitted(textSize)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(.inkMuted)

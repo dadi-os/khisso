@@ -69,7 +69,10 @@ targets:
     sources:
       - DadiWatch
       - Dadi/Shared/Watch
-      - Dadi/Shared/Design/Design.swift
+      - Dadi/Shared/Design/Typography.swift
+      - Dadi/Shared/Design/Motion.swift
+      - Dadi/Shared/Design/Haptics.swift
+      - Dadi/Shared/Design/Metrics.swift
       - Dadi/Shared/Components/AgentActivity.swift
       - Dadi/Shared/Components/Agent.swift
       - Dadi/Shared/Components/LinkFormat.swift

@@ -25,12 +25,12 @@ struct SituationLine: View {
     var body: some View {
         HStack(spacing: 8) {
             if done {
-                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.sageDeep)
+                Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Color.sageDeep)
             } else {
                 Circle().fill(tone.dot).frame(width: 7, height: 7)
             }
             Text(text)
-                .font(.system(size: 13.5, weight: .medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(tone == .late ? Color.lateInk : .ink)
         }
         .accessibilityElement(children: .combine)
@@ -45,7 +45,7 @@ struct SheetHeader<Situation: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 19, weight: .semibold))
+                .font(.title3.weight(.semibold))
                 .tracking(-0.2)
                 .foregroundStyle(.ink)
                 .textSelection(.enabled)
@@ -74,7 +74,7 @@ struct FactRow<Value: View>: View {
                         Text(label).foregroundStyle(.inkMuted)
                         if let hint { Text(hint).foregroundStyle(.inkFaint) }
                     }
-                    valueView.lineLimit(long ? 4 : 2).font(.system(size: 13.5, weight: .medium))
+                    valueView.lineLimit(long ? 4 : 2).font(.footnote.weight(.medium))
                 }
                 .padding(.vertical, 6)
             } else {
@@ -87,7 +87,7 @@ struct FactRow<Value: View>: View {
                 .frame(minHeight: 32)
             }
         }
-        .font(.system(size: 13))
+        .font(.footnote)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
@@ -118,8 +118,8 @@ struct InsetCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(1.6).foregroundStyle(.inkFaint)
-                if let count { Text(count).font(.system(size: 11)).foregroundStyle(.inkFaint) }
+                Text(title.uppercased()).font(.caption2.weight(.semibold)).tracking(1.6).foregroundStyle(.inkFaint)
+                if let count { Text(count).font(.caption2).foregroundStyle(.inkFaint) }
             }
             .accessibilityAddTraits(.isHeader)
             content()
@@ -127,6 +127,6 @@ struct InsetCard<Content: View>: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.sage.opacity(0.1), in: .rect(cornerRadius: 14, style: .continuous))
+        .background(Color.sage.opacity(0.1), in: .rect(cornerRadius: Radius.control, style: .continuous))
     }
 }

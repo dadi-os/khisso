@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A task ticked or taken back, shown at once and saved after, then put back with Yaad's reason if it is not saved.
-/// A tick offers Undo for a few seconds, and the row waits `PlannerMotion.exitDelay` before it changes group.
+/// A tick offers Undo for a few seconds, and the row waits `Motion.exitDelay` before it changes group.
 @MainActor
 @Observable
 final class TaskTicker {
@@ -62,7 +62,7 @@ final class TaskTicker {
     /// Sets the task done or not on screen at once, then saves it. The returned task finishes when the save does.
     @discardableResult
     func tick(id: String, title: String, done: Bool) -> Task<Void, Never> {
-        withAnimation(PlannerMotion.draw) {
+        withAnimation(Motion.draw) {
             marks[id] = Mark(done: done)
             failure = nil
             ticks += 1
@@ -75,9 +75,9 @@ final class TaskTicker {
             }
         }
         Task {
-            do { try await Task.sleep(for: PlannerMotion.exitDelay) } catch { return }
+            do { try await Task.sleep(for: Motion.exitDelay) } catch { return }
             guard marks[id]?.done == done else { return }
-            withAnimation(PlannerMotion.exit) { marks[id]?.placed = true }
+            withAnimation(Motion.exit) { marks[id]?.placed = true }
         }
         return Task {
             do {

@@ -60,7 +60,7 @@ struct WakeRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(WakeFormat.facts(wake, now: now))
                 if let error = wake.error {
-                    Text(error).font(.system(size: 12.5)).foregroundStyle(.lateInk).textSelection(.enabled)
+                    Text(error).font(.caption).foregroundStyle(.lateInk).textSelection(.enabled)
                 }
             }
         } trailing: {

@@ -1,15 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// Timings the Planner shares with thaali's: a check draws in 0.32 s, and a ticked row waits 0.38 s before it
-/// leaves for Done over 0.32 s. Snap (0.32 s), settle (0.55 s) and the fast 0.18 s are the app's `Motion`.
-enum PlannerMotion {
-    static let draw = Animation.easeOut(duration: 0.32)
-    static let fast = Animation.easeOut(duration: 0.18)
-    static let exit = Animation.smooth(duration: 0.32)
-    static let exitDelay: Duration = .milliseconds(380)
-}
-
 /// What a Planner sheet is about.
 enum PlannerSheet: Identifiable, Equatable {
     case plan(Plan)
@@ -104,7 +95,7 @@ final class PlannerActions {
 
     /// Records whether Ankur attended `plan` (nil clears it), on screen at once and put back if it is not saved.
     func setAttended(_ attended: Bool?, on plan: Plan) {
-        withAnimation(PlannerMotion.fast) {
+        withAnimation(Motion.fast) {
             answers[plan.id] = Answer(value: attended)
             attendedFailure = nil
             if case .plan(let open) = sheet, open.id == plan.id { sheet = .plan(plan.answered(attended: attended)) }
@@ -225,8 +216,8 @@ struct MarkBanner: View {
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
-        .sensoryFeedback(trigger: ticker.ticks) { _, _ in .success }
-        .sensoryFeedback(.error, trigger: ticker.failure) { $1 != nil }
+        .sensoryFeedback(trigger: ticker.ticks) { _, _ in .done }
+        .sensoryFeedback(.fail, trigger: ticker.failure) { $1 != nil }
     }
 
     private func notice(_ text: String, dismiss: @escaping () -> Void) -> some View {
