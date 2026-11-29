@@ -58,6 +58,7 @@ struct QRScanner: UIViewControllerRepresentable {
             self.onFail = onFail
         }
 
+        /// Passes each newly recognized code to the scan handler.
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
             for item in addedItems {
                 guard case .barcode(let barcode) = item, let payload = barcode.payloadStringValue, payload != last else { continue }
@@ -66,6 +67,7 @@ struct QRScanner: UIViewControllerRepresentable {
             }
         }
 
+        /// Reports a scanner that cannot run.
         func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
             onFail("The camera stopped: \(error.localizedDescription)")
         }
@@ -83,6 +85,7 @@ enum Torch {
 
     static var available: Bool { AVCaptureDevice.default(for: .video)?.hasTorch == true }
 
+    /// Turns the torch on or off; throws when the camera has none.
     static func set(_ on: Bool) throws {
         guard let camera = AVCaptureDevice.default(for: .video), camera.hasTorch else {
             throw Refused(message: "This iPhone has no flashlight.")

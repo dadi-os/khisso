@@ -279,6 +279,7 @@ final class VaultLock {
         until = nil
     }
 
+    /// Unlocks the vault, asking for biometrics at most once while it stays open.
     func unlock() async throws {
         if let until, until > .now { return }
         let context = LAContext()

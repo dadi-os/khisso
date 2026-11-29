@@ -85,6 +85,7 @@ struct WeekCluster: Equatable {
     let folded: [Plan]
 }
 
+/// The pure layout of a week's day columns.
 enum WeekLayout {
     /// A day's segments as clusters of overlapping plans with at most `WeekMetrics.maxLanes` lanes each; the third and
     /// further plans of a cluster are folded.

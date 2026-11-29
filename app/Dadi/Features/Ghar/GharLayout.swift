@@ -83,6 +83,7 @@ struct GharSummary: Equatable {
 
 /// A light's quick setting in the light sheet.
 struct LightPreset: Identifiable {
+    /// What a preset sets on the light.
     enum Setting {
         case white(mireds: Int)
         case hue(Int, saturation: Int)

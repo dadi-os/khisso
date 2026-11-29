@@ -39,6 +39,7 @@ final class WatchRelay: NSObject {
         self.connection = connection
     }
 
+    /// Starts the session with the watch.
     func activate() {
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
@@ -206,12 +207,14 @@ final class WatchRelay: NSObject {
 }
 
 extension WatchRelay: WCSessionDelegate {
+    /// Records that the session finished activating.
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         if let error {
             Logger(subsystem: "com.dadi.khisso", category: "watch").error("watch session failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
+    /// Ignores the session going inactive; it reactivates itself.
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
 
     /// A new watch was paired; listen to it.
@@ -219,6 +222,7 @@ extension WatchRelay: WCSessionDelegate {
         session.activate()
     }
 
+    /// Answers the watch's request for the current plans with the relay's latest snapshot.
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         let reply = Reply(send: replyHandler)
         let request: Request

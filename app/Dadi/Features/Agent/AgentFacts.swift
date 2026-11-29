@@ -48,6 +48,7 @@ struct AgentSituation: Equatable {
 
 /// One labelled fact of the agent sheet.
 struct AgentFact: Equatable, Identifiable {
+    /// The dot tone of a situation.
     enum Tone: Equatable {
         case normal, late
     }

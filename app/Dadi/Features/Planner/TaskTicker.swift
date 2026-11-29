@@ -100,6 +100,7 @@ final class TaskTicker {
         tick(id: undo.id, title: undo.title, done: false)
     }
 
+    /// Forgets the last failed tick.
     func clearFailure() {
         failure = nil
     }

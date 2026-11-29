@@ -69,11 +69,14 @@ targets:
     sources:
       - DadiWatch
       - Dadi/Core/Watch
-      - Dadi/Design/Typography.swift
+      - Dadi/Design/Font+Dadi.swift
       - Dadi/Design/Motion.swift
-      - Dadi/Design/Haptics.swift
-      - Dadi/Design/Metrics.swift
-      - Dadi/Components/AgentActivity.swift
+      - Dadi/Design/SensoryFeedback+Haptics.swift
+      - Dadi/Design/Radius.swift
+      - Dadi/Components/AgentState.swift
+      - Dadi/Components/StateDot.swift
+      - Dadi/Components/ProcessingMark.swift
+      - Dadi/Components/ActivityPill.swift
       - Dadi/Components/Agent.swift
       - Dadi/Components/LinkFormat.swift
       - Dadi/Components/BoxLink.swift

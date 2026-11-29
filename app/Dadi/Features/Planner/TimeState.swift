@@ -7,6 +7,7 @@ enum TimeState: Equatable {
 
 /// What a task's status says about it.
 struct TaskStatus: Equatable {
+    /// How loudly a status reads.
     enum Tone: Equatable {
         case done, late, soon, open, none
     }

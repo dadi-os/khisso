@@ -89,6 +89,7 @@ final class PlannerActions {
         answers[plan.id].map { plan.answered(attended: $0.value) } ?? plan
     }
 
+    /// `plans` with each unsaved attendance answer over it.
     func shown(_ plans: [Plan]) -> [Plan] {
         plans.map(shown)
     }
@@ -113,6 +114,7 @@ final class PlannerActions {
         }
     }
 
+    /// Forgets the last failed attendance write.
     func clearAttendedFailure() {
         attendedFailure = nil
     }

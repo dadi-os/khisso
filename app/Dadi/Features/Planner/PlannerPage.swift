@@ -75,6 +75,7 @@ struct PlannerRoute: Equatable {
 struct PlannerLabelKey: PreferenceKey {
     static let defaultValue = ""
 
+    /// Keeps the latest title a page reports.
     static func reduce(value: inout String, nextValue: () -> String) {
         let next = nextValue()
         if !next.isEmpty { value = next }

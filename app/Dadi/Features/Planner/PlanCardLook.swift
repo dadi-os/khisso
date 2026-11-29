@@ -25,7 +25,9 @@ enum PlanCardState: Equatable {
 /// there is room; past and unanswered is a quiet card; didn't attend is muted, dashed, with a struck title; declined
 /// is muted and dashed without a strike.
 struct PlanCardLook: Equatable {
+    /// The card's background.
     enum Fill: Equatable { case slab, past, now, attended, none }
+    /// The card's outline.
     enum Border: Equatable { case line, now, attended, faint }
 
     let fill: Fill

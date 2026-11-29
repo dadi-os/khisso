@@ -76,6 +76,7 @@ struct SiteTile: View {
 
 /// A site's color for its letter tile, the same every time: sage, clay or tide.
 enum SiteHue {
+    /// A stable color for `site`, used by the letter tile when no icon loads.
     static func of(_ site: String) -> Color {
         let palette: [Color] = [.sageDeep, .clay, .tide]
         let sum = site.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }

@@ -41,12 +41,14 @@ enum MonthPaging {
 /// What a day of the month grid carries under its number: its plans (ahead or today, past, or past and all attended)
 /// and whether a task closing that day is past due.
 struct MonthMark: Equatable {
+    /// Where a day's plans sit in time.
     enum Plans: Equatable { case none, ahead, past, attended }
 
     let plans: Plans
     let lateTask: Bool
 
     /// The mark of `day` from the plans Ankur keeps and the badge of the tasks closing that day.
+    /// The mark for `day`: its plans' state, its badge, and whether a task closing that day is past due.
     static func of(_ day: Date, plans: [Plan], badge: MonthBadge?, now: Date, calendar: Calendar = .current) -> MonthMark {
         let kept = PlanFilter.on(plans, day: day, calendar: calendar).filter { !$0.declined }
         let late = badge?.pastDue ?? false

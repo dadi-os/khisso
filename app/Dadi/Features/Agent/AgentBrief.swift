@@ -3,6 +3,7 @@ import Foundation
 /// The job ledger as the agent sheet reads it: the agent's tone, the ask that opened its job and the answer clock.
 struct AgentBrief: Equatable {
     /// The one word the sheet's top reads as.
+    /// What an agent's brief says about its mood.
     enum Tone: Equatable {
         case working, waiting, idle, stopped
     }
@@ -59,6 +60,7 @@ struct AgentBrief: Equatable {
 /// What the agent's newest message to Ankur leaves open, above everything else on the sheet: it is parked on his
 /// answer, or blocked.
 struct Standing: Equatable, Sendable {
+    /// How a standing reads: waiting on an answer, or blocked.
     enum Kind: Equatable, Sendable {
         case needsInput, blocked
     }
