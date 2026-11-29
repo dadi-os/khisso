@@ -126,7 +126,7 @@ enum Scenes {
             Scene(name: "linksDark", view: AnyView(LinksHost().preferredColorScheme(.dark)), wait: 4),
             Scene(name: "states", view: AnyView(VStack(spacing: 28) {
                 SkeletonRows(count: 3)
-                EmptyState(title: "No devices yet", detail: "Add devices from the Ghar page on your Mac or the box.")
+                ContentUnavailableView("No devices yet", systemImage: "lightbulb", description: Text("Add devices from the Ghar page on your Mac or the box."))
             }.padding(20).frame(maxHeight: .infinity, alignment: .top).padding(.top, 80).background(Color.bone))),
         ] + landscape(services)
     }

@@ -188,7 +188,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Toasts | Glass cards 64 pt from the top, 5 s hold, same key replaces, tap runs its action: routed, router failed, router send failed, wake failed, side problem (Agents may be out of date) | Components/Toast/Toasts.swift; App/PhoneHome.swift | - | - |
+| Toasts | Glass banners at the top of the page, 5 s hold, same key replaces, tap runs its action: routed, router failed, router send failed, wake failed, side problem (Agents may be out of date) | Components/Toast/Toasts.swift; App/PhoneHome.swift | - | - |
 | Ghar toasts | Ghar keeps its own Toaster for failed changes | Stores/GharStore.swift:17 | - | - |
 | Haptics | 39 sensoryFeedback sites: selection on tabs, filters and view switch; success on routed send; light impact on send and receive; warning on Stop; tick and undo | grep sensoryFeedback in Features and Shared | - | - |
 | Notifications | None. No UNUserNotificationCenter, no push registration, no background fetch; Hath news reaches the phone only while the app is open | - | - | - |
@@ -286,15 +286,14 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Sheets/DetailSheet.swift | the one sheet anatomy, as Apple's detail sheets: a navigation bar with the title and Done over an inset grouped list (situation and accessory, facts, actions, problem, sections, a full-width live screen); SheetLayout | plan, task, agent, light, Chaavi item, System log |
 | Components/Sheets/FactRow.swift | FactRow (a LabeledContent row, or label over a wrapped value) and InsetCard (a titled list section) | all sheets and System |
 | Components/Sheets/SituationLine.swift | SituationLine and SituationTone: the one status line at the top of a sheet | all sheets |
-| Components/States/EmptyState.swift | the empty state | every page |
-| Components/States/ErrorCard.swift | the error card with its Try again | Planner, System |
-| Components/States/LoadPhase.swift | LoadPhase and PhasePlaceholder: loading, failed, empty or ready | Agents, Ghar, Chaavi |
+| Components/States/ErrorCard.swift | a failed first read as a system ContentUnavailableView: the service and its status, the reason, Try again | Planner, System, Connecting |
+| Components/States/LoadPhase.swift | LoadPhase and PhasePlaceholder: placeholder rows while loading, ContentUnavailableView when empty | Ghar, Chaavi |
 | Components/States/ReconnectIndicator.swift | `.reconnecting(_:retry:)`: the quiet reconnecting state over Home, dimmed slightly: a pulsing mark, then a line with Retry, then the failure card | Home (DadiApp) |
 | Components/States/ProblemLabel.swift | the one inline error label | every page and sheet |
-| Components/States/SkeletonRows.swift | skeleton rows with one sweep | every list |
+| Components/States/SkeletonRows.swift | loading rows in the system placeholder fill | sheets, System |
 | Components/States/StaleBanner.swift | StaleBanner and ModuleBanner | Planner, System |
-| Components/Surfaces/Expandable.swift | the app's one disclosure row | wakes, routines, charter, Someday, Checklist done |
-| Components/Surfaces/SkeletonBar.swift | one loading bar | Planner skeletons |
+| Components/Surfaces/Expandable.swift | the app's one disclosure, a DisclosureGroup labelled with a title, a secondary line and a trailing value | wakes, routines, charter, Someday, Checklist done |
+| Components/Surfaces/SkeletonBar.swift | one loading bar in the system placeholder fill | Planner skeletons |
 | Components/Surfaces/View+Frosted.swift | frostedBacking behind glass | Home, Thread, dock |
 | Components/Tasks/BrowserView.swift | the live H.264 browser picture | task sheet, thread pin |
 | Components/Tasks/BrowserWindow.swift | a browser in a window frame with its address | task sheet, thread pin |
@@ -313,7 +312,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Thread/Inbox.swift | the upload of staged files to the month's Inbox and the message that links them | Composer, thread draft, router dock |
 | Components/Thread/HeldPhotos.swift | what was taken in several-photo mode, with Done | CameraPanel |
 | Components/Thread/Viewfinder.swift | the camera preview layer | CameraPanel |
-| Components/Toast/Toasts.swift | Toast, Toaster, ToastStack; one Toaster for the app, shown by the newest surface that calls `.toasts`; a toast may carry one action such as Retry or Undo | Home, Ghar sheets |
+| Components/Toast/Toasts.swift | Toast, Toaster, ToastStack: glass banners over the top of the page, as system banners drop in (iOS has no in-app toast with an action); one Toaster for the app, shown by the newest surface that calls `.toasts`; a toast may carry one action such as Retry or Undo | Home, Ghar sheets |
 | Design/FieldBloom.swift | the ambient field every screen sits on | all pages |
 | Design/Font+Dadi.swift | the type scale as text styles, Font.fitted, wordmark and ink centring | all pages |
 | Design/Motion.swift | Motion, ReducedMotion, dadiAnimation and ambient | all pages |

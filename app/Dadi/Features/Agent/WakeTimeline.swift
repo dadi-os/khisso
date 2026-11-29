@@ -62,7 +62,7 @@ struct WakeTimeline: View {
         if let wakes {
             if error != nil { StaleBanner(since: readAt) }
             if wakes.isEmpty {
-                EmptyState(title: "No wakes yet", detail: "Its activity shows here once it wakes.").padding(.vertical, Spacing.x3)
+                ContentUnavailableView("No wakes yet", systemImage: "clock", description: Text("Its activity shows here once it wakes.")).padding(.vertical, Spacing.x3)
             } else {
                 TimelineView(.periodic(from: .now, by: 15)) { context in
                     VStack(alignment: .leading, spacing: Spacing.x1) {

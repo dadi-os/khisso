@@ -63,7 +63,7 @@ struct PhoneHome: View {
                 if page.tab == .dadi { dadiPage = page }
             }
             .overlay { RouterCompose(dock: router, active: threads.routing, send: sendToRouter) }
-            .toasts(toaster, inset: 64)
+            .toasts(toaster, inset: Spacing.x2)
             .sensoryFeedback(.done, trigger: router.handedOff)
             .homeToasts(toaster, routerSending: router.sending, openAgent: { agentSheet = $0 })
     }

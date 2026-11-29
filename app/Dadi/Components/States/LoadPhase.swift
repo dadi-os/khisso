@@ -13,7 +13,7 @@ enum LoadPhase: Equatable {
     }
 }
 
-/// A list's placeholder for its phase: skeleton rows while loading, the empty state when there is nothing, and nothing once
+/// A list's placeholder for its phase: placeholder rows while loading, the system's content-unavailable view when there is nothing, and nothing once
 /// there are rows. A failure is the caller's `ProblemLabel`, which sits where its screen wants it.
 struct PhasePlaceholder: View {
     let phase: LoadPhase
@@ -23,11 +23,13 @@ struct PhasePlaceholder: View {
     let emptyTitle: String
     let emptyDetail: String
     var emptyTop: CGFloat = 40
+    /// The SF Symbol over the empty title.
+    var emptySymbol = "tray"
 
     var body: some View {
         switch phase {
         case .loading: SkeletonRows(count: rows, height: rowHeight)
-        case .empty: EmptyState(title: emptyTitle, detail: emptyDetail).padding(.top, emptyTop)
+        case .empty: ContentUnavailableView(emptyTitle, systemImage: emptySymbol, description: Text(emptyDetail)).padding(.top, emptyTop)
         case .failed, .ready: EmptyView()
         }
     }

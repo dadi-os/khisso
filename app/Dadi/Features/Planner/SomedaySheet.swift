@@ -122,9 +122,9 @@ struct SomedaySheet: View {
             ProblemLabel(message)
             sections(tasks: tasks, plans: plans, now: now)
         case .empty where !online:
-            EmptyState(title: "dadi is unreachable", detail: "Someday will load when dadi answers again.")
+            ContentUnavailableView("dadi is unreachable", systemImage: "wifi.slash", description: Text("Someday will load when dadi answers again."))
         case .empty:
-            EmptyState(title: "Nothing someday", detail: "Things with no time yet appear here.")
+            ContentUnavailableView("Nothing someday", systemImage: "tray", description: Text("Things with no time yet appear here."))
         case .ready:
             sections(tasks: tasks, plans: plans, now: now)
         }
@@ -133,7 +133,7 @@ struct SomedaySheet: View {
     @ViewBuilder
     private func sections(tasks: [PlanTask], plans: [Plan], now: Date) -> some View {
         if tasks.isEmpty && plans.isEmpty {
-            EmptyState(title: "No match", detail: "Nothing in Someday matches “\(model.query)”.")
+            ContentUnavailableView.search(text: model.query)
         }
         if !tasks.isEmpty {
             InsetCard(title: "Tasks", count: "\(tasks.count)") {

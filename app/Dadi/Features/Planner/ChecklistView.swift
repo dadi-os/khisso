@@ -179,7 +179,7 @@ struct ChecklistView: View {
     private func row(_ entry: Entry, now: Date) -> some View {
         switch entry {
         case .empty:
-            EmptyState(title: "Nothing to check off", detail: "Tasks appear here as agents add them.").padding(.vertical, Spacing.x4)
+            ContentUnavailableView("Nothing to check off", systemImage: "checklist", description: Text("Tasks appear here as agents add them.")).padding(.vertical, Spacing.x4)
         case .header(let label, let count, let late):
             HStack(spacing: Spacing.x1) {
                 if late { Circle().fill(Color.lateDot).frame(width: 6, height: 6) }

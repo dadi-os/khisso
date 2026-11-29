@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Loading rows in the shape of the list that is coming: rounded bars a light
-/// sweeps across, still under Reduce Motion.
+/// Loading rows in the shape of the list that is coming, in the system's placeholder fill.
 struct SkeletonRows: View {
     /// How many placeholder rows to draw.
     let count: Int
