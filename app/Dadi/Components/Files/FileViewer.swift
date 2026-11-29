@@ -129,11 +129,12 @@ struct FileViewer: View {
     let link: BoxLink
 
     @Environment(\.dismiss) private var dismiss
+    @State private var path: [BoxLink] = []
 
     var body: some View {
-        NavigationStack {
-            FileScreen(link: link)
-                .navigationDestination(for: BoxLink.self) { FileScreen(link: $0) }
+        NavigationStack(path: $path) {
+            FileScreen(link: link, open: { path.append($0) })
+                .navigationDestination(for: BoxLink.self) { next in FileScreen(link: next, open: { path.append($0) }) }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { dismiss() } label: { Image(systemName: "xmark") }
@@ -146,6 +147,8 @@ struct FileViewer: View {
 
 private struct FileScreen: View {
     let link: BoxLink
+    /// Shows another folder of the box on top of this one.
+    let open: (BoxLink) -> Void
 
     @Environment(FilesStore.self) private var files
 
@@ -184,7 +187,11 @@ private struct FileScreen: View {
                 if entries.isEmpty {
                     ContentUnavailableView("Empty folder", systemImage: "folder")
                 } else {
-                    List(entries) { entry in row(entry) }
+                    VStack(spacing: 0) {
+                        Breadcrumb(steps: steps, label: "Folder path")
+                            .padding(.horizontal, Spacing.x4)
+                        List(entries) { entry in row(entry) }.scrollContentBackground(.hidden)
+                    }
                 }
             }
         }
@@ -197,6 +204,15 @@ private struct FileScreen: View {
             }
         }
         .task { await load() }
+    }
+
+    /// The folders from the box home down to this one; each opens its own listing.
+    private var steps: [BreadcrumbStep] {
+        let trail = BoxLink.trail(of: link.path)
+        return trail.enumerated().map { index, folder in
+            let first = index == 0
+            return BreadcrumbStep(id: folder.path, label: first ? "Home" : folder.name, icon: first ? "house" : "folder", action: { open(folder) })
+        }
     }
 
     @ViewBuilder

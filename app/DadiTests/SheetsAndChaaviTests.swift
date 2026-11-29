@@ -69,39 +69,43 @@ struct SiteIconsTests {
     }
 }
 
-/// The breadcrumb lists every place from the top, and gathers the middle of a long path.
+/// The breadcrumb keeps the first step and the last few, and the Chaavi and box trails feed it every place from the top.
 struct BreadcrumbTests {
-    private func titles(_ scope: String?) -> [String] {
-        Breadcrumb.pieces(scope: scope, root: "All items").map {
-            switch $0 {
-            case .segment(let segment): segment.title
-            case .hidden(let hidden): "…" + hidden.map(\.title).joined(separator: ",")
-            }
-        }
+    @Test func nothingCollapsesWhenEveryStepFits() {
+        #expect(Breadcrumb.collapse(4, fits: 4) == (4, 0))
+        #expect(Breadcrumb.collapse(4, fits: 9) == (4, 0))
     }
 
-    @Test func theTopIsJustTheRoot() {
-        #expect(titles(nil) == ["All items"])
+    @Test func aNarrowTrailKeepsTheFirstStepAndTheLastFewMinusOne() {
+        #expect(Breadcrumb.collapse(7, fits: 4) == (1, 3))
+        #expect(Breadcrumb.collapse(5, fits: 3) == (1, 2))
     }
 
-    @Test func listsEachFolderOfTheScope() {
-        #expect(titles("Banking/Chase") == ["All items", "Banking", "Chase"])
+    @Test func theFirstAndCurrentStepAlwaysShow() {
+        #expect(Breadcrumb.collapse(5, fits: 0) == (1, 1))
+        #expect(Breadcrumb.collapse(5, fits: 1) == (1, 1))
+        #expect(Breadcrumb.collapse(2, fits: 0) == (2, 0))
     }
 
-    @Test func segmentsBrowseTheirOwnPath() {
-        let all = Breadcrumb.segments(scope: "A/B/C", root: "All items")
-        #expect(all.map(\.path) == [nil, "A", "A/B", "A/B/C"])
+    @Test func chaaviStepsListEachFolderFromTheVaultAndBrowseTheirOwnPath() {
+        var browsed: [String?] = []
+        let steps = FolderTree.steps(path: "A/B/C") { browsed.append($0) }
+        #expect(steps.map(\.label) == ["Vault", "A", "B", "C"])
+        steps.forEach { $0.action?() }
+        #expect(browsed == [nil, "A", "A/B", "A/B/C"])
     }
 
-    @Test func aLongPathKeepsFirstAndLastTwoAndGathersTheMiddle() {
-        #expect(titles("A/B/C/D/E") == ["All items", "…A,B,C", "D", "E"])
-        let pieces = Breadcrumb.pieces(scope: "A/B/C/D/E", root: "All items")
-        guard case .hidden(let hidden) = pieces[1] else { Issue.record("no gathered middle"); return }
-        #expect(hidden.map(\.path) == ["A", "A/B", "A/B/C"])
+    @Test func anItemIsTheCurrentLastStep() {
+        let steps = FolderTree.steps(path: "A", item: "Chase") { _ in }
+        #expect(steps.map(\.label) == ["Vault", "A", "Chase"])
+        #expect(steps.last?.action == nil)
+        #expect(FolderTree.steps(path: nil) { _ in }.map(\.label) == ["Vault"])
     }
 
-    @Test func aPathAtCapacityIsNotGathered() {
-        #expect(titles("A/B/C") == ["All items", "A", "B", "C"])
+    @Test func aBoxPathTrailsFromHome() {
+        #expect(BoxLink.trail(of: "/var/home/dadi/Inbox/2026-11").map(\.path) == ["/var/home/dadi", "/var/home/dadi/Inbox", "/var/home/dadi/Inbox/2026-11"])
+        #expect(BoxLink.trail(of: "/var/home/dadi").map(\.path) == ["/var/home/dadi"])
+        #expect(BoxLink.trail(of: "/srv/data").map(\.path) == ["/", "/srv", "/srv/data"])
     }
 }
 

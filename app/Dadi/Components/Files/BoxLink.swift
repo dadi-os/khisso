@@ -43,6 +43,17 @@ struct BoxLink: Hashable, Identifiable {
         self.init(path: joined.isEmpty ? "/" : joined, folder: decoded.hasSuffix("/"))
     }
 
+    /// The folders from the box home (or the root, for a path outside it) down to `path` itself, outermost first.
+    static func trail(of path: String) -> [BoxLink] {
+        let inHome = path == home || path.hasPrefix(home + "/")
+        var at = inHome ? home : ""
+        let rest = path.dropFirst(at.count).split(separator: "/").map(String.init)
+        return [BoxLink(path: at.isEmpty ? "/" : at, folder: true)] + rest.map { name in
+            at += "/" + name
+            return BoxLink(path: at, folder: true)
+        }
+    }
+
     /// The last segment of an absolute path.
     static func baseName(_ path: String) -> String {
         path.split(separator: "/").last.map(String.init) ?? path

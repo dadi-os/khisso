@@ -435,3 +435,55 @@ struct ActivityPillsHost: View {
         .background(Color.bone.ignoresSafeArea())
     }
 }
+
+/// Breadcrumb trails of every length, in a wide and a narrow frame, with the long one folded.
+struct BreadcrumbsHost: View {
+    var body: some View {
+        let trail = ["Vault", "Development", "fliks-gg", "infrastructure", "staging-cluster-with-a-very-long-name", "Item"]
+        VStack(alignment: .leading, spacing: 24) {
+            Breadcrumb(steps: [BreadcrumbStep(id: "a", label: "Vault", icon: "lock", action: {}), BreadcrumbStep(id: "b", label: "School")])
+            Breadcrumb(steps: trail.enumerated().map { BreadcrumbStep(id: "\($0.offset)", label: $0.element, action: $0.offset == trail.count - 1 ? nil : {}) })
+            Breadcrumb(steps: trail.enumerated().map { BreadcrumbStep(id: "\($0.offset)", label: $0.element, action: $0.offset == trail.count - 1 ? nil : {}) }).frame(width: 240)
+            Breadcrumb(steps: trail.enumerated().map { BreadcrumbStep(id: "\($0.offset)", label: $0.element, action: $0.offset == trail.count - 1 ? nil : {}) }).frame(width: 150)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, 80)
+        .background(Color.bone.ignoresSafeArea())
+    }
+}
+
+/// The vault scoped to a nested folder, so its breadcrumb is on screen.
+struct ChaaviScopedHost: View {
+    let services: Services
+    @State private var store: ChaaviStore?
+    var body: some View {
+        Group {
+            if let store { ChaaviPage(store: store, creating: .constant(false)).padding(.top, 70).background(Color.bone.ignoresSafeArea()) }
+        }
+        .task {
+            let made = ChaaviStore(chaavi: services.chaavi)
+            made.scope = "Development/fliks-gg/infra"
+            store = made
+            await made.load()
+        }
+    }
+}
+
+/// An item's sheet with its folder path above it.
+struct ChaaviItemHost: View {
+    let services: Services
+    @State private var store: ChaaviStore?
+    var body: some View {
+        Group {
+            if let store, let item = store.items.first(where: { $0.id == "i4" }) {
+                ItemDetail(item: item, store: store, vault: store.vault, copy: { _, _ in }, browse: { _ in }).sheetSurface()
+            }
+        }
+        .task {
+            let made = ChaaviStore(chaavi: services.chaavi)
+            await made.load()
+            store = made
+        }
+    }
+}

@@ -33,9 +33,9 @@ struct ChaaviPage: View {
                 PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), rows: 7, emptyTitle: emptyTitle, emptyDetail: emptyDetail)
                 if query.isEmpty && store.kind == .all {
                     if store.scope != nil {
-                        BreadcrumbBar(scope: store.scope, root: ChaaviStore.Kind.all.rawValue) { path in
+                        Breadcrumb(steps: FolderTree.steps(path: store.scope) { path in
                             withAnimation(Motion.settle) { store.scope = path }
-                        }
+                        }, label: "Folder path")
                     }
                     ForEach(FolderTree.children(of: store.scope, folders: store.folders, items: store.items)) { folder in
                         Button { withAnimation(Motion.settle) { store.scope = folder.path } } label: {
@@ -92,7 +92,10 @@ struct ChaaviPage: View {
         .sensoryFeedback(.done, trigger: copies)
         .refreshable { await store.load() }
         .sheet(item: $opened) { item in
-            ItemDetail(item: item, store: store, vault: store.vault, copy: copy)
+            ItemDetail(item: item, store: store, vault: store.vault, copy: copy) { path in
+                opened = nil
+                withAnimation(Motion.settle) { store.scope = path }
+            }
                 .sheetSurface()
         }
         .sheet(isPresented: $creating) {

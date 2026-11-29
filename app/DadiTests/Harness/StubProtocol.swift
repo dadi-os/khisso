@@ -55,7 +55,7 @@ final class StubProtocol: URLProtocol {
                 return
             }
         }
-        let body: Any? = streaming ? nil : Fixtures.response(host: host, method: request.httpMethod ?? "GET", path: path, body: bodyData())
+        let body: Any? = streaming ? nil : Fixtures.response(host: host, method: request.httpMethod ?? "GET", path: path, body: request.httpMethod == "GET" ? queryItems(url) : bodyData())
         let status = body == nil && !streaming ? 404 : 200
         let sent = request.httpMethod == "GET" ? "" : " \(String(decoding: (try? JSONSerialization.data(withJSONObject: bodyData())) ?? Data(), as: UTF8.self))"
         let line = "\(request.httpMethod ?? "") \(host)\(path)\(sent) -> \(status)\n"
@@ -91,6 +91,11 @@ final class StubProtocol: URLProtocol {
             if let data { self.client?.urlProtocol(self, didLoad: data) }
             if let error { self.client?.urlProtocol(self, didFailWithError: error) } else { self.client?.urlProtocolDidFinishLoading(self) }
         }.resume()
+    }
+
+    /// A GET's query as a dictionary, so a fixture can answer by `path=` as it answers a write by its body.
+    private func queryItems(_ url: URL) -> [String: Any] {
+        Dictionary(uniqueKeysWithValues: (URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
     }
 
     private func bodyData() -> [String: Any] {

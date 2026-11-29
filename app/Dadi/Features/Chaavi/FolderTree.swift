@@ -44,4 +44,17 @@ enum FolderTree {
         let paths = Dictionary(uniqueKeysWithValues: folders.map { ($0.id, $0.name) })
         return items.filter { item in item.folderId.flatMap { paths[$0] }.map { isWithin($0, scope) } ?? false }
     }
+
+    /// The breadcrumb steps from the vault down `path` (nil for the top), each browsing its own folder through `browse`; `item` adds
+    /// the open item as the last, current step. Without `item`, the last folder is current.
+    static func steps(path: String?, item: String? = nil, root: String = "Vault", browse: @escaping (String?) -> Void) -> [BreadcrumbStep] {
+        var prefix: [String] = []
+        let folders = (path?.split(separator: separator).map(String.init) ?? []).map { name -> BreadcrumbStep in
+            prefix.append(name)
+            let at = prefix.joined(separator: String(separator))
+            return BreadcrumbStep(id: at, label: name, icon: "folder", action: { browse(at) })
+        }
+        let top = BreadcrumbStep(id: "", label: root, icon: "lock", action: { browse(nil) })
+        return [top] + folders + (item.map { [BreadcrumbStep(id: "item", label: $0)] } ?? [])
+    }
 }

@@ -98,6 +98,10 @@ enum Scenes {
             Scene(name: "chatsEdgesDark", view: AnyView(ShellHost(services: services, page: .dadi).preferredColorScheme(.dark)), wait: 6),
             Scene(name: "dadiDrawerDark", view: AnyView(AgentsDrawerHost(services: services).preferredColorScheme(.dark))),
             Scene(name: "activityPills", view: AnyView(ActivityPillsHost()), wait: 2),
+            Scene(name: "breadcrumbs", view: AnyView(BreadcrumbsHost()), wait: 2),
+            Scene(name: "chaaviScoped", view: AnyView(ChaaviScopedHost(services: services)), wait: 4),
+            Scene(name: "chaaviItem", view: AnyView(ChaaviItemHost(services: services).background(Color.boneRaised)), wait: 4),
+            Scene(name: "fileFolder", view: AnyView(StoreHost(services: services, follow: false) { _, _ in FileViewer(link: BoxLink(path: "/var/home/dadi/Inbox/2026-11", folder: true)) }), wait: 4),
             Scene(name: "links", view: AnyView(LinksHost()), wait: 4),
             Scene(name: "linksDark", view: AnyView(LinksHost().preferredColorScheme(.dark)), wait: 4),
             Scene(name: "states", view: AnyView(VStack(spacing: 28) {

@@ -80,8 +80,16 @@ enum Fixtures {
         case ("yaad.dadi", "GET", "/counts"): return ["total": 320, "kinds": ["person": 72, "memory": 124, "place": 57, "plan": 64, "task": 63]]
         case ("ghar.dadi", "GET", "/devices"): return ["devices": devices]
         case ("chaavi.dadi", "GET", "/v1/items"): return ["items": vaultItems]
-        case ("chaavi.dadi", "GET", "/v1/folders"): return ["folders": [["id": "f1", "name": "School"], ["id": "f2", "name": "Development"]]]
+        case ("chaavi.dadi", "GET", "/v1/folders"): return ["folders": [["id": "f1", "name": "School"], ["id": "f2", "name": "Development"], ["id": "f3", "name": "Development/fliks-gg/infra"]]]
         case ("chaavi.dadi", "POST", "/v1/generate"): return ["password": "kx7-Wqp4-Rm2t-Vh9a-Lp3e"]
+        case ("nas.dadi", "GET", "/fs/stat"):
+            let path = body["path"] as? String ?? "/"
+            return ["name": path.split(separator: "/").last.map(String.init) ?? "/", "path": path, "kind": "folder", "size": 0, "modified": ago(60), "mediaType": ""]
+        case ("nas.dadi", "GET", "/fs/list"):
+            let path = body["path"] as? String ?? "/"
+            return ["path": path, "entries": [["Receipts", "folder", 0], ["lease.pdf", "file", 482_000], ["move-in photos.jpg", "file", 2_300_000]].map { entry in
+                ["name": entry[0], "path": "\(path)/\(entry[0])", "kind": entry[1], "size": entry[2], "modified": ago(60 * 30), "mediaType": ""] as [String: Any]
+            }]
         case ("nas.dadi", "GET", "/status"): return status
         case ("nas.dadi", "GET", "/clients"): return ["clients": [["node_name": "ankurs-iphone", "online": true, "pending": false, "ip_addresses": ["100.64.0.4"]], ["node_name": "ankurs-macbook", "online": true, "pending": false, "ip_addresses": ["100.64.0.3"]]]]
         case ("nas.dadi", "GET", "/logs"): return ["entries": [["time": ago(42), "service": "hath", "level": "error", "msg": "lane failed: credit balance too low", "code": "lane_failed", "raw": "{}"]]]
@@ -324,7 +332,7 @@ enum Fixtures {
             vault("i1", "LinkedIn", user: "ankur@example.com", uri: "linkedin.com", totp: true, fav: true),
             vault("i2", "MSU NetID", user: "desaia11", uri: "msu.edu", folder: "f1"),
             vault("i3", "GitHub", user: "ankurdesai", uri: "github.com", totp: true, folder: "f2"),
-            vault("i4", "Anthropic", user: "ankur@example.com", uri: "console.anthropic.com", folder: "f2"),
+            vault("i4", "Anthropic", user: "ankur@example.com", uri: "console.anthropic.com", folder: "f3"),
             vault("i5", "Trello", user: "ankur@example.com", uri: "trello.com"),
             vault("i6", "Wi-Fi at home", user: nil, uri: nil, type: "note"),
         ]
