@@ -41,10 +41,8 @@ struct PhoneHome: View {
     /// The dock's re-select of the tab already open.
     @State private var reselect = TabReselect()
     @Namespace private var sheetWordmark
-    @Environment(\.verticalSizeClass) private var vertical
+    @Environment(\.landscape) private var wide
 
-    /// True while the phone is turned to landscape, where every page shows its landscape view under the same tab bar and dock.
-    private var wide: Bool { LandscapeLayout.isLandscape(vertical) }
     /// What the Planner shows, set from its name bubble, its drawer, Week and Month, and a re-tap of its tab.
     @State private var planner: PlannerRoute
     /// Bumped to bring the Planner's Day view to now.
@@ -154,8 +152,8 @@ struct PhoneHome: View {
             }
         }
         .tabBarMinimizeBehavior(page.isThread ? .onScrollUp : .onScrollDown)
-        .tabViewBottomAccessory {
-            DockAccessory(presentation: DockPresentation.of(page: wide ? .dadi : page), router: router, active: threads.routing, online: online, thread: threadAccessory)
+        .tabViewBottomAccessory(isEnabled: !wide) {
+            DockAccessory(presentation: DockPresentation.of(page: page), router: router, active: threads.routing, online: online, thread: threadAccessory)
                 .denseDynamicType()
         }
         .tint(.sageDeep)
@@ -219,7 +217,7 @@ struct PhoneHome: View {
 
     /// A page of Home under its floating bar.
     private func chrome(_ content: some View, tab: HomeView.Tab) -> some View {
-        content.homeChrome(bar: HomeTopBar(tab: tab, shown: tab == .dadi ? dadiPage : tab.home, title: title(of: tab == .dadi ? dadiPage : tab.home), planner: $planner, plannerLabel: plannerLabel, wide: wide, arrived: arrived, routing: threads.routing, toggleDrawer: { set(open: !open) }, openDetails: { agentSheet = $0 }, newItem: { creatingItem = true }))
+        content.homeChrome(bar: HomeTopBar(tab: tab, shown: tab == .dadi ? dadiPage : tab.home, title: title(of: tab == .dadi ? dadiPage : tab.home), planner: $planner, plannerLabel: plannerLabel, wide: wide, arrived: arrived, routing: threads.routing, toggleDrawer: { set(open: !open) }, openDetails: { agentSheet = $0 }, newItem: { creatingItem = true }, online: online, talk: { router.compose() }))
     }
 
     /// The page's name for its bubble; the Agents list has none, its search sits beside the menu button.

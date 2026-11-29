@@ -22,6 +22,10 @@ struct HomeTopBar: View {
     let openDetails: (String) -> Void
     /// Opens Chaavi's new item sheet.
     let newItem: () -> Void
+    /// False while dadi is out of reach: Talk to Dadi cannot open.
+    let online: Bool
+    /// Opens the Talk to Dadi composer; in landscape its mark sits by the menu button, since the dock's accessory is off there.
+    let talk: () -> Void
 
     var body: some View {
         HStack {
@@ -34,6 +38,16 @@ struct HomeTopBar: View {
             .buttonBorderShape(.circle)
             .frostedBacking(.circle)
             .accessibilityLabel("Open sidebar")
+            if wide {
+                Button(action: talk) {
+                    RouterMark(active: routing, size: 28).frame(width: 22, height: 22)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .frostedBacking(.circle)
+                .disabled(!online)
+                .accessibilityLabel("Talk to Dadi")
+            }
             Spacer()
             if tab == .planner {
                 if planner.section == .checklist {

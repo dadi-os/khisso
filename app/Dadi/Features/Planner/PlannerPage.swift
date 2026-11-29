@@ -107,9 +107,7 @@ struct PlannerPage: View {
     @Binding var label: String
 
     @State private var actions: PlannerActions
-    @Environment(\.verticalSizeClass) private var vertical
-
-    private var landscape: Bool { vertical == .compact }
+    @Environment(\.landscape) private var landscape
 
     /// - Parameters:
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
