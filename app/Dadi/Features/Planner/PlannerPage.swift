@@ -109,6 +109,9 @@ struct PlannerPage: View {
     @State private var scrollNow = 0
     /// True while Go to date is up.
     @State private var goingTo = false
+    /// How many things wait in Someday, on its bar button.
+    @State private var somedayCount: Int?
+    @Environment(PlannerStore.self) private var planner
     @Environment(\.landscape) private var landscape
 
     /// - Parameters:
@@ -165,6 +168,7 @@ struct PlannerPage: View {
             }
         }
         .sensoryFeedback(.pick, trigger: route)
+        .task(id: planner.changes) { somedayCount = try? await SomedayCount.of(planner) }
         .navigationTitle(route.section == .checklist ? "Checklist" : label)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarTitleMenu { titleMenu }
@@ -184,6 +188,8 @@ struct PlannerPage: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { actions.sheet = .someday } label: { Label("Someday", systemImage: PlannerMode.somedaySymbol) }
+                    .badge(somedayCount ?? 0)
+                    .accessibilityLabel("Someday\(somedayCount.map { ", \($0)" } ?? "")")
             }
         }
     }

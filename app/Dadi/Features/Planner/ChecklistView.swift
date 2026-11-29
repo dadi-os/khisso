@@ -8,8 +8,8 @@ private struct ChecklistReload: Hashable {
     let retry: Int
 }
 
-/// The Checklist: today's tasks as a page of its own, with "n of m checked" and a progress bar, then Past due, Today, a
-/// folded Done and, persistently on the right of its header, "Someday · n", which opens the Someday sheet. A swipe
+/// The Checklist: today's tasks as a page of its own, as Reminders lists them, with "n of m checked" and a system progress
+/// bar, then Past due, Today and a folded Done; Someday is the bar's button. A swipe
 /// right ticks a task, a swipe left messages the agent that keeps it, a tap opens its sheet, and a ticked row settles
 /// into Done. A task with no close is Someday and appears only there.
 struct ChecklistView: View {
@@ -19,7 +19,6 @@ struct ChecklistView: View {
     let online: Bool
 
     @State private var tasks: [PlanTask] = []
-    @State private var somedayCount = 0
     @State private var loaded = false
     @State private var error: String?
     @State private var readAt: Date?
@@ -70,22 +69,6 @@ struct ChecklistView: View {
         let complete = total > 0 && done == total
         return VStack(spacing: Spacing.x2) {
             HStack(spacing: Spacing.x2) {
-                Text("Checklist").font(.title3.weight(.semibold)).foregroundStyle(.ink)
-                Spacer()
-                Button { actions.sheet = .someday } label: {
-                    HStack(spacing: Spacing.x1) {
-                        Text("Someday · \(somedayCount)").font(.subheadline.weight(.medium)).monospacedDigit()
-                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                    }
-                    .foregroundStyle(.inkMuted)
-                    .padding(.horizontal, Spacing.x1)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Someday, \(somedayCount)")
-            }
-            HStack(spacing: Spacing.x2) {
                 if loaded, total > 0 {
                     if complete {
                         HStack(spacing: Spacing.x2) {
@@ -102,16 +85,9 @@ struct ChecklistView: View {
                 }
                 Spacer()
             }
-            GeometryReader { proxy in
-                Capsule().fill(Color.rule)
-                    .overlay(alignment: .leading) {
-                        Capsule()
-                            .fill(complete ? Color.sageDeep : .sage)
-                            .frame(width: total == 0 ? 0 : proxy.size.width * CGFloat(done) / CGFloat(total))
-                    }
-            }
-            .frame(height: 4)
-            .accessibilityElement(children: .ignore)
+            ProgressView(value: Double(done), total: Double(max(total, 1)))
+                .tint(complete ? Color.sageDeep : .sage)
+                .accessibilityElement(children: .ignore)
             .accessibilityLabel("Progress")
             .accessibilityValue("\(done) of \(total) checked")
         }
@@ -139,19 +115,12 @@ struct ChecklistView: View {
         return List {
             FeedBanner(online: online, error: error, readAt: readAt)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .listRowInsets(.init(top: 0, leading: 14, bottom: 0, trailing: 14))
             ForEach(entries) { entry in
                 row(entry, now: now)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(.init(top: 0, leading: 18, bottom: 0, trailing: 18))
                     .transition(.opacity)
             }
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .scrollIndicators(.hidden)
         .environment(\.defaultMinListRowHeight, 1)
         .opacity(online ? 1 : 0.6)
         .animation(Motion.exit, value: entries.map(\.id))
@@ -247,11 +216,9 @@ struct ChecklistView: View {
         let key = TaskLogic.key(day)
         do {
             async let dayTasks = planner.tasks(on: key)
-            async let somedayTotal = SomedayCount.of(planner)
-            let (fetched, total) = try await (dayTasks, somedayTotal)
+            let fetched = try await dayTasks
             actions.ticker.settle()
             tasks = fetched
-            somedayCount = total
             error = nil
             readAt = .now
             if settledAtLoad == nil {

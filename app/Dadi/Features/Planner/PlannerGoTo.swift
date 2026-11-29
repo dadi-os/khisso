@@ -7,7 +7,7 @@ struct NowNext: Equatable {
 }
 
 /// Go to date, a sheet from the Planner's bar: what is on now and next (a tap opens today), then a month to jump to a date,
-/// a dot under each day with plans, with Today in the bar. Choosing a day shows it in the Day view and closes the sheet.
+/// a dot under each day with plans, and its Today. Choosing a day shows it in the Day view and closes the sheet.
 struct PlannerGoTo: View {
     @Environment(PlannerStore.self) private var planner
     let actions: PlannerActions
@@ -79,14 +79,6 @@ struct PlannerGoTo: View {
             .listStyle(.insetGrouped)
             .navigationTitle("Go to date")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Today") {
-                        month = MonthPaging.first(of: .now)
-                        choose(PlannerRoute())
-                    }
-                }
-            }
         }
         .task(id: Reload(month: month, change: planner.changes)) { await load() }
     }

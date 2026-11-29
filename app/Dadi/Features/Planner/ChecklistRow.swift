@@ -1,34 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// The one small moment when the last task is ticked: a check that pops once with a ring that fades outward.
-/// Still when the list was already complete on arrival or under Reduce Motion.
+/// The one small moment when the last task is ticked: the filled check bounces once, as a system symbol effect. Still when
+/// the list was already complete on arrival (the system holds symbol effects still under Reduce Motion).
 struct Completion: View {
     let settled: Bool
 
     @State private var popped = false
-    @ReducedMotion private var reduceMotion
 
     var body: some View {
-        let still = settled || reduceMotion
-        ZStack {
-            if !still {
-                Circle()
-                    .strokeBorder(Color.sage, lineWidth: 2)
-                    .scaleEffect(popped ? 1.9 : 1)
-                    .opacity(popped ? 0 : 0.5)
-            }
-            Circle()
-                .fill(Color.sageDeep)
-                .overlay { CheckStroke().stroke(Color.bone, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).padding(Spacing.x1) }
-                .scaleEffect(still || popped ? 1 : 0.5)
-        }
-        .frame(width: 22, height: 22)
-        .onAppear {
-            guard !still else { return }
-            withAnimation(.spring(duration: 0.32, bounce: 0.45)) { popped = true }
-        }
-        .accessibilityHidden(true)
+        Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(.tint)
+            .symbolEffect(.bounce, value: popped)
+            .onAppear { if !settled { popped = true } }
+            .accessibilityHidden(true)
     }
 }
 
