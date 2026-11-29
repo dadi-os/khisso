@@ -6,8 +6,7 @@ import SwiftUI
 /// scrolled up. Replies are written in the thread's own composer at the foot of its page, which slides in and out with the page and rides the keyboard. Agent text runs the full
 /// width on the field as rendered markdown and scrolls up under the bars;
 /// Ankur's words are sage bubbles. Holding a message lifts it with Copy,
-/// Reply with quote, Share and, for the agent's, its activity; swiping one
-/// right quotes it too. A quote waits above the dock and goes out as a
+/// Reply with quote, Share and, for the agent's, its activity. A quote waits above the dock and goes out as a
 /// blockquote ahead of the reply. The agent's live browser and terminal are
 /// pinned above the thread.
 struct ThreadView: View {

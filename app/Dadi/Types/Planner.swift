@@ -126,17 +126,3 @@ struct AttendedResponse: Decodable, Sendable {
     let planId: String
     let attended: Bool?
 }
-
-/// GET /counts: how many nodes Yaad keeps, in total and by kind.
-struct YaadCounts: Decodable, Sendable, Equatable {
-    struct Kinds: Decodable, Sendable, Equatable {
-        let person: Int
-        let memory: Int
-        let place: Int
-        let plan: Int
-        let task: Int
-    }
-
-    let total: Int
-    let kinds: Kinds
-}

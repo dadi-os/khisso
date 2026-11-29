@@ -2,15 +2,6 @@ import Foundation
 
 // What the iPhone's agent sheet reads from Hath beyond the threads and roster in Hath.swift, which the watch also compiles.
 
-/// GET /agents/:id: the agent.
-struct AgentDetail: Decodable, Sendable {
-    let agent: AgentRecord
-
-    init(from decoder: Decoder) throws {
-        agent = try AgentRecord(from: decoder)
-    }
-}
-
 /// What a log row records.
 enum LogEvent: String, Decodable, Sendable, Hashable {
     case response

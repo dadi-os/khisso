@@ -69,52 +69,6 @@ struct HomeView: View {
     }
 }
 
-/// One agent thread in a list, led by its name as in thaali: its name, when, and its last line, which gives way
-/// to the agent's state while it works or waits. A thread with replies not yet read shows their count, its name
-/// bolder. The state dot leads the name: sage and pulsing for working, a tide ring for waiting, a late ring for an
-/// overdue or stopped job; an agent at rest shows none. Agents carry no color of their own.
-struct ThreadRow: View {
-    let thread: ThreadSummary
-    let running: AgentRecord.Running
-    let unread: Int
-    let now: Date
-
-    var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    if running.state != .idle || running.mark(at: now) != nil {
-                        StateDot(state: running.state, mark: running.mark(at: now))
-                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-                            .transition(.opacity)
-                    }
-                    Text(thread.agentName)
-                        .font(.subheadline.weight(unread > 0 ? .bold : .semibold))
-                        .foregroundStyle(.ink)
-                        .lineLimit(1)
-                    if let mark = running.mark(at: now) {
-                        Text(mark.word).font(.caption2.weight(.medium)).foregroundStyle(Color.lateInk)
-                    }
-                    Spacer(minLength: 6)
-                    Text(thread.lastAt, format: .relative(presentation: .named, unitsStyle: .narrow))
-                        .font(.caption2)
-                        .foregroundStyle(unread > 0 ? Color.sageText : .inkFaint)
-                }
-                Text(ChatGroups.line(thread, running: running, now: now))
-                    .font(.footnote)
-                    .foregroundStyle(unread > 0 ? Color.ink : .inkMuted)
-                    .lineLimit(1)
-            }
-            if unread > 0 {
-                UnreadBadge(count: unread)
-            }
-        }
-        .animation(Motion.settle, value: running.state)
-        .animation(Motion.pop, value: unread)
-        .contentShape(.rect)
-    }
-}
-
 /// A wake that ended failed; its timeline has the reason.
 struct WakeFailure: Identifiable, Equatable {
     let id = UUID()

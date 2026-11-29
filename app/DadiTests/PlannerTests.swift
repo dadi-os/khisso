@@ -453,12 +453,6 @@ struct YaadRoutesTests {
         #expect(Recording.seen[1].body.contains("\"attended\":null"))
     }
 
-    @Test func countsDecodeTotalAndKinds() async throws {
-        let yaad = YaadClient(session: Recording.session(reply: #"{"total":320,"kinds":{"person":72,"memory":124,"place":57,"plan":64,"task":3}}"#))
-        let counts = try await yaad.counts()
-        #expect(Recording.seen.map(\.path) == ["/counts"] && counts.total == 320 && counts.kinds.task == 3)
-    }
-
     @Test func aRefusedWriteSurfacesTheServicesError() async {
         let yaad = YaadClient(session: Recording.session(status: 404, reply: #"{"error":{"type":"not_found","message":"No such plan"}}"#))
         await #expect(throws: ServiceError.self) { _ = try await yaad.setAttended(true, plan: "nope") }

@@ -71,7 +71,6 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Chaavi entry | Chaavi tab (see Chaavi) | Features/Chaavi/ChaaviPage.swift | Chaavi | skeleton; empty; error label |
 | System entry | System tab (see System); Hath is shown there only as a service, there is no separate Hath page | Features/System/SystemPage.swift | Nas | skeleton; stale banner; error card |
 | Talk to Dadi dock bar | Glass capsule above the tab bar on every page but a thread; tap opens the router composer; the mark turns while any router run is active, on any device | Features/Dadi/RouterDock.swift (RouterDockBar, RouterMark); Thread/DockAccessory.swift | Hath POST /router; GET /router (runs in flight) | dim and disabled offline; Available when Dadi has finished routing |
-| Planner widget (not mounted) | PlannerWidget tile and WidgetLogic exist but PlannerWidget is only instantiated by the screenshot harness; WidgetLogic.tilePlans feeds the watch snapshot | Features/Planner/PlannerWidget.swift; DadiTests/PreviewHarness.swift:727; Watch/WatchRelay.swift:100 | Yaad POST /planner/plans, /planner/tasks | dead in the shipped app |
 
 ### Planner
 
@@ -239,8 +238,6 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 - Ghar rooms: tags only; no scenes beyond All off and Evening; no automation editing.
 - A file browser over Nas: box:// links, Inbox uploads and the viewer only.
 - Dynamic Type scaling for 122 fixed-size fonts; dark mode and Light cannot be forced in app.
-- Dead code: PlannerWidget (Features/Planner/PlannerWidget.swift), ThreadRow (Features/Home/HomeView.swift:46), YaadClient.counts (Shared/API/YaadClient.swift:65), HathClient.agent(_) (Shared/API/HathClient.swift:49) have no production caller.
-- Stale doc comment: ThreadView says a message swipes right to quote; no gesture exists, quoting is the hold menu (Features/Thread/ThreadView.swift:7).
 
 ## Shared UI ecosystem
 
@@ -284,7 +281,6 @@ Every file in `app/Dadi/Shared/Components` plus `Shared/Design`:
 | Reconnect backoff | Two copies of the 1 s to 30 s SSE reopen loop | Features/Home/HomeView.swift:224, Shared/API/LiveData.swift:57 |
 | Drawer rows | Each drawer has its own row builder | Features/Planner/PlannerDrawer.swift:148, Ghar/GharDrawer.swift:66, Chaavi/ChaaviDrawer.swift:77, Dadi/ChatsDrawer.swift:36 |
 | Sheet anatomy | LightSheet and TaskSheet use SheetHeader and SheetLayout directly instead of DetailSheet; TagPage and NewItemSheet use their own layout | Features/Ghar/LightSheet.swift:5, Agent/TaskSheet.swift:7, Ghar/TagPage.swift, Chaavi/NewItemSheet.swift:8 |
-| Thread row twin | Chat card and the unused ThreadRow draw the same row | Features/Dadi/ChatsView.swift:119, Features/Home/HomeView.swift:46 |
 | Swipe row | Hand-built swipe in Chaavi while Checklist uses swipeActions | Features/Chaavi/ChaaviPage.swift:237, Planner/ChecklistView.swift:299 |
 | Copy to clipboard | Five ad hoc UIPasteboard calls, one local-only with expiry | Features/Chaavi/ChaaviPage.swift:225, System/SystemPage.swift:330, Planner/PlanSheet.swift:127, Planner/ChecklistView.swift:318, Thread/ThreadView.swift:236 |
 | Skeletons | Planner has four bespoke skeleton views beside SkeletonRows | Features/Planner/PlannerFeed.swift:30-88, Agent/WakeSkeleton.swift:5 |

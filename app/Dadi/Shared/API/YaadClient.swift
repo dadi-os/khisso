@@ -61,11 +61,6 @@ struct YaadClient: Sendable {
         try await client.put("/planner/plans/attended", body: AttendedRequest(planId: plan, attended: attended))
     }
 
-    /// GET /counts: how many nodes Yaad keeps, in total and by kind.
-    func counts() async throws -> YaadCounts {
-        try await client.get("/counts")
-    }
-
     /// GET /events: one element per write to Yaad's plans or memories.
     func changes() async throws -> AsyncThrowingStream<Void, Error> {
         try await client.changes("/events")

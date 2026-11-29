@@ -45,11 +45,6 @@ struct HathClient: Sendable {
         return response.agents
     }
 
-    /// GET /agents/:id: one agent.
-    func agent(_ id: String) async throws -> AgentDetail {
-        try await client.get("/agents/\(id)")
-    }
-
     /// GET /agents/:id/wakes: one page of the agent's wakes, newest first. Pass the previous
     /// page's `nextBefore` as `before` for the page after it.
     func wakes(agentId: String, limit: Int, before: WakeCursor? = nil) async throws -> WakePage {
