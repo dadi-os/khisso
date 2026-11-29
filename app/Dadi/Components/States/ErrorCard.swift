@@ -7,6 +7,7 @@ struct ErrorCard: View {
     /// The HTTP status the service answered with; nil when it did not answer at all.
     let status: Int?
     let message: String
+    /// Reads the service again.
     let retry: () -> Void
 
     var body: some View {

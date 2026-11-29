@@ -2,6 +2,7 @@ import Foundation
 
 /// Thrown after every staged file was tried when some failed; each failed file already holds its own error.
 struct UploadFailed: LocalizedError, Equatable {
+    /// How many files failed to upload.
     let failed: Int
 
     var errorDescription: String? { failed == 1 ? "1 file did not upload" : "\(failed) files did not upload" }

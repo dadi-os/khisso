@@ -109,8 +109,11 @@ struct NasClient: Sendable {
 
 /// How a view wants a browser's stream.
 struct StreamProfile: Sendable, Hashable {
+    /// Frames per second.
     let fps: Int
+    /// Width in pixels.
     let width: Int
+    /// Target bitrate in kilobits per second.
     let kbps: Int
 
     /// Nas's watch-only defaults, cheap enough to leave open on every pin.

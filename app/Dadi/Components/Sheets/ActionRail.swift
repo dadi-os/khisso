@@ -6,6 +6,7 @@ private struct RailSegment: View {
     var symbol: String?
     var chosen = false
     var emphasis = false
+    /// Runs when the button is pressed.
     let run: () -> Void
 
     var body: some View {

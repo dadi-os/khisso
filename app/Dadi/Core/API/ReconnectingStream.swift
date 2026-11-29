@@ -7,6 +7,7 @@ import os
 struct ReconnectingStream<Element: Sendable>: Sendable {
     /// The service, for the log.
     let name: String
+    /// Opens the stream; called again after each drop.
     let open: @Sendable () async throws -> AsyncThrowingStream<Element, Error>
 
     /// The first wait before reopening a stream.

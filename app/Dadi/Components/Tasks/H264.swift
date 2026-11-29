@@ -2,6 +2,7 @@ import Foundation
 
 /// One frame as length-prefixed (AVCC) NAL units; `key` frames can start decoding.
 struct H264Frame: Sendable, Equatable {
+    /// True for a key frame, which decoding can start from.
     let key: Bool
     let data: Data
 }

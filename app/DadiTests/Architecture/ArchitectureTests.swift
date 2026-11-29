@@ -54,6 +54,29 @@ import Testing
         enforce("documentation", "put a name-first `///` comment above each non-private type and function", offenders: offenders, allowed: ArchitectureAllowlist.undocumented)
     }
 
+    /// A non-private property whose meaning hides in its type: a flag, a callback or a counter.
+    @Test func flagsCallbacksAndCountersAreDocumented() {
+        let property = try! NSRegularExpression(pattern: #"^    (?:@\w+(?:\([^)]*\))?\s+)*((?:(?:public|internal|fileprivate|final|static|lazy|nonisolated|private\(set\))\s+)*)(?:let|var)\s+(\w+)\s*(?::\s*([^={]+?))?\s*(?:=|\{|$)"#)
+        let wrappers = ["@State", "@Environment", "@Binding", "@ViewBuilder", "@FocusState", "@Bindable", "@Namespace"]
+        var offenders: Set<String> = []
+        for file in SourceTree.files(in: ["Stores", "Components", "Core"]) {
+            for (index, line) in file.lines.enumerated() {
+                guard let match = property.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)), match.range(at: 3).location != NSNotFound else { continue }
+                let head = String(line[..<line.index(line.startIndex, offsetBy: match.range(at: 1).location + match.range(at: 1).length)])
+                let type = (line as NSString).substring(with: match.range(at: 3)).trimmingCharacters(in: .whitespaces)
+                let name = (line as NSString).substring(with: match.range(at: 2))
+                if (head.contains("private") && !head.contains("private(set)")) || wrappers.contains(where: line.contains) || name == "body" || name == "id" { continue }
+                let owner = file.lines[..<index].last { $0.range(of: #"^(?:@\w+\s+)*(?:\w+\s+)*(struct|class|enum|actor|extension)\s"#, options: .regularExpression) != nil }
+                if owner?.hasPrefix("private") == true || owner?.hasPrefix("fileprivate") == true { continue }
+                guard type == "Bool" || type.contains("->") || type == "Int" || type == "Int?" || type == "Double" else { continue }
+                var above = index - 1
+                while above >= 0, file.lines[above].trimmingCharacters(in: .whitespaces).hasPrefix("@") { above -= 1 }
+                if above < 0 || !file.lines[above].trimmingCharacters(in: .whitespaces).hasPrefix("///") { offenders.insert("\(file.path):\(index + 1) \(name)") }
+            }
+        }
+        #expect(offenders.isEmpty, "put a `///` comment on each flag, callback and counter that says what it means:\n    \(offenders.sorted().joined(separator: "\n    "))")
+    }
+
     // MARK: Design
 
     @Test func fixedFontsLiveOnlyInDesign() {

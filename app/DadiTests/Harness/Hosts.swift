@@ -1,0 +1,421 @@
+import SwiftUI
+import UIKit
+@testable import Khisso
+
+/// Writes the fixture scenario before mounting its content, so every request of the scene reads that scenario.
+struct ScenarioHost<Content: View>: View {
+    let scenario: String
+    /// How the box answers GET /status: `ok`, `flaky` or `dead`.
+    var nas = "ok"
+    var planner = "busy"
+    @ViewBuilder let content: () -> Content
+    @State private var ready = false
+    var body: some View {
+        Group {
+            if ready { content() } else { Color.clear }
+        }
+        .task {
+            try? scenario.write(toFile: "\(shotsDir)/../scenario.txt", atomically: true, encoding: .utf8)
+            try? nas.write(toFile: "\(shotsDir)/../nas.txt", atomically: true, encoding: .utf8)
+            try? planner.write(toFile: "\(shotsDir)/../planner.txt", atomically: true, encoding: .utf8)
+            HarnessState.paused = false
+            HarnessState.statusReads = 0
+            ready = true
+        }
+    }
+}
+
+/// Builds the domain stores for a scene over `services`, as Home does, and places them in the environment.
+struct StoreHost<Content: View>: View {
+    @State private var stores: DomainStores
+    @State private var toaster: Toaster
+    var follow = true
+    @ViewBuilder let content: (DomainStores, Toaster) -> Content
+
+    init(services: Services, follow: Bool = true, @ViewBuilder content: @escaping (DomainStores, Toaster) -> Content) {
+        let toaster = Toaster()
+        _toaster = State(initialValue: toaster)
+        _stores = State(initialValue: DomainStores(services: services, toaster: toaster))
+        self.follow = follow
+        self.content = content
+    }
+
+    var body: some View {
+        content(stores, toaster)
+            .domainStores(stores)
+            .task { if follow { await stores.follow() } }
+    }
+}
+
+/// A task sheet on a fixture task of `kind`, with `status` forced.
+struct TaskSheetHost: View {
+    let services: Services
+    let kind: String
+    let status: String
+    @State private var task: NasTask?
+    @State private var presented = true
+    var body: some View {
+        Color.boneRaised.ignoresSafeArea()
+            .task { await reload() }
+            .sheet(isPresented: $presented) {
+                if let task {
+                    StoreHost(services: services, follow: false) { _, _ in
+                        TaskSheet(task: task, owner: task.owner) { await reload() }
+                    }
+                }
+            }
+    }
+
+    /// Reads the task as the box reports it now: `status` until the box says it is paused.
+    private func reload() async {
+        let all = (try? await services.nas.tasks()) ?? []
+        guard let base = all.first(where: { $0.kind == kind && $0.resource != nil }) else { return }
+        let reported = base.status == "paused" ? "paused" : status
+        let json = #"{"task":"\#(base.task)","kind":"\#(kind)","owner":"\#(base.owner)","purpose":"\#(base.purpose.replacingOccurrences(of: "\"", with: "'"))","status":"\#(reported)","resource":"\#(base.resource ?? "")","state":"\#(base.state.replacingOccurrences(of: "\"", with: "'"))","last_activity":"2026-11-02T10:00:00Z"}"#
+        task = try? ServiceJSON.decoder.decode(NasTask.self, from: Data(json.utf8))
+    }
+}
+
+/// The router dock and its composer over a page, driven through one send of `words`.
+struct RouterHost: View {
+    let services: Services
+    let words: String
+    let send: Bool
+    let compose: Bool
+    var toast: Toast?
+    var mode = "ok"
+    @State private var dock = RouterDock()
+    var body: some View {
+        StoreHost(services: services, follow: false) { stores, toaster in
+            scene(stores, toaster)
+        }
+    }
+
+    private func scene(_ stores: DomainStores, _ toaster: Toaster) -> some View {
+        ZStack(alignment: .bottom) {
+            FieldBloom()
+            RouterDockBar(dock: dock, active: dock.sending, online: true).padding(.horizontal, 16).padding(.bottom, 100)
+            if dock.composing { RouterCompose(dock: dock, active: dock.sending, send: {}) }
+            ToastStack(toaster: toaster).frame(maxHeight: .infinity, alignment: .top).padding(.top, 64)
+        }
+        .task {
+            try? mode.write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
+            dock.draft = words
+            if compose { dock.compose() }
+            if send { dock.send(threads: stores.threads, files: stores.files, sent: { _ in }, failed: { message in toaster.show(Toast(key: "f", title: "Not sent, copied to your clipboard", detail: message, symbol: "exclamationmark.triangle.fill", failure: true)) }) }
+            if let toast { toaster.show(toast) }
+        }
+    }
+}
+
+/// Both forms of the composer on the field, empty and with words.
+struct ComposerHost: View {
+    @State private var empty = ""
+    @State private var words = "Can you move the review to Thursday?"
+    @State private var files: [DraftFile] = []
+    var body: some View {
+        VStack(spacing: 24) {
+            Composer(form: .thread, text: $empty, files: $files, placeholder: "Message cse-431-specialist\u{2026}", busy: false) {}
+            Composer(form: .thread, text: $words, files: $files, placeholder: "Message", busy: false) {}
+            Composer(form: .thread, text: $words, files: $files, placeholder: "Message", busy: true) {}
+            Composer(form: .router, text: $empty, files: $files, placeholder: "Message Dadi\u{2026}", busy: false) {}
+            Composer(form: .router, text: $words, files: $files, placeholder: "Message Dadi\u{2026}", busy: false) {}
+        }
+        .padding(16)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .background { FieldBloom() }
+    }
+}
+
+/// Opens a thread the way a chat card does: the messages are read first, then the thread is pushed with them.
+struct PreloadedThreadHost: View {
+    let services: Services
+    let agentId: String
+    @State private var page: HomeView.Page = .dadi
+
+    var body: some View {
+        StoreHost(services: services) { stores, toaster in
+            PhoneHome(toaster: toaster, online: true, page: $page)
+                .task { await stores.threads.load() }
+                .task {
+                    await stores.threads.preloadThread(agentId: agentId)
+                    page = .thread(agentId)
+                }
+        }
+    }
+}
+
+/// Mounts the phone shell on one page, as HomeView does, with its stores.
+struct ShellHost: View {
+    let services: Services
+    @State var page: HomeView.Page
+    var routing = false
+    var online = true
+
+    var body: some View {
+        StoreHost(services: services) { stores, toaster in
+            PhoneHome(toaster: toaster, online: online, page: $page)
+                .task {
+                    try? (routing ? "running" : "ok").write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
+                    await stores.threads.loadRouter()
+                }
+                .task { await stores.threads.load() }
+        }
+    }
+}
+
+/// A drawer's content on the frosted sheet, beside a sliver of field, as it lies under the page.
+struct DrawerHost<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        ZStack(alignment: .leading) {
+            FieldBloom()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("દાદી").font(.wordmark(34)).inkCentered(.word, size: 34).foregroundStyle(.sageDeep).padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 14)
+                    content
+                }
+            }
+            .frame(width: 340)
+            .background { Rectangle().fill(.thinMaterial).overlay(Color.bone.opacity(0.35)).ignoresSafeArea() }
+        }
+    }
+}
+
+/// The Dadi drawer with loaded stores.
+struct AgentsDrawerHost: View {
+    let services: Services
+    var body: some View {
+        StoreHost(services: services) { stores, _ in
+            DrawerHost { ChatsDrawer(filter: .all, talk: {}, choose: { _ in }) }
+                .task { await stores.threads.load() }
+        }
+    }
+}
+
+/// One Planner view on the field, as its tab shows it.
+struct PlannerHost: View {
+    let services: Services
+    var route = PlannerRoute()
+    var online = true
+    var body: some View {
+        StoreHost(services: services) { stores, _ in
+            PlannerPage(store: stores.planner, route: .constant(route), scrollNow: 0, online: online, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
+                .padding(.top, 60)
+                .background { FieldBloom() }
+        }
+    }
+}
+
+/// What a sheet host opens after the page behind it has settled.
+enum Pick {
+    case plan(String)
+    case task(String)
+    case day(Int)
+    case someday
+}
+
+/// A Planner view with a sheet opened over it: the plan or task with that id, a day card, or Someday.
+struct PlannerSheetHost: View {
+    let services: Services
+    var mode: PlannerMode = .day
+    var checklist = false
+    var pick: Pick?
+    var someday = false
+
+    var body: some View {
+        StoreHost(services: services) { stores, _ in
+            PlannerSheets(store: stores.planner, mode: mode, checklist: checklist, pick: pick)
+        }
+    }
+}
+
+/// The views and sheets behind `PlannerSheetHost`, with the store its actions write through.
+private struct PlannerSheets: View {
+    let store: PlannerStore
+    let mode: PlannerMode
+    let checklist: Bool
+    let pick: Pick?
+    @State private var actions: PlannerActions
+
+    init(store: PlannerStore, mode: PlannerMode, checklist: Bool, pick: Pick?) {
+        self.store = store
+        self.mode = mode
+        self.checklist = checklist
+        self.pick = pick
+        _actions = State(initialValue: PlannerActions(store: store, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }))
+    }
+
+    var body: some View {
+        Group {
+            if checklist {
+                ChecklistView(actions: actions, online: true)
+            } else {
+                switch mode {
+                case .day: DayView(actions: actions, online: true)
+                case .month: MonthView(actions: actions, online: true, openDay: { _ in })
+                }
+            }
+        }
+        .padding(.top, 60)
+        .padding(.bottom, mode == .day ? 90 : 0)
+        .background { FieldBloom() }
+        .plannerSheets(actions: actions)
+        .task {
+            try? await Task.sleep(for: .seconds(3))
+            let day = Calendar.current.startOfDay(for: .now)
+            switch pick {
+            case .plan(let id):
+                if let plan = try? await store.plans(from: day, to: day.addingTimeInterval(86_400)).first(where: { $0.id == id }) { actions.sheet = .plan(plan) }
+            case .task(let id):
+                if let task = try? await store.tasks(on: TaskLogic.key(day)).first(where: { $0.id == id }) { actions.sheet = .task(task) }
+            case .day(let offset):
+                actions.sheet = .day(Calendar.current.date(byAdding: .day, value: offset, to: day)!)
+            case .someday:
+                actions.sheet = .someday
+            case nil:
+                break
+            }
+        }
+    }
+}
+
+/// The Planner drawer, with its widget.
+struct PlannerDrawerHost: View {
+    let services: Services
+    var body: some View {
+        StoreHost(services: services) { stores, _ in
+            DrawerHost { PlannerDrawer(store: stores.planner, route: PlannerRoute(), online: true, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }, choose: { _ in }) }
+        }
+    }
+}
+
+/// Runs its content with the device clock at `hour` o'clock, by picking the fixed-offset zone where it is that hour now,
+/// so a scene's "now" sits among its plans whenever the harness runs.
+struct ClockHost<Content: View>: View {
+    let hour: Int
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        ZoneHost(zone: Self.zone(hour: hour), content: content)
+    }
+    static func zone(hour: Int) -> String {
+        let utc = Calendar(identifier: .gregorian).dateComponents(in: TimeZone(identifier: "UTC")!, from: .now).hour!
+        var offset = (hour - utc + 24) % 24
+        if offset > 14 { offset -= 24 }
+        return offset == 0 ? "Etc/GMT" : offset > 0 ? "Etc/GMT-\(offset)" : "Etc/GMT+\(-offset)"
+    }
+}
+
+/// Runs its content in the dark appearance.
+struct DarkHost<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View { content().preferredColorScheme(.dark) }
+}
+
+/// A loaded Ghar store around a Ghar view.
+struct GharHost<Content: View>: View {
+    @State var store: GharStore
+    let content: (GharStore) -> Content
+    var body: some View {
+        content(store)
+            .background { FieldBloom() }
+            .task { await store.load() }
+    }
+}
+
+/// A loaded Chaavi store around a Chaavi view.
+struct ChaaviHost<Content: View>: View {
+    @State var store: ChaaviStore
+    let content: (ChaaviStore) -> Content
+    var body: some View {
+        content(store)
+            .task { await store.load() }
+    }
+}
+
+/// The System page on its own, scrolled to its tasks once it has loaded.
+struct SystemFocusHost: View {
+    let services: Services
+    @State private var focus: SystemPage.Section?
+
+    var body: some View {
+        StoreHost(services: services) { stores, _ in
+            SystemPage(store: stores.system, focus: $focus, nameOf: { $0 }, online: true)
+                .padding(.top, 60)
+                .background { FieldBloom() }
+                .task {
+                    try? await Task.sleep(for: .seconds(3))
+                    focus = .tasks
+                }
+        }
+    }
+}
+
+/// Runs its content with the device in another time zone, as after a flight.
+struct ZoneHost<Content: View>: View {
+    let zone: String
+    @ViewBuilder let content: () -> Content
+    @State private var ready = false
+    var body: some View {
+        Group { if ready { content() } else { Color.clear } }
+            .task {
+                setenv("TZ", zone, 1)
+                tzset()
+                CFTimeZoneResetSystem()
+                NSTimeZone.default = TimeZone(identifier: zone)!
+                ready = true
+            }
+    }
+}
+
+/// The System drawer with a loaded store.
+struct SystemDrawerHost: View {
+    @State var store: SystemStore
+    var body: some View {
+        DrawerHost { SystemDrawer(store: store, choose: { _ in }) }
+            .task { await store.load(); await store.loadErrors() }
+    }
+}
+
+/// The router composer over Chats, opened with a session's words.
+struct ComposeHost: View {
+    let services: Services
+    let online: Bool
+    @State private var page = HomeView.Page.dadi
+    var body: some View {
+        StoreHost(services: services) { stores, toaster in
+            PhoneHome(toaster: toaster, online: online, page: $page)
+                .task { await stores.threads.load() }
+        }
+    }
+}
+
+/// The agent sheet over the roster Home would hold; `tall` shrinks a long sheet to show all of it.
+struct AgentSheetHost: View {
+    let services: Services
+    var tall = false
+
+    var body: some View {
+        StoreHost(services: services) { stores, _ in
+            let sheet = AgentSheet(agentId: "cse-431-specialist", selectAgent: { _ in }, openThread: {})
+                .task { await stores.agents.refresh() }
+            if tall {
+                sheet.frame(width: 393, height: 1900).scaleEffect(0.45, anchor: .topLeading).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                sheet
+            }
+        }
+    }
+}
+
+/// Messages with links of every shape, as a thread draws them.
+struct LinksHost: View {
+    var body: some View {
+        ScrollView {
+            AgentMarkdown(source: "A bare URL: https://cse.msu.edu/431/schedule/week-11/graph-algorithms-quiz-practice and one with a trailing stop https://example.com/short.\n\nA titled [syllabus link](https://example.com/syllabus) inside a sentence that wraps over two lines so the favicon baseline shows.\n\nA link whose text is its URL: [https://www.example.org/a/b](https://www.example.org/a/b)\n\nAn autolink <https://example.net/x>, a mail link [write the professor](mailto:prof@msu.edu), a relative [page](/relative), and code `https://code.example`.\n\n- A list item with [a link](https://swift.org/documentation)")
+                .padding(20)
+        }
+        .padding(.top, 80)
+        .background(Color.bone.ignoresSafeArea())
+    }
+}

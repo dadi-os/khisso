@@ -17,6 +17,7 @@ private struct AttachPickers: ViewModifier {
     @Binding var library: Bool
     @Binding var documents: Bool
     let camera: CameraModel
+    /// True when a refused photo or file is reported in an alert rather than inline.
     let alerting: Bool
 
     @State private var picked: [PhotosPickerItem] = []

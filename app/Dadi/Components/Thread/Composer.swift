@@ -30,6 +30,7 @@ struct Composer: View {
     var focusLost: (() -> Void)?
     /// Thread form: called with the source the plus chose. The router form handles its sources itself.
     var choose: ((AttachSource) -> Void)?
+    /// Sends the message.
     let send: () -> Void
 
     @Namespace private var glass

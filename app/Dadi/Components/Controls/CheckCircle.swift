@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The round checkbox: an empty ring that fills sage and draws its check in 0.32 s when the task is done.
 struct CheckCircle: View {
+    /// Whether the task is done.
     let done: Bool
 
     var body: some View {

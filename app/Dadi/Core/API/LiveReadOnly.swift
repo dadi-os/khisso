@@ -11,6 +11,7 @@ enum LiveReadOnly {
     /// The error type of a refused write.
     static let refusalType = "read_only_live_mode"
 
+    /// True when the app was launched with `-liveReadOnly`.
     static var enabled: Bool { CommandLine.arguments.contains("-liveReadOnly") }
 
     /// The snapshot folder named by `-snapshot`, or set by the screenshot harness.

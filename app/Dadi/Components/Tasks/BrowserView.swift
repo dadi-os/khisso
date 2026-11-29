@@ -115,6 +115,7 @@ private struct DisplayLayerView: UIViewRepresentable {
 /// Retry once those run out.
 struct BrowserView: View {
     @Environment(SystemStore.self) private var system
+    /// The id of the browser whose live picture to show.
     let browserId: Int
     /// What the stream costs and shows.
     var profile = StreamProfile.watch

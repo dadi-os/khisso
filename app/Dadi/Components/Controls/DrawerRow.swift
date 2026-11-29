@@ -14,6 +14,7 @@ struct DrawerRow: View {
     /// Whether the page the row leads to is the one shown.
     let current: Bool
     var emphasis: Emphasis = .fill
+    /// Runs when the row is tapped.
     let action: () -> Void
 
     var body: some View {

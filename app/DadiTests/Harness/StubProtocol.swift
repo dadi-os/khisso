@@ -1,0 +1,110 @@
+import SwiftUI
+import UIKit
+@testable import Khisso
+
+/// Where the harness writes its PNGs and reads its control files (`scenes.txt`, `scenario.txt`, `snapshot.txt`, `live.txt`, `nas.txt`,
+/// `router.txt`, `hath.txt`, `planner.txt`), one folder above. `khisso-tools/shots.sh` sets `KHISSO_SHOTS`; without it the folder is
+/// in the temporary directory, which is where the smoke scenes of CI write.
+let shotsDir: String = {
+    let dir = ProcessInfo.processInfo.environment["KHISSO_SHOTS"] ?? NSTemporaryDirectory() + "khisso-harness/shots"
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    return dir
+}()
+
+/// What the stubbed box remembers between requests inside one scene.
+enum HarnessState {
+    /// True once POST /tasks/:kind/:id/pause was answered; every task then reads as paused until resumed.
+    nonisolated(unsafe) static var paused = false
+    /// How many times GET /status has been answered since the scene began.
+    nonisolated(unsafe) static var statusReads = 0
+    /// `ok`, `flaky` (the first read answers, the rest time out) or `dead` (none answers).
+    /// True when `live.txt` says `1`: yaad and hath reads pass through to the real services, writes are refused.
+    static var live: Bool { (try? String(contentsOfFile: "\(shotsDir)/../live.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) == "1" }
+    static var nasMode: String { (try? String(contentsOfFile: "\(shotsDir)/../nas.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "ok" }
+}
+
+final class StubProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host()?.hasSuffix("dadi") == true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, let host = url.host() else { return }
+        let path = url.path()
+        let streaming = path.hasSuffix("/events") || path.hasSuffix("/changes")
+        if HarnessState.live, !streaming, host == "yaad.dadi" || host == "hath.dadi" {
+            relayLive(url: url, host: host, path: path)
+            return
+        }
+        let routerMode = (try? String(contentsOfFile: "\(shotsDir)/../router.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "ok"
+        if request.httpMethod == "POST", host == "hath.dadi", path == "/router" {
+            if routerMode == "hang" { return }
+            if routerMode == "fail" {
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 502, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(#"{"error":{"type":"upstream_unreachable","message":"The router could not reach its model."}}"#.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+        }
+        if host == "nas.dadi", path == "/status", HarnessState.nasMode != "ok" {
+            HarnessState.statusReads += 1
+            if HarnessState.nasMode == "dead" || HarnessState.statusReads > 1 {
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 504, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(#"{"error":{"type":"gateway_timeout","message":"the request timed out after 10 s."}}"#.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+        }
+        let body: Any? = streaming ? nil : Fixtures.response(host: host, method: request.httpMethod ?? "GET", path: path, body: bodyData())
+        let status = body == nil && !streaming ? 404 : 200
+        let sent = request.httpMethod == "GET" ? "" : " \(String(decoding: (try? JSONSerialization.data(withJSONObject: bodyData())) ?? Data(), as: UTF8.self))"
+        let line = "\(request.httpMethod ?? "") \(host)\(path)\(sent) -> \(status)\n"
+        if let handle = FileHandle(forWritingAtPath: "\(shotsDir)/requests.log") { handle.seekToEndOfFile(); handle.write(Data(line.utf8)); handle.closeFile() }
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": streaming ? "text/event-stream" : "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if streaming {
+            client?.urlProtocol(self, didLoad: Data(": ok\n\n".utf8))
+            return
+        }
+        let data = body.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data(#"{"error":{"type":"not_found","message":"no fixture"}}"#.utf8)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    /// Live mode: reads of the real yaad.dadi and hath.dadi go through; every write is refused.
+    private func relayLive(url: URL, host: String, path: String) {
+        let method = request.httpMethod ?? "GET"
+        let reads: Set<String> = ["/planner/plans", "/planner/tasks", "/counts"]
+        guard method == "GET" || (method == "POST" && host == "yaad.dadi" && reads.contains(path)) else {
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 403, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"error":{"type":"refused","message":"Writes are refused in live mode."}}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        var forwarded = URLRequest(url: url)
+        forwarded.httpMethod = method
+        forwarded.httpBody = request.httpBody ?? (request.httpBodyStream == nil ? nil : try? JSONSerialization.data(withJSONObject: bodyData()))
+        forwarded.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        URLSession(configuration: .ephemeral).dataTask(with: forwarded) { [weak self] data, response, error in
+            guard let self else { return }
+            if let response { self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed) }
+            if let data { self.client?.urlProtocol(self, didLoad: data) }
+            if let error { self.client?.urlProtocol(self, didFailWithError: error) } else { self.client?.urlProtocolDidFinishLoading(self) }
+        }.resume()
+    }
+
+    private func bodyData() -> [String: Any] {
+        if let data = request.httpBody { return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:] }
+        guard let stream = request.httpBodyStream else { return [:] }
+        stream.open()
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let n = stream.read(&buffer, maxLength: buffer.count)
+            if n <= 0 { break }
+            data.append(buffer, count: n)
+        }
+        stream.close()
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+}

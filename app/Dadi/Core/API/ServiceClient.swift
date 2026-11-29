@@ -4,6 +4,7 @@ import Foundation
 /// from `{error:{type,message}}`; a response without that shape becomes
 /// `unexpected_response` with the HTTP status and body.
 struct ServiceError: LocalizedError, Sendable, Equatable {
+    /// The HTTP status the service answered with.
     let status: Int
     let type: String
     let message: String

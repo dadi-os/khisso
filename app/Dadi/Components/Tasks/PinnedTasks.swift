@@ -13,6 +13,7 @@ struct PinnedTasks: Equatable {
         terminal = live.first { $0.kind == "terminal" }
     }
 
+    /// True when neither a browser nor a terminal is pinned.
     var isEmpty: Bool { browser == nil && terminal == nil }
 
     /// A page address as a preview's address bar shows it: without its scheme and a lone trailing slash.

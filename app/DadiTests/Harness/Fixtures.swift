@@ -1,0 +1,339 @@
+import SwiftUI
+import UIKit
+@testable import Khisso
+
+/// The design boards' typed fixtures, shifted so "now" is the clock's now; the app and the boards then show the same data.
+enum BoardFixtures {
+    /// The design boards' `fixtures.json`: `KHISSO_BOARD_FIXTURES`, else the one in the workspace's `design-overhaul-2026-11-01`. Without
+    /// the file (as in CI) every route answers from its inline fixture below.
+    static let path = ProcessInfo.processInfo.environment["KHISSO_BOARD_FIXTURES"]
+        ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "design-overhaul-2026-11-01/khisso/data/fixtures.json").path(percentEncoded: false)
+    nonisolated(unsafe) static let root: [String: Any] = { (try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as? [String: Any]) ?? [:] }()
+    static let delta: TimeInterval = {
+        guard let iso = root["now"] as? String, let at = try? Date(iso, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .omitted)) else { return 0 }
+        return Date.now.timeIntervalSince(at)
+    }()
+    static func shift(_ any: Any) -> Any {
+        if let a = any as? [Any] { return a.map(shift) }
+        if let d = any as? [String: Any] { return d.mapValues(shift) }
+        if let s = any as? String, s.count >= 20, s.count <= 30, s.hasPrefix("20"), s.contains("T"), let at = try? Date(s, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .omitted)) {
+            return at.addingTimeInterval(delta).formatted(Fixtures.iso)
+        }
+        return any
+    }
+    static var scenario: String { (try? String(contentsOfFile: "\(shotsDir)/../scenario.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "normal" }
+    static var normal: [String: Any] { (root[scenario] as? [String: Any]) ?? [:] }
+    static func get(_ key: String) -> Any? { normal[key].map(shift) }
+}
+
+enum Fixtures {
+    nonisolated(unsafe) static let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    static func at(_ hour: Int, _ minute: Int = 0, day: Int = 0) -> String {
+        let base = Calendar.current.date(byAdding: .day, value: day, to: Calendar.current.startOfDay(for: .now))!
+        return Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: base)!.formatted(iso)
+    }
+    static func ago(_ minutes: Double) -> String { Date.now.addingTimeInterval(-minutes * 60).formatted(iso) }
+    static func dayString(_ day: Int) -> String {
+        Calendar.current.date(byAdding: .day, value: day, to: .now)!.formatted(.iso8601.year().month().day())
+    }
+
+    static func response(host: String, method: String, path: String, body: [String: Any]) -> Any? {
+        switch (host, method, path) {
+        case ("hath.dadi", "GET", "/threads") where BoardFixtures.get("threads") != nil: return ["threads": BoardFixtures.get("threads")!]
+        case ("nas.dadi", "GET", "/tasks") where BoardFixtures.get("nasTasks") != nil:
+            guard let tasks = BoardFixtures.get("nasTasks") as? [[String: Any]] else { return BoardFixtures.get("nasTasks")! }
+            return tasks.map { task in
+                var shown = task
+                if task["kind"] as? String == "browser" { shown["active_url"] = "https://www.chase.com/personal/checking/" }
+                if HarnessState.paused { shown["status"] = "paused" }
+                return shown
+            }
+        case ("nas.dadi", "POST", let p) where p.hasSuffix("/pause") || p.hasSuffix("/resume"):
+            HarnessState.paused = p.hasSuffix("/pause")
+            let address = "task/" + p.dropFirst("/tasks/".count).split(separator: "/").dropLast().joined(separator: "/")
+            let task = (BoardFixtures.get("nasTasks") as? [[String: Any]])?.first { $0["task"] as? String == address }
+            return task.map { $0.merging(["status": HarnessState.paused ? "paused" : "working"]) { _, new in new } } ?? [String: Any]()
+        case ("hath.dadi", "POST", let p) where p.hasSuffix("/halt"): return [String: Any]()
+        case ("nas.dadi", "GET", let p) where p.hasSuffix("/capture"): return ["output": ((BoardFixtures.root["terminal"] as? [String: Any])?["output"] as? String) ?? ""]
+        case ("nas.dadi", "GET", "/status") where BoardFixtures.get("nasStatus") != nil: return BoardFixtures.get("nasStatus")!
+        case ("hath.dadi", "POST", "/router"): return ["messages": [["to_agent_id": "finance-specialist", "content": "Move the rent reminder to the 28th.", "seq": 3, "created_at": ago(0)]]]
+        case ("hath.dadi", "GET", "/router"):
+            let mode = (try? String(contentsOfFile: "\(shotsDir)/../router.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return ["running": mode == "running" ? [["run_id": "r1", "at": ago(0)]] : [Any]()]
+        case ("hath.dadi", "GET", "/threads"): return ["threads": threads]
+        case ("hath.dadi", "GET", "/agents"): return ["agents": agents]
+        case ("hath.dadi", "POST", let p) where p.hasSuffix("/stop"): return ["agent_id": "x", "ended_run": true, "job": 7, "stopped_tasks": [Any](), "halt_failed": [Any]()]
+        case ("hath.dadi", "DELETE", _): return ["cancelled": true]
+        case ("hath.dadi", "GET", let p) where p.hasSuffix("/messages"): return ["messages": messages]
+        case ("hath.dadi", "GET", let p) where p.hasSuffix("/routines"): return hathMode == "noroutines" ? ["routines": [Any](), "reminders": [Any]()] : routines
+        case ("hath.dadi", "GET", let p) where p.hasSuffix("/wakes"): return ["wakes": wakes, "next_before": NSNull()]
+        case ("hath.dadi", "GET", let p) where p.contains("/wakes/"): return ["wake": wakes.first { p.hasSuffix(($0["id"] as? String) ?? "") } ?? wakes[0], "entries": p.hasSuffix("/w1") ? wakeEntries : wakeEntriesPast]
+        case ("hath.dadi", "GET", let p) where p.hasPrefix("/agents/"):
+            return agents[0]
+        case ("hath.dadi", "POST", let p) where p.hasSuffix("/read"): return ["agent_id": "x", "read_seq": 10, "unread": 0]
+        case ("yaad.dadi", _, _) where plannerMode == "fail" && !path.hasSuffix("/events"): return nil
+        case ("yaad.dadi", "POST", "/planner/plans"): return ["items": plannerPlans(body: body)]
+        case ("yaad.dadi", "POST", "/planner/tasks"): return ["items": tasks(body: body)]
+        case ("yaad.dadi", "PUT", "/planner/tasks/done"): return plannerMode == "writefail" ? nil : ["task_id": body["task_id"] ?? "", "done": body["done"] ?? false]
+        case ("yaad.dadi", "PUT", "/planner/plans/attended"): return plannerMode == "writefail" ? nil : ["plan_id": body["plan_id"] ?? "", "attended": body["attended"] ?? NSNull()]
+        case ("yaad.dadi", "GET", "/counts"): return ["total": 320, "kinds": ["person": 72, "memory": 124, "place": 57, "plan": 64, "task": 63]]
+        case ("ghar.dadi", "GET", "/devices"): return ["devices": devices]
+        case ("chaavi.dadi", "GET", "/v1/items"): return ["items": vaultItems]
+        case ("chaavi.dadi", "GET", "/v1/folders"): return ["folders": [["id": "f1", "name": "School"], ["id": "f2", "name": "Development"]]]
+        case ("chaavi.dadi", "POST", "/v1/generate"): return ["password": "kx7-Wqp4-Rm2t-Vh9a-Lp3e"]
+        case ("nas.dadi", "GET", "/status"): return status
+        case ("nas.dadi", "GET", "/clients"): return ["clients": [["node_name": "ankurs-iphone", "online": true, "pending": false, "ip_addresses": ["100.64.0.4"]], ["node_name": "ankurs-macbook", "online": true, "pending": false, "ip_addresses": ["100.64.0.3"]]]]
+        case ("nas.dadi", "GET", "/logs"): return ["entries": [["time": ago(42), "service": "hath", "level": "error", "msg": "lane failed: credit balance too low", "code": "lane_failed", "raw": "{}"]]]
+        case ("nas.dadi", "GET", "/browsers"): return [["id": 4, "healthy": true]]
+        case ("nas.dadi", "GET", "/terminals"): return [Any]()
+        default: return nil
+        }
+    }
+
+    static var threads: [[String: Any]] {
+        [
+            ["agent_id": "cse-431-specialist", "agent_name": "cse-431-specialist", "last_message": "The Graph Algorithms quiz is **Thursday, Nov 19** at 1:40 PM.", "last_at": ago(4), "from_user": false, "unread": 0, "read_seq": 10],
+            ["agent_id": "networking-specialist", "agent_name": "networking-specialist", "last_message": "8 invites are ready for tomorrow at 8 AM.", "last_at": ago(70), "from_user": false, "unread": 2],
+            ["agent_id": "efficiency-specialist", "agent_name": "efficiency-specialist", "last_message": "Prep placed Mon and Wed afternoons.", "last_at": ago(180), "from_user": false, "unread": 1],
+            ["agent_id": "health-specialist", "agent_name": "health-specialist", "last_message": "Thursday is Lower Hypertrophy.", "last_at": ago(60 * 26), "from_user": false, "unread": 0],
+            ["agent_id": "seas-research-manager", "agent_name": "seas-research-manager", "last_message": "Team meeting stays Thursday 3 to 5.", "last_at": ago(60 * 50), "from_user": true, "unread": 0],
+            ["agent_id": "resume-specialist", "agent_name": "resume-specialist", "last_message": "Resume v8 is saved.", "last_at": ago(60 * 75), "from_user": false, "unread": 0],
+            ["agent_id": "coding-manager", "agent_name": "coding-manager", "last_message": "Workspace cleanup is done.", "last_at": ago(60 * 80), "from_user": false, "unread": 0],
+        ]
+    }
+
+    /// The scene's agent state: working, waiting, idle, overdue, stopped, needs_input, blocked (file `hath.txt`).
+    static var hathMode: String { (try? String(contentsOfFile: "\(shotsDir)/../hath.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "working" }
+
+    static func ledger(opened: Double, answerBy: Double?, told: [[String: Any]] = [], stopped: Any = NSNull()) -> [String: Any] {
+        ["job": 9, "requester": NSNull(), "opened": ["seq": 9, "at": iso(ago(opened)), "content": "Put 3 hours of prep on my week, and find the Wednesday lab slot."],
+         "answer_by": answerBy.map { iso(Date.now.addingTimeInterval($0 * 60).formatted(Fixtures.iso)) } ?? NSNull(),
+         "asks": [["to": "efficiency-specialist", "seq": 10, "answered_seq": NSNull()]], "helpers": ["task/browser/4"], "stored": ["Prep plan"], "told": told,
+         "reminders": [iso(at(16, 0))], "stopped": stopped]
+    }
+
+    /// Hath writes whole seconds with an offset.
+    static func iso(_ fractional: String) -> String { fractional.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression) }
+
+    static var agents: [[String: Any]] {
+        let mode = hathMode
+        var running: [String: Any] = ["working": false, "waiting_on": NSNull(), "job": NSNull()]
+        switch mode {
+        case "working": running = ["working": true, "waiting_on": NSNull(), "job": ledger(opened: 4, answerBy: 1)]
+        case "overdue": running = ["working": true, "waiting_on": NSNull(), "job": ledger(opened: 9, answerBy: -4)]
+        case "waiting": running = ["working": false, "waiting_on": ["targets": ["efficiency-specialist", "task/browser/4"], "since": iso(ago(6)), "wakes_by": iso(ago(-20))], "job": ledger(opened: 8, answerBy: nil)]
+        case "stopped": running = ["working": false, "waiting_on": NSNull(), "job": ledger(opened: 12, answerBy: nil, stopped: ["at": iso(ago(2)), "by": "ankur"])]
+        default: break
+        }
+        func record(_ id: String, _ running: [String: Any]) -> [String: Any] {
+            ["id": id, "name": id, "system_prompt": "You keep CSE 431: lectures, quizzes, homework and their dates.\n\n## Rules\n- Answer from the course page first.", "parent_agent_id": NSNull(), "active": true,
+             "running": running, "sessions": ["tasks": [["id": "task/browser/4"]]], "created_at": ago(60 * 24 * 19), "updated_at": ago(3)]
+        }
+        return [record("cse-431-specialist", running),
+                record("networking-specialist", ["working": true, "waiting_on": NSNull(), "job": NSNull()]),
+                record("efficiency-specialist", ["working": false, "waiting_on": ["targets": ["task/browser/4"], "since": iso(ago(5)), "wakes_by": iso(ago(-25))], "job": NSNull()])]
+    }
+
+    static var routines: [String: Any] {
+        ["routines": [["id": "r1", "agent_id": "cse-431-specialist", "title": "Weekly course review", "procedure": "Read the course page, update due dates in memory and message Ankur only about changes.", "at": "09:00", "days": ["mon", "tue", "wed", "thu", "fri"], "next_run_at": iso(at(9, 0, day: 1)), "last_run_at": iso(ago(60 * 22)), "last_job_id": NSNull(), "active": true, "created_at": ago(9000)]],
+         "reminders": [["id": "m1", "agent_id": "cse-431-specialist", "job_id": 9, "note": "Check the lab slot", "run_at": iso(at(16, 0))]]]
+    }
+
+    static var messages: [[String: Any]] {
+        if hathMode == "long" {
+            let links = "Sources: https://cse.msu.edu/431/schedule/week-11/graph-algorithms-quiz-practice and [the syllabus](https://example.com/syllabus), also www.example.org/a, <https://example.net/x>, [mail](mailto:prof@msu.edu), `https://code.example`."
+            let short = "Both pending charges are expected. The Spotify renewal lands on the 3rd and the gym is monthly, so nothing needs your attention before Friday."
+            return (1...26).map { (n: Int) -> [String: Any] in
+                let mine = n % 3 == 0
+                let content = n % 4 == 0 ? links : mine ? "Check the statement against the budget." : short
+                let from: Any = mine ? NSNull() : "cse-431-specialist"
+                let to: Any = mine ? "cse-431-specialist" : NSNull()
+                return ["seq": n, "from_agent_id": from, "to_agent_id": to, "content": content, "kind": "message", "created_at": ago(Double(27 - n) * 11)]
+            }
+        }
+        let base: [[String: Any]] = [
+            ["seq": 7, "from_agent_id": NSNull(), "to_agent_id": "cse-431-specialist", "content": "When is my next CSE 431 quiz?", "kind": "message", "created_at": ago(9)],
+            ["seq": 8, "from_agent_id": "cse-431-specialist", "to_agent_id": NSNull(), "content": "The Graph Algorithms quiz is **Thursday, Nov 19** at 1:40 PM, the last 40 minutes of lecture.\n\n- BFS and DFS\n- Shortest paths\n- Minimum spanning trees", "attachments": [["id": "att1", "filename": "Topic V practice quiz.pdf", "media_type": "application/pdf", "size_bytes": 245_000, "description": NSNull()]], "kind": "message", "created_at": ago(8)],
+            ["seq": 9, "from_agent_id": NSNull(), "to_agent_id": "cse-431-specialist", "content": "Put 3 hours of prep on my week", "kind": "message", "created_at": ago(4)],
+        ]
+        let attention: [[String: Any]] = ["needs_input", "blocked"].contains(hathMode) ? [
+            ["seq": 10, "from_agent_id": "cse-431-specialist", "to_agent_id": NSNull(), "content": hathMode == "blocked" ? "The course page needs a login I do not have." : "Which afternoon do you want the prep on, Monday or Wednesday?", "kind": "message", "status": hathMode, "created_at": ago(2)],
+        ] : []
+        return base + attention
+    }
+
+    static var schedules: [[String: Any]] {
+        [
+            ["id": "s1", "from_agent_id": "efficiency-specialist", "to_agent_id": "cse-431-specialist", "content": "Collect Tuesday's lecture notes into the session.", "run_at": at(14, 0, day: 2), "interval_minutes": 10080, "created_at": ago(9000)],
+            ["id": "s2", "from_agent_id": "cse-431-specialist", "to_agent_id": "cse-431-specialist", "content": "Weekly course review and due dates.", "run_at": at(18, 0, day: 6), "interval_minutes": 10080, "created_at": ago(9000)],
+        ]
+    }
+
+    static func wake(_ id: String, reason: [String: Any], started: Double, ended: Double?, outcome: String, error: Any = NSNull(), usage: [String: Any]? = nil, counts: [Int], opener: Any = NSNull(), trimmed: Bool = false) -> [String: Any] {
+        let none: [String: Any] = ["calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_write": 0, "cache_read": 0]
+        return ["id": id, "agent_id": "cse-431-specialist", "reason": reason, "opened_by": opener, "started_at": ago(started), "ended_at": ended.map { ago($0) } ?? NSNull(), "outcome": outcome, "error": error,
+                "usage": usage ?? none, "counts": ["tool_calls": counts[0], "messages_sent": counts[1], "messages_received": counts[2]], "activity_trimmed": trimmed]
+    }
+
+    static func wakeMessage(_ id: String, seq: Int, from: Any, to: Any, _ content: String, at minutes: Double) -> [String: Any] {
+        ["id": id, "seq": seq, "kind": "message", "status": (hathMode == "needs_input" || hathMode == "blocked") && seq == 10 ? hathMode : NSNull(), "from_agent_id": from, "to_agent_id": to, "content": content, "created_at": ago(minutes), "attachments": [Any]()]
+    }
+
+    static var wakes: [[String: Any]] {
+        [
+            wake("w1", reason: ["kind": "message", "ref": NSNull()], started: 4, ended: nil, outcome: "running", usage: ["calls": 14, "input_tokens": 52, "output_tokens": 21340, "cache_write": 188_200, "cache_read": 940_100], counts: [22, 1, 1],
+                 opener: wakeMessage("m1", seq: 9, from: NSNull(), to: "cse-431-specialist", "When is my next CSE 431 quiz?", at: 4)),
+            wake("w2", reason: ["kind": "schedule", "ref": "r1"], started: 60 * 30, ended: 60 * 30 - 7, outcome: "failed", error: "The prompt reached the 96000-token ceiling", usage: ["calls": 31, "input_tokens": 120, "output_tokens": 64020, "cache_write": 910_400, "cache_read": 2_710_000], counts: [44, 0, 0]),
+            wake("w3", reason: ["kind": "message", "ref": "efficiency-specialist"], started: 60 * 52, ended: 60 * 52 - 14, outcome: "yielded", counts: [0, 2, 1],
+                 opener: wakeMessage("m3", seq: 5, from: "efficiency-specialist", to: "cse-431-specialist", "Review this month's card statements.", at: 60 * 52), trimmed: true),
+        ]
+    }
+
+    static var wakeEntries: [[String: Any]] {
+        let result: [String: Any] = ["content": "{\"queued\":true,\"running\":false}", "is_error": false, "truncated": false, "chars": 31]
+        return [
+            ["ord": 0, "at": ago(4), "type": "message", "direction": "received", "message": wakeMessage("m1", seq: 9, from: NSNull(), to: "cse-431-specialist", "When is my next CSE 431 quiz?", at: 4)],
+            ["ord": 1, "at": ago(3.9), "type": "turn", "thinking": "Ankur wants the quiz date.", "text": NSNull(), "calls": [["id": "c1", "name": "steer_work", "input": ["instruction": "Find the next quiz date"], "log_id": "g1", "result": result]]],
+            ["ord": 2, "at": ago(3.8), "type": "message", "direction": "sent", "message": wakeMessage("m2", seq: 10, from: "cse-431-specialist", to: NSNull(), "Checking the course page now.", at: 3.8)],
+            ["ord": 3, "at": ago(3), "type": "turn", "thinking": NSNull(), "text": "Opening the course page.", "calls": [["id": "c2", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431"], "log_id": "g2", "result": NSNull()]]],
+        ]
+    }
+
+    static var wakeEntriesPast: [[String: Any]] {
+        let notice: [String: Any] = ["id": "n1", "seq": 6, "kind": "notice", "status": NSNull(), "from_agent_id": NSNull(), "to_agent_id": "cse-431-specialist", "content": "Your routine Weekly course review fired.", "created_at": ago(60 * 22), "attachments": [Any]()]
+        let cut: [String: Any] = ["content": "{\"rows\":[1,2,3]", "is_error": false, "truncated": true, "chars": 9000]
+        let failed: [String: Any] = ["content": "login required", "is_error": true, "truncated": false, "chars": 14]
+        return [
+            ["ord": 0, "at": ago(60 * 22), "type": "message", "direction": "received", "message": notice],
+            ["ord": 1, "at": ago(60 * 22 - 0.2), "type": "turn", "thinking": "Read the course page, then compare the due dates.\nNothing else is open.", "text": "Reading the course page.", "calls": [["id": "p1", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431/schedule"], "log_id": "g3", "result": cut], ["id": "p2", "name": "memory_read", "input": ["query": "due dates"], "log_id": "g4", "result": failed]]],
+            ["ord": 2, "at": ago(60 * 22 - 2), "type": "turn", "thinking": NSNull(), "text": "No changes since last week.", "calls": [Any]()],
+        ]
+    }
+
+    static var plannerMode: String { (try? String(contentsOfFile: "\(shotsDir)/../planner.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "busy" }
+
+    static var wells: [String: Any] { ["id": "p1", "title": "Wells Hall", "address": "619 Red Cedar Rd, East Lansing, MI 48824", "room": "B115"] }
+
+    static func plan(_ id: String, _ title: String, _ start: String, _ end: String?, rsvp: Any = NSNull(), allDay: Bool = false, attended: Any = NSNull(), place: Any = NSNull(), hub: Any = NSNull(), owner: String = "efficiency-specialist", zone: Any = NSNull(), body: Any = NSNull()) -> [String: Any] {
+        ["id": id, "title": title, "body": body, "rsvp": rsvp, "start_at": start, "end_at": end ?? NSNull(), "all_day": allDay, "time_zone": zone, "attended": attended, "place": place, "hub": hub, "owner": owner, "notes": [Any]()]
+    }
+
+    static var course: [String: Any] { ["id": "h1", "title": "CSE 300 class"] }
+
+    /// Minutes after now, rounded to five minutes, as the ISO string a fixture carries.
+    static func rel(_ minutes: Double) -> String {
+        let now = (Date.now.timeIntervalSince1970 / 300).rounded() * 300
+        return Date(timeIntervalSince1970: now + minutes * 60).formatted(iso)
+    }
+
+    static func plannerPlans(body: [String: Any]) -> [[String: Any]] {
+        let mode = plannerMode
+        if mode == "empty" || mode == "fail" { return [] }
+        let parse = { (key: String) in (body[key] as? String).flatMap { try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) } }
+        let from = parse("from") ?? .distantPast
+        let to = parse("to") ?? .distantFuture
+        let weekend = plan("weekend", "Weekend in Chicago", at(0), at(23, 59), allDay: true)
+        let trip = plan("conf", "Career fair", at(0, day: 1), at(23, 59, day: 2), allDay: true, hub: course)
+        let dentist = plan("dentist", "Dentist", at(10, day: 3), at(11, day: 3), owner: "health-specialist", body: "Bring the insurance card.")
+        let quiz = plan("quiz", "Graph Algorithms quiz", at(13, 40, day: 10), at(14, 20, day: 10), hub: course, owner: "cse-300-specialist")
+        let shift: Double = mode == "after" ? -510 : 0
+        let done: Any = mode == "after" ? true : NSNull()
+        var today: [[String: Any]] = [
+            plan("prep", "Prep · quiz review", rel(240 + shift), rel(315 + shift), attended: done),
+            plan("dinner", "Dinner with Sid", rel(330 + shift), rel(380 + shift), attended: done, place: ["id": "p3", "title": "Sushi Ya", "address": "1060 Trowbridge Rd, East Lansing, MI", "room": NSNull()], owner: "manual"),
+            plan("call", "Call with Mummy", rel(420 + shift), rel(480 + shift), attended: done, owner: "manual"),
+        ]
+        if mode != "few" {
+            today = [
+                plan("gym", "Gym · Upper Strength", rel(-330 + shift), rel(-270 + shift), attended: true, place: ["id": "p2", "title": "IM West", "address": "393 Chestnut Rd, East Lansing, MI", "room": NSNull()], owner: "health-specialist"),
+                plan("lec", "CSE 300 lecture", rel(-270 + shift), rel(-220 + shift), attended: true, place: wells, hub: course, owner: "cse-300-specialist", body: "Dynamic programming, continued."),
+                plan("hours", "Office hours", rel(-210 + shift), rel(-160 + shift), rsvp: "no", owner: "manual"),
+                plan("lunch", "Lunch", rel(-120 + shift), rel(-60 + shift), attended: mode == "after" ? true : NSNull(), owner: "manual"),
+                plan("study", "Study block", rel(-25 + shift), rel(65 + shift), attended: done),
+                plan("lab", "CSE 335 lab", rel(90 + shift), rel(150 + shift), attended: done, hub: course, owner: "cse-300-specialist", zone: "Europe/London"),
+                plan("seminar", "Reading group", rel(105 + shift), rel(150 + shift), attended: done, owner: "manual"),
+                plan("advising", "Advising call", rel(180 + shift), rel(215 + shift), attended: done, place: ["id": "p9", "title": "Zoom", "address": "https://zoom.us/j/9876543210", "room": NSNull()], owner: "efficiency-specialist"),
+            ] + today
+        }
+        let loose = (1...3).map { plan("oil\($0)", "Book the oil change", at(9, day: 4 + $0), nil) } + [plan("looseCall", "Call the dentist about the cleaning", at(9, day: 9), nil, owner: "health-specialist")]
+        let others = (-3...3).filter { $0 != 0 }.map { d in plan("gym\(d)", "Gym · Upper Strength", at(8, day: d), at(9, day: d), owner: "health-specialist") }
+        let all = today + others + [dentist, weekend, trip, quiz] + loose
+        return all.filter { p in
+            guard let start = (p["start_at"] as? String).flatMap({ try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }) else { return false }
+            let end = (p["end_at"] as? String).flatMap { try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) } ?? start
+            return start < to && end >= from
+        }
+    }
+
+    static func task(_ id: String, _ title: String, opens: Any = dayString(-9), closes: String? = nil, done: Bool = false, pastDue: Bool = false, hub: Any = NSNull(), owner: String = "efficiency-specialist", verified: Any = NSNull()) -> [String: Any] {
+        ["id": id, "title": title, "body": NSNull(), "opens_on": opens, "closes_at": closes ?? NSNull(), "done": done, "verified_at": verified, "created_at": ago(60 * 24 * 9), "updated_at": ago(60), "past_due": pastDue, "hub": hub, "owner": owner]
+    }
+
+    static func tasks(body: [String: Any]) -> [[String: Any]] {
+        let mode = plannerMode
+        if mode == "empty" || mode == "fail" { return [] }
+        if body["someday"] as? Bool == true {
+            let gym = (1...12).map { task("gym\($0)", "Gym training split \($0)", opens: NSNull(), owner: "health-specialist", verified: ago(60 * 24 * 3 + 30)) }
+            let weigh = (1...4).map { task("weigh\($0)", "Weekly weigh-in \($0)", opens: NSNull(), owner: "health-specialist") }
+            return gym + weigh + [task("gift", "Plan Mummy’s birthday gift", opens: NSNull(), owner: "manual"), task("passport", "Look into passport renewal", opens: NSNull(), verified: ago(60 * 24 * 4))]
+        }
+        let all = mode == "done" || mode == "after"
+        let course2: [String: Any] = ["id": "h2", "title": "CSE 335 class"]
+        return [
+            task("permit", "Renew the parking permit", closes: at(23, 59, day: -2), done: all, pastDue: true),
+            task("flights", "Book flights for Chicago", closes: at(23, 59, day: -1), done: all, pastDue: true),
+            task("reading", "CSE 300 reading: chapters 5 and 6", closes: rel(-30), done: all, pastDue: true, hub: course),
+            task("hw3", "Submit CSE 335 homework 3", closes: rel(300), done: all, hub: course2),
+            task("recruiter", "Reply to the Northwind recruiter", closes: at(12, day: 1), done: all),
+            task("spotify", "Pay the Spotify renewal", closes: at(23, 59, day: 2), done: all),
+            task("quiz", "CSE 300 quiz 2 review sheet, all five problem sets and the long title that must truncate", closes: at(23, 59, day: 3), done: all, hub: course),
+            task("linkedin", "Update the LinkedIn headline", done: all),
+            task("prof", "Email Prof. Lee", closes: rel(-300), done: true),
+        ]
+    }
+
+    static func light(_ id: String, _ name: String, tags: [(String, String)], on: Bool, level: Double, mireds: Double) -> [String: Any] {
+        ["id": id, "name": name, "kind": "light", "product_name": "Hue White Ambiance", "tags": tags.map { ["id": $0.0, "name": $0.1] },
+         "capabilities": [["capability": "on_off", "config": [String: Any]()], ["capability": "level", "config": [String: Any]()], ["capability": "color", "config": ["modes": ["color_temp"]]]],
+         "online": true, "state": ["on": ["value": on], "brightness": ["value": level], "color_temp": ["value": mireds], "color_mode": ["value": "color_temp"]]]
+    }
+
+    static let bedroom = ("t1", "Ankur's room lights")
+    static let bed = ("t2", "Ankur's bed lights")
+    static let desk = ("t3", "Ankur's desk lights")
+    static let lamps = ("t4", "All lamps")
+
+    static var devices: [[String: Any]] {
+        [
+            light("d1", "Bedside lamp", tags: [bed, bedroom, lamps], on: true, level: 60, mireds: 370),
+            light("d2", "Ceiling", tags: [bedroom], on: true, level: 35, mireds: 330),
+            light("d3", "Light strip", tags: [bed, bedroom], on: false, level: 0, mireds: 370),
+            light("d4", "Desk lamp", tags: [desk, lamps], on: true, level: 100, mireds: 220),
+            light("d5", "Pendant", tags: [], on: false, level: 0, mireds: 370),
+        ]
+    }
+
+    static func vault(_ id: String, _ name: String, user: String?, uri: String?, totp: Bool = false, fav: Bool = false, folder: String? = nil, type: String = "login") -> [String: Any] {
+        ["id": id, "name": name, "favorite": fav, "folder_id": folder ?? NSNull(), "type": type,
+         "login": type == "login" ? ["username": user ?? NSNull(), "uris": uri.map { [["uri": $0]] } ?? [], "has_password": true, "has_totp": totp] as [String: Any] : NSNull()]
+    }
+
+    static var vaultItems: [[String: Any]] {
+        [
+            vault("i1", "LinkedIn", user: "ankur@example.com", uri: "linkedin.com", totp: true, fav: true),
+            vault("i2", "MSU NetID", user: "desaia11", uri: "msu.edu", folder: "f1"),
+            vault("i3", "GitHub", user: "ankurdesai", uri: "github.com", totp: true, folder: "f2"),
+            vault("i4", "Anthropic", user: "ankur@example.com", uri: "console.anthropic.com", folder: "f2"),
+            vault("i5", "Trello", user: "ankur@example.com", uri: "trello.com"),
+            vault("i6", "Wi-Fi at home", user: nil, uri: nil, type: "note"),
+        ]
+    }
+
+    static var status: [String: Any] {
+        ["uptime_seconds": 11 * 86400 + 3600 * 4, "services": ["hath", "dwar", "yaad", "ghar", "chaavi", "nas"].map { ["name": $0, "healthy": true] },
+         "disk": ["free_bytes": 380_000_000_000, "total_bytes": 1_000_000_000_000, "used_percent": 62],
+         "disks": [["name": "nvme0n1", "model": "Samsung 990 Pro", "mount": "/", "free_bytes": 380_000_000_000, "total_bytes": 1_000_000_000_000, "used_percent": 62]],
+         "cpu": ["name": "cpu", "used_percent": 18], "memory": ["name": "memory", "used_percent": 47]]
+    }
+}

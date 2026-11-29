@@ -1,0 +1,50 @@
+import SwiftUI
+import UIKit
+@testable import Khisso
+
+/// Taps what a person would, through the accessibility tree and UIKit's alerts.
+@MainActor
+enum Drive {
+    static func top(_ window: UIWindow) -> UIViewController? {
+        var controller = window.rootViewController
+        while let next = controller?.presentedViewController { controller = next }
+        return controller
+    }
+
+    static func find(_ label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
+        guard depth < 60 else { return nil }
+        if root.isAccessibilityElement, root.accessibilityLabel == label { return root }
+        let count = root.accessibilityElementCount()
+        if count != NSNotFound, count > 0 {
+            for index in 0..<count {
+                if let element = root.accessibilityElement(at: index) as? NSObject, let found = find(label, in: element, depth: depth + 1) { return found }
+            }
+        }
+        for case let element as NSObject in root.accessibilityElements ?? [] {
+            if let found = find(label, in: element, depth: depth + 1) { return found }
+        }
+        if let view = root as? UIView {
+            for sub in view.subviews { if let found = find(label, in: sub, depth: depth + 1) { return found } }
+        }
+        return nil
+    }
+
+    /// Presses `label`; true when something answered.
+    static func tap(_ label: String, text: String?, window: UIWindow) -> Bool {
+        guard let controller = top(window) else { return false }
+        if let alert = controller as? UIAlertController {
+            if let text, let field = alert.textFields?.first {
+                field.text = text
+                field.sendActions(for: .editingChanged)
+                NotificationCenter.default.post(name: UITextField.textDidChangeNotification, object: field)
+            }
+            guard let action = alert.actions.first(where: { $0.title == label }) else { return false }
+            typealias Handler = @convention(block) (UIAlertAction) -> Void
+            if let block = action.value(forKey: "handler") { unsafeBitCast(block as AnyObject, to: Handler.self)(action) }
+            alert.dismiss(animated: false)
+            return true
+        }
+        guard let element = find(label, in: controller.view) ?? find(label, in: window) else { return false }
+        return element.accessibilityActivate()
+    }
+}

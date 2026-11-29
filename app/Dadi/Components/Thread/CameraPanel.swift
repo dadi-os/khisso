@@ -19,12 +19,14 @@ struct CameraPanel: View {
     let count: Int
     /// The composer is closing: the content leaves before the surface shrinks.
     let dismissing: Bool
+    /// Adds a photo to the message.
     let add: (DraftFile) -> Void
     /// What has been taken and not yet attached. The composer owns it, so closing the viewfinder by any route
     /// attaches it.
     @Binding var batch: CaptureBatch<DraftFile>
     /// Says why a photo taken just before the viewfinder closed was not added.
     let report: (String) -> Void
+    /// Closes the viewfinder.
     let close: () -> Void
 
     /// How tall the viewfinder is where the message gives it room.

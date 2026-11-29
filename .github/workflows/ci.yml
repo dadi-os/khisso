@@ -33,7 +33,7 @@ jobs:
         working-directory: apple
         run: xcodebuild -scheme DadiTunnel -destination 'generic/platform=iOS' build
 
-      - name: Test the app in the iOS Simulator; build it with the watch app
+      - name: Test the app in the iOS Simulator (unit suites, architecture rules, README parity, harness smoke scenes); build it with the watch app
         working-directory: app
         run: |
           brew install xcodegen

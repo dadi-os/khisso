@@ -10,6 +10,7 @@ struct BoxLink: Hashable, Identifiable {
 
     /// Absolute, with no trailing slash except for the root.
     let path: String
+    /// True when the link points at a folder.
     let folder: Bool
 
     var id: String { path }

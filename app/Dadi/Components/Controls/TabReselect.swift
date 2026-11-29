@@ -55,6 +55,7 @@ final class TabReselect {
 /// Watches the tab bar for a tap on the tab that is already selected, which SwiftUI's TabView does not report, and calls
 /// `reselected` with it. The tap is observed, not taken: the tab bar behaves as it does without it.
 struct TabReselectProbe: UIViewControllerRepresentable {
+    /// Runs with the tab that was tapped while it was already the selected one.
     let reselected: (HomeView.Tab) -> Void
 
     func makeUIViewController(context: Context) -> Probe { Probe(reselected: reselected) }
