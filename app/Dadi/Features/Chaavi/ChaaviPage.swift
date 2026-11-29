@@ -20,8 +20,63 @@ struct ChaaviPage: View {
     @State private var copied: String?
     @State private var copies = 0
     @Environment(\.openURL) private var openURL
+    @Environment(\.landscape) private var landscape
 
     var body: some View {
+        Group {
+            if landscape {
+                ChaaviLandscape(store: store, query: $query, opened: $opened, shown: shown, loading: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), emptyTitle: emptyTitle, emptyDetail: emptyDetail, copyPassword: copyPassword(_:), copy: copy, delete: { deleting = $0 }, menu: menu(_:))
+            } else {
+                portrait
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let copied {
+                Label(copied, systemImage: "checkmark.circle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.ink)
+                    .padding(.horizontal, Spacing.x4)
+                    .padding(.vertical, Spacing.x3)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.bottom, Spacing.x6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.snap, value: copied)
+        .sensoryFeedback(.done, trigger: copies)
+        .refreshable { await store.load() }
+        .sheet(item: Binding(get: { landscape ? nil : opened }, set: { opened = $0 })) { item in
+            ItemDetail(item: item, store: store, vault: store.vault, copy: copy) { path in
+                opened = nil
+                withAnimation(Motion.settle) { store.scope = path }
+            }
+                .sheetSurface()
+        }
+        .sheet(isPresented: $creating) {
+            NewItemSheet(store: store)
+                .presentationDetents([.large])
+                .presentationBackground(Color.boneRaised)
+        }
+        .confirmationDialog("Delete this item?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { item in
+            Button("Delete \(item.name)", role: .destructive) {
+                deleting = nil
+                Task {
+                    do {
+                        try await store.delete(item)
+                    } catch {
+                        store.error = "Couldn't delete \(item.name): \(error.localizedDescription)"
+                    }
+                }
+            }
+        } message: { _ in
+            Text("It goes from Chaavi on every device, and from the agents it is shared with.")
+        }
+        .navigationTitle("Chaavi")
+        .task(id: store.changes) { await store.load() }
+    }
+
+    /// The page in portrait: the search field over the folders and items in one scroll.
+    private var portrait: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Spacing.x2) {
                 if let error = store.error {
@@ -60,7 +115,7 @@ struct ChaaviPage: View {
                     ItemRow(item: item, icons: store.icons, copy: { copyPassword(item) })
                         .onTapGesture { opened = item }
                         .modifier(ItemSwipe(copyable: item.login?.hasPassword == true, copy: { copyPassword(item) }, delete: { deleting = item }))
-                        .contextMenu { menu(item) }
+                        .liftMenu(corner: Radius.card) { menu(item) }
                         .transition(.opacity)
                 }
             }
@@ -76,49 +131,6 @@ struct ChaaviPage: View {
                 .padding(.horizontal, Spacing.x5)
                 .padding(.bottom, Spacing.x2)
         }
-        .overlay(alignment: .bottom) {
-            if let copied {
-                Label(copied, systemImage: "checkmark.circle.fill")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(.ink)
-                    .padding(.horizontal, Spacing.x4)
-                    .padding(.vertical, Spacing.x3)
-                    .glassEffect(.regular, in: .capsule)
-                    .padding(.bottom, Spacing.x6)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(Motion.snap, value: copied)
-        .sensoryFeedback(.done, trigger: copies)
-        .refreshable { await store.load() }
-        .sheet(item: $opened) { item in
-            ItemDetail(item: item, store: store, vault: store.vault, copy: copy) { path in
-                opened = nil
-                withAnimation(Motion.settle) { store.scope = path }
-            }
-                .sheetSurface()
-        }
-        .sheet(isPresented: $creating) {
-            NewItemSheet(store: store)
-                .presentationDetents([.large])
-                .presentationBackground(Color.boneRaised)
-        }
-        .confirmationDialog("Delete this item?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { item in
-            Button("Delete \(item.name)", role: .destructive) {
-                deleting = nil
-                Task {
-                    do {
-                        try await store.delete(item)
-                    } catch {
-                        store.error = "Couldn't delete \(item.name): \(error.localizedDescription)"
-                    }
-                }
-            }
-        } message: { _ in
-            Text("It goes from Chaavi on every device, and from the agents it is shared with.")
-        }
-        .navigationTitle("Chaavi")
-        .task(id: store.changes) { await store.load() }
     }
 
     /// The kind the drawer narrowed to, with a way back to everything.
