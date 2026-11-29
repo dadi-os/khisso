@@ -8,7 +8,7 @@ struct UnreadBadge: View {
         Text("\(count)")
             .font(.caption2.weight(.bold).monospacedDigit())
             .foregroundStyle(Color.bone)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, Spacing.x1)
             .frame(minWidth: 22, minHeight: 22)
             .glassEffect(.regular.tint(Color.sageDeep.opacity(0.85)), in: .capsule)
             .transition(.scale.combined(with: .opacity))

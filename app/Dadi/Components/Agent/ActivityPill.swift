@@ -42,7 +42,7 @@ struct ActivityPill: View {
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(running.working ? Color.sageText : .tideText)
                     .contentTransition(.numericText())
-                    .padding(.horizontal, 19)
+                    .padding(.horizontal, Spacing.x4)
                     .frame(height: Self.height)
                     .overlay(Capsule().strokeBorder((running.working ? Color.sageLine : Color.tide).opacity(0.48), lineWidth: 1))
                     .workingSheen(running.working, in: Capsule())

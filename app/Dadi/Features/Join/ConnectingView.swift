@@ -17,7 +17,6 @@ struct ConnectingView: View {
     @State private var breathing = false
     @State private var offersForget = false
     @State private var confirmingForget = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -56,20 +55,17 @@ struct ConnectingView: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.inkMuted)
                     .frame(minHeight: 44)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Spacing.x4)
                     .contentShape(.rect)
                     .focusEffectDisabled()
                     .accessibilityIdentifier("connecting-forget")
-                    .padding(.bottom, 12)
+                    .padding(.bottom, Spacing.x3)
                     .opacity(offersForget ? 1 : 0)
                     .allowsHitTesting(offersForget)
                     .accessibilityHidden(!offersForget)
             }
             .transition(.opacity)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(Motion.breath) { breathing = true }
-            }
+            .ambient(Motion.breath, $breathing)
             .task {
                 do { try await Task.sleep(for: Self.forgetDelay) } catch { return }
                 withAnimation(Motion.settle) { offersForget = true }
@@ -77,7 +73,7 @@ struct ConnectingView: View {
     }
 
     private func failure(_ message: String) -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Spacing.x3) {
             ErrorCard(service: "dadi", status: nil, message: message) {
                 withAnimation(Motion.settle) { connection.retry() }
             }
@@ -88,7 +84,7 @@ struct ConnectingView: View {
                 .focusEffectDisabled()
         }
         .frame(maxWidth: 460)
-        .padding(24)
+        .padding(Spacing.x6)
         .transition(.opacity)
     }
 }

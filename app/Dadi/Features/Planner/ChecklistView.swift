@@ -1,82 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// The one small moment when the last task is ticked: a check that pops once with a ring that fades outward.
-/// Still when the list was already complete on arrival or under Reduce Motion.
-private struct Completion: View {
-    let settled: Bool
-
-    @State private var popped = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let still = settled || reduceMotion
-        ZStack {
-            if !still {
-                Circle()
-                    .strokeBorder(Color.sage, lineWidth: 2)
-                    .scaleEffect(popped ? 1.9 : 1)
-                    .opacity(popped ? 0 : 0.5)
-            }
-            Circle()
-                .fill(Color.sageDeep)
-                .overlay { CheckStroke().stroke(Color.bone, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).padding(5) }
-                .scaleEffect(still || popped ? 1 : 0.5)
-        }
-        .frame(width: 22, height: 22)
-        .onAppear {
-            guard !still else { return }
-            withAnimation(.spring(duration: 0.32, bounce: 0.45)) { popped = true }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// One task of a list: a ring, its title (two lines at most) and ONE meta line that combines its facts ("Past due by
-/// 12 days · IBIO 150"). The ring ticks it or takes the tick back; the rest of the row opens its sheet.
-struct ChecklistRow: View {
-    let task: PlanTask
-    let done: Bool
-    let now: Date
-    let tick: () -> Void
-    let open: () -> Void
-
-    var body: some View {
-        let shown = task.marked(done: done)
-        let meta = TaskLogic.meta(shown, now: now)
-        let urgent = TaskLogic.isUrgent(shown, now: now)
-        HStack(alignment: .top, spacing: 12) {
-            Button(action: tick) {
-                CheckCircle(done: done).frame(width: 36, height: 36)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(done ? "Take back \(task.title)" : "Check off \(task.title)")
-            Button(action: open) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(task.title)
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(done ? Color.inkMuted : .ink)
-                        .strikethrough(done, color: .inkFaint)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    if let meta, !done {
-                        Text(meta)
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(urgent ? Color.lateInk : .inkMuted)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.vertical, 7)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(done ? "Checked" : "Not checked")
-        }
-        .padding(.leading, -6)
-    }
-}
-
 /// What makes the checklist read again: another day, or a change in Yaad.
 private struct ChecklistReload: Hashable {
     let day: String
@@ -145,27 +69,27 @@ struct ChecklistView: View {
     private var header: some View {
         let (done, total) = progress
         let complete = total > 0 && done == total
-        return VStack(spacing: 10) {
-            HStack(spacing: 8) {
+        return VStack(spacing: Spacing.x2) {
+            HStack(spacing: Spacing.x2) {
                 Text("Checklist").font(.title3.weight(.semibold)).foregroundStyle(.ink)
                 Spacer()
                 Button { actions.sheet = .someday } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.x1) {
                         Text("Someday · \(somedayCount)").font(.subheadline.weight(.medium)).monospacedDigit()
                         Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
                     }
                     .foregroundStyle(.inkMuted)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Spacing.x1)
                     .frame(minHeight: 44)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Someday, \(somedayCount)")
             }
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.x2) {
                 if loaded, total > 0 {
                     if complete {
-                        HStack(spacing: 8) {
+                        HStack(spacing: Spacing.x2) {
                             Completion(settled: settledAtLoad ?? false)
                             Text("All done").font(.subheadline.weight(.semibold)).foregroundStyle(.sageDeep)
                         }
@@ -192,17 +116,17 @@ struct ChecklistView: View {
             .accessibilityLabel("Progress")
             .accessibilityValue("\(done) of \(total) checked")
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 8)
+        .padding(.horizontal, Spacing.x5)
+        .padding(.bottom, Spacing.x2)
         .animation(Motion.settle, value: done)
     }
 
     @ViewBuilder private var content: some View {
         if !loaded && error == nil {
-            ChecklistSkeleton().padding(.horizontal, 18).padding(.top, 6).frame(maxHeight: .infinity, alignment: .top)
+            ChecklistSkeleton().padding(.horizontal, Spacing.x4).padding(.top, Spacing.x1).frame(maxHeight: .infinity, alignment: .top)
         } else if !loaded, let error {
             ErrorCard(service: "Yaad", status: nil, message: error) { retries += 1 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Spacing.x3)
                 .frame(maxHeight: .infinity, alignment: .top)
         } else {
             TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -256,16 +180,16 @@ struct ChecklistView: View {
     private func row(_ entry: Entry, now: Date) -> some View {
         switch entry {
         case .empty:
-            EmptyState(title: "Nothing to check off", detail: "Tasks appear here as agents add them.").padding(.vertical, 18)
+            EmptyState(title: "Nothing to check off", detail: "Tasks appear here as agents add them.").padding(.vertical, Spacing.x4)
         case .header(let label, let count, let late):
-            HStack(spacing: 7) {
+            HStack(spacing: Spacing.x1) {
                 if late { Circle().fill(Color.lateDot).frame(width: 6, height: 6) }
                 Text(label.uppercased()).tracking(1.8)
                 Text("\(count)").fontWeight(.medium)
             }
             .font(.caption2.weight(.semibold))
             .foregroundStyle(late ? Color.lateInk : .inkMuted)
-            .padding(.top, 12)
+            .padding(.top, Spacing.x3)
             .padding(.bottom, 2)
             .accessibilityAddTraits(.isHeader)
         case .task(let task):
@@ -284,7 +208,7 @@ struct ChecklistView: View {
                     }
                 }
             }
-            .padding(.top, 6)
+            .padding(.top, Spacing.x1)
         }
     }
 

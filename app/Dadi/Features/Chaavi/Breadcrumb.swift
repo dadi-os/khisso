@@ -53,7 +53,7 @@ struct BreadcrumbBar: View {
 
     var body: some View {
         let pieces = Breadcrumb.pieces(scope: scope, root: root)
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.x1) {
             ForEach(Array(pieces.enumerated()), id: \.element.id) { index, piece in
                 if index > 0 {
                     Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.inkFaint)
@@ -75,7 +75,7 @@ struct BreadcrumbBar: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.x1)
     }
 
     private func title(_ text: String, current: Bool) -> some View {

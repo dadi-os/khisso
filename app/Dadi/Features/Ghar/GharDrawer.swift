@@ -14,8 +14,8 @@ struct GharDrawer: View {
 
     var body: some View {
         let tags = GharLayout.tags(store.devices)
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.x4) {
+            HStack(spacing: Spacing.x2) {
                 Button("All off") {
                     switched += 1
                     store.setOn(false, store.devices)
@@ -32,7 +32,7 @@ struct GharDrawer: View {
                 }
             }
             .buttonStyle(GharButtonStyle())
-            .padding(.horizontal, 6)
+            .padding(.horizontal, Spacing.x1)
 
             VStack(alignment: .leading, spacing: 2) {
                 heading("Tags")
@@ -43,10 +43,10 @@ struct GharDrawer: View {
             }
             if let error = store.error {
                 ProblemLabel(error)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Spacing.x1)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Spacing.x3)
         .animation(Motion.snap, value: store.devices)
         .sensoryFeedback(.press, trigger: switched)
     }
@@ -55,8 +55,8 @@ struct GharDrawer: View {
         Text(text)
             .font(.caption.weight(.semibold))
             .foregroundStyle(.inkMuted)
-            .padding(.horizontal, 6)
-            .padding(.bottom, 4)
+            .padding(.horizontal, Spacing.x1)
+            .padding(.bottom, Spacing.x1)
     }
 
     /// Everywhere or a tag: a dot in the light it gives, its name and what is on,
@@ -64,9 +64,9 @@ struct GharDrawer: View {
     private func row(title: String, summary: GharSummary, target: GharPage.Filter, devices: [GharDevice]) -> some View {
         let current = filter == target
         let lit = summary.on > 0
-        return HStack(spacing: 12) {
+        return HStack(spacing: Spacing.x3) {
             Button { choose(target) } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: Spacing.x3) {
                     Circle()
                         .fill(lit ? (summary.color ?? .white(kelvin: 2700)).color : Color.sageLine.opacity(0.5))
                         .frame(width: 10, height: 10)
@@ -94,8 +94,8 @@ struct GharDrawer: View {
                 .scaleEffect(0.82)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.x2)
+        .padding(.vertical, Spacing.x2)
         .background(current ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .animation(Motion.snap, value: current)
     }

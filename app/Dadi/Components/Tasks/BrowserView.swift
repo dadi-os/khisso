@@ -151,13 +151,13 @@ struct BrowserView: View {
                 Text("reconnecting…")
                     .font(.caption2)
                     .foregroundStyle(.inkMuted)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, Spacing.x2)
                     .padding(.vertical, 3)
                     .background(.thinMaterial, in: .capsule)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(8)
+                    .padding(Spacing.x2)
             case .failed(let error):
-                VStack(spacing: 8) {
+                VStack(spacing: Spacing.x2) {
                     Text("Browser \(browserId) stream failed: \(error)")
                         .font(.caption)
                         .foregroundStyle(.danger)
@@ -166,7 +166,7 @@ struct BrowserView: View {
                         .buttonStyle(.glass)
                         .controlSize(.small)
                 }
-                .padding(12)
+                .padding(Spacing.x3)
             }
         }
         .aspectRatio(16.0 / 9.0, contentMode: .fit)

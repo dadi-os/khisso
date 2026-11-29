@@ -18,7 +18,7 @@ struct DrawerRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: Spacing.x3) {
                 if let symbol {
                     Image(systemName: symbol)
                         .font(.subheadline.weight(.medium))
@@ -34,7 +34,7 @@ struct DrawerRow: View {
                     Text(detail).font(.subheadline.monospacedDigit()).foregroundStyle(.inkMuted).contentTransition(.numericText())
                 }
             }
-            .padding(.horizontal, emphasis == .fill ? 10 : 8)
+            .padding(.horizontal, emphasis == .fill ? Spacing.x2 : Spacing.x2)
             .frame(minHeight: 44)
             .background(emphasis == .fill && current ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
             .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))

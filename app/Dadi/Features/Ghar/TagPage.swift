@@ -28,21 +28,21 @@ struct TagPage: View {
                     } commit: { level in
                         store.setLevel(level, devices)
                     }
-                    .padding(.top, 14)
+                    .padding(.top, Spacing.x3)
                     Text("Drag up or down to set every light in this tag at once.")
                         .font(.caption)
                         .foregroundStyle(.inkMuted)
-                        .padding(.horizontal, 4)
-                        .padding(.top, 8)
+                        .padding(.horizontal, Spacing.x1)
+                        .padding(.top, Spacing.x2)
                 }
                 heading("Lights")
-                    .padding(.top, 22)
+                    .padding(.top, Spacing.x5)
                 if devices.isEmpty {
                     Text("No lights carry this tag.")
                         .font(.subheadline)
                         .foregroundStyle(.inkMuted)
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: Spacing.x3), GridItem(.flexible(), spacing: Spacing.x3)], spacing: Spacing.x3) {
                     ForEach(devices) { device in
                         LightTile(device: device, height: 116)
                             .onTapGesture {
@@ -62,9 +62,9 @@ struct TagPage: View {
                 .animation(Motion.settle, value: devices.map(\.id))
                 if !devices.isEmpty {
                     heading("Also tagged")
-                        .padding(.top, 24)
+                        .padding(.top, Spacing.x6)
                     ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: Spacing.x2) {
                             ForEach(GharLayout.tags(devices).filter { $0.id != tagId }) { set in
                                 tagChip(set)
                             }
@@ -73,21 +73,21 @@ struct TagPage: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Spacing.x5)
                         .padding(.vertical, 2)
                     }
                     .scrollIndicators(.hidden)
-                    .padding(.horizontal, -20)
+                    .padding(.horizontal, -Spacing.x5)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 28)
+            .padding(.horizontal, Spacing.x5)
+            .padding(.bottom, Spacing.x7)
         }
         .background { FieldBloom() }
         .safeAreaBar(edge: .top) { topBar(tag: tag) }
         .safeAreaBar(edge: .bottom) {
             if let tag {
-                HStack(spacing: 10) {
+                HStack(spacing: Spacing.x2) {
                     Button { name = tag.name; renaming = true } label: {
                         Text("Rename tag").frame(maxWidth: .infinity)
                     }
@@ -97,32 +97,28 @@ struct TagPage: View {
                     }
                     .buttonStyle(GharButtonStyle(prominent: true, height: 46))
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 8)
+                .padding(.horizontal, Spacing.x5)
+                .padding(.bottom, Spacing.x2)
             }
         }
         .sensoryFeedback(.press, trigger: switched)
         .sheet(item: $focused) { device in
             LightSheet(store: store, deviceId: device.id)
-                .fittedSheet()
-                .presentationBackground(Color.boneRaised)
-                .presentationCornerRadius(34)
+                .sheetSurface(cornerRadius: 34)
         }
         .sheet(isPresented: $filling) {
             if let tag {
                 DevicePicker(store: store, title: "Add lights to \(tag.name)", action: "Add", devices: store.devices.filter { !$0.tags.contains(tag) }) { _, chosen in
                     await store.addTag(tag.name, to: chosen)
                 }
-                .fittedSheet()
-                .presentationBackground(Color.boneRaised)
+                .sheetSurface()
             }
         }
         .sheet(isPresented: $making) {
             DevicePicker(store: store, title: "New tag", action: "Make tag", devices: devices, naming: "Tag name, like Nightstands") { name, chosen in
                 await store.addTag(name, to: chosen)
             }
-            .fittedSheet()
-            .presentationBackground(Color.boneRaised)
+            .sheetSurface()
         }
         .alert("Rename tag", isPresented: $renaming) {
             TextField("Tag name", text: $name)
@@ -179,9 +175,9 @@ struct TagPage: View {
             .accessibilityLabel("Tag options")
         }
         .controlSize(.large)
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 14)
+        .padding(.horizontal, Spacing.x4)
+        .padding(.top, Spacing.x1)
+        .padding(.bottom, Spacing.x3)
     }
 
     private func heading(_ text: String) -> some View {
@@ -189,7 +185,7 @@ struct TagPage: View {
             .font(.footnote.weight(.semibold))
             .tracking(1.2)
             .foregroundStyle(.inkMuted)
-            .padding(.bottom, 10)
+            .padding(.bottom, Spacing.x2)
     }
 
     /// Another tag among these lights: its name and how many of them carry
@@ -201,7 +197,7 @@ struct TagPage: View {
             switched += 1
             store.setOn(summary.on == 0, set.devices)
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.x2) {
                 Image(systemName: "tag")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(summary.color.map { AnyShapeStyle($0.color) } ?? AnyShapeStyle(Color.sageDeep))
@@ -209,7 +205,7 @@ struct TagPage: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.sageDeep)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Spacing.x3)
             .frame(height: 38)
             .background(Color.bone, in: .capsule)
             .overlay(Capsule().strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1))
@@ -218,86 +214,5 @@ struct TagPage: View {
         .buttonStyle(.plain)
         .accessibilityValue(GharLayout.status(summary))
         .accessibilityHint("Switches the lights that carry this tag here")
-    }
-}
-
-/// The tag's brightness as a tall slab that fills from the bottom in the
-/// lights' mixed light. Dragging up or down sets every light; it follows the
-/// finger and sends the level when let go.
-private struct TagSlab: View {
-    let devices: [GharDevice]
-    let switchTag: (Bool) -> Void
-    let commit: (Int) -> Void
-
-    @Environment(\.colorScheme) private var scheme
-    @State private var dragging: Double?
-
-    var body: some View {
-        let summary = GharLayout.summary(devices)
-        let lit = summary.on > 0 || dragging != nil
-        let light = summary.color ?? .white(kelvin: 2700)
-        let level = dragging ?? Double(summary.on > 0 ? summary.level ?? 100 : 0)
-        let tinted = lit && scheme == .light
-        let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
-        GeometryReader { proxy in
-            ZStack(alignment: .bottom) {
-                Rectangle().fill(Color.rule)
-                Rectangle()
-                    .fill(scheme == .dark ? light.color.opacity(0.6) : light.mixed(with: .white, by: 0.35).color)
-                    .frame(height: proxy.size.height * level / 100)
-                VStack(alignment: .leading) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(GharLayout.status(summary))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(tinted ? light.mixed(with: .black, by: 0.65).color : Color.ink)
-                                .contentTransition(.numericText())
-                            if let colors = GharLayout.colorNames(devices) {
-                                Text(colors)
-                                    .font(.footnote)
-                                    .foregroundStyle(tinted ? light.mixed(with: .black, by: 0.52).color : Color.inkMuted)
-                            }
-                        }
-                        Spacer()
-                        if summary.total > 0 {
-                            GharSwitch(isOn: summary.on > 0, label: "Switch the whole tag") { switchTag(summary.on == 0) }
-                        }
-                    }
-                    Spacer()
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(lit ? "\(Int(level))%" : "Off")
-                            .font(.largeTitle.weight(.bold))
-                            .tracking(-1.5)
-                            .foregroundStyle(tinted ? GharInk.deep(light) : Color.ink)
-                            .contentTransition(.numericText())
-                        if lit {
-                            Text("brightness")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(tinted ? light.mixed(with: .black, by: 0.6).color : Color.inkMuted)
-                        }
-                    }
-                }
-                .padding(20)
-            }
-            .clipShape(shape)
-            .contentShape(shape)
-            .animation(dragging == nil ? Motion.settle : nil, value: level)
-            .gesture(
-                DragGesture(minimumDistance: 6)
-                    .onChanged { drag in dragging = min(100, max(1, (1 - drag.location.y / proxy.size.height) * 100)) }
-                    .onEnded { _ in
-                        if let dragging { commit(Int(dragging.rounded())) }
-                        dragging = nil
-                    }
-            )
-        }
-        .frame(height: 176)
-        .sensoryFeedback(.pick, trigger: Int(level / 10))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tag brightness")
-        .accessibilityValue(summary.on > 0 ? "\(Int(level)) percent" : "Off")
-        .accessibilityAdjustableAction { direction in
-            commit(Int(min(100, max(1, level + (direction == .increment ? 10 : -10)))))
-        }
     }
 }

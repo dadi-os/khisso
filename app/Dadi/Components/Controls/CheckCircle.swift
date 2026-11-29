@@ -11,7 +11,7 @@ struct CheckCircle: View {
             CheckStroke()
                 .trim(from: 0, to: done ? 1 : 0)
                 .stroke(Color.bone, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                .padding(6)
+                .padding(Spacing.x1)
         }
         .frame(width: 22, height: 22)
         .animation(.easeOut(duration: 0.32), value: done)

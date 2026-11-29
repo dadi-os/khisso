@@ -35,7 +35,7 @@ struct LightTile: View {
                     .contentTransition(.numericText())
             }
         }
-        .padding(14)
+        .padding(Spacing.x3)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: .infinity, alignment: .leading)
         .background(on ? light.color.opacity(0.14 + 0.22 * strength) : Color.bone, in: shape)
         .overlay(shape.strokeBorder(on ? light.color.opacity(0.55 + 0.4 * strength) : Color.rule, lineWidth: 1))

@@ -25,15 +25,15 @@ struct MiniCalendar: View {
 
     var body: some View {
         let days = PlannerLayout.monthGrid(month)
-        VStack(spacing: 4) {
-            HStack(spacing: 4) {
+        VStack(spacing: Spacing.x1) {
+            HStack(spacing: Spacing.x1) {
                 Text(month, format: .dateTime.month(.wide).year())
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.ink)
                     .contentTransition(.opacity)
                 Spacer()
                 Button(action: today) {
-                    Text("Today").font(.subheadline.weight(.medium)).foregroundStyle(.sageDeep).padding(.horizontal, 8).frame(minHeight: 44).contentShape(.rect)
+                    Text("Today").font(.subheadline.weight(.medium)).foregroundStyle(.sageDeep).padding(.horizontal, Spacing.x2).frame(minHeight: 44).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 step("chevron.left", label: "Previous month", by: -1)

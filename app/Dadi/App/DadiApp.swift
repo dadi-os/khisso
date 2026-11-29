@@ -42,7 +42,7 @@ struct DadiApp: App {
                             .saturation(0.5)
                             .overlay(alignment: .top) {
                                 OfflinePill(since: since)
-                                    .padding(.top, 4)
+                                    .padding(.top, Spacing.x1)
                                     .transition(.move(edge: .top).combined(with: .opacity))
                             }
                     } else {

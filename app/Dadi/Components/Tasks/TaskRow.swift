@@ -37,8 +37,8 @@ struct TaskRow: View {
     }
 
     private var head: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.x1) {
+            HStack(spacing: Spacing.x2) {
                 Image(systemName: task.kind == "browser" ? "globe" : "terminal")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(task.status == "asking" ? Color.tideText : .inkMuted)
@@ -61,10 +61,10 @@ struct TaskRow: View {
                     Text(task.state).font(.caption.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
                 }
             }
-            .padding(.leading, 24)
+            .padding(.leading, Spacing.x6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 10)
+        .padding(.vertical, Spacing.x2)
         .contentShape(.rect)
     }
 
@@ -76,12 +76,12 @@ struct TaskRow: View {
                 Text("Asked \(owner)").font(.caption.weight(.semibold)).foregroundStyle(.tideText)
                 Text(task.state).font(.footnote).foregroundStyle(.ink).lineLimit(3)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .padding(.horizontal, Spacing.x3)
+            .padding(.vertical, Spacing.x2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.tide.opacity(0.1), in: .rect(cornerRadius: Radius.chip, style: .continuous))
-            .padding(.leading, 24)
-            .padding(.bottom, 10)
+            .padding(.leading, Spacing.x6)
+            .padding(.bottom, Spacing.x2)
         }
     }
 }
@@ -92,7 +92,7 @@ struct TaskStateWord: View {
     let status: String
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.x1) {
             Circle().fill(dot).frame(width: 6, height: 6)
             Text(label).font(.caption.weight(.medium))
         }
@@ -141,7 +141,7 @@ struct TaskTerminal: View {
                     .font(.fitted(fontSize, design: .monospaced))
                     .foregroundStyle(.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
+                    .padding(Spacing.x2)
                     .background(.sage.opacity(0.08), in: .rect(cornerRadius: Radius.chip))
             } else {
                 ProgressView().controlSize(.small)

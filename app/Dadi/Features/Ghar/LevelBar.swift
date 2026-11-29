@@ -27,7 +27,7 @@ struct LevelBar: View {
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.ink)
-                .padding(.leading, 16)
+                .padding(.leading, Spacing.x4)
             }
             .clipShape(.capsule)
             .contentShape(.capsule)

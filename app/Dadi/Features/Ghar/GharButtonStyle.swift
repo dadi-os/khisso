@@ -10,7 +10,7 @@ struct GharButtonStyle: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(prominent ? Color.bone : .ink)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Spacing.x4)
             .frame(height: height)
             .background(prominent ? Color.sageDeep : .bone, in: .capsule)
             .overlay {

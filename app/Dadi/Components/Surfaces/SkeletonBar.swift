@@ -6,7 +6,6 @@ struct SkeletonBar: View {
     var radius: CGFloat = 10
 
     @State private var sweep = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -16,10 +15,7 @@ struct SkeletonBar: View {
                     .offset(x: sweep ? 320 : -320)
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: false)) { sweep = true }
-            }
+            .ambient(.easeInOut(duration: 1.6).repeatForever(autoreverses: false), $sweep)
             .accessibilityHidden(true)
     }
 }

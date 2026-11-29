@@ -139,8 +139,7 @@ extension View {
                 case .someday: SomedaySheet(yaad: yaad, actions: actions)
                 }
             }
-            .fittedSheet()
-            .presentationBackground(.thinMaterial)
+            .sheetSurface(.thinMaterial)
         }
     }
 }
@@ -201,7 +200,7 @@ struct MarkBanner: View {
             } else if let problem = actions.attendedFailure {
                 notice(problem) { actions.clearAttendedFailure() }
             } else if let undo = ticker.undo {
-                HStack(spacing: 12) {
+                HStack(spacing: Spacing.x3) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Checked off").font(.footnote.weight(.semibold)).foregroundStyle(.ink)
                         Text(undo.title).font(.caption).foregroundStyle(.inkMuted).lineLimit(1)
@@ -210,22 +209,22 @@ struct MarkBanner: View {
                         .font(.footnote.weight(.semibold))
                         .tint(.sageDeep)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.horizontal, Spacing.x4)
+                .padding(.vertical, Spacing.x2)
                 .glassEffect(.regular, in: .capsule)
             }
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
-        .padding(.horizontal, 20)
-        .padding(.bottom, 16)
+        .padding(.horizontal, Spacing.x5)
+        .padding(.bottom, Spacing.x4)
         .sensoryFeedback(trigger: ticker.ticks) { _, _ in .done }
         .sensoryFeedback(.fail, trigger: ticker.failure) { $1 != nil }
     }
 
     private func notice(_ text: String, dismiss: @escaping () -> Void) -> some View {
         ProblemLabel(text)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, Spacing.x4)
+            .padding(.vertical, Spacing.x3)
             .glassEffect(.regular, in: .capsule)
             .onTapGesture(perform: dismiss)
     }

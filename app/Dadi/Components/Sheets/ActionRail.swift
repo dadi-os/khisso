@@ -10,13 +10,13 @@ private struct RailSegment: View {
 
     var body: some View {
         Button(action: run) {
-            HStack(spacing: 6) {
+            HStack(spacing: Spacing.x1) {
                 if let symbol { Image(systemName: symbol).font(.footnote.weight(.medium)) }
                 Text(title).lineLimit(1)
             }
             .font(.caption.weight(.semibold))
             .foregroundStyle(chosen ? Color.ink : emphasis ? Color.sageDeep : .inkMuted)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Spacing.x3)
             .frame(minHeight: 36)
             .background(chosen ? Color.boneRaised : .clear, in: .rect(cornerRadius: 10, style: .continuous))
             .shadow(color: .black.opacity(chosen ? 0.08 : 0), radius: 2, y: 1)
@@ -84,7 +84,7 @@ struct ActionRail: View {
         ViewThatFits(in: .horizontal) {
             RailTrack { ForEach(items) { segments($0) } }
                 .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.x2) {
                 ForEach(items) { item in
                     RailTrack { segments(item) }.fixedSize(horizontal: true, vertical: false)
                 }

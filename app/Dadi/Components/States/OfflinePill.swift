@@ -7,10 +7,9 @@ struct OfflinePill: View {
     let since: Date
 
     @State private var turning = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.x2) {
             ZStack {
                 Circle()
                     .strokeBorder(Color.inkFaint, style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 3]))
@@ -28,13 +27,10 @@ struct OfflinePill: View {
                     .id(context.date)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.x3)
+        .padding(.vertical, Spacing.x2)
         .glassEffect(.regular, in: .capsule)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 24).repeatForever(autoreverses: false)) { turning = true }
-        }
+        .ambient(.linear(duration: 24).repeatForever(autoreverses: false), $turning)
         .accessibilityElement(children: .combine)
     }
 }

@@ -127,7 +127,7 @@ struct NewItemSheet: View {
     /// the stepper and with or without symbols, each change making a new one.
     private var passwordSection: some View {
         Section {
-            HStack(spacing: 10) {
+            HStack(spacing: Spacing.x2) {
                 Group {
                     if showing {
                         TextField("Password", text: $password)

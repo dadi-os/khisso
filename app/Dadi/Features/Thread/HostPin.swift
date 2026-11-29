@@ -25,9 +25,9 @@ struct HostPin: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.x1) {
             if scenePhase == .active, !pins.isEmpty {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.x2) {
                     if let browser = pins.browser { PinCard(hath: hath, nas: nas, task: browser, owner: owner) { await load() } }
                     if let terminal = pins.terminal { PinCard(hath: hath, nas: nas, task: terminal, owner: owner) { await load() } }
                 }
@@ -37,9 +37,9 @@ struct HostPin: View {
                 ProblemLabel("Helper tasks could not be read: \(problem)")
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, pins.isEmpty && problem == nil ? 0 : 6)
+        .padding(.horizontal, Spacing.x4)
+        .padding(.top, Spacing.x1)
+        .padding(.bottom, pins.isEmpty && problem == nil ? 0 : Spacing.x1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { if scenePhase == .active, !pins.isEmpty || problem != nil { Rectangle().fill(.ultraThinMaterial) } }
         .animation(Motion.settle, value: pins)
@@ -99,12 +99,12 @@ private struct PinCard: View {
             BrowserWindow(nas: nas, browserId: id, address: task.activeUrl, compact: true)
         } else if let resource = task.resource {
             VStack(spacing: 0) {
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.x1) {
                     Image(systemName: "terminal").font(.caption2).foregroundStyle(.inkMuted)
                     Text("\(task.route) \u{00B7} \(resource)").font(.caption2.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, Spacing.x2)
                 .frame(height: 26)
                 TaskTerminal(nas: nas, terminalId: resource, lines: 12, fontSize: 8)
                     .frame(height: Self.screenHeight, alignment: .bottom)

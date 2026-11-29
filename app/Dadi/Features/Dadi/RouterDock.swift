@@ -56,7 +56,6 @@ struct RouterMark: View {
     var size: CGFloat = 26
 
     @State private var turn = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -74,11 +73,7 @@ struct RouterMark: View {
                 .foregroundStyle(.sageDeep)
         }
         .frame(width: size, height: size)
-        .onChange(of: active, initial: true) {
-            turn = false
-            guard active, !reduceMotion else { return }
-            withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) { turn = true }
-        }
+        .ambient(.linear(duration: 1.3).repeatForever(autoreverses: false), $turn, while: active)
         .accessibilityHidden(true)
     }
 }
@@ -93,7 +88,7 @@ struct RouterDockBar: View {
     let online: Bool
     var body: some View {
         Button { dock.compose() } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: Spacing.x2) {
                 RouterMark(active: active)
                 Text(title)
                     .font(.body)
@@ -102,7 +97,7 @@ struct RouterDockBar: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 8)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Spacing.x3)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(.capsule)
         }
@@ -133,17 +128,17 @@ struct RouterCompose: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(dock.composing)
                 .onTapGesture { dock.composing = false }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.x2) {
                 Composer(form: .router, text: $dock.draft, files: $dock.files, placeholder: "Message Dadi…", busy: active, focusing: dock.composing, send: send)
                 if active {
                     Text("Available when Dadi has finished routing")
                         .font(.caption)
                         .foregroundStyle(.inkMuted)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, Spacing.x1)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
+            .padding(.horizontal, Spacing.x4)
+            .padding(.bottom, Spacing.x2)
             .opacity(dock.composing ? 1 : 0)
             .allowsHitTesting(dock.composing)
             .accessibilityHidden(!dock.composing)

@@ -6,7 +6,7 @@ struct SearchField: View {
     @Binding var text: String
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.x2) {
             Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(.inkFaint)
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
@@ -19,7 +19,7 @@ struct SearchField: View {
                     .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Spacing.x3)
         .frame(minHeight: 52)
         .glassEffect(.regular, in: .capsule)
     }

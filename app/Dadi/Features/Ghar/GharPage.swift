@@ -32,7 +32,7 @@ struct GharPage: View {
         let tags = GharLayout.tags(store.devices)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Spacing.x1) {
                     Text(GharLayout.headline(GharLayout.summary(store.devices)))
                         .font(.title.weight(.bold))
                         .tracking(-0.5)
@@ -42,11 +42,11 @@ struct GharPage: View {
                         .font(.subheadline)
                         .foregroundStyle(.inkMuted)
                 }
-                .padding(.top, 18)
-                .padding(.bottom, 6)
+                .padding(.top, Spacing.x4)
+                .padding(.bottom, Spacing.x1)
                 .animation(Motion.snap, value: store.devices)
 
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.x2) {
                     Button("All off") {
                         switched += 1
                         store.setOn(false, store.devices)
@@ -63,11 +63,11 @@ struct GharPage: View {
                     }
                 }
                 .buttonStyle(GharButtonStyle())
-                .padding(.top, 14)
-                .padding(.bottom, 4)
+                .padding(.top, Spacing.x3)
+                .padding(.bottom, Spacing.x1)
 
                 chips(tags: tags)
-                    .padding(.top, 16)
+                    .padding(.top, Spacing.x4)
 
                 if let error = store.error {
                     notice(error)
@@ -84,7 +84,7 @@ struct GharPage: View {
 
                 PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: store.devices.isEmpty), rows: 4, rowHeight: 132, emptyTitle: "No devices yet", emptyDetail: "Add devices from the Ghar page on your Mac or the box.")
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Spacing.x5)
             .padding(.bottom, 40)
             .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
@@ -93,23 +93,19 @@ struct GharPage: View {
         .sensoryFeedback(.press, trigger: switched)
         .sheet(item: $focused) { device in
             LightSheet(store: store, deviceId: device.id)
-                .fittedSheet()
-                .presentationBackground(Color.boneRaised)
-                .presentationCornerRadius(34)
+                .sheetSurface(cornerRadius: 34)
         }
         .sheet(item: $filling) { tag in
             DevicePicker(store: store, title: "Add lights to \(tag.name)", action: "Add", devices: store.devices.filter { !$0.tags.contains(tag) }) { _, chosen in
                 await store.addTag(tag.name, to: chosen)
             }
-            .fittedSheet()
-            .presentationBackground(Color.boneRaised)
+            .sheetSurface()
         }
         .sheet(isPresented: $naming) {
             DevicePicker(store: store, title: "New tag", action: "Make tag", devices: store.devices, naming: "Tag name, like Ankur's bed lights") { name, chosen in
                 await store.addTag(name, to: chosen)
             }
-            .fittedSheet()
-            .presentationBackground(Color.boneRaised)
+            .sheetSurface()
         }
         .fullScreenCover(item: $opened) { tag in
             TagPage(store: store, tagId: tag.id)
@@ -126,7 +122,7 @@ struct GharPage: View {
 
     private func chips(tags: [GharTagSet]) -> some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.x2) {
                 chipButton(.everywhere, title: "Everywhere")
                 ForEach(tags) { set in
                     chipButton(.tag(set.id), title: set.name, symbol: "tag")
@@ -143,11 +139,11 @@ struct GharPage: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Spacing.x5)
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
-        .padding(.horizontal, -20)
+        .padding(.horizontal, -Spacing.x5)
     }
 
     private func chipButton(_ target: Filter, title: String, symbol: String? = nil) -> some View {
@@ -186,13 +182,13 @@ struct GharPage: View {
                     }
                 }
             }
-            .padding(.top, 26)
-            .padding(.bottom, 10)
+            .padding(.top, Spacing.x6)
+            .padding(.bottom, Spacing.x2)
             if devices.contains(where: { $0.has("level") }) {
                 LevelBar(summary: summary) { store.setLevel($0, devices) }
-                    .padding(.bottom, 14)
+                    .padding(.bottom, Spacing.x3)
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: Spacing.x3), GridItem(.flexible(), spacing: Spacing.x3)], spacing: Spacing.x3) {
                 ForEach(devices) { tile($0) }
                 if let tag {
                     Button { filling = tag } label: { addTile }
@@ -206,7 +202,7 @@ struct GharPage: View {
 
     private func heading(_ title: String, status summary: GharSummary, chevron: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
+            HStack(spacing: Spacing.x1) {
                 Text(title)
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.ink)
@@ -242,7 +238,7 @@ struct GharPage: View {
     }
 
     private var addTile: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: Spacing.x1) {
             Image(systemName: "plus").font(.body.weight(.semibold))
             Text("Add a device here").font(.subheadline.weight(.semibold))
         }
@@ -255,7 +251,7 @@ struct GharPage: View {
     private func notice(_ text: String) -> some View {
         ProblemLabel(text, font: .callout)
             .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 16)
+        .padding(.top, Spacing.x4)
         .transition(.opacity)
     }
 }

@@ -14,15 +14,15 @@ struct FactRow<Value: View>: View {
         Group {
             if wrap {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                         Text(label).foregroundStyle(.inkMuted)
                         if let hint { Text(hint).foregroundStyle(.inkFaint) }
                     }
                     valueView.lineLimit(long ? 4 : 2).font(.footnote.weight(.medium))
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, Spacing.x1)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.x3) {
                     Text(label).foregroundStyle(.inkMuted)
                     Spacer(minLength: 8)
                     valueView.lineLimit(1).multilineTextAlignment(.trailing).fontWeight(.medium)
@@ -60,16 +60,16 @@ struct InsetCard<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.x1) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                 Text(title.uppercased()).font(.caption2.weight(.semibold)).tracking(1.6).foregroundStyle(.inkFaint)
                 if let count { Text(count).font(.caption2).foregroundStyle(.inkFaint) }
             }
             .accessibilityAddTraits(.isHeader)
             content()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Spacing.x4)
+        .padding(.vertical, Spacing.x3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.sage.opacity(0.1), in: .rect(cornerRadius: Radius.control, style: .continuous))
     }

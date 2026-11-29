@@ -38,10 +38,9 @@ extension Transition where Self == RevealTransition {
 /// Animates what changes under it when `value` changes, with the app's settle animation; none when Reduce Motion is on.
 private struct RevealAnimation<Value: Equatable>: ViewModifier {
     let value: Value
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.animation(reduceMotion ? nil : Motion.settle, value: value)
+        content.dadiAnimation(Motion.settle, value: value)
     }
 }
 

@@ -9,9 +9,9 @@ struct SystemDrawer: View {
     let choose: (SystemPage.Section) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Spacing.x4) {
             if let status = store.status {
-                HStack(spacing: 12) {
+                HStack(spacing: Spacing.x3) {
                     Image(systemName: store.healthy ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                         .font(.title3)
                         .foregroundStyle(store.healthy ? Color.sageDeep : .danger)
@@ -26,18 +26,18 @@ struct SystemDrawer: View {
                     }
                     Spacer()
                 }
-                .padding(12)
+                .padding(Spacing.x3)
                 .background((store.healthy ? Color.sage : .danger).opacity(0.12), in: .rect(cornerRadius: Radius.card, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sections")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.inkMuted)
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 4)
+                    .padding(.horizontal, Spacing.x1)
+                    .padding(.bottom, Spacing.x1)
                 ForEach(SystemPage.Section.allCases, id: \.self) { section in
                     Button { choose(section) } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: Spacing.x3) {
                             Image(systemName: symbol(section))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.sageDeep)
@@ -51,8 +51,8 @@ struct SystemDrawer: View {
                                 .foregroundStyle(alarming(section) ? Color.danger : .inkMuted)
                                 .contentTransition(.numericText())
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, Spacing.x2)
+                        .padding(.vertical, Spacing.x2)
                         .contentShape(.rect(cornerRadius: Radius.control))
                     }
                     .buttonStyle(.plain)
@@ -60,10 +60,10 @@ struct SystemDrawer: View {
             }
             if let problem = store.problem {
                 ProblemLabel(problem)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Spacing.x1)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Spacing.x3)
         .animation(Motion.snap, value: store.status)
     }
 

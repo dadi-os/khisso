@@ -12,7 +12,7 @@ struct Chip: View {
 
     var body: some View {
         let shape = Capsule()
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.x1) {
             if let symbol {
                 Image(systemName: symbol).font(.caption2.weight(.semibold))
             }
@@ -22,7 +22,7 @@ struct Chip: View {
         }
         .fixedSize()
         .foregroundStyle(selected ? Color.bone : .sageDeep)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Spacing.x3)
         .frame(height: height)
         .overlay {
             if dashed {

@@ -23,7 +23,7 @@ struct ItemSwipe: ViewModifier {
                     Label(offset > 0 ? "Copy password" : "Delete", systemImage: offset > 0 ? "key.fill" : "trash.fill")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.bone)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, Spacing.x4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: offset > 0 ? .leading : .trailing)
                         .background(offset > 0 ? Color.sageDeep : .danger, in: .rect(cornerRadius: 18, style: .continuous))
                         .opacity(min(1, abs(offset) / reach))

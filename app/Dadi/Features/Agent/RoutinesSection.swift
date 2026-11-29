@@ -45,7 +45,7 @@ struct RoutinesSection: View {
                 case .failed(let reason):
                     Text(reason).font(.footnote).foregroundStyle(.danger).textSelection(.enabled)
                 case .ready(let routines):
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Spacing.x2) {
                         ForEach(RoutineFormat.active(routines.routines)) { routine in
                             RoutineRow(title: routine.title, detail: routine.procedure, cadence: RoutineFormat.cadence(routine), when: RoutineFormat.runs(routine, now: now), warning: "It will not run again.", confirm: "Cancel routine") {
                                 try await cancelRoutine(routine.id)
@@ -106,10 +106,10 @@ private struct RoutineRow: View {
         } trailing: {
             EmptyView()
         } content: {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.x2) {
                 if let detail { AgentMarkdown(source: detail, compact: true) }
                 if confirming {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Spacing.x2) {
                         Text(warning).font(.caption).foregroundStyle(.inkMuted)
                         Spacer(minLength: 4)
                         Button(confirm, role: .destructive, action: run).buttonStyle(.bordered).disabled(pending)

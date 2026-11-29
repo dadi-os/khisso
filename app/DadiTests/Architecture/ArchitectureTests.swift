@@ -63,6 +63,34 @@ import Testing
         #expect(offenders.isEmpty, "use a text style, or Font.fitted for text that follows a frame:\n    \(offenders.joined(separator: "\n    "))")
     }
 
+    @Test func reduceMotionIsReadOnlyInDesign() {
+        let offenders = SourceTree.files.filter { $0.layer != "Design" }.flatMap { file in
+            file.code.enumerated().filter { $0.element.contains("accessibilityReduceMotion") }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "read Reduce Motion through @ReducedMotion, .dadiAnimation or .ambient:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
+    /// The whole numbers standing alone in `text`, not part of a name or a decimal.
+    private static func numbers(in text: String) -> [Int] {
+        let regex = try! NSRegularExpression(pattern: #"(?<![\w.])\d+(?![\w.])"#)
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Int((text as NSString).substring(with: $0.range)) }
+    }
+
+    @Test func spacingComesFromTheScale() {
+        let calls = try! NSRegularExpression(pattern: #"(?:\.padding\(([^()]*)\)|spacing: (\d+))"#)
+        let offenders = SourceTree.files.filter { $0.layer != "Design" }.flatMap { file in
+            file.code.enumerated().filter { _, line in
+                calls.matches(in: line, range: NSRange(line.startIndex..., in: line)).contains { match in
+                    (1...2).contains { group in
+                        let range = match.range(at: group)
+                        return range.location != NSNotFound && Self.numbers(in: (line as NSString).substring(with: range)).contains { (4...32).contains($0) }
+                    }
+                }
+            }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "use Spacing.x1...x8 (multiples of 4 pt) for padding and stack gaps:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
     // MARK: Size
 
     /// A view file past this many lines needs a reason to be, listed in `ArchitectureAllowlist.longFiles` at its current length.

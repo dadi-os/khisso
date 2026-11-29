@@ -26,7 +26,7 @@ struct DevicePicker: View {
             if let naming {
                 TextField(naming, text: $name)
                     .font(.subheadline)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Spacing.x4)
                     .frame(height: 46)
                     .overlay(Capsule().strokeBorder(Color.sageLine, lineWidth: 1))
             }
@@ -44,7 +44,7 @@ struct DevicePicker: View {
                                 if picked { chosen.remove(device.id) } else { chosen.insert(device.id) }
                             }
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: Spacing.x3) {
                                 Image(systemName: GharLayout.symbol(device.kind, on: false))
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.inkMuted)

@@ -9,7 +9,7 @@ struct StateDot: View {
     /// The header's orb: bigger, waiting is filled and a stopped job fills it late-ink.
     var header = false
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ReducedMotion private var reduceMotion
 
     private var size: CGFloat { header ? 12 : 9 }
 

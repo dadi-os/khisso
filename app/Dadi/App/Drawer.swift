@@ -12,12 +12,12 @@ struct Drawer<Content: View>: View {
                     .font(.wordmark(34))
                     .inkCentered(.word, size: 34)
                     .foregroundStyle(.sageDeep)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-                    .padding(.bottom, 14)
+                    .padding(.horizontal, Spacing.x5)
+                    .padding(.top, Spacing.x3)
+                    .padding(.bottom, Spacing.x3)
                 content
             }
-            .padding(.bottom, 12)
+            .padding(.bottom, Spacing.x3)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)

@@ -2,26 +2,6 @@ import AVFoundation
 import PhotosUI
 import SwiftUI
 
-/// A UIView whose layer is the camera's preview.
-private final class PreviewView: UIView {
-    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
-
-    var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
-}
-
-private struct Viewfinder: UIViewRepresentable {
-    let session: AVCaptureSession
-
-    func makeUIView(context: Context) -> PreviewView {
-        let view = PreviewView()
-        view.previewLayer.session = session
-        view.previewLayer.videoGravity = .resizeAspectFill
-        return view
-    }
-
-    func updateUIView(_ view: PreviewView, context: Context) {}
-}
-
 /// What the composer's plus grows into: the live viewfinder, filling the
 /// surface the composer gives it. Pinch to zoom, double-tap to turn to the
 /// front camera, the shutter in the middle with a plus for the photo library
@@ -148,8 +128,8 @@ struct CameraPanel: View {
             Text(String(format: "%.1f×", camera.zoom))
                 .font(.footnote.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, Spacing.x3)
+                .padding(.vertical, Spacing.x1)
                 .background(.black.opacity(0.45), in: .capsule)
                 .padding(.top, 52)
             Spacer()
@@ -167,8 +147,8 @@ struct CameraPanel: View {
                     withAnimation(Motion.snap) { batch.toggle() }
                 }
             }
-            .padding(.top, 8)
-            .padding(.trailing, 14)
+            .padding(.top, Spacing.x2)
+            .padding(.trailing, Spacing.x3)
             Spacer()
         }
         .opacity(arrived ? 1 : 0)
@@ -176,9 +156,9 @@ struct CameraPanel: View {
 
     /// What was taken in several-photo mode, with Done to attach it.
     private var held: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Spacing.x2) {
             ScrollView(.horizontal) {
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.x1) {
                     ForEach(batch.held) { photo in
                         if let thumbnail = photo.thumbnail {
                             Image(uiImage: thumbnail)
@@ -194,7 +174,7 @@ struct CameraPanel: View {
             Button(action: finish) {
                 Text("Done \(batch.held.count)")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Spacing.x1)
             }
             .buttonStyle(.glassProminent)
             .tint(.sageDeep)
@@ -204,12 +184,12 @@ struct CameraPanel: View {
     }
 
     private var controls: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Spacing.x3) {
             Spacer()
             if let problem {
                 ProblemLabel(problem, color: .white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, Spacing.x3)
+                    .padding(.vertical, Spacing.x1)
                     .background(.black.opacity(0.5), in: .capsule)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
@@ -220,7 +200,7 @@ struct CameraPanel: View {
                 Button(action: take) {
                     ZStack {
                         Circle().strokeBorder(.white, lineWidth: 3.5)
-                        Circle().fill(.white).padding(7).scaleEffect(taking ? 0.84 : 1)
+                        Circle().fill(.white).padding(Spacing.x1).scaleEffect(taking ? 0.84 : 1)
                     }
                     .opacity(camera.state == .running ? 1 : 0.4)
                     .frame(width: Self.shutter, height: Self.shutter)
@@ -235,8 +215,8 @@ struct CameraPanel: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.bottom, 22)
+        .padding(.horizontal, Spacing.x5)
+        .padding(.bottom, Spacing.x5)
         .animation(Motion.snap, value: problem)
         .animation(Motion.snap, value: batch.held.count)
         .animation(.spring(response: 0.25, dampingFraction: 0.7), value: taking)

@@ -105,13 +105,13 @@ struct ToastStack: View {
     let toaster: Toaster
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Spacing.x2) {
             ForEach(toaster.toasts) { toast in
                 Button {
                     toast.open?()
                     toaster.dismiss(toast.key)
                 } label: {
-                    HStack(alignment: .top, spacing: 10) {
+                    HStack(alignment: .top, spacing: Spacing.x2) {
                         Image(systemName: toast.symbol)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(toast.failure ? Color.danger : .sageDeep)
@@ -129,8 +129,8 @@ struct ToastStack: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, Spacing.x3)
+                    .padding(.vertical, Spacing.x2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassEffect(.regular, in: .rect(cornerRadius: Radius.panel, style: .continuous))
                     .contentShape(.rect(cornerRadius: Radius.panel))
@@ -139,7 +139,7 @@ struct ToastStack: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Spacing.x4)
         .frame(maxWidth: 520)
         .accessibilityElement(children: .contain)
     }

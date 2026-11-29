@@ -92,7 +92,7 @@ private struct SageQuoteStyle: MarkdownBlockQuoteStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.content
             .foregroundStyle(.inkMuted)
-            .padding(.leading, 14)
+            .padding(.leading, Spacing.x3)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .leading) {
                 Capsule().fill(.sageLine).frame(width: 3)

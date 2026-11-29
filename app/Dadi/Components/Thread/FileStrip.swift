@@ -8,25 +8,25 @@ struct FileStrip: View {
     private var failures: [DraftFile] { files.filter(failed) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.x1) {
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.x2) {
                     ForEach(files) { file in
                         tile(file)
                             .overlay(alignment: .topTrailing) { remove(file) }
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
                     }
                 }
-                .padding(.top, 10)
-                .padding(.bottom, failures.isEmpty ? 12 : 2)
-                .padding(.horizontal, 4)
+                .padding(.top, Spacing.x2)
+                .padding(.bottom, failures.isEmpty ? Spacing.x3 : 2)
+                .padding(.horizontal, Spacing.x1)
             }
             .scrollIndicators(.hidden)
             ForEach(failures) { file in
                 Label("\(file.name): \(message(file))", systemImage: "exclamationmark.circle")
                     .font(.footnote)
                     .foregroundStyle(.danger)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Spacing.x1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -38,11 +38,11 @@ struct FileStrip: View {
             if let thumbnail = file.thumbnail {
                 Image(uiImage: thumbnail).resizable().scaledToFill()
             } else {
-                VStack(spacing: 4) {
+                VStack(spacing: Spacing.x1) {
                     Image(systemName: "doc").font(.body).foregroundStyle(.sageDeep)
                     Text(file.name).font(.caption2).foregroundStyle(.ink).lineLimit(2).truncationMode(.middle)
                 }
-                .padding(6)
+                .padding(Spacing.x1)
                 .background(.boneRaised)
             }
         }
@@ -65,9 +65,9 @@ struct FileStrip: View {
     private func status(_ file: DraftFile) -> some View {
         switch file.upload {
         case .uploading:
-            ProgressView().controlSize(.small).tint(.bone).padding(8).background(.ink.opacity(0.55), in: .circle)
+            ProgressView().controlSize(.small).tint(.bone).padding(Spacing.x2).background(.ink.opacity(0.55), in: .circle)
         case .uploaded:
-            Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.bone).padding(7).background(.sageDeep, in: .circle)
+            Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.bone).padding(Spacing.x1).background(.sageDeep, in: .circle)
         case .pending, .failed:
             EmptyView()
         }

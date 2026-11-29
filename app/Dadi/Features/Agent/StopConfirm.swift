@@ -16,9 +16,9 @@ struct StopConfirm: View {
     let onStop: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.x1) {
             if confirming {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.x2) {
                     Text("Ends the run and its helper tasks.").font(.footnote).foregroundStyle(.inkMuted)
                     Spacer(minLength: 4)
                     Button("Stop", role: .destructive) {
@@ -33,8 +33,8 @@ struct StopConfirm: View {
                         .frame(minHeight: 44)
                 }
                 .controlSize(.small)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
+                .padding(.horizontal, Spacing.x3)
+                .padding(.vertical, Spacing.x1)
                 .background(Color.sage.opacity(0.12), in: .rect(cornerRadius: Radius.chip, style: .continuous))
                 .transition(.opacity.combined(with: .offset(y: -4)))
             }

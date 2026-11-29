@@ -4,17 +4,16 @@ import SwiftUI
 /// thinking and calls, and a reply, in the shapes the entries will take.
 struct WakeSkeleton: View {
     @State private var dim = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.x3) {
+            VStack(alignment: .leading, spacing: Spacing.x1) {
                 bar(width: 90, height: 10, radius: 5)
                 bar(width: 230, height: 44, radius: 14)
             }
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: Spacing.x2) {
                 Hairline(axis: .vertical)
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Spacing.x2) {
                     bar(width: 80, height: 10, radius: 5)
                     bar(width: nil, height: 12, radius: 6)
                     bar(width: 200, height: 12, radius: 6)
@@ -22,17 +21,14 @@ struct WakeSkeleton: View {
                     bar(width: 180, height: 12, radius: 6)
                 }
             }
-            VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .trailing, spacing: Spacing.x1) {
                 bar(width: 70, height: 10, radius: 5)
                 bar(width: 200, height: 32, radius: 14)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .opacity(dim ? 0.5 : 1)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(Motion.breath) { dim = true }
-        }
+        .ambient(Motion.breath, $dim)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading wake")
     }

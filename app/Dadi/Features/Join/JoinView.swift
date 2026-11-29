@@ -187,21 +187,21 @@ struct JoinView: View {
             slot(40)
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .trailing) { torchButton }
-                .padding(.top, 8)
+                .padding(.top, Spacing.x2)
             Text(stage == .accepted ? "Got it" : "Scan the code on your box")
                 .font(.headline)
                 .foregroundStyle(.white.opacity(0.92))
                 .contentTransition(.opacity)
-                .padding(.top, 6)
+                .padding(.top, Spacing.x1)
             Spacer()
             Reticle(accepted: stage == .accepted)
             Spacer()
-            VStack(spacing: 14) {
+            VStack(spacing: Spacing.x3) {
                 if let problem {
                     ProblemLabel(problem, font: .callout.weight(.medium), color: .white)
                         .multilineTextAlignment(.leading)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, Spacing.x4)
+                        .padding(.vertical, Spacing.x3)
                         .glassEffect(.regular.tint(.danger.opacity(0.55)), in: .rect(cornerRadius: Radius.card))
                         .frame(maxWidth: 340)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -221,22 +221,22 @@ struct JoinView: View {
                 } label: {
                     Label("Paste a setup code", systemImage: "doc.on.clipboard")
                         .font(.body.weight(.medium))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, Spacing.x2)
+                        .padding(.vertical, Spacing.x1)
                 }
                 .buttonStyle(.glass)
                 .controlSize(.large)
                 .disabled(stage == .accepted)
             }
-            .padding(.bottom, 12)
+            .padding(.bottom, Spacing.x3)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Spacing.x6)
     }
 
     private var pasteCard: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: Spacing.x5) {
             slot(72)
-            VStack(spacing: 8) {
+            VStack(spacing: Spacing.x2) {
                 Text("Join dadi")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.ink)
@@ -251,7 +251,7 @@ struct JoinView: View {
                 .font(.callout.monospaced())
                 .foregroundStyle(.ink)
                 .textFieldStyle(.plain)
-                .padding(16)
+                .padding(Spacing.x4)
                 .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card))
                 .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(.sageLine.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
                 .autocorrectionDisabled()
@@ -286,76 +286,13 @@ struct JoinView: View {
                 .buttonStyle(.glass)
             }
         }
-        .padding(32)
+        .padding(Spacing.x8)
         .frame(maxWidth: 520)
         .glassEffect(.regular, in: .rect(cornerRadius: 32))
-        .padding(24)
+        .padding(Spacing.x6)
         .transition(.asymmetric(
             insertion: .opacity.combined(with: .scale(scale: 0.94)).animation(.smooth(duration: 0.55).delay(0.15)),
             removal: .opacity.combined(with: .scale(scale: 0.94)).combined(with: .offset(y: 24)).animation(.smooth(duration: 0.4))
         ))
-    }
-}
-
-/// દાદી resolving one cluster at a time out of a soft blur.
-struct ResolvingWordmark: View {
-    let size: CGFloat
-    var color: Color = .sageDeep
-    @State private var shown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let clusters = ["દા", "દી"]
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(clusters.enumerated()), id: \.offset) { index, cluster in
-                Text(cluster)
-                    .font(.wordmark(size))
-                    .foregroundStyle(color)
-                    .opacity(shown ? 1 : 0)
-                    .blur(radius: shown ? 0 : 14)
-                    .scaleEffect(shown ? 1 : 0.86, anchor: .bottom)
-                    .offset(y: shown ? 0 : 10)
-                    .animation(reduceMotion ? .none : .smooth(duration: 0.9).delay(0.15 + Double(index) * 0.22), value: shown)
-            }
-        }
-        .inkCentered(.word, size: size)
-        .accessibilityLabel("dadi")
-        .onAppear { shown = true }
-    }
-}
-
-/// The scanner's frame: dashes in dadi's sage march slowly around a breathing
-/// square; an accepted code turns it solid and fills it with a check.
-private struct Reticle: View {
-    let accepted: Bool
-
-    @State private var phase: CGFloat = 0
-    @State private var breathe = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 44, style: .continuous)
-                .fill(.sage.opacity(accepted ? 0.35 : 0))
-            RoundedRectangle(cornerRadius: 44, style: .continuous)
-                .strokeBorder(accepted ? Color.sageLine : .sageLine.opacity(0.95), style: StrokeStyle(lineWidth: accepted ? 6 : 4, lineCap: .round, dash: accepted ? [] : [20, 14], dashPhase: phase))
-                .shadow(color: .black.opacity(0.35), radius: 14)
-            Image(systemName: "checkmark")
-                .font(.largeTitle.weight(.semibold))
-                .foregroundStyle(.white)
-                .opacity(accepted ? 1 : 0)
-                .scaleEffect(accepted ? 1 : 0.4)
-                .symbolEffect(.bounce, value: accepted)
-        }
-        .frame(width: 264, height: 264)
-        .scaleEffect(accepted ? 1.04 : (breathe ? 1.015 : 0.985))
-        .animation(Motion.pop, value: accepted)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 2.2).repeatForever(autoreverses: false)) { phase = -68 }
-            withAnimation(Motion.breath) { breathe = true }
-        }
-        .accessibilityHidden(true)
     }
 }

@@ -23,7 +23,7 @@ struct SituationLine: View {
     var done = false
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.x2) {
             if done {
                 Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Color.sageDeep)
             } else {
@@ -43,7 +43,7 @@ struct SheetHeader<Situation: View>: View {
     @ViewBuilder let situation: () -> Situation
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.x1) {
             Text(title)
                 .font(.title3.weight(.semibold))
                 .tracking(-0.2)

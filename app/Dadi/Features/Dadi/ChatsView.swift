@@ -25,50 +25,50 @@ struct ChatsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Spacing.x3) {
                 if filter != .all {
                     Button { filter = .all } label: {
                         Label("Showing \(filter.rawValue.lowercased()) chats. Show all", systemImage: "line.3.horizontal.decrease")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.sageText)
-                            .padding(.horizontal, 6)
+                            .padding(.horizontal, Spacing.x1)
                             .frame(minHeight: 32)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
                 if let error {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: Spacing.x3) {
                         ProblemLabel(error, font: .callout)
                         Button("Try again", action: retry).buttonStyle(.glass)
                     }
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, Spacing.x1)
                 } else if phase != .ready {
                     PhasePlaceholder(phase: phase, rows: 6, rowHeight: 62, emptyTitle: "No chats yet", emptyDetail: "Tell Dadi what you need. It lands with the agent who owns it, and that chat opens.", emptyTop: 96)
                 } else if days.isEmpty {
                     Text(query.isEmpty ? "No chat is \(filter.rawValue.lowercased())." : "No chat matches \u{201C}\(query)\u{201D}.")
                         .font(.subheadline)
                         .foregroundStyle(.inkMuted)
-                        .padding(.vertical, 18)
-                        .padding(.horizontal, 8)
+                        .padding(.vertical, Spacing.x4)
+                        .padding(.horizontal, Spacing.x2)
                 } else {
                     ForEach(days) { day in
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: Spacing.x2) {
                             Text(day.label)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.inkMuted)
-                                .padding(.horizontal, 6)
-                                .padding(.top, 6)
-                            GlassEffectContainer(spacing: 8) {
-                                VStack(spacing: 8) { ForEach(day.threads) { card($0) } }
+                                .padding(.horizontal, Spacing.x1)
+                                .padding(.top, Spacing.x1)
+                            GlassEffectContainer(spacing: Spacing.x2) {
+                                VStack(spacing: Spacing.x2) { ForEach(day.threads) { card($0) } }
                             }
                         }
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 16)
+            .padding(.horizontal, Spacing.x4)
+            .padding(.top, Spacing.x1)
+            .padding(.bottom, Spacing.x4)
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
@@ -78,9 +78,9 @@ struct ChatsView: View {
         .scrollEdge(.bottom, size: ScrollEdge.listBottom)
         .safeAreaInset(edge: .top, spacing: 0) {
             search
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 10)
+                .padding(.horizontal, Spacing.x4)
+                .padding(.top, Spacing.x1)
+                .padding(.bottom, Spacing.x2)
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
         }
@@ -103,7 +103,7 @@ struct ChatsView: View {
         let state = running(thread.agentId)
         return Button { open(thread.agentId) } label: {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.x2) {
                     if state.state != .idle || state.mark(at: .now) != nil {
                         StateDot(state: state.state, mark: state.mark(at: .now))
                     }
@@ -119,7 +119,7 @@ struct ChatsView: View {
                         .font(.caption2)
                         .foregroundStyle(thread.unread > 0 ? Color.sageText : .inkFaint)
                 }
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: Spacing.x2) {
                     Text(ChatGroups.line(thread, running: state))
                         .font(.footnote)
                         .foregroundStyle(thread.unread > 0 ? Color.ink : .inkMuted)
@@ -132,8 +132,8 @@ struct ChatsView: View {
             }
             .animation(Motion.settle, value: state.state)
             .animation(Motion.pop, value: thread.unread)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
+            .padding(.horizontal, Spacing.x4)
+            .padding(.vertical, Spacing.x2)
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Radius.panel, style: .continuous))
         }
         .buttonStyle(.plain)

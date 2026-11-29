@@ -107,7 +107,7 @@ private struct TapRow: View {
 
     var body: some View {
         Button { if let open { openURL(open) } } label: {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: Spacing.x2) {
                 FactRow(label: label, value: value, wrap: wrap, long: wrap)
                 if open != nil {
                     Group {

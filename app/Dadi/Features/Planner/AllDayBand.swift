@@ -50,7 +50,7 @@ struct AllDayBand: View {
                             Text(expanded ? "Show fewer" : "+\(lanes.count - shown.count) more")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.inkMuted)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, Spacing.x2)
                                 .frame(height: Self.moreHeight)
                                 .contentShape(.capsule)
                         }
@@ -72,7 +72,7 @@ struct AllDayBand: View {
         let range = PlanFilter.spanRange(plan)
         let shape = UnevenRoundedRectangle(topLeadingRadius: first.before ? 3 : 10, bottomLeadingRadius: first.before ? 3 : 10, bottomTrailingRadius: last.after ? 3 : 10, topTrailingRadius: last.after ? 3 : 10, style: .continuous)
         return Button { actions.sheet = .plan(plan) } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Spacing.x1) {
                 if first.before { Text("‹") }
                 Text(plan.title).lineLimit(1).layoutPriority(1)
                 if let range {
@@ -83,7 +83,7 @@ struct AllDayBand: View {
             }
             .font((height > 28 ? Font.footnote : Font.caption2).weight(.semibold))
             .foregroundStyle(look.ink)
-            .padding(.horizontal, height > 28 ? 12 : 6)
+            .padding(.horizontal, height > Spacing.x7 ? Spacing.x3 : Spacing.x1)
             .frame(width: width * CGFloat(columns.count) - 6, height: height, alignment: .leading)
             .background(look.fill, in: shape)
             .overlay { shape.strokeBorder(look.line, style: StrokeStyle(lineWidth: 1, dash: look.dashed ? [4, 3] : [])) }

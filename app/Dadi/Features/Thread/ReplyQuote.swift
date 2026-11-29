@@ -49,7 +49,7 @@ struct ReplyQuoteBlock: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: Spacing.x2) {
                 Image(systemName: "arrowshape.turn.up.left.fill")
                     .font(.caption.weight(.semibold))
                     .padding(.top, 2)
@@ -59,8 +59,8 @@ struct ReplyQuoteBlock: View {
                     .multilineTextAlignment(.leading)
             }
             .foregroundStyle(onSage ? Color.bone.opacity(0.85) : .inkMuted)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, Spacing.x2)
+            .padding(.vertical, Spacing.x2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background((onSage ? Color.bone : .sage).opacity(onSage ? 0.14 : 0.1), in: .rect(cornerRadius: Radius.chip, style: .continuous))
             .contentShape(.rect(cornerRadius: Radius.chip, style: .continuous))
@@ -82,7 +82,7 @@ struct QuoteCard: View {
     private static let quotedCharacters = 280
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Spacing.x2) {
             Image(systemName: "arrowshape.turn.up.left.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.sageText)
@@ -107,8 +107,8 @@ struct QuoteCard: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Don't quote")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Spacing.x3)
+        .padding(.vertical, Spacing.x2)
         .frame(maxWidth: 680)
         .frostedBacking(.rect(cornerRadius: 18, style: .continuous))
         .glassEffect(.regular.tint(Color.bone.opacity(0.5)), in: .rect(cornerRadius: 18, style: .continuous))

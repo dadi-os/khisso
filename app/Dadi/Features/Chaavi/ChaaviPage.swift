@@ -24,7 +24,7 @@ struct ChaaviPage: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
+            LazyVStack(alignment: .leading, spacing: Spacing.x2) {
                 if let error = store.error {
                     ProblemLabel(error, font: .callout)
                 }
@@ -40,7 +40,7 @@ struct ChaaviPage: View {
                     }
                     ForEach(FolderTree.children(of: store.scope, folders: store.folders, items: store.items)) { folder in
                         Button { withAnimation(Motion.settle) { store.scope = folder.path } } label: {
-                            HStack(spacing: 14) {
+                            HStack(spacing: Spacing.x3) {
                                 Image(systemName: "folder.fill")
                                     .font(.body)
                                     .foregroundStyle(.sageDeep)
@@ -51,7 +51,7 @@ struct ChaaviPage: View {
                                 Text("\(folder.count)").font(.footnote.monospacedDigit()).foregroundStyle(.inkFaint)
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.inkFaint)
                             }
-                            .padding(12)
+                            .padding(Spacing.x3)
                             .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 18, style: .continuous))
                         }
                         .buttonStyle(.plain)
@@ -65,7 +65,7 @@ struct ChaaviPage: View {
                         .transition(.opacity)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Spacing.x5)
             .padding(.bottom, 40)
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
@@ -74,18 +74,18 @@ struct ChaaviPage: View {
         }
         .safeAreaBar(edge: .top) {
             SearchField(prompt: "Search Chaavi", text: $query)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 8)
+                .padding(.horizontal, Spacing.x5)
+                .padding(.bottom, Spacing.x2)
         }
         .overlay(alignment: .bottom) {
             if let copied {
                 Label(copied, systemImage: "checkmark.circle.fill")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.ink)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, Spacing.x4)
+                    .padding(.vertical, Spacing.x3)
                     .glassEffect(.regular, in: .capsule)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, Spacing.x6)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -94,8 +94,7 @@ struct ChaaviPage: View {
         .refreshable { await store.load() }
         .sheet(item: $opened) { item in
             ItemDetail(item: item, chaavi: store.chaavi, vault: store.vault, copy: copy)
-                .fittedSheet()
-                .presentationBackground(Color.boneRaised)
+                .sheetSurface()
         }
         .sheet(isPresented: $creating) {
             NewItemSheet(store: store)
@@ -131,7 +130,7 @@ struct ChaaviPage: View {
                 .font(.subheadline.weight(.semibold))
                 .tint(.sageDeep)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.x1)
     }
 
     private var emptyTitle: String {

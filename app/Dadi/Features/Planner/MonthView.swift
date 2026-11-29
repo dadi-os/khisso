@@ -85,12 +85,12 @@ struct MonthView: View {
     private var focus: Date { month ?? MonthPaging.first(of: .now) }
 
     var body: some View {
-        VStack(spacing: 8) {
-            if loaded { FeedBanner(online: online, error: error, readAt: readAt).padding(.horizontal, 20) }
+        VStack(spacing: Spacing.x2) {
+            if loaded { FeedBanner(online: online, error: error, readAt: readAt).padding(.horizontal, Spacing.x5) }
             if !loaded && error == nil {
-                MonthSkeleton().padding(.horizontal, 20).frame(maxHeight: .infinity, alignment: .top)
+                MonthSkeleton().padding(.horizontal, Spacing.x5).frame(maxHeight: .infinity, alignment: .top)
             } else if !loaded, let error {
-                ErrorCard(service: "Yaad", status: nil, message: error) { retries += 1 }.padding(.horizontal, 20).frame(maxHeight: .infinity, alignment: .top)
+                ErrorCard(service: "Yaad", status: nil, message: error) { retries += 1 }.padding(.horizontal, Spacing.x5).frame(maxHeight: .infinity, alignment: .top)
             } else {
                 VStack(spacing: 0) {
                     weekdays
@@ -120,8 +120,8 @@ struct MonthView: View {
                 Text(day, format: .dateTime.weekday(.abbreviated)).font(.caption2.weight(.semibold)).foregroundStyle(.inkFaint).frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 4)
+        .padding(.horizontal, Spacing.x5)
+        .padding(.bottom, Spacing.x1)
     }
 
     private var pager: some View {
@@ -147,7 +147,7 @@ struct MonthView: View {
                 cell(day, month: first, mark: MonthMark.of(day, plans: shown, badge: lists[TaskLogic.key(day)].map { TaskLogic.monthBadge(actions.ticker.shown($0), on: day) }, now: now))
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Spacing.x5)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
@@ -156,7 +156,7 @@ struct MonthView: View {
         let chosen = calendar.isDate(day, inSameDayAs: selected)
         let today = calendar.isDateInToday(day)
         return Button { choose(day) } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: Spacing.x1) {
                 Text(day, format: .dateTime.day())
                     .font(.body.weight(chosen || today ? .semibold : .regular).monospacedDigit())
                     .foregroundStyle(chosen ? Color.bone : today ? .sageDeep : .ink)
@@ -215,7 +215,7 @@ struct MonthView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Spacing.x5)
             ScrollView {
                 if !own.isEmpty || !closing.isEmpty {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -242,7 +242,7 @@ struct MonthView: View {
                 }
             }
             if !tasks.isEmpty {
-                Text("Tasks").font(.caption.weight(.semibold)).foregroundStyle(.inkFaint).padding(.top, 16).padding(.bottom, 4)
+                Text("Tasks").font(.caption.weight(.semibold)).foregroundStyle(.inkFaint).padding(.top, Spacing.x4).padding(.bottom, Spacing.x1)
                 ForEach(tasks) { task in
                     ChecklistRow(task: task, done: actions.ticker.isDone(task), now: now) {
                         actions.ticker.tick(id: task.id, title: task.title, done: !actions.ticker.isDone(task))
@@ -250,8 +250,8 @@ struct MonthView: View {
                 }
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 4)
+        .padding(.horizontal, Spacing.x5)
+        .padding(.top, Spacing.x1)
     }
 
     private func load() async {

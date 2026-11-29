@@ -139,7 +139,7 @@ struct Composer: View {
     // MARK: Thread
 
     private var bar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.x1) {
             AttachMenu(choose: { choose?($0) }) {
                 Image(systemName: "plus")
                     .font(.callout.weight(.semibold))
@@ -149,14 +149,14 @@ struct Composer: View {
                     .contentShape(.circle)
             }
             field
-                .padding(.horizontal, 4)
+                .padding(.horizontal, Spacing.x1)
                 .frame(minHeight: 44)
             if showsSend {
                 sendControl
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
+        .padding(.horizontal, Spacing.x1)
+        .padding(.vertical, Spacing.x1)
         .frame(maxWidth: .infinity, minHeight: 44)
         .frostedBacking(.rect(cornerRadius: 24, style: .continuous))
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
@@ -176,8 +176,8 @@ struct Composer: View {
             if let problem {
                 ProblemLabel(problem)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, Spacing.x1)
+                    .padding(.bottom, Spacing.x2)
                     .transition(.opacity)
             }
             fieldRow
@@ -234,8 +234,8 @@ struct Composer: View {
             HStack(alignment: .bottom, spacing: attach == .closed ? gap : 0) {
                 surface
                 field
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, Spacing.x4)
+                    .padding(.vertical, Spacing.x3)
                     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 23, style: .continuous))
                     .glassEffectID("field", in: glass)
                     .overlay {

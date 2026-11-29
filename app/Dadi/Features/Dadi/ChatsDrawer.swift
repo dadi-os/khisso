@@ -11,22 +11,22 @@ struct ChatsDrawer: View {
     let choose: (ChatGroups.Filter) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Spacing.x4) {
             talkToDadi
             VStack(alignment: .leading, spacing: 2) {
                 Text("Show")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.inkMuted)
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 4)
+                    .padding(.horizontal, Spacing.x1)
+                    .padding(.bottom, Spacing.x1)
                 ForEach(ChatGroups.Filter.allCases) { row($0) }
             }
             if let error = store.error {
                 ProblemLabel(error)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Spacing.x1)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Spacing.x3)
         .animation(Motion.snap, value: filter)
         .sensoryFeedback(.pick, trigger: filter)
     }
@@ -37,7 +37,7 @@ struct ChatsDrawer: View {
 
     private var talkToDadi: some View {
         Button(action: talk) {
-            HStack(spacing: 12) {
+            HStack(spacing: Spacing.x3) {
                 ZStack {
                     if store.routing {
                         PulseOut()
@@ -54,7 +54,7 @@ struct ChatsDrawer: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.ink)
                     if store.routing {
-                        HStack(spacing: 6) {
+                        HStack(spacing: Spacing.x1) {
                             ProcessingMark()
                             Text("routing").font(.footnote).foregroundStyle(.sageText)
                         }
@@ -69,8 +69,8 @@ struct ChatsDrawer: View {
                 Spacer()
             }
             .animation(Motion.settle, value: store.routing)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, Spacing.x3)
+            .padding(.vertical, Spacing.x2)
             .frame(maxWidth: .infinity)
             .contentShape(.rect(cornerRadius: Radius.card))
         }
@@ -80,7 +80,7 @@ struct ChatsDrawer: View {
 
 /// Thaali's live ring: a sage disc swelling out and fading behind a busy mark.
 private struct PulseOut: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ReducedMotion private var reduceMotion
 
     var body: some View {
         Circle()

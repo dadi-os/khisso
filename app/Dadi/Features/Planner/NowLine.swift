@@ -25,12 +25,12 @@ struct NowLine: View {
             let minute = PlannerLayout.minute(of: context.date)
             if minute >= origin && minute <= origin + span {
                 ZStack(alignment: .topLeading) {
-                    Rectangle().fill(Color.sageDeep).frame(height: 2).padding(.leading, axisWidth - 4).opacity(lineOpacity)
+                    Rectangle().fill(Color.sageDeep).frame(height: 2).padding(.leading, axisWidth - Spacing.x1).opacity(lineOpacity)
                     Text(short ? context.date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()) : context.date.formatted(.dateTime.hour().minute()))
                         .font(.caption2.weight(.bold).monospacedDigit())
                         .foregroundStyle(Color.bone)
                         .lineLimit(1)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, Spacing.x2)
                         .frame(minWidth: axisWidth - 8, minHeight: Self.pillHeight, maxHeight: Self.pillHeight)
                         .background(Color.sageDeep, in: .rect(cornerRadius: 6))
                         .fixedSize()

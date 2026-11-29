@@ -6,7 +6,7 @@ import SwiftUI
 struct ProcessingMark: View {
     /// How much larger than thaali's 22 × 12 mark to draw it.
     var scale: CGFloat = 1
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ReducedMotion private var reduceMotion
 
     static let size = CGSize(width: 22, height: 12)
     static let dot: CGFloat = 3.5
@@ -48,7 +48,7 @@ struct ProcessingMark: View {
 private struct WorkingSheen<S: InsettableShape>: ViewModifier {
     let active: Bool
     let shape: S
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ReducedMotion private var reduceMotion
 
     /// One turn, in seconds.
     private let turn = 2.4

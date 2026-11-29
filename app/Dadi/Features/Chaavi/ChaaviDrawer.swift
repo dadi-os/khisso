@@ -12,7 +12,7 @@ struct ChaaviDrawer: View {
 
     var body: some View {
         let folders = FolderTree.children(of: nil, folders: store.folders, items: store.items)
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Spacing.x4) {
             VStack(alignment: .leading, spacing: 2) {
                 heading("KINDS")
                 ForEach(ChaaviStore.Kind.allCases, id: \.self) { kind in
@@ -38,7 +38,7 @@ struct ChaaviDrawer: View {
                 store.vault.lock()
                 locked += 1
             } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: Spacing.x3) {
                     Image(systemName: store.vault.isOpen ? "lock.open.fill" : "lock.fill")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.sageDeep)
@@ -53,14 +53,14 @@ struct ChaaviDrawer: View {
                     }
                     Spacer()
                 }
-                .padding(10)
+                .padding(Spacing.x2)
                 .background(.sage.opacity(0.14), in: .rect(cornerRadius: Radius.card, style: .continuous))
                 .contentShape(.rect(cornerRadius: Radius.card))
             }
             .buttonStyle(.plain)
             .disabled(!store.vault.isOpen)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Spacing.x3)
         .animation(Motion.snap, value: store.vault.isOpen)
         .sensoryFeedback(.press, trigger: locked)
     }
@@ -70,7 +70,7 @@ struct ChaaviDrawer: View {
             .font(.caption2.weight(.semibold))
             .tracking(1.4)
             .foregroundStyle(.inkFaint)
-            .padding(.horizontal, 6)
-            .padding(.bottom, 4)
+            .padding(.horizontal, Spacing.x1)
+            .padding(.bottom, Spacing.x1)
     }
 }

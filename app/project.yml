@@ -73,6 +73,7 @@ targets:
       - Dadi/Design/Motion.swift
       - Dadi/Design/SensoryFeedback+Haptics.swift
       - Dadi/Design/Radius.swift
+      - Dadi/Design/Spacing.swift
       - Dadi/Components/Agent/AgentState.swift
       - Dadi/Components/Agent/StateDot.swift
       - Dadi/Components/Agent/ProcessingMark.swift

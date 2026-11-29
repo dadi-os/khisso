@@ -4,7 +4,7 @@ import SwiftUI
 /// the left and high on the right, as in thaali. The pools drift slowly;
 /// Reduce Motion holds them still.
 struct FieldBloom: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ReducedMotion private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in

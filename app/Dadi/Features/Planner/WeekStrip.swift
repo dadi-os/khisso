@@ -81,7 +81,7 @@ struct WeekStrip: View {
                     .foregroundStyle(shown ? Color.bone : today ? .sageDeep : .ink)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .padding(.vertical, Spacing.x1)
             .background {
                 if shown {
                     RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Color.sageDeep)

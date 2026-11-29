@@ -7,7 +7,7 @@ struct EmptyState: View {
     let detail: String
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Spacing.x3) {
             ZStack {
                 Circle()
                     .strokeBorder(Color.sageLine, style: StrokeStyle(lineWidth: 1.5, dash: [3, 4]))

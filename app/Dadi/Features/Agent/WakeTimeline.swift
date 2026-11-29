@@ -62,10 +62,10 @@ struct WakeTimeline: View {
         if let wakes {
             if error != nil { StaleBanner(since: readAt) }
             if wakes.isEmpty {
-                EmptyState(title: "No wakes yet", detail: "Its activity shows here once it wakes.").padding(.vertical, 12)
+                EmptyState(title: "No wakes yet", detail: "Its activity shows here once it wakes.").padding(.vertical, Spacing.x3)
             } else {
                 TimelineView(.periodic(from: .now, by: 15)) { context in
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: Spacing.x1) {
                         ForEach(wakes) { wake in
                             WakeRow(
                                 hath: hath, wake: wake, open: openId == wake.id, detail: details[wake.id], detailError: detailErrors[wake.id],

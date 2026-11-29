@@ -97,7 +97,7 @@ struct ThreadView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let loadError {
                     ProblemLabel(loadError, font: .callout)
-                        .padding(.vertical, 20)
+                        .padding(.vertical, Spacing.x5)
                 }
                 if loaded && messages.isEmpty && loadError == nil {
                     empty
@@ -113,7 +113,7 @@ struct ThreadView: View {
                             if highlighted == message.seq {
                                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                                     .fill(Color.sage.opacity(0.2))
-                                    .padding(.horizontal, -6)
+                                    .padding(.horizontal, -Spacing.x1)
                                     .transition(.opacity)
                             }
                         }
@@ -126,8 +126,8 @@ struct ThreadView: View {
                     }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
+            .padding(.horizontal, Spacing.x4)
+            .padding(.top, Spacing.x3)
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
             .animation(loaded ? Motion.settle : nil, value: messages)
@@ -144,9 +144,9 @@ struct ThreadView: View {
             HostPin(hath: hath, nas: nas, agentId: agentId, owner: name)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 12) {
-                GlassEffectContainer(spacing: 6) {
-                    HStack(spacing: 10) {
+            VStack(spacing: Spacing.x3) {
+                GlassEffectContainer(spacing: Spacing.x1) {
+                    HStack(spacing: Spacing.x2) {
                         if awayFromBottom {
                             Button {
                                 withAnimation(Motion.settle) { position.scrollTo(edge: .bottom) }
@@ -193,9 +193,9 @@ struct ThreadView: View {
             .animation(Motion.snap, value: draft.focusing)
             .animation(Motion.settle, value: draft.files)
             .animation(Motion.settle, value: draft.attaching)
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 8)
+            .padding(.horizontal, Spacing.x4)
+            .padding(.top, Spacing.x2)
+            .padding(.bottom, Spacing.x2)
         }
         .navigationTitle(name)
         .attachPickers(files: drafting.files, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), camera: camera, alerting: true)
@@ -221,7 +221,7 @@ struct ThreadView: View {
     }
 
     private var empty: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Spacing.x2) {
             Text(name).font(.headline).foregroundStyle(.ink)
             Text("No messages yet. Say something to get it started.")
                 .font(.callout)
@@ -248,12 +248,12 @@ struct ThreadView: View {
         if message.fromUser {
             let parts = ReplyQuote(message.content)
             let opening = BoxLink.leading(in: parts.body)
-            VStack(alignment: .trailing, spacing: 6) {
+            VStack(alignment: .trailing, spacing: Spacing.x1) {
                 ForEach(Array(opening.links.enumerated()), id: \.offset) { _, link in
                     FileChip(link: link) { Text(link.name).font(.footnote.weight(.medium)).foregroundStyle(.ink).lineLimit(1) }
                 }
                 if parts.quote != nil || !opening.rest.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Spacing.x2) {
                         if let quote = parts.quote {
                             ReplyQuoteBlock(text: quote, onSage: true) { reveal(quote, before: message.seq) }
                         }
@@ -264,8 +264,8 @@ struct ThreadView: View {
                                 .tint(.bone)
                         }
                     }
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, Spacing.x3)
+                    .padding(.vertical, Spacing.x2)
                     .background(.sageDeep, in: .rect(cornerRadius: Radius.panel, style: .continuous))
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.panel, style: .continuous))
                     .contextMenu { actions(message) }
@@ -274,26 +274,26 @@ struct ThreadView: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, 56)
-            .padding(.top, opensGroup ? 22 : 12)
+            .padding(.top, opensGroup ? Spacing.x5 : Spacing.x3)
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.x2) {
                 if opensGroup {
                     Text(name).font(.footnote.weight(.semibold)).foregroundStyle(.inkMuted)
                 }
                 AgentMarkdown(source: message.content, selectable: false)
                     .contextMenu { actions(message) } preview: {
                         AgentMarkdown(source: message.content, selectable: false)
-                            .padding(16)
+                            .padding(Spacing.x4)
                             .frame(width: 340, alignment: .leading)
                             .background(Color.boneRaised)
                     }
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.x2) {
                     time(message)
                     if let tag = standingTag(message) { tag }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, opensGroup ? 24 : 16)
+            .padding(.top, opensGroup ? Spacing.x6 : Spacing.x4)
         }
     }
 
@@ -359,26 +359,5 @@ struct ThreadView: View {
         quoted += 1
         withAnimation(Motion.snap) { draft.reply(to: message) }
         draft.focusing = true
-    }
-}
-
-/// A day's heading in a thread: Today, Yesterday, or the date.
-private struct DayMark: View {
-    let date: Date
-
-    var body: some View {
-        Text(label)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.inkFaint)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 22)
-            .padding(.bottom, 4)
-    }
-
-    private var label: String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Today" }
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
-        return date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
     }
 }

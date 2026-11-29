@@ -23,21 +23,21 @@ struct BrowserWindow: View {
     }
 
     private var bar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.x1) {
             HStack(spacing: 3) {
                 ForEach(0..<3, id: \.self) { _ in Circle().fill(Color.sageLine).frame(width: dot, height: dot) }
             }
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.x1) {
                 Image(systemName: "lock.fill").font(.fitted(textSize - 2))
                 Text(PinnedTasks.pageAddress(address)).font(.fitted(textSize)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(.inkMuted)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, Spacing.x1)
             .frame(height: compact ? 18 : 24)
             .background(.bone, in: .capsule)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Spacing.x2)
         .frame(height: compact ? 26 : 34)
     }
 }

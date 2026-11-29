@@ -374,7 +374,7 @@ struct PhoneHome: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: Spacing.x1) {
                         Text(planner.mode.rawValue)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.ink)
@@ -383,8 +383,8 @@ struct PhoneHome: View {
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.inkFaint)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, Spacing.x3)
+                    .padding(.vertical, Spacing.x2)
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
@@ -400,9 +400,9 @@ struct PhoneHome: View {
             }
         }
         .controlSize(wide ? .regular : .large)
-        .padding(.horizontal, 16)
-        .padding(.top, wide ? 0 : 4)
-        .padding(.bottom, wide ? 4 : 14)
+        .padding(.horizontal, Spacing.x4)
+        .padding(.top, wide ? 0 : Spacing.x1)
+        .padding(.bottom, wide ? Spacing.x1 : Spacing.x3)
         .opacity(arrived ? 1 : 0)
         .animation(Motion.snap, value: shown)
     }

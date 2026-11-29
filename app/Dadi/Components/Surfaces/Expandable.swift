@@ -23,7 +23,7 @@ struct Expandable<Title: View, Secondary: View, Trailing: View, Content: View>: 
     @ViewBuilder let trailing: () -> Trailing
     @ViewBuilder let content: () -> Content
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ReducedMotion private var reduceMotion
 
     private var card: Bool { look == .card }
 
@@ -32,13 +32,13 @@ struct Expandable<Title: View, Secondary: View, Trailing: View, Content: View>: 
             Button {
                 withAnimation(reduceMotion ? nil : Motion.snap) { isOpen.toggle() }
             } label: {
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: Spacing.x2) {
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.inkMuted)
                         .frame(width: 12, height: 17)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
-                        .animation(reduceMotion ? nil : Motion.snap, value: isOpen)
+                        .dadiAnimation(Motion.snap, value: isOpen)
                     if let icon {
                         Image(systemName: icon).font(.footnote).foregroundStyle(.sageDeep).frame(width: 18, height: 17)
                     }
@@ -59,8 +59,8 @@ struct Expandable<Title: View, Secondary: View, Trailing: View, Content: View>: 
                         .foregroundStyle(.inkMuted)
                         .padding(.top, 1)
                 }
-                .padding(.horizontal, card ? 12 : 6)
-                .padding(.vertical, card ? 10 : 4)
+                .padding(.horizontal, card ? Spacing.x3 : Spacing.x1)
+                .padding(.vertical, card ? Spacing.x2 : Spacing.x1)
                 .frame(minHeight: card ? 44 : 28)
                 .contentShape(.rect)
             }
@@ -68,9 +68,9 @@ struct Expandable<Title: View, Secondary: View, Trailing: View, Content: View>: 
             .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
             if isOpen {
                 content()
-                    .padding(.leading, card ? 34 : 26)
-                    .padding(.trailing, card ? 12 : 0)
-                    .padding(.bottom, card ? 12 : 4)
+                    .padding(.leading, card ? 34 : Spacing.x6)
+                    .padding(.trailing, card ? Spacing.x3 : 0)
+                    .padding(.bottom, card ? Spacing.x3 : Spacing.x1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity.combined(with: .offset(y: -4)))
             }
@@ -85,7 +85,7 @@ struct Expandable<Title: View, Secondary: View, Trailing: View, Content: View>: 
             }
         }
         .clipShape(.rect(cornerRadius: card ? 14 : 8, style: .continuous))
-        .animation(reduceMotion ? nil : Motion.settle, value: isOpen)
+        .dadiAnimation(Motion.settle, value: isOpen)
     }
 }
 

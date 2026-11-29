@@ -23,3 +23,13 @@ extension View {
         modifier(FittedSheet())
     }
 }
+
+extension View {
+    /// The shape every sheet takes: fitted to its content on the raised bone surface, with `cornerRadius` where the sheet
+    /// wants rounder corners than the system's.
+    func sheetSurface(_ background: some ShapeStyle = Color.boneRaised, cornerRadius: CGFloat? = nil) -> some View {
+        fittedSheet()
+            .presentationBackground(background)
+            .presentationCornerRadius(cornerRadius)
+    }
+}

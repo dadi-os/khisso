@@ -10,7 +10,7 @@ struct ItemRow: View {
     let copy: () -> Void
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: Spacing.x3) {
             SiteTile(item: item, icons: icons)
                 .overlay(alignment: .topTrailing) {
                     if item.favorite {
@@ -36,7 +36,7 @@ struct ItemRow: View {
                 .accessibilityLabel("Copy password for \(item.name)")
             }
         }
-        .padding(12)
+        .padding(Spacing.x3)
         .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 18, style: .continuous))
         .contentShape(.rect)
     }

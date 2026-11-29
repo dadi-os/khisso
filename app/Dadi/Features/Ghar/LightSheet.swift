@@ -26,80 +26,34 @@ struct LightSheet: View {
             case .hue: modes.contains("hue_sat")
             }
         }
-        return VStack(alignment: .leading, spacing: SheetLayout.gap) {
-            HStack(alignment: .top, spacing: 12) {
-                let situation = Self.situation(device)
-                SheetHeader(title: device.name) { SituationLine(tone: situation.tone, text: situation.text) }
-                if device.has("on_off") {
-                    GharSwitch(isOn: device.isOn == true, label: "Switch \(device.name)") { store.toggle(device) }
-                        .disabled(!device.online)
+        let situation = Self.situation(device)
+        return DetailSheet(title: device.name) {
+            SituationLine(tone: situation.tone, text: situation.text)
+        } accessory: {
+            if device.has("on_off") {
+                GharSwitch(isOn: device.isOn == true, label: "Switch \(device.name)") { store.toggle(device) }
+                    .disabled(!device.online)
+            }
+        } controls: {
+            VStack(alignment: .leading, spacing: SheetLayout.gap) {
+                if device.has("level") {
+                    BrightnessPill(device: device) { store.setLevel($0, [device]) }
+                        .frame(maxWidth: .infinity)
                 }
+                if modes.contains("color_temp") { warmthSlider(device) }
+                if modes.contains("hue_sat") { colorSlider(device) }
+                if !presets.isEmpty { presetRow(presets, device) }
             }
-
-            if device.has("level") {
-                BrightnessPill(device: device) { store.setLevel($0, [device]) }
-                    .frame(maxWidth: .infinity)
-            }
-
-            if modes.contains("color_temp") {
-                let range = GharLayout.warmthRange
-                let warmth = (1_000_000 / (device.number("color_temp") ?? Double(GharLayout.eveningMireds)) - range.lowerBound) / (range.upperBound - range.lowerBound)
-                GradientSlider(
-                    title: "Warmth",
-                    fraction: warmth,
-                    colors: [Color(red: 1, green: 0.706, blue: 0.420), Color(red: 1, green: 0.906, blue: 0.769), Color(red: 0.957, green: 0.969, blue: 1), Color(red: 0.788, green: 0.855, blue: 1)]
-                ) { fraction in
-                    "\(Int((Self.kelvin(fraction ?? warmth) / 100).rounded()) * 100) K"
-                } commit: { fraction in
-                    store.setWhite(mireds: Int(min(500, max(153, 1_000_000 / Self.kelvin(fraction)))), device)
-                }
-            }
-
-            if modes.contains("hue_sat") {
-                GradientSlider(
-                    title: "Color",
-                    fraction: (device.number("hue") ?? 0) / 254,
-                    colors: stride(from: 0.0, through: 1.0, by: 1.0 / 6).map { LightColor.hue($0 * 254, saturation: 254).color }
-                ) { fraction in
-                    if let fraction { return GharLayout.hueName(fraction * 254, saturation: 254) }
-                    return GharLayout.colorName(device) ?? "Color"
-                } commit: { fraction in
-                    store.setHue(Int((fraction * 254).rounded()), saturation: 254, device)
-                }
-            }
-
-            if !presets.isEmpty {
-                HStack(spacing: 12) {
-                    ForEach(presets) { preset in
-                        let current = preset.matches(device)
-                        Button { store.apply(preset, to: device) } label: {
-                            Circle()
-                                .fill(Color(red: preset.swatch.red, green: preset.swatch.green, blue: preset.swatch.blue))
-                                .frame(width: 44, height: 44)
-                                .overlay(Circle().strokeBorder(current ? Color.sageDeep : .rule, lineWidth: current ? 2 : 1))
-                                .contentShape(.circle)
-                        }
-                        .buttonStyle(.plain)
-                        .sensoryFeedback(.pick, trigger: current)
-                        .accessibilityLabel(preset.name)
-                        .accessibilityAddTraits(current ? .isSelected : [])
-                    }
-                    Spacer(minLength: 0)
-                }
-                .animation(Motion.snap, value: device.state)
-            }
-
-            SheetRule()
-            VStack(spacing: 0) {
-                FactRow(label: "Tags") { tagsMenu(device) }
-                if let model = device.productName { FactRow(label: "Model", value: model) }
-            }
+        } facts: {
+            FactRow(label: "Tags") { tagsMenu(device) }
+            if let model = device.productName { FactRow(label: "Model", value: model) }
+        } rail: {
             ActionRail(items: [.action(title: "Rename", symbol: "pencil") {
                 name = device.name
                 renaming = true
             }])
+        } sections: {
         }
-        .padding(SheetLayout.inset)
         .alert("Rename light", isPresented: $renaming) {
             TextField("Light name", text: $name)
             Button("Cancel", role: .cancel) {}
@@ -121,6 +75,54 @@ struct LightSheet: View {
         } message: {
             Text("\(device.name) joins the new tag.")
         }
+    }
+
+    private func warmthSlider(_ device: GharDevice) -> some View {
+        let range = GharLayout.warmthRange
+        let warmth = (1_000_000 / (device.number("color_temp") ?? Double(GharLayout.eveningMireds)) - range.lowerBound) / (range.upperBound - range.lowerBound)
+        return GradientSlider(
+            title: "Warmth",
+            fraction: warmth,
+            colors: [Color(red: 1, green: 0.706, blue: 0.420), Color(red: 1, green: 0.906, blue: 0.769), Color(red: 0.957, green: 0.969, blue: 1), Color(red: 0.788, green: 0.855, blue: 1)]
+        ) { fraction in
+            "\(Int((Self.kelvin(fraction ?? warmth) / 100).rounded()) * 100) K"
+        } commit: { fraction in
+            store.setWhite(mireds: Int(min(500, max(153, 1_000_000 / Self.kelvin(fraction)))), device)
+        }
+    }
+
+    private func colorSlider(_ device: GharDevice) -> some View {
+        GradientSlider(
+            title: "Color",
+            fraction: (device.number("hue") ?? 0) / 254,
+            colors: stride(from: 0.0, through: 1.0, by: 1.0 / 6).map { LightColor.hue($0 * 254, saturation: 254).color }
+        ) { fraction in
+            if let fraction { return GharLayout.hueName(fraction * 254, saturation: 254) }
+            return GharLayout.colorName(device) ?? "Color"
+        } commit: { fraction in
+            store.setHue(Int((fraction * 254).rounded()), saturation: 254, device)
+        }
+    }
+
+    private func presetRow(_ presets: [LightPreset], _ device: GharDevice) -> some View {
+        HStack(spacing: Spacing.x3) {
+            ForEach(presets) { preset in
+                let current = preset.matches(device)
+                Button { store.apply(preset, to: device) } label: {
+                    Circle()
+                        .fill(Color(red: preset.swatch.red, green: preset.swatch.green, blue: preset.swatch.blue))
+                        .frame(width: 44, height: 44)
+                        .overlay(Circle().strokeBorder(current ? Color.sageDeep : .rule, lineWidth: current ? 2 : 1))
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.pick, trigger: current)
+                .accessibilityLabel(preset.name)
+                .accessibilityAddTraits(current ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(Motion.snap, value: device.state)
     }
 
     /// What the light's header says: whether it is on and how bright, off, or out of reach.
@@ -175,7 +177,7 @@ private struct BrightnessPill: View {
                 Rectangle()
                     .fill(light.color)
                     .frame(height: proxy.size.height * level / 100)
-                VStack(spacing: 4) {
+                VStack(spacing: Spacing.x1) {
                     Image(systemName: lit ? "sun.max" : "sun.min")
                         .font(.title2.weight(.semibold))
                     Text(lit ? "\(Int(level))%" : "Off")
@@ -183,7 +185,7 @@ private struct BrightnessPill: View {
                         .contentTransition(.numericText())
                 }
                 .foregroundStyle(lit && level >= 22 ? GharInk.deep(light) : Color.ink)
-                .padding(.bottom, 18)
+                .padding(.bottom, Spacing.x4)
             }
             .clipShape(shape)
             .contentShape(shape)
@@ -222,7 +224,7 @@ private struct GradientSlider: View {
 
     var body: some View {
         let shown = min(1, max(0, dragging ?? fraction))
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.x2) {
             HStack {
                 Text(title).foregroundStyle(.sageDeep)
                 Spacer()

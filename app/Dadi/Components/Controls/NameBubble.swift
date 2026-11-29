@@ -11,7 +11,7 @@ struct NameBubble: View {
 
     var body: some View {
         let symbol = accessory ?? (details == nil ? nil : "chevron.right")
-        let label = HStack(spacing: 5) {
+        let label = HStack(spacing: Spacing.x1) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.ink)
@@ -22,8 +22,8 @@ struct NameBubble: View {
                     .foregroundStyle(.inkFaint)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.horizontal, Spacing.x3)
+        .padding(.vertical, Spacing.x2)
         .frostedBacking(.capsule)
         .glassEffect(symbol == nil ? .regular : .regular.interactive(), in: .capsule)
         if let details {

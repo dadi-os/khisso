@@ -79,15 +79,15 @@ struct FileChip<Words: View>: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 5) {
+            HStack(spacing: Spacing.x1) {
                 Image(systemName: symbol).font(.footnote).foregroundStyle(.sageDeep)
                 label.strikethrough(gone).opacity(gone ? 0.7 : 1)
                 if gone {
                     Text("File removed").font(.caption).foregroundStyle(.inkMuted)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .padding(.horizontal, Spacing.x2)
+            .padding(.vertical, Spacing.x1)
             .background(.boneRaised, in: .capsule)
             .overlay(Capsule().strokeBorder(.rule))
             .contentShape(.capsule)

@@ -88,7 +88,7 @@ struct SomedaySheet: View {
     private func taskRow(_ task: PlanTask, now: Date) -> some View {
         let keeper = PlanOwner.keptBy(task.owner)
         let meta = [keeper.map { actions.name(of: $0) }, TaskLogic.checkedAgo(task, now: now)].compactMap { $0 }.joined(separator: " · ")
-        return HStack(spacing: 12) {
+        return HStack(spacing: Spacing.x3) {
             Button { actions.ticker.tick(id: task.id, title: task.title, done: true) } label: { CheckCircle(done: actions.ticker.isDone(task)) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Check off \(task.title)")
@@ -114,7 +114,7 @@ struct SomedaySheet: View {
         let keeper = PlanOwner.keptBy(plan.owner)
         let when = "\(plan.startAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(Phrase.clock(plan.startAt))"
         let meta = [when, keeper.map { actions.name(of: $0) }].compactMap { $0 }.joined(separator: " · ")
-        return HStack(spacing: 12) {
+        return HStack(spacing: Spacing.x3) {
             Button { actions.sheet = .plan(plan) } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(plan.title).font(.callout).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)

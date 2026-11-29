@@ -70,14 +70,14 @@ struct PlannerDrawer: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 32) {
+        VStack(alignment: .leading, spacing: Spacing.x8) {
             FeedBanner(online: online, error: error, readAt: readAt)
             glance
             pages
             calendar
             someday
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Spacing.x4)
         .animation(Motion.snap, value: route.section)
         .plannerSheets(actions: actions, yaad: yaad)
         .task(id: Reload(month: month, change: live?.yaad ?? 0)) { await load() }
@@ -90,12 +90,12 @@ struct PlannerDrawer: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let glance = Self.nowNext(actions.shown(todayPlans), now: context.date)
             Button { choose(Self.picking(day: .now, from: route)) } label: {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: Spacing.x3) {
                     glanceRow("Now", plan: glance.current, detail: glance.current.map { PlanTime.status($0, now: context.date, state: .now) }, empty: "Nothing on now")
                     glanceRow("Next", plan: glance.next, detail: glance.next.map { PlanTime.status($0, now: context.date, state: .next) }, empty: "Nothing else today")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, Spacing.x2)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -105,7 +105,7 @@ struct PlannerDrawer: View {
     }
 
     private func glanceRow(_ label: String, plan: Plan?, detail: String?, empty: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.x3) {
             Text(label).font(.caption.weight(.medium)).foregroundStyle(.inkFaint).frame(width: 36, alignment: .leading)
             if let plan, let detail {
                 VStack(alignment: .leading, spacing: 2) {
@@ -119,7 +119,7 @@ struct PlannerDrawer: View {
     }
 
     private var pages: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.x1) {
             ForEach(PlannerSection.allCases, id: \.self) { section in
                 DrawerRow(title: section.rawValue, symbol: section.symbol, current: route.section == section, emphasis: .weight) { choose(Self.picking(section, from: route)) }
             }
@@ -133,7 +133,7 @@ struct PlannerDrawer: View {
             month = MonthPaging.first(of: .now)
             choose(PlannerRoute())
         })
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Spacing.x2)
         .opacity(online ? 1 : 0.6)
     }
 

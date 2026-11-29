@@ -74,8 +74,8 @@ struct DayCardSheet: View {
     }
 
     private func row(title: String, status: String, dot: Color, muted: Bool, dashed: Bool) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Circle().strokeBorder(dot, style: StrokeStyle(lineWidth: dashed ? 1.5 : 0, dash: [2, 2])).background(Circle().fill(dashed ? .clear : dot)).frame(width: 8, height: 8).padding(.top, 5)
+        HStack(alignment: .top, spacing: Spacing.x2) {
+            Circle().strokeBorder(dot, style: StrokeStyle(lineWidth: dashed ? 1.5 : 0, dash: [2, 2])).background(Circle().fill(dashed ? .clear : dot)).frame(width: 8, height: 8).padding(.top, Spacing.x1)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.weight(.medium)).foregroundStyle(muted ? Color.inkMuted : .ink).lineLimit(2).multilineTextAlignment(.leading)
                 Text(status).font(.caption).foregroundStyle(.inkMuted).lineLimit(2).multilineTextAlignment(.leading)

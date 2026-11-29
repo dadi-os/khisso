@@ -55,7 +55,7 @@ struct ThreadDockBar: View {
 
     var body: some View {
         Button { draft.focusing = true } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: Spacing.x2) {
                 Image(systemName: "plus")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.inkMuted)
@@ -66,7 +66,7 @@ struct ThreadDockBar: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 8)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Spacing.x3)
             .frame(maxWidth: .infinity, minHeight: 44)
             .frostedBacking(.capsule)
             .contentShape(.capsule)

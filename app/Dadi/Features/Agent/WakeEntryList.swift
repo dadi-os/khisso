@@ -13,9 +13,9 @@ struct WakeEntryList: View {
     let selectAgent: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Spacing.x3) {
             ForEach(WakeFormat.inMinutes(entries)) { group in
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Spacing.x2) {
                     Text(group.clock).font(.caption2).monospacedDigit().foregroundStyle(.inkFaint)
                     ForEach(group.entries) { entry in
                         switch entry {
@@ -60,7 +60,7 @@ private struct MessageBubble: View {
     private var counterpartId: String? { received ? entry.message.fromAgentId : entry.message.toAgentId }
 
     var body: some View {
-        VStack(alignment: received ? .leading : .trailing, spacing: 4) {
+        VStack(alignment: received ? .leading : .trailing, spacing: Spacing.x1) {
             HStack(spacing: 0) {
                 if note {
                     Text("Note from hath")
@@ -75,7 +75,7 @@ private struct MessageBubble: View {
             }
             .font(.caption2)
             .foregroundStyle(.inkMuted)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Spacing.x1) {
                 Text(entry.message.content)
                     .font(.footnote)
                     .foregroundStyle(.ink)
@@ -87,8 +87,8 @@ private struct MessageBubble: View {
                         .foregroundStyle(.sageDeep)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, Spacing.x3)
+            .padding(.vertical, Spacing.x2)
             .background(note ? .clear : received ? Color.sage.opacity(0.12) : Color.ink.opacity(0.04), in: .rect(cornerRadius: Radius.control, style: .continuous))
             .overlay {
                 if note {
@@ -116,9 +116,9 @@ private struct TurnBlock: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Spacing.x2) {
             Hairline(axis: .vertical)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Spacing.x1) {
                 if let text = turn.text {
                     AgentMarkdown(source: text, compact: true)
                 }
@@ -159,7 +159,7 @@ private struct CallRow: View {
 
     var body: some View {
         Expandable(isOpen: $open, look: .row) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                 Text(call.name).font(.caption.monospaced()).foregroundStyle(call.result?.isError == true ? Color.lateInk : .ink).lineLimit(1).fixedSize()
                 Text(WakeFormat.target(call.input)).font(.caption2.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
             }
@@ -177,7 +177,7 @@ private struct CallRow: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.x2) {
             block("INPUT", text: WakeFormat.pretty(call.input))
             if let result = call.result {
                 block(result.truncated ? "RESULT (FIRST \(result.content.count) OF \(result.chars) CHARACTERS)" : "RESULT", text: WakeFormat.pretty(text: result.content), failed: result.isError)

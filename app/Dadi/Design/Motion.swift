@@ -20,3 +20,48 @@ enum Motion {
     /// How long a ticked row waits before it changes group, so the tick is seen first.
     static let exitDelay: Duration = .milliseconds(380)
 }
+
+/// Whether Reduce Motion is on: the one reading of the setting, so no view reads the environment key itself.
+@propertyWrapper
+struct ReducedMotion: DynamicProperty {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var wrappedValue: Bool { reduced }
+}
+
+private struct DadiAnimation<Value: Equatable>: ViewModifier {
+    let animation: Animation?
+    let value: Value
+    @ReducedMotion private var reduced
+
+    func body(content: Content) -> some View {
+        content.animation(reduced ? nil : animation, value: value)
+    }
+}
+
+private struct Ambient: ViewModifier {
+    let animation: Animation
+    @Binding var flag: Bool
+    let active: Bool
+    @ReducedMotion private var reduced
+
+    func body(content: Content) -> some View {
+        content.onChange(of: active, initial: true) {
+            flag = false
+            guard active, !reduced else { return }
+            withAnimation(animation) { flag = true }
+        }
+    }
+}
+
+extension View {
+    /// `.animation(_:value:)` that stands still under Reduce Motion.
+    func dadiAnimation<Value: Equatable>(_ animation: Animation? = Motion.settle, value: Value) -> some View {
+        modifier(DadiAnimation(animation: animation, value: value))
+    }
+
+    /// Plays an ambient loop: sets `flag` under `animation` while `active`, and leaves it false when Reduce Motion is on.
+    func ambient(_ animation: Animation, _ flag: Binding<Bool>, while active: Bool = true) -> some View {
+        modifier(Ambient(animation: animation, flag: flag, active: active))
+    }
+}

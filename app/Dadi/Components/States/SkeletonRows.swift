@@ -8,7 +8,7 @@ struct SkeletonRows: View {
     var height: CGFloat = 64
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Spacing.x2) {
             ForEach(0..<count, id: \.self) { _ in
                 SkeletonBar(radius: Radius.panel).frame(height: height)
             }

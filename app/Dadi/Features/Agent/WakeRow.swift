@@ -6,18 +6,14 @@ struct OutcomeWord: View {
     let outcome: WakeOutcome
 
     @State private var pulsing = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.x1) {
             Circle().fill(dot).frame(width: 6, height: 6).opacity(outcome == .running && pulsing ? 0.35 : 1)
             Text(WakeFormat.label(outcome)).fontWeight(.medium)
         }
         .foregroundStyle(outcome == .failed ? Color.lateInk : .inkMuted)
-        .onAppear {
-            guard !reduceMotion, outcome == .running else { return }
-            withAnimation(Motion.breath) { pulsing = true }
-        }
+        .ambient(Motion.breath, $pulsing, while: outcome == .running)
         .accessibilityElement(children: .combine)
     }
 
@@ -74,7 +70,7 @@ struct WakeRow: View {
     @ViewBuilder
     private var entries: some View {
         if let detailError, detail == nil {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Spacing.x3) {
                 ProblemLabel("Could not read this wake: \(detailError)")
                 Button("Try again", action: retry).font(.footnote.weight(.semibold)).foregroundStyle(.sageDeep)
             }
@@ -88,7 +84,7 @@ struct WakeRow: View {
     }
 
     private func loaded(_ detail: WakeDetail) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Spacing.x3) {
             if wake.activityTrimmed {
                 Text("Details expired").font(.footnote).foregroundStyle(.inkMuted)
             }

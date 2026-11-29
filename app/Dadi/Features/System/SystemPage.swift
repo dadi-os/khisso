@@ -39,7 +39,7 @@ struct SystemPage: View {
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: Spacing.x5) {
                     if store.status != nil, let problem = store.problem {
                         if online {
                             ModuleBanner(module: "nas", why: problem)
@@ -54,7 +54,7 @@ struct SystemPage: View {
                         overview(status)
                             .id(Section.overview)
                         section(.services) {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Spacing.x2)], spacing: Spacing.x2) {
                                 ForEach(status.services, id: \.name) { service in
                                     serviceCard(service)
                                         .contextMenu {
@@ -68,9 +68,9 @@ struct SystemPage: View {
                             }
                         }
                         section(.drives) {
-                            VStack(spacing: 10) {
+                            VStack(spacing: Spacing.x2) {
                                 ForEach(status.disks, id: \.name) { disk in
-                                    VStack(alignment: .leading, spacing: 8) {
+                                    VStack(alignment: .leading, spacing: Spacing.x2) {
                                         HStack {
                                             Text(disk.model ?? disk.name).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
                                             Spacer()
@@ -81,7 +81,7 @@ struct SystemPage: View {
                                         ProgressView(value: disk.usedPercent, total: 100).tint(disk.usedPercent > 85 ? .danger : .sage)
                                         Text(disk.mount).font(.caption2.monospaced()).foregroundStyle(.inkFaint)
                                     }
-                                    .padding(14)
+                                    .padding(Spacing.x3)
                                     .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
                                 }
                             }
@@ -99,7 +99,7 @@ struct SystemPage: View {
                                     if task.id != store.tasks.last?.id { Hairline() }
                                 }
                             }
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, Spacing.x3)
                             .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
                         }
                     }
@@ -117,20 +117,20 @@ struct SystemPage: View {
                                     if device.id != store.devices.last?.id { Hairline() }
                                 }
                             }
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, Spacing.x3)
                             .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
                         }
                     }
                     if !store.errors.isEmpty {
                         section(.errors) {
-                            VStack(spacing: 8) {
+                            VStack(spacing: Spacing.x2) {
                                 if let errorsFrom {
                                     Button { withAnimation(Motion.settle) { self.errorsFrom = nil } } label: {
                                         Label("From \(errorsFrom.capitalized)", systemImage: "xmark.circle.fill")
                                             .font(.footnote.weight(.semibold))
                                             .foregroundStyle(.sageText)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 6)
+                                            .padding(.horizontal, Spacing.x3)
+                                            .padding(.vertical, Spacing.x1)
                                             .background(.sage.opacity(0.16), in: .capsule)
                                     }
                                     .buttonStyle(.plain)
@@ -153,7 +153,7 @@ struct SystemPage: View {
                         }
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Spacing.x5)
                 .padding(.bottom, 40)
                 .frame(maxWidth: 820)
                 .frame(maxWidth: .infinity)
@@ -198,7 +198,7 @@ struct SystemPage: View {
     }
 
     private func serviceCard(_ service: NasStatus.Service) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Spacing.x2) {
             Circle()
                 .fill(service.healthy ? Color.sage : .danger)
                 .frame(width: 9, height: 9)
@@ -209,13 +209,13 @@ struct SystemPage: View {
                 .font(.caption)
                 .foregroundStyle(service.healthy ? Color.inkMuted : .danger)
         }
-        .padding(14)
+        .padding(Spacing.x3)
         .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
         .contentShape(.rect(cornerRadius: Radius.card))
     }
 
     private func deviceRow(_ device: NasClientDevice) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Spacing.x3) {
             Image(systemName: icon(device.nodeName))
                 .font(.body.weight(.medium))
                 .foregroundStyle(device.online ? Color.sageDeep : .inkFaint)
@@ -228,7 +228,7 @@ struct SystemPage: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            HStack(spacing: 6) {
+            HStack(spacing: Spacing.x1) {
                 Circle().fill(device.online ? Color.sage : .inkFaint).frame(width: 8, height: 8)
                 Text(device.online ? "Online" : "Offline")
                     .font(.caption)
@@ -237,14 +237,14 @@ struct SystemPage: View {
             .fixedSize()
         }
         .accessibilityElement(children: .combine)
-        .padding(.vertical, 10)
+        .padding(.vertical, Spacing.x2)
         .contentShape(.rect)
     }
 
     private func errorRow(_ group: NasLogGroup) -> some View {
         let entry = group.entry
         return Button { opened = entry } label: {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Spacing.x1) {
                 HStack {
                     Text(entry.service).font(.caption.weight(.bold)).foregroundStyle(.danger)
                     if let code = entry.code {
@@ -261,7 +261,7 @@ struct SystemPage: View {
                     Text(detail).font(.caption).foregroundStyle(.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
                 }
             }
-            .padding(12)
+            .padding(Spacing.x3)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.danger.opacity(0.06), in: .rect(cornerRadius: Radius.control, style: .continuous))
         }
@@ -269,8 +269,8 @@ struct SystemPage: View {
     }
 
     private func overview(_ status: NasStatus) -> some View {
-        VStack(spacing: 18) {
-            HStack(spacing: 10) {
+        VStack(spacing: Spacing.x4) {
+            HStack(spacing: Spacing.x2) {
                 let healthy = store.healthy
                 Image(systemName: healthy ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                     .font(.title2)
@@ -287,12 +287,12 @@ struct SystemPage: View {
                 Spacer()
             }
             HStack(spacing: 0) {
-                Ring(title: "CPU", percent: status.cpu.usedPercent)
-                Ring(title: "Memory", percent: status.memory.usedPercent)
-                Ring(title: "Disk", percent: status.disk.usedPercent)
+                SystemRing(title: "CPU", percent: status.cpu.usedPercent)
+                SystemRing(title: "Memory", percent: status.memory.usedPercent)
+                SystemRing(title: "Disk", percent: status.disk.usedPercent)
             }
         }
-        .padding(20)
+        .padding(Spacing.x5)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
 
@@ -302,7 +302,7 @@ struct SystemPage: View {
     }
 
     private func section<Content: View>(_ section: Section, detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Spacing.x2) {
             HStack {
                 Text(section.rawValue.uppercased())
                     .font(.caption2.weight(.semibold))
@@ -329,78 +329,5 @@ struct SystemPage: View {
     private func copy(_ value: String) {
         UIPasteboard.general.string = value
         copies += 1
-    }
-}
-
-/// An animated ring for a percentage, sage until it runs hot.
-private struct Ring: View {
-    let title: String
-    let percent: Double
-    private let diameter: CGFloat = 74
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ZStack {
-                Circle().stroke(.sage.opacity(0.16), lineWidth: diameter / 8.2)
-                Circle()
-                    .trim(from: 0, to: percent / 100)
-                    .stroke(percent > 85 ? Color.danger : percent > 65 ? .clay : .sageDeep, style: StrokeStyle(lineWidth: diameter / 8.2, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(Motion.settle, value: percent)
-                Text("\(Int(percent.rounded()))%")
-                    .font(.fitted(diameter / 5, weight: .bold).monospacedDigit())
-                    .foregroundStyle(.ink)
-                    .contentTransition(.numericText())
-            }
-            .frame(width: diameter, height: diameter)
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.inkMuted)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title) \(Int(percent)) percent used")
-    }
-}
-
-/// Identifies a log entry for the sheet.
-private struct LogSheetItem: Identifiable {
-    let entry: NasLogEntry
-    var id: String { entry.raw }
-}
-
-/// A log entry's sheet in the shared anatomy: its message over where and when, its module and code as fact rows, and
-/// the whole line, with every field it carried, in an inset card.
-private struct LogDetail: View {
-    let entry: NasLogEntry
-
-    var body: some View {
-        ScrollView {
-            DetailSheet(title: entry.title, hasRail: false) {
-                SituationLine(tone: .late, text: "\(entry.service.capitalized) · \(entry.time.formatted(.relative(presentation: .numeric, unitsStyle: .wide)))")
-            } facts: {
-                FactRow(label: "Module", value: entry.service.capitalized)
-                if let code = entry.code { FactRow(label: "Code", value: code) }
-                FactRow(label: "Time", value: entry.time.formatted(.dateTime.month().day().hour().minute().second()))
-            } rail: {
-                EmptyView()
-            } sections: {
-                InsetCard(title: "Log line") {
-                    Text(pretty)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.ink)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-    }
-
-    /// The raw JSON line indented for reading.
-    private var pretty: String {
-        guard let data = entry.raw.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data),
-              let out = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) else {
-            return entry.raw
-        }
-        return String(decoding: out, as: UTF8.self)
     }
 }
