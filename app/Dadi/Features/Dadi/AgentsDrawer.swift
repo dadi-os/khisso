@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// The Chats tab's drawer: Talk to Dadi, then the filters that narrow the chat list (All, Unread, Working, Waiting,
-/// Idle), each with how many chats it keeps and the chosen one tinted sage.
-struct ChatsDrawer: View {
+/// The Agents tab's drawer: Talk to Dadi, then the filters that narrow the agent list (All, Unread, Working, Waiting,
+/// Idle), each with how many agents it keeps and the chosen one tinted sage.
+struct AgentsDrawer: View {
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
-    let filter: ChatGroups.Filter
+    let filter: AgentGroups.Filter
     /// Opens the router composer and closes the drawer.
     let talk: () -> Void
     /// Narrows the list and closes the drawer.
-    let choose: (ChatGroups.Filter) -> Void
+    let choose: (AgentGroups.Filter) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.x4) {
@@ -20,7 +20,7 @@ struct ChatsDrawer: View {
                     .foregroundStyle(.inkMuted)
                     .padding(.horizontal, Spacing.x1)
                     .padding(.bottom, Spacing.x1)
-                ForEach(ChatGroups.Filter.allCases) { row($0) }
+                ForEach(AgentGroups.Filter.allCases) { row($0) }
             }
             if let error = threads.error {
                 ProblemLabel(error)
@@ -32,7 +32,7 @@ struct ChatsDrawer: View {
         .sensoryFeedback(.pick, trigger: filter)
     }
 
-    private func row(_ option: ChatGroups.Filter) -> some View {
+    private func row(_ option: AgentGroups.Filter) -> some View {
         DrawerRow(title: option.rawValue, detail: "\(option.count(in: threads.threads) { agents.running(of: $0).state })", current: filter == option) { choose(option) }
     }
 

@@ -4,9 +4,9 @@ import SwiftUI
 /// switch instead), and the page's one action.
 struct HomeTopBar: View {
     let tab: HomeView.Tab
-    /// The page shown in the tab: Chats shows a thread when one is open.
+    /// The page shown in the tab: Agents shows a thread when one is open.
     let shown: HomeView.Page
-    /// The name for the bubble; the Chats list has none, its search sits beside the menu button.
+    /// The name for the bubble; the Agents list has none, its search sits beside the menu button.
     let title: String?
     @Binding var planner: PlannerRoute
     /// The period the Planner shows, printed in its bar.

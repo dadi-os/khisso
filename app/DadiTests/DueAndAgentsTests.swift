@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Khisso
 
-/// Chats lists conversations by day, with a dot while an agent runs.
-@Suite struct ChatGroupsTests {
+/// Agents lists conversations by day, with a dot while an agent runs.
+@Suite struct AgentGroupsTests {
     private let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "America/Detroit")!
@@ -19,7 +19,7 @@ import Testing
     }
 
     @Test func headsDaysAsTodayYesterdayThenTheDate() throws {
-        func label(_ iso: String) throws -> String { ChatGroups.dayLabel(try Date(iso, strategy: .iso8601), now: now, calendar: calendar) }
+        func label(_ iso: String) throws -> String { AgentGroups.dayLabel(try Date(iso, strategy: .iso8601), now: now, calendar: calendar) }
         #expect(try label("2026-11-09T01:00:00-05:00") == "Today")
         #expect(try label("2026-11-08T23:59:00-05:00") == "Yesterday")
         #expect(try label("2026-11-05T12:00:00-05:00") == "Thu, Nov 5")
@@ -32,23 +32,23 @@ import Testing
             try thread("gamma", at: "2026-11-08T20:00:00-05:00"),
             try thread("alpine", at: "2026-11-02T10:00:00-05:00"),
         ]
-        let days = ChatGroups.days(threads, matching: "", now: now, calendar: calendar)
+        let days = AgentGroups.days(threads, matching: "", now: now, calendar: calendar)
         #expect(days.map(\.label) == ["Today", "Yesterday", "Mon, Nov 2"])
         #expect(days[0].threads.map(\.agentId) == ["alpha", "beta"])
-        let found = ChatGroups.days(threads, matching: " ALP ", now: now, calendar: calendar)
+        let found = AgentGroups.days(threads, matching: " ALP ", now: now, calendar: calendar)
         #expect(found.map(\.label) == ["Today", "Mon, Nov 2"])
-        #expect(ChatGroups.days(threads, matching: "zzz", now: now, calendar: calendar).isEmpty)
+        #expect(AgentGroups.days(threads, matching: "zzz", now: now, calendar: calendar).isEmpty)
     }
 
     @Test func showsTheTimeTodayThenTheDay() throws {
-        #expect(ChatGroups.when(try Date("2026-11-08T20:00:00-05:00", strategy: .iso8601), now: now, calendar: calendar) == "Yesterday")
-        #expect(ChatGroups.when(try Date("2026-11-09T14:05:00-05:00", strategy: .iso8601), now: now, calendar: calendar).contains("2:05"))
+        #expect(AgentGroups.when(try Date("2026-11-08T20:00:00-05:00", strategy: .iso8601), now: now, calendar: calendar) == "Yesterday")
+        #expect(AgentGroups.when(try Date("2026-11-09T14:05:00-05:00", strategy: .iso8601), now: now, calendar: calendar).contains("2:05"))
     }
 }
 
 /// The dock's one composer: who it is for and what a thread's draft keeps.
 @Suite struct DockComposerTests {
-    @Test func theDadiBarShowsOnEveryRootPageIncludingChats() {
+    @Test func theDadiBarShowsOnEveryRootPageIncludingAgents() {
         for page in [HomeView.Page.dadi, .planner, .ghar, .chaavi, .system] {
             #expect(DockPresentation.of(page: page) == .dadi)
         }
@@ -125,7 +125,7 @@ import Testing
 
 /// The dock's one re-select rule: a sub-state goes back to its tab's root.
 @Suite struct TabReselectTests {
-    @MainActor @Test func aThreadGoesBackToTheChatsListAndRootsStay() {
+    @MainActor @Test func aThreadGoesBackToTheAgentsListAndRootsStay() {
         #expect(TabReselect.root(for: .thread("a")) == .dadi)
         for page in [HomeView.Page.dadi, .planner, .ghar, .chaavi, .system] { #expect(TabReselect.root(for: page) == nil) }
     }
@@ -138,7 +138,7 @@ import Testing
     }
 
     @MainActor @Test func everyTabResetsItsSubStateBeforeItScrolls() {
-        #expect(TabReselect.reset(tab: .dadi, page: .thread("a"), inSubState: false) == .chatsList)
+        #expect(TabReselect.reset(tab: .dadi, page: .thread("a"), inSubState: false) == .agentsList)
         #expect(TabReselect.reset(tab: .dadi, page: .dadi, inSubState: false) == .none)
         #expect(TabReselect.reset(tab: .chaavi, page: .chaavi, inSubState: true) == .chaaviEverything)
         #expect(TabReselect.reset(tab: .ghar, page: .ghar, inSubState: true) == .gharEverywhere)
@@ -148,19 +148,19 @@ import Testing
     }
 }
 
-/// The Chats tab's stack follows Home's page, and the drawer's filters are true counts of the list.
-@Suite struct ChatsNavigationTests {
+/// The Agents tab's stack follows Home's page, and the drawer's filters are true counts of the list.
+@Suite struct AgentsNavigationTests {
     @Test func aThreadIsOneAgentPushedOnTheListAndTheListIsAnEmptyStack() {
-        #expect(ChatsRoute.path(for: .thread("career")) == ["career"])
-        #expect(ChatsRoute.path(for: .dadi).isEmpty)
-        #expect(ChatsRoute.page(for: ["career"]) == .thread("career"))
-        #expect(ChatsRoute.page(for: []) == .dadi)
+        #expect(AgentsRoute.path(for: .thread("career")) == ["career"])
+        #expect(AgentsRoute.path(for: .dadi).isEmpty)
+        #expect(AgentsRoute.page(for: ["career"]) == .thread("career"))
+        #expect(AgentsRoute.page(for: []) == .dadi)
     }
 
     @MainActor @Test func aReselectPopsTheStackTheSameWayABackSwipeDoes() {
         let reset = TabReselect.reset(tab: .dadi, page: .thread("career"), inSubState: false)
-        #expect(reset == .chatsList)
-        #expect(ChatsRoute.path(for: TabReselect.root(for: .thread("career")) ?? .dadi).isEmpty)
+        #expect(reset == .agentsList)
+        #expect(AgentsRoute.path(for: TabReselect.root(for: .thread("career")) ?? .dadi).isEmpty)
     }
 
     private func thread(_ id: String, unread: Int) throws -> ThreadSummary {
@@ -168,15 +168,15 @@ import Testing
         return try ServiceJSON.decoder.decode(ThreadSummary.self, from: Data(body.utf8))
     }
 
-    @Test func eachFilterCountsExactlyTheChatsItKeeps() throws {
+    @Test func eachFilterCountsExactlyTheAgentsItKeeps() throws {
         let threads = [try thread("a", unread: 2), try thread("b", unread: 0), try thread("c", unread: 0), try thread("d", unread: 1)]
         let states: [String: AgentState] = ["a": .working, "b": .waiting, "c": .idle, "d": .idle]
         let state = { states[$0] ?? .idle }
-        #expect(ChatGroups.Filter.all.count(in: threads, state: state) == 4)
-        #expect(ChatGroups.Filter.unread.count(in: threads, state: state) == 2)
-        #expect(ChatGroups.Filter.working.count(in: threads, state: state) == 1)
-        #expect(ChatGroups.Filter.waiting.count(in: threads, state: state) == 1)
-        #expect(ChatGroups.Filter.idle.count(in: threads, state: state) == 2)
-        #expect(threads.filter { ChatGroups.Filter.unread.keeps($0, state: state($0.agentId)) }.map(\.agentId) == ["a", "d"])
+        #expect(AgentGroups.Filter.all.count(in: threads, state: state) == 4)
+        #expect(AgentGroups.Filter.unread.count(in: threads, state: state) == 2)
+        #expect(AgentGroups.Filter.working.count(in: threads, state: state) == 1)
+        #expect(AgentGroups.Filter.waiting.count(in: threads, state: state) == 1)
+        #expect(AgentGroups.Filter.idle.count(in: threads, state: state) == 2)
+        #expect(threads.filter { AgentGroups.Filter.unread.keeps($0, state: state($0.agentId)) }.map(\.agentId) == ["a", "d"])
     }
 }

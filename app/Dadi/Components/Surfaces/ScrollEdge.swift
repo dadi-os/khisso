@@ -21,7 +21,7 @@ struct ScrollEdge: View {
     /// and the composer, its activity pill and the dock plus 44.
     static let threadTop: CGFloat = 176
     static let threadBottom: CGFloat = 200
-    /// The chat list's strips: the status bar (62 pt), the pinned menu button and search row (68 pt) plus 44, and the dock.
+    /// The agent list's strips: the status bar (62 pt), the pinned menu button and search row (68 pt) plus 44, and the dock.
     static let listTop: CGFloat = 176
     static let listBottom: CGFloat = 116
 

@@ -1,8 +1,8 @@
 import Foundation
 
-/// How Chats lists its conversations, as thaali's sidebar does: under the day of their last message,
+/// How Agents lists its conversations, as thaali's sidebar does: under the day of their last message,
 /// each row dotted by what its agent is doing.
-enum ChatGroups {
+enum AgentGroups {
     /// The conversations of one day, under that day's heading.
     struct Day: Identifiable, Equatable {
         let label: String
@@ -33,7 +33,7 @@ enum ChatGroups {
         return days
     }
 
-    /// How the drawer narrows the chat list: by unread replies or by what the agent is doing.
+    /// How the drawer narrows the agent list: by unread replies or by what the agent is doing.
     enum Filter: String, CaseIterable, Identifiable {
         case all = "All"
         case unread = "Unread"

@@ -26,7 +26,7 @@ khisso/
     Dadi/Core/        API clients (one per service) and ReconnectingStream, Connection (setup code, in-app node), the watch link, orientation, the Inbox upload
     Dadi/Components/  shared views in role folders: Agent, Controls, Files, Markdown, Sheets, States, Surfaces, Tasks, Thread (composer, camera), Toast
     Dadi/Stores/      @MainActor domain stores that own their client, load state and stream: Threads, Agents, Planner, Ghar, Chaavi, System, Files; EventRouter applies Hath's events; DomainStores builds them once and places them in the environment
-    Dadi/Features/    one folder per domain, composing components and reading stores: Join, Dadi (Chats, router dock), Thread, Agent, Planner, Ghar, Chaavi, System, Watch (the relay); no feature uses another
+    Dadi/Features/    one folder per domain, composing components and reading stores: Join, Dadi (Agents list, router dock), Thread, Agent, Planner, Ghar, Chaavi, System, Watch (the relay); no feature uses another
     Dadi/App/         the shell that assembles the features: DadiApp, Home (the dock, drawer, top bar, toasts), the dock accessory; nothing below it uses it
     DadiWatch/        the watch app: Talk to Dadi, Today, Agents, Box (no complications)
     DadiTests/        unit suites, Architecture (the layout rules, read from the sources) and Harness (the screenshot scenes over stubbed services)
@@ -46,12 +46,12 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Five-tab dock | Switch Chats, Planner, Ghar, Chaavi, System in the system tab bar (liquid glass); it minimises on scroll; the Chats tab badge is the sum of unread replies | App/PhoneHome.swift (dock, chatsBadge) | Hath GET /threads (unread) | - |
-| Tab re-select | Re-tap the open tab: a sub-state returns to its root (Chats list, Chaavi everything, Ghar everywhere, System overview, Planner Timeline/Day/today), a root scrolls to top or to now | Components/Controls/TabReselect.swift; PhoneHome.reselected | - | - |
+| Five-tab dock | Switch Agents, Planner, Ghar, Chaavi, System in the system tab bar (liquid glass); it minimises on scroll; the Agents tab badge is the sum of unread replies | App/PhoneHome.swift (dock, chatsBadge) | Hath GET /threads (unread) | - |
+| Tab re-select | Re-tap the open tab: a sub-state returns to its root (Agents list, Chaavi everything, Ghar everywhere, System overview, Planner Timeline/Day/today), a root scrolls to top or to now | Components/Controls/TabReselect.swift; PhoneHome.reselected | - | - |
 | Side drawer | Swipe from the 36 pt left strip, flick, or tap the menu button; each tab has its own drawer; tap or swipe left closes; opening dismisses the keyboard; disabled while a thread is open | App/PhoneHome.swift (Drawer, drawerDrag) | - | - |
 | Page name bubble | Glass bubble with the page name; on a thread it opens the agent sheet; the Planner shows its period label, the Checklist its name | App/PhoneHome.swift (NameBubble, topBar) | - | - |
 | Orientation | Portrait on every tab; landscape only on the Planner, which then shows Week full screen with no dock; a screen left in landscape elsewhere is turned back | Core/AppOrientation.swift; PhoneHome.wide | - | - |
-| Chats stack | Thread pushes on the Chats list, edge-swipe pops; the open thread is kept while another tab is open | Features/Dadi/ChatsRoute.swift; PhoneHome.dadiContent | - | - |
+| Agents stack | Thread pushes on the Agents list, edge-swipe pops; the open thread is kept while another tab is open | Features/Dadi/AgentsRoute.swift; PhoneHome.dadiContent | - | - |
 | Offline shell | After being online, Home stays on screen, dimmed slightly, under one quiet reconnecting state read from the Connection state alone: a small pulsing mark in the top bar area for the first 8 s (no text, no button), then a quiet Reconnecting… line with Retry, and the error card with Try again if the node cannot start. The full-screen connecting view is only for the first connection. The dock bar dims and cannot open | App/DadiApp.swift; Core/Connection/ReconnectPresentation.swift; Components/States/ReconnectIndicator.swift; Dadi/RouterDock.swift | Hath GET /health (poll, 10 s online / 1 s connecting) | pulse; reconnecting line; failure card; no cached data across launches |
 | Hath event stream | Threads, unread, agent state, live counts and router runs follow Hath live; stream reopens on foreground with 1 s to 30 s backoff and reloads on each connect | Stores/EventRouter.swift; Stores/ThreadsStore.swift; Stores/AgentsStore.swift; Core/API/ReconnectingStream.swift | Hath SSE GET /events: message, thread_read, wake_started, wake_activity, wake_ended, schedules_changed, router_started/finished/failed | logged on each drop; toast on side problem |
 | Service change streams | Planner, Chaavi, Ghar and System reload when their service announces a write; counters also bump on every reconnect | Stores/PlannerStore.swift; Stores/ChaaviStore.swift; Stores/GharStore.swift; Stores/SystemStore.swift (each follows its client's change stream); Core/API/ReconnectingStream.swift | Yaad /events, Chaavi /v1/events, Ghar /changes, Nas /events (SSE) | logged on each drop |
@@ -73,7 +73,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
 | Home shell | Home is the five-page dock plus drawer; there is no widget grid or dashboard page. Every page runs full height under the floating menu button and name bubble | App/PhoneHome.swift; App/HomeView.swift | - | - |
-| Chats entry | Chats tab: conversations by day of last message, search, per-agent state dot, unread badge (see Chat) | Features/Dadi/ChatsView.swift | Hath GET /threads, GET /agents | skeleton rows; No chats yet; Try again on error; no-match line |
+| Agents entry | Agents tab: conversations by day of last message, search, per-agent state dot, unread badge (see Agent threads) | Features/Dadi/AgentsView.swift | Hath GET /threads, GET /agents | skeleton rows; No chats yet; Try again on error; no-match line |
 | Planner entry | Planner tab (see Planner) | Features/Planner/PlannerPage.swift | Yaad | loading skeleton; empty; stale banner offline; error card |
 | Ghar entry | Ghar tab (see Ghar) | Features/Ghar/GharPage.swift | Ghar | skeleton; No devices yet; error label |
 | Chaavi entry | Chaavi tab (see Chaavi) | Features/Chaavi/ChaaviPage.swift | Chaavi | skeleton; empty; error label |
@@ -101,11 +101,11 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Someday | Full-height sheet, a grouped list not a board: Tasks as quiet rows (ring, title in up to 3 lines, keeper and Checked Nd ago), identical titles folded into one counted expandable row, loose plans in their own section, search by title or keeper. A strip of day tiles (today to +6) and a date picker sit at the foot: long-press a row and drop it on a tile, or tap its Schedule then a tile, and Khisso sends the keeper agent `Please schedule "TITLE" for Fri, Nov 27.` as Ankur (Hath POST /messages through the Threads store, no composer); the row reads Asked AGENT to schedule · DATE and breathes until the task gains a close, a failed send comes back with a Retry toast, one task and day sends once for 10 minutes, a task nobody keeps says so. The ring ticks with a 700 ms strike, then collapses with an Undo toast | Features/Planner/SomedaySheet.swift; SomedayRow.swift; SomedayDock.swift; SomedayModel.swift; SomedayBoard.swift; Stores/SomedayAsks.swift | Yaad POST /planner/tasks (no close), plans; Hath POST /messages | skeleton; empty; no match; error card; stale banner and disabled strip offline |
 | Read-only boundary | No create, edit, delete or reschedule of plans or tasks anywhere; the only writes are tick and attended | Features/Planner/ | Yaad | - |
 
-### Chat, threads, files in messages
+### Agent threads, files in messages
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Chats list | Cards grouped Today, Yesterday, then date; name, time, last line (state replaces it while working), unread badge; search; long press: Open thread, Agent details; drawer filters All/Unread/Working/Waiting/Idle with counts | Features/Dadi/ChatsView.swift; ChatGroups.swift; ChatsDrawer.swift; UnreadBadge.swift | Hath GET /threads, GET /agents | skeleton; No chats yet; no-match; error with Try again |
+| Agents list | Cards grouped Today, Yesterday, then date; name, time, last line (state replaces it while working), unread badge; search; long press: Open thread, Agent details; drawer filters All/Unread/Working/Waiting/Idle with counts | Features/Dadi/AgentsView.swift; AgentGroups.swift; AgentsDrawer.swift; UnreadBadge.swift | Hath GET /threads, GET /agents | skeleton; No chats yet; no-match; error with Try again |
 | Thread | Messages by day, agent text full width as markdown, user text in sage bubbles; scroll anchored to newest; caret button returns to newest; message preloaded on tap; notices and utterances hidden | Features/Thread/ThreadView.swift | Hath GET /agents/:id/messages (whole history, no limit) | empty text; loadError label; reloads on SSE reconnect |
 | Markdown | CommonMark, GitHub tables, task lists, strikethrough, autolinks, LaTeX math (prices stay prices), highlighted code, images and SVG; links worded by host/path; long-press link preview | Components/Markdown/AgentMarkdown.swift; LinkFormat.swift; MathDelimiters.swift; View+ChatLinks.swift | - | - |
 | box:// chips | A box:// link draws as a file-icon chip; tap opens the viewer, hold offers Open and Copy link; struck through and marked removed when Nas answers 404, rechecked once a minute | Components/Files/BoxLink.swift; FileViewer.swift (FileChip, BoxFiles) | Nas GET /fs/stat | removed state |
@@ -139,7 +139,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| File viewer | See Chat: box:// chip, QuickLook, folder list, Share | Components/Files/FileViewer.swift | Nas GET /fs/stat, /fs/list, /fs/raw | removed; error; loading |
+| File viewer | See Agent threads: box:// chip, QuickLook, folder list, Share | Components/Files/FileViewer.swift | Nas GET /fs/stat, /fs/list, /fs/raw | removed; error; loading |
 | Nas file API | The only Nas file calls are stat, list, raw download and multipart upload; there is no file browser, search or tree entry | Core/API/NasClient.swift | Nas /fs/stat, /fs/list, /fs/raw, /fs/upload | ServiceError with service code |
 
 ### Chaavi
@@ -181,7 +181,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Toasts | Glass cards 64 pt from the top, 5 s hold, same key replaces, tap runs its action: routed, router failed, router send failed, wake failed, side problem (Chats may be out of date) | Components/Toast/Toasts.swift; App/PhoneHome.swift | - | - |
+| Toasts | Glass cards 64 pt from the top, 5 s hold, same key replaces, tap runs its action: routed, router failed, router send failed, wake failed, side problem (Agents may be out of date) | Components/Toast/Toasts.swift; App/PhoneHome.swift | - | - |
 | Ghar toasts | Ghar keeps its own Toaster for failed changes | Stores/GharStore.swift:17 | - | - |
 | Haptics | 39 sensoryFeedback sites: selection on tabs, drawer and view switch; success on routed send; light impact on send and receive; warning on Stop; tick and undo | grep sensoryFeedback in Features and Shared | - | - |
 | Notifications | None. No UNUserNotificationCenter, no push registration, no background fetch; Hath news reaches the phone only while the app is open | - | - | - |
@@ -220,7 +220,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | --- | --- | --- | --- | --- |
 | Labels and hints | 72 accessibilityLabel sites; state dot reads Working, Waiting answer overdue, Idle stopped; unread badge reads N unread; activity pill updatesFrequently | grep accessibilityLabel; Components/Agent/StateDot.swift | - | - |
 | Touch targets | Icon buttons are 44 pt or padded to it | Features/ (frame(minHeight: 44)) | - | - |
-| Identifiers | Only 3 accessibilityIdentifiers (chat-card, connecting-wordmark, connecting-forget) for UI tests | grep accessibilityIdentifier | - | - |
+| Identifiers | Only 3 accessibilityIdentifiers (agent-card, connecting-wordmark, connecting-forget) for UI tests | grep accessibilityIdentifier | - | - |
 
 ### Dev and test harness
 
@@ -256,17 +256,17 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | File | What it is for | Used by |
 | --- | --- | --- |
 | Components/Agent/ActivityPill.swift | ActivityLabel and ActivityPill, the status above the composer | Thread, watch |
-| Components/Agent/Agent.swift | one-line message previews and agent naming | Chats list, Thread quote card, watch |
-| Components/Agent/ProcessingMark.swift | ProcessingMark, the three flowing dots | Chats, Thread, watch |
-| Components/Agent/StateDot.swift | the state dot: sage pulse working, tide waiting, late ring | Chats, Thread, Chats drawer, watch |
+| Components/Agent/Agent.swift | one-line message previews and agent naming | Agents list, Thread quote card, watch |
+| Components/Agent/ProcessingMark.swift | ProcessingMark, the three flowing dots | Agents, Thread, watch |
+| Components/Agent/StateDot.swift | the state dot: sage pulse working, tide waiting, late ring | Agents, Thread, Agents drawer, watch |
 | Components/Agent/WakeFormat.swift | how wakes, outcomes and tool results are worded | Agent sheet, task sheet |
 | Components/Controls/Breadcrumb.swift | Breadcrumb and BreadcrumbStep: a path header, the last step current, the middle folded into an ellipsis menu when narrow, `Breadcrumb.collapse` | Chaavi list and item sheet, file viewer folder listing |
 | Components/Controls/CheckCircle.swift | animated round checkbox | Checklist, task sheet |
-| Components/Controls/Chip.swift | one chip, solid or dashed | Chats, Ghar tags, Chaavi |
-| Components/Controls/DrawerRow.swift | one drawer row: symbol, title, trailing value, current by fill or by weight | Chats, Planner, Ghar, Chaavi and System drawers |
+| Components/Controls/Chip.swift | one chip, solid or dashed | Agents, Ghar tags, Chaavi |
+| Components/Controls/DrawerRow.swift | one drawer row: symbol, title, trailing value, current by fill or by weight | Agents, Planner, Ghar, Chaavi and System drawers |
 | Components/Controls/Hairline.swift | the one hairline divider | every list |
 | Components/Controls/NameBubble.swift | a page's name in a glass bubble | Home, Ghar tag page |
-| Components/Controls/SearchField.swift | the one search field | Chats, Chaavi |
+| Components/Controls/SearchField.swift | the one search field | Agents, Chaavi |
 | Components/Controls/TabReselect.swift | tab re-tap detection and reset rules | Home |
 | Components/Files/BoxLink.swift | box:// parsing and building | Thread, Inbox, FileViewer, watch |
 | Components/Files/FileViewer.swift | FileChip, BoxFiles, the boxLinks modifier, the QuickLook sheet | Thread, agent sheet |
@@ -282,13 +282,13 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Sheets/SheetHeader.swift | SheetHeader, SituationLine and SituationTone | all sheets |
 | Components/States/EmptyState.swift | the empty state | every page |
 | Components/States/ErrorCard.swift | the error card with its Try again | Planner, System |
-| Components/States/LoadPhase.swift | LoadPhase and PhasePlaceholder: loading, failed, empty or ready | Chats, Ghar, Chaavi |
+| Components/States/LoadPhase.swift | LoadPhase and PhasePlaceholder: loading, failed, empty or ready | Agents, Ghar, Chaavi |
 | Components/States/ReconnectIndicator.swift | `.reconnecting(_:retry:)`: the quiet reconnecting state over Home, dimmed slightly: a pulsing mark, then a line with Retry, then the failure card | Home (DadiApp) |
 | Components/States/ProblemLabel.swift | the one inline error label | every page and sheet |
 | Components/States/SkeletonRows.swift | skeleton rows with one sweep | every list |
 | Components/States/StaleBanner.swift | StaleBanner and ModuleBanner | Planner, System |
 | Components/Surfaces/Expandable.swift | the app's one disclosure row | wakes, routines, charter, Someday, Checklist done |
-| Components/Surfaces/ScrollEdge.swift | progressive blur under floating glass | Chats, Thread only |
+| Components/Surfaces/ScrollEdge.swift | progressive blur under floating glass | Agents, Thread only |
 | Components/Surfaces/SkeletonBar.swift | one loading bar | Planner skeletons |
 | Components/Surfaces/View+Frosted.swift | frostedBacking behind glass | Home, Thread, dock |
 | Components/Tasks/BrowserView.swift | the live H.264 browser picture | task sheet, thread pin |

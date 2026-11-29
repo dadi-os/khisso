@@ -25,8 +25,8 @@ final class TabReselect {
 
     /// What a re-select does to a tab's page, the same rule for every tab: a sub-state goes back to its root.
     enum Reset: Equatable {
-        /// Chats: the open thread goes back to the list.
-        case chatsList
+        /// Agents: the open thread goes back to the list.
+        case agentsList
         /// Chaavi: the folder or kind goes back to Everything.
         case chaaviEverything
         /// Ghar: the tag goes back to everywhere.
@@ -40,7 +40,7 @@ final class TabReselect {
     /// The reset a re-select of `tab` asks for, given the page open and whether the tab's own state is in a sub-state.
     static func reset(tab: HomeView.Tab, page: HomeView.Page, inSubState: Bool) -> Reset {
         switch tab {
-        case .dadi: root(for: page) == nil ? .none : .chatsList
+        case .dadi: root(for: page) == nil ? .none : .agentsList
         case .chaavi: inSubState ? .chaaviEverything : .none
         case .ghar: inSubState ? .gharEverywhere : .none
         case .system: inSubState ? .systemOverview : .none

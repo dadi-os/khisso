@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Chats: every conversation as a glass card under the day of its last
+/// Agents: every agent's conversation as a glass card under the day of its last
 /// message (Today, Yesterday, then the date), as thaali's sidebar lists them,
 /// under a search field. A row has the agent's name, when it last spoke, its
 /// last words and its unread count, and opens with the agent's state dot. Talking to Dadi is the dock, not this page.
-struct ChatsView: View {
+struct AgentsView: View {
     let threads: [ThreadSummary]
     /// What the drawer narrowed the list to.
-    @Binding var filter: ChatGroups.Filter
+    @Binding var filter: AgentGroups.Filter
     /// What each agent is doing.
     let running: (String) -> AgentRecord.Running
     /// Why the threads could not be read, if they could not.
@@ -28,7 +28,7 @@ struct ChatsView: View {
             VStack(alignment: .leading, spacing: Spacing.x3) {
                 if filter != .all {
                     Button { filter = .all } label: {
-                        Label("Showing \(filter.rawValue.lowercased()) chats. Show all", systemImage: "line.3.horizontal.decrease")
+                        Label("Showing \(filter.rawValue.lowercased()) agents. Show all", systemImage: "line.3.horizontal.decrease")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.sageText)
                             .padding(.horizontal, Spacing.x1)
@@ -44,9 +44,9 @@ struct ChatsView: View {
                     }
                     .padding(.horizontal, Spacing.x1)
                 } else if phase != .ready {
-                    PhasePlaceholder(phase: phase, rows: 6, rowHeight: 62, emptyTitle: "No chats yet", emptyDetail: "Tell Dadi what you need. It lands with the agent who owns it, and that chat opens.", emptyTop: 96)
+                    PhasePlaceholder(phase: phase, rows: 6, rowHeight: 62, emptyTitle: "No agents yet", emptyDetail: "Tell Dadi what you need. It lands with the agent who owns it, and its thread opens.", emptyTop: 96)
                 } else if days.isEmpty {
-                    Text(query.isEmpty ? "No chat is \(filter.rawValue.lowercased())." : "No chat matches \u{201C}\(query)\u{201D}.")
+                    Text(query.isEmpty ? "No agent is \(filter.rawValue.lowercased())." : "No agent matches \u{201C}\(query)\u{201D}.")
                         .font(.subheadline)
                         .foregroundStyle(.inkMuted)
                         .padding(.vertical, Spacing.x4)
@@ -89,14 +89,14 @@ struct ChatsView: View {
     }
 
     private var search: some View {
-        SearchField(prompt: "Search chats", text: $query)
+        SearchField(prompt: "Search agents", text: $query)
             .padding(.leading, 60)
     }
 
     private var phase: LoadPhase { LoadPhase(loaded: !loading, error: error, isEmpty: threads.isEmpty) }
 
-    private var days: [ChatGroups.Day] {
-        ChatGroups.days(threads.filter { filter.keeps($0, state: running($0.agentId).state) }, matching: query)
+    private var days: [AgentGroups.Day] {
+        AgentGroups.days(threads.filter { filter.keeps($0, state: running($0.agentId).state) }, matching: query)
     }
 
     private func card(_ thread: ThreadSummary) -> some View {
@@ -115,12 +115,12 @@ struct ChatsView: View {
                         Text(mark.word).font(.caption2.weight(.medium)).foregroundStyle(Color.lateInk)
                     }
                     Spacer(minLength: 6)
-                    Text(ChatGroups.when(thread.lastAt))
+                    Text(AgentGroups.when(thread.lastAt))
                         .font(.caption2)
                         .foregroundStyle(thread.unread > 0 ? Color.sageText : .inkFaint)
                 }
                 HStack(alignment: .top, spacing: Spacing.x2) {
-                    Text(ChatGroups.line(thread, running: state))
+                    Text(AgentGroups.line(thread, running: state))
                         .font(.footnote)
                         .foregroundStyle(thread.unread > 0 ? Color.ink : .inkMuted)
                         .lineLimit(2)
@@ -137,7 +137,7 @@ struct ChatsView: View {
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Radius.panel, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("chat-card")
+        .accessibilityIdentifier("agent-card")
         .contextMenu {
             Button { open(thread.agentId) } label: { Label("Open thread", systemImage: "bubble.left.and.text.bubble.right") }
             Button { details(thread.agentId) } label: { Label("Agent details", systemImage: "info.circle") }

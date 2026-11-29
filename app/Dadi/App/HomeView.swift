@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Home: dadi's pages in the dock, with Chats and every agent thread
+/// Home: dadi's pages in the dock, with Agents and every agent thread
 /// live from Hath, and the drawer beside them (PhoneHome). Home builds the domain stores and owns the event streams
 /// that keep them current.
 struct HomeView: View {

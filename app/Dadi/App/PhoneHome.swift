@@ -18,10 +18,10 @@ struct PhoneHome: View {
     @State private var open = false
     @State private var drag: CGFloat = 0
     @State private var opened = 0
-    /// What the Chats tab shows: the list or a thread, kept while another tab is open.
+    /// What the Agents tab shows: the list or a thread, kept while another tab is open.
     @State private var dadiPage: HomeView.Page = .dadi
-    /// What the drawer narrowed the chat list to.
-    @State private var chatsFilter = ChatGroups.Filter.all
+    /// What the drawer narrowed the agent list to.
+    @State private var agentsFilter = AgentGroups.Filter.all
     /// False until Home has settled in from Connecting, so the bar fades in
     /// after Connecting rather than arriving with it.
     @State private var arrived = false
@@ -76,7 +76,7 @@ struct PhoneHome: View {
             ZStack(alignment: .leading) {
                 FieldBloom()
                 Drawer {
-                    HomeDrawerContent(tab: page.tab, planner: $planner, gharFilter: $gharFilter, chatsFilter: $chatsFilter, systemFocus: $systemFocus, online: online, swiping: swiping, close: { set(open: false) }, compose: { router.compose() }, showChats: { show(.dadi) }, message: plannerMessage(_:ready:))
+                    HomeDrawerContent(tab: page.tab, planner: $planner, gharFilter: $gharFilter, agentsFilter: $agentsFilter, systemFocus: $systemFocus, online: online, swiping: swiping, close: { set(open: false) }, compose: { router.compose() }, showAgents: { show(.dadi) }, message: plannerMessage(_:ready:))
                 }
                     .frame(width: width)
                     .opacity(progress > 0 ? 1 : 0)
@@ -131,11 +131,11 @@ struct PhoneHome: View {
     private var dock: some View {
         TabView(selection: tabSelection) {
             Tab(value: HomeView.Tab.dadi) {
-                chrome(ChatsTab(page: $page, dadiPage: $dadiPage, filter: $chatsFilter, drafts: drafts, show: show(_:), openDetails: { agentSheet = $0 }), tab: .dadi)
+                chrome(AgentsTab(page: $page, dadiPage: $dadiPage, filter: $agentsFilter, drafts: drafts, show: show(_:), openDetails: { agentSheet = $0 }), tab: .dadi)
             } label: {
-                Label("Chats", image: page.tab == .dadi ? "AgentMarkFill" : "AgentMark")
+                Label("Agents", image: page.tab == .dadi ? "AgentMarkFill" : "AgentMark")
             }
-            .badge(chatsBadge)
+            .badge(agentsBadge)
             Tab("Planner", systemImage: "calendar", value: HomeView.Tab.planner) {
                 chrome(
                     PlannerPage(store: plannerStore, route: $planner, label: $plannerLabel, scrollNow: plannerScrollNow, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:)),
@@ -176,7 +176,7 @@ struct PhoneHome: View {
         case .dadi, .planner: inSubState = false
         }
         switch TabReselect.reset(tab: tab, page: page, inSubState: inSubState) {
-        case .chatsList: show(.dadi)
+        case .agentsList: show(.dadi)
         case .chaaviEverything:
             withAnimation(Motion.settle) { (chaavi.kind, chaavi.scope) = (.all, nil) }
         case .gharEverywhere: withAnimation(Motion.settle) { gharFilter = .everywhere }
@@ -196,8 +196,8 @@ struct PhoneHome: View {
         DockPresentation.of(page: page)
     }
 
-    /// The Chats tab's badge: Ankur's unread replies.
-    private var chatsBadge: Int { threads.unread }
+    /// The Agents tab's badge: Ankur's unread replies.
+    private var agentsBadge: Int { threads.unread }
 
     /// Hands the composer's words to the router and toasts where they went. A
     /// failed run keeps the draft, copies it to the clipboard and toasts the
@@ -225,7 +225,7 @@ struct PhoneHome: View {
             }
     }
 
-    /// The page's name for its bubble; the Chats list has none, its search sits beside the menu button.
+    /// The page's name for its bubble; the Agents list has none, its search sits beside the menu button.
     private func title(of page: HomeView.Page) -> String? {
         switch page {
         case .dadi: nil

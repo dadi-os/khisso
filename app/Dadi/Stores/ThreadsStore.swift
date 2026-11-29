@@ -6,7 +6,7 @@ struct RouterFailure: Identifiable, Equatable {
     let message: String
 }
 
-/// The chat threads and the router for Home and every thread, from GET /threads and Hath's events: each thread's summary and
+/// The agent threads and the router for Home and every thread, from GET /threads and Hath's events: each thread's summary and
 /// unread count, the messages a thread opens on, the router runs in flight, and Ankur's words sent to an agent or the router.
 @MainActor
 @Observable
@@ -27,7 +27,7 @@ final class ThreadsStore {
     private(set) var connections = 0
     /// Why the threads could not be read.
     private(set) var error: String?
-    /// Why the router's runs or a read mark could not be handled; shown as a toast, not as the chats' error.
+    /// Why the router's runs or a read mark could not be handled; shown as a toast, not as the agents' error.
     private(set) var sideProblem: String?
     /// True once the threads have been read at least once.
     private(set) var loaded = false
@@ -36,7 +36,7 @@ final class ThreadsStore {
         self.hath = hath
     }
 
-    /// What the chat list shows before it has rows.
+    /// What the agent list shows before it has rows.
     var phase: LoadPhase { LoadPhase(loaded: loaded, error: error, isEmpty: threads.isEmpty) }
 
     /// True while the router is choosing whom Ankur's words go to.
@@ -83,7 +83,7 @@ final class ThreadsStore {
     }
 
     /// Tells Hath that Ankur has read `agentId`'s thread through `seq`, so every device clears it, and clears it here at
-    /// once. A refusal is a side problem, shown as a toast: it must not replace the chats with an error.
+    /// once. A refusal is a side problem, shown as a toast: it must not replace the agents list with an error.
     func markRead(agentId: String, through seq: Int) async {
         guard let thread = threads.first(where: { $0.agentId == agentId }), thread.readSeq.map({ $0 < seq }) ?? true else { return }
         do {

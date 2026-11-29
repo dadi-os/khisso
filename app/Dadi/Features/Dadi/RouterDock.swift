@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The router's one lane as the dock sees it: Ankur's draft, whether the
-/// composer is open, and whether his words are with the router. Chats' list,
+/// composer is open, and whether his words are with the router. the Agents list,
 /// the tab bar's accessory and the composer over the page all read it.
 @MainActor
 @Observable

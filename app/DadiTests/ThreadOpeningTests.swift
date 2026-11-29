@@ -20,7 +20,7 @@ import Testing
     }
 
     @MainActor
-    @Test func refusedReadMarkLeavesTheChatsIntact() async {
+    @Test func refusedReadMarkLeavesTheAgentsIntact() async {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ReadOnlyHath.self]
         let hath = HathClient(session: URLSession(configuration: configuration))

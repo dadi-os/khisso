@@ -106,11 +106,11 @@ struct AgentSurfaceTests {
         var agent = try agent()
         let job = try #require(agent.running.job)
         let thread = ThreadSummary(agentId: "a", agentName: "a", lastMessage: "last words", lastAt: .now, fromUser: false, unread: 0, readSeq: nil)
-        #expect(ChatGroups.line(thread, running: agent.running) == "book it")
+        #expect(AgentGroups.line(thread, running: agent.running) == "book it")
         let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: .now, by: "ankur"))
         agent.running = .init(working: false, waitingOn: nil, job: stopped)
-        #expect(ChatGroups.line(thread, running: agent.running) == "Stopped just now")
-        #expect(ChatGroups.line(thread, running: .quiet) == "last words")
+        #expect(AgentGroups.line(thread, running: agent.running) == "Stopped just now")
+        #expect(AgentGroups.line(thread, running: .quiet) == "last words")
     }
 
     private func message(_ seq: Int, from: String?, to: String?, status: MessageStatus?) -> DurableMessage {

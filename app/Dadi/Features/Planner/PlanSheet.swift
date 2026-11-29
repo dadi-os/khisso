@@ -30,7 +30,7 @@ struct PlanSheet: View {
         } rail: {
             ActionRail(items: items)
             if tellable, let agent {
-                Text("Going and Not going open \(actions.name(of: agent))’s chat with your answer ready.")
+                Text("Going and Not going open \(actions.name(of: agent))’s thread with your answer ready.")
                     .font(.caption)
                     .foregroundStyle(.inkFaint)
             }

@@ -89,10 +89,10 @@ final class ScreenshotTour: XCTestCase {
     func testLive() {
         app.launchArguments = ["-liveReadOnly"]
         launch()
-        tab("Chats")
-        shot("live-chats")
-        let card = app.buttons["chat-card"].firstMatch
-        need(card, "first chat card")
+        tab("Agents")
+        shot("live-agents")
+        let card = app.buttons["agent-card"].firstMatch
+        need(card, "first agent card")
         card.tap()
         need(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Message '")).firstMatch, "the thread's message bar")
         settle(10)
@@ -101,7 +101,7 @@ final class ScreenshotTour: XCTestCase {
         app.scrollViews.firstMatch.swipeDown(velocity: .fast)
         settle(2)
         shot("live-thread-up")
-        tab("Chats")
+        tab("Agents")
         tab("Planner")
         settle(3)
         shot("live-planner-day")
@@ -147,31 +147,31 @@ final class ScreenshotTour: XCTestCase {
 
     private func pages(suffix: String) {
         let dark = !suffix.isEmpty
-        tab("Chats")
-        shot("chats-list\(suffix)")
+        tab("Agents")
+        shot("agents-list\(suffix)")
         if !dark {
             let talk = app.buttons["Talk to Dadi"].firstMatch
             need(talk, "Talk to Dadi bar", timeout: 5)
             talk.tap()
             settle(1)
-            shot("chats-keyboard")
+            shot("agents-keyboard")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
             settle()
         }
         if !dark {
-            let card = app.buttons["chat-card"].firstMatch
-            need(card, "first chat card")
+            let card = app.buttons["agent-card"].firstMatch
+            need(card, "first agent card")
             card.tap()
-            for frame in 1...5 { shot("chat-push-\(frame)") }
+            for frame in 1...5 { shot("thread-push-\(frame)") }
             settle(3)
-            shot("chat-thread")
+            shot("thread-open")
             for _ in 0..<2 { app.scrollViews.firstMatch.swipeDown(velocity: .fast) }
             settle()
-            shot("chat-thread-scrolled-up")
+            shot("thread-open-scrolled-up")
             for _ in 0..<2 { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
             settle()
-            shot("chat-thread-scrolled-down")
-            scrollToEnd("chat-thread-end")
+            shot("thread-open-scrolled-down")
+            scrollToEnd("thread-open-end")
             let held = app.scrollViews.firstMatch.staticTexts.allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 250 && $0.frame.maxY < 600 }
             need(held ?? app.staticTexts.firstMatch, "a message in the middle of the thread", timeout: 5)
             held?.press(forDuration: 1.2)
@@ -198,12 +198,12 @@ final class ScreenshotTour: XCTestCase {
             edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
             settle()
             shot("thread-edge-swipe")
-            tab("Chats")
+            tab("Agents")
             settle()
         }
-        if !dark { scrollToEnd("chats-list-end") }
+        if !dark { scrollToEnd("agents-list-end") }
         openDrawer()
-        shot("chats-drawer\(suffix)")
+        shot("agents-drawer\(suffix)")
         closeDrawer()
 
         tab("Planner")

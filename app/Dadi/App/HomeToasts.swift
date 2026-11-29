@@ -25,12 +25,12 @@ private struct HomeToasts: ViewModifier {
 
     private func sideProblem(_ problem: String?) {
         guard let problem else { return }
-        toaster.show(Toast(key: "side-problem", title: "Chats may be out of date", detail: problem, symbol: "exclamationmark.triangle.fill", failure: true))
+        toaster.show(Toast(key: "side-problem", title: "Agents may be out of date", detail: problem, symbol: "exclamationmark.triangle.fill", failure: true))
     }
 }
 
 extension View {
-    /// Toasts the problems the stores report on the page: a stale chat list, a failed run and a router run that failed on
+    /// Toasts the problems the stores report on the page: a stale agent list, a failed run and a router run that failed on
     /// another device.
     func homeToasts(_ toaster: Toaster, routerSending: Bool, openAgent: @escaping (String) -> Void) -> some View {
         modifier(HomeToasts(toaster: toaster, routerSending: routerSending, openAgent: openAgent))

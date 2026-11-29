@@ -6,7 +6,7 @@ struct HomeDrawerContent: View {
     let tab: HomeView.Tab
     @Binding var planner: PlannerRoute
     @Binding var gharFilter: GharPage.Filter
-    @Binding var chatsFilter: ChatGroups.Filter
+    @Binding var agentsFilter: AgentGroups.Filter
     @Binding var systemFocus: SystemPage.Section?
     let online: Bool
     /// True while a sideways drag is moving the drawer and just after, so the row a swipe ends on is not taken as a tap.
@@ -14,8 +14,8 @@ struct HomeDrawerContent: View {
     let close: () -> Void
     /// Opens the router composer.
     let compose: () -> Void
-    /// Opens the Chats list.
-    let showChats: () -> Void
+    /// Opens the Agents list.
+    let showAgents: () -> Void
     /// Opens the thread of an agent a Planner item belongs to, with Ankur's RSVP ready in its composer when given.
     let message: (String, String?) -> Void
 
@@ -56,14 +56,14 @@ struct HomeDrawerContent: View {
                 close()
             }
         case .dadi:
-            ChatsDrawer(filter: chatsFilter) {
+            AgentsDrawer(filter: agentsFilter) {
                 guard !swiping else { return }
                 close()
                 compose()
             } choose: { next in
                 guard !swiping else { return }
-                withAnimation(Motion.snap) { chatsFilter = next }
-                showChats()
+                withAnimation(Motion.snap) { agentsFilter = next }
+                showAgents()
                 close()
             }
         }

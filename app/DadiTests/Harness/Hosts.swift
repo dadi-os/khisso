@@ -127,7 +127,7 @@ struct ComposerHost: View {
     }
 }
 
-/// Opens a thread the way a chat card does: the messages are read first, then the thread is pushed with them.
+/// Opens a thread the way an agent card does: the messages are read first, then the thread is pushed with them.
 struct PreloadedThreadHost: View {
     let services: Services
     let agentId: String
@@ -189,7 +189,7 @@ struct AgentsDrawerHost: View {
     let services: Services
     var body: some View {
         StoreHost(services: services) { stores, _ in
-            DrawerHost { ChatsDrawer(filter: .all, talk: {}, choose: { _ in }) }
+            DrawerHost { AgentsDrawer(filter: .all, talk: {}, choose: { _ in }) }
                 .task { await stores.threads.load() }
         }
     }
@@ -383,7 +383,7 @@ struct SystemDrawerHost: View {
     }
 }
 
-/// The router composer over Chats, opened with a session's words.
+/// The router composer over Agents, opened with a session's words.
 struct ComposeHost: View {
     let services: Services
     let online: Bool
