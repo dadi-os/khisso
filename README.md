@@ -168,6 +168,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Light sheet | On or off, brightness pill, warmth and color sliders, preset swatches, tags menu (New tag), rename | Features/Ghar/LightSheet.swift | Ghar POST /devices/:id/command, PATCH /devices/:id | command put back with a toast on refusal |
 | Tags (no rooms) | Devices carry any number of tags and show under each; the tag page has a group brightness drag, rename, add lights, delete (devices stay). There is no room concept | Features/Ghar/TagPage.swift; GharStore.swift | Ghar POST /tags, /tags/:id/devices, PATCH /tags/:id, DELETE /tags/:id | toast per failed change |
 | Scenes | All off and Evening (every light at one brightness in warm white); also from the drawer | Stores/GharStore.swift; GharDrawer.swift | Ghar POST /devices/:id/command | toast |
+| Landscape | A switchboard: what is on with All off and Evening across the top, the tags as chips with their on and total counts, the chosen group's name, brightness and switch on one line, and the devices as four columns of tiles (tap switches, hold opens the light). The light's inspector docks on the trailing edge instead of a sheet; holding a tag chip lifts its menu | Features/Ghar/GharLandscape.swift; GharPage.swift | Ghar GET /devices, SSE /changes, POST /devices/:id/command | as Overview and Light sheet |
 | Ghar drawer | Everywhere and every tag with what is on and an inline switch | Features/Ghar/GharDrawer.swift | Ghar | error label |
 
 ### System

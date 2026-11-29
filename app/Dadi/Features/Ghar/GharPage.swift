@@ -26,10 +26,50 @@ struct GharPage: View {
     @State private var switched = 0
     @Namespace private var zoom
     @Namespace private var chip
+    @Environment(\.landscape) private var landscape
 
     var body: some View {
+        Group {
+            if landscape {
+                GharLandscape(store: store, filter: $filter, focused: $focused, openTag: { opened = $0 }, newTag: { naming = true }, addLights: { filling = $0 })
+            } else {
+                portrait
+            }
+        }
+        .sensoryFeedback(.press, trigger: switched)
+        .sheet(item: Binding(get: { landscape ? nil : focused }, set: { focused = $0 })) { device in
+            LightSheet(store: store, deviceId: device.id)
+                .sheetSurface(cornerRadius: 34)
+        }
+        .sheet(item: $filling) { tag in
+            DevicePicker(store: store, title: "Add lights to \(tag.name)", action: "Add", devices: store.devices.filter { !$0.tags.contains(tag) }) { _, chosen in
+                await store.addTag(tag.name, to: chosen)
+            }
+            .sheetSurface()
+        }
+        .sheet(isPresented: $naming) {
+            DevicePicker(store: store, title: "New tag", action: "Make tag", devices: store.devices, naming: "Tag name, like Ankur's bed lights") { name, chosen in
+                await store.addTag(name, to: chosen)
+            }
+            .sheetSurface()
+        }
+        .fullScreenCover(item: $opened) { tag in
+            TagPage(store: store, tagId: tag.id)
+                .navigationTransition(.zoom(sourceID: tag.id, in: zoom))
+        }
+        .onChange(of: store.devices) {
+            switch filter {
+            case .tag(let id): if store.tag(id) == nil { filter = .everywhere }
+            case .everywhere: break
+            }
+        }
+        .task(id: store.changes) { await store.load() }
+    }
+
+    /// The page in portrait: the heading, the scenes, the chips and the chosen tag's tiles in one scroll.
+    private var portrait: some View {
         let tags = GharLayout.tags(store.devices)
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: Spacing.x1) {
                     Text(GharLayout.headline(GharLayout.summary(store.devices)))
@@ -89,34 +129,6 @@ struct GharPage: View {
             .frame(maxWidth: .infinity)
         }
         .refreshable { await store.load() }
-        .sensoryFeedback(.press, trigger: switched)
-        .sheet(item: $focused) { device in
-            LightSheet(store: store, deviceId: device.id)
-                .sheetSurface(cornerRadius: 34)
-        }
-        .sheet(item: $filling) { tag in
-            DevicePicker(store: store, title: "Add lights to \(tag.name)", action: "Add", devices: store.devices.filter { !$0.tags.contains(tag) }) { _, chosen in
-                await store.addTag(tag.name, to: chosen)
-            }
-            .sheetSurface()
-        }
-        .sheet(isPresented: $naming) {
-            DevicePicker(store: store, title: "New tag", action: "Make tag", devices: store.devices, naming: "Tag name, like Ankur's bed lights") { name, chosen in
-                await store.addTag(name, to: chosen)
-            }
-            .sheetSurface()
-        }
-        .fullScreenCover(item: $opened) { tag in
-            TagPage(store: store, tagId: tag.id)
-                .navigationTransition(.zoom(sourceID: tag.id, in: zoom))
-        }
-        .onChange(of: store.devices) {
-            switch filter {
-            case .tag(let id): if store.tag(id) == nil { filter = .everywhere }
-            case .everywhere: break
-            }
-        }
-        .task(id: store.changes) { await store.load() }
     }
 
     private func chips(tags: [GharTagSet]) -> some View {
@@ -125,7 +137,7 @@ struct GharPage: View {
                 chipButton(.everywhere, title: "Everywhere")
                 ForEach(tags) { set in
                     chipButton(.tag(set.id), title: set.name, symbol: "tag")
-                        .contextMenu {
+                        .liftMenu(corner: Radius.chip) {
                             Button("Open tag", systemImage: "arrow.up.left.and.arrow.down.right") { opened = set.tag }
                             Button("Turn on", systemImage: "lightbulb.fill") { switched += 1; store.setOn(true, set.devices) }
                             Button("Turn off", systemImage: "lightbulb") { switched += 1; store.setOn(false, set.devices) }
