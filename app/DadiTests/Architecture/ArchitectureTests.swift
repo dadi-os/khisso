@@ -1,0 +1,151 @@
+import Foundation
+import Testing
+
+/// Rules about how the app is laid out, checked by reading its sources. Each rule that has existing offenders keeps them in
+/// `ArchitectureAllowlist`, which may only shrink: a new offender fails the rule, and so does an allowlist entry that is no
+/// longer an offender, until it is deleted.
+@Suite struct ArchitectureTests {
+    /// Fails with every new offender and every stale allowlist entry named.
+    private func enforce(_ rule: String, _ fix: String, offenders: Set<String>, allowed: Set<String>) {
+        let added = offenders.subtracting(allowed).sorted()
+        let stale = allowed.subtracting(offenders).sorted()
+        #expect(added.isEmpty, "\(rule): \(fix)\n  new:\n    \(added.joined(separator: "\n    "))")
+        #expect(stale.isEmpty, "\(rule): these now follow the rule; delete them from ArchitectureAllowlist:\n    \(stale.joined(separator: "\n    "))")
+    }
+
+    private static let sharedLayers: Set<String> = ["Design", "Core", "Components", "Stores"]
+
+    // MARK: Documentation
+
+    private static var declaration: Regex<(Substring, Substring, Substring, Substring)> { #/^\s*(?:@\w+(?:\([^)]*\))?\s+)*((?:[a-z]+\s+)*?)(struct|class|enum|actor|protocol|typealias|func)\s+([^\s(<:{=]+)/# }
+    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "init"]
+
+    @Test func everyNonPrivateTypeAndFunctionIsDocumented() {
+        var offenders: Set<String> = []
+        for file in SourceTree.files {
+            for (index, line) in file.lines.enumerated() {
+                guard let match = try? Self.declaration.firstMatch(in: line) else { continue }
+                let modifiers = match.output.1
+                let kind = String(match.output.2), name = String(match.output.3)
+                if modifiers.contains("private") || Self.witnesses.contains(name) || line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { continue }
+                var above = index - 1
+                while above >= 0, file.lines[above].trimmingCharacters(in: .whitespaces).hasPrefix("@") { above -= 1 }
+                if above < 0 || !file.lines[above].trimmingCharacters(in: .whitespaces).hasPrefix("///") { offenders.insert("\(file.path)::\(kind) \(name)") }
+            }
+        }
+        enforce("documentation", "put a name-first `///` comment above each non-private type and function", offenders: offenders, allowed: ArchitectureAllowlist.undocumented)
+    }
+
+    // MARK: Design
+
+    @Test func fixedFontsLiveOnlyInDesign() {
+        let offenders = SourceTree.files.filter { $0.layer != "Design" }.flatMap { file in
+            file.code.enumerated().filter { $0.element.contains(".system(size:") }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "use a text style, or Font.fitted for text that follows a frame:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
+    // MARK: Size
+
+    /// A view file past this many lines needs a reason to be, listed in `ArchitectureAllowlist.longFiles` at its current length.
+    static let lineLimit = 300
+
+    @Test func viewFilesStayUnderTheLineLimit() {
+        var offenders: Set<String> = []
+        for file in SourceTree.files(in: ["Features", "Components"]) where file.lines.count > Self.lineLimit {
+            let limit = ArchitectureAllowlist.longFiles[file.path] ?? Self.lineLimit
+            if file.lines.count > limit { offenders.insert("\(file.path) is \(file.lines.count) lines, over \(limit)") }
+        }
+        #expect(offenders.isEmpty, "split the file by domain, or it may not grow past its allowlisted length:\n    \(offenders.sorted().joined(separator: "\n    "))")
+        let stale = ArchitectureAllowlist.longFiles.keys.filter { path in
+            (SourceTree.files.first { $0.path == path }?.lines.count ?? 0) <= Self.lineLimit
+        }.sorted()
+        #expect(stale.isEmpty, "now within \(Self.lineLimit) lines; delete from ArchitectureAllowlist.longFiles:\n    \(stale.joined(separator: "\n    "))")
+    }
+
+    // MARK: Layers
+
+    /// The top-level type names declared in `files`, with the file each is in; a name declared twice is left out.
+    private static func topLevelTypes(in files: [SourceTree.File]) -> [String: SourceTree.File] {
+        var found: [String: SourceTree.File] = [:]
+        var duplicated: Set<String> = []
+        for file in files {
+            for line in file.lines {
+                guard let match = try? #/^(?:@\w+\s+)*(?:(?:final|private|fileprivate|indirect)\s+)*(?:struct|class|enum|actor|protocol)\s+(\w+)/#.firstMatch(in: line) else { continue }
+                let name = String(match.output.1)
+                if found[name] != nil { duplicated.insert(name) }
+                found[name] = file
+            }
+        }
+        for name in duplicated { found[name] = nil }
+        return found
+    }
+
+    @Test func sharedLayersDoNotUseFeatures() {
+        let features = Self.topLevelTypes(in: SourceTree.files(in: ["Features"]))
+        var offenders: Set<String> = []
+        for file in SourceTree.files(in: Self.sharedLayers) {
+            let code = file.code.joined(separator: "\n")
+            for name in features.keys where code.contains(name) && (try? Regex("\\b\(name)\\b").firstMatch(in: code)) != nil {
+                offenders.insert("\(file.path) uses \(name)")
+            }
+        }
+        enforce("layers", "Design, Core, Components and Stores must not reach into Features; move the shared type down or pass it in", offenders: offenders, allowed: ArchitectureAllowlist.sharedUsingFeatures)
+    }
+
+    @Test func featureDomainsDoNotUseEachOther() {
+        let features = Self.topLevelTypes(in: SourceTree.files(in: ["Features"]))
+        var offenders: Set<String> = []
+        for file in SourceTree.files(in: ["Features"]) {
+            let code = file.code.joined(separator: "\n")
+            for (name, home) in features where home.domain != file.domain && code.contains(name) && (try? Regex("\\b\(name)\\b").firstMatch(in: code)) != nil {
+                offenders.insert("\(file.path) uses \(name) of \(home.domain ?? "")")
+            }
+        }
+        enforce("features", "a feature composes shared components; promote what two features share to Components or Stores", offenders: offenders, allowed: ArchitectureAllowlist.featuresUsingFeatures)
+    }
+
+    @Test func typesAreContractsOnly() {
+        let offenders = Set(SourceTree.files(in: ["Types"]).filter { $0.code.contains { $0.hasPrefix("import SwiftUI") || $0.hasPrefix("import UIKit") } }.map(\.path))
+        #expect(offenders.isEmpty, "Types holds contracts the watch also compiles; no UI imports:\n    \(offenders.sorted().joined(separator: "\n    "))")
+    }
+
+    // MARK: Layout and naming
+
+    @Test func foldersFollowTheLayout() {
+        let layers: Set<String> = ["Design", "Core", "Components", "Stores", "Features", "Types"]
+        let stray = SourceTree.files.filter { !layers.contains($0.layer) && $0.path != "DadiApp.swift" }.map(\.path)
+        #expect(stray.isEmpty, "Swift files belong in Design, Core, Components, Stores, Features or Types:\n    \(stray.joined(separator: "\n    "))")
+        let deep = SourceTree.files(in: ["Features"]).filter { $0.path.split(separator: "/").count != 3 }.map(\.path)
+        #expect(deep.isEmpty, "Features/<Domain>/File.swift, one folder deep:\n    \(deep.joined(separator: "\n    "))")
+    }
+
+    @Test func storesAreObservableClasses() {
+        let offenders = SourceTree.files(in: ["Stores"]).filter { file in
+            !file.code.contains { $0.contains("@Observable") }
+        }.map(\.path)
+        #expect(offenders.isEmpty, "Stores holds domain @Observable classes:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
+    @Test func aFileDeclaresATypeNamedLikeItself() {
+        var offenders: Set<String> = []
+        for file in SourceTree.files where file.path != "DadiApp.swift" {
+            let stem = String(file.name.dropLast(".swift".count))
+            let declared = file.code.contains { line in
+                (try? #/^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|fileprivate|final|indirect)\s+)*(?:struct|class|enum|actor|protocol|typealias|extension)\s+(\w+)/#.firstMatch(in: line))
+                    .map { stem.hasPrefix(String($0.output.1)) || String($0.output.1).hasPrefix(stem) } ?? false
+            }
+            if !declared { offenders.insert(file.path) }
+        }
+        enforce("naming", "name a file after the main type or extension it declares", offenders: offenders, allowed: ArchitectureAllowlist.filesNamedUnlikeTheirTypes)
+    }
+
+    // MARK: Logging
+
+    @Test func noPrintStatements() {
+        let offenders = SourceTree.files.flatMap { file in
+            file.code.enumerated().filter { $0.element.contains("print(") && !$0.element.contains("fingerprint(") }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "log through os.Logger, not print:\n    \(offenders.joined(separator: "\n    "))")
+    }
+}
