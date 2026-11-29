@@ -91,9 +91,7 @@ struct ThreadView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let loadError {
-                    Label(loadError, systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .foregroundStyle(.danger)
+                    ProblemLabel(loadError, font: .callout)
                         .padding(.vertical, 20)
                 }
                 if loaded && messages.isEmpty && loadError == nil {
@@ -164,9 +162,7 @@ struct ThreadView: View {
                 }
                 .animation(.spring(response: 0.42, dampingFraction: 0.82), value: awayFromBottom)
                 if let sendError = draft.sendError {
-                    Label(sendError, systemImage: "exclamationmark.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.danger)
+                    ProblemLabel(sendError)
                         .transition(.opacity)
                 }
                 if let quote = draft.quote {

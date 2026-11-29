@@ -22,7 +22,7 @@ struct PlanRow: View {
                 .frame(width: timeColumn - 8, alignment: .trailing)
                 .padding(.trailing, 8)
             ZStack {
-                Rectangle().fill(Color.rule).frame(width: 1)
+                Hairline(axis: .vertical)
                 if look.check {
                     Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Color.sageDeep).padding(2).background(Color.slabAttended, in: .circle)
                 } else {

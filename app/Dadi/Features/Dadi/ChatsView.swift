@@ -39,17 +39,12 @@ struct ChatsView: View {
                 }
                 if let error {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label(error, systemImage: "exclamationmark.circle")
-                            .font(.callout)
-                            .foregroundStyle(.danger)
+                        ProblemLabel(error, font: .callout)
                         Button("Try again", action: retry).buttonStyle(.glass)
                     }
                     .padding(.horizontal, 4)
-                } else if loading {
-                    SkeletonRows(count: 6, height: 62)
-                } else if threads.isEmpty {
-                    EmptyState(title: "No chats yet", detail: "Tell Dadi what you need. It lands with the agent who owns it, and that chat opens.")
-                        .padding(.top, 96)
+                } else if phase != .ready {
+                    PhasePlaceholder(phase: phase, rows: 6, rowHeight: 62, emptyTitle: "No chats yet", emptyDetail: "Tell Dadi what you need. It lands with the agent who owns it, and that chat opens.", emptyTop: 96)
                 } else if days.isEmpty {
                     Text(query.isEmpty ? "No chat is \(filter.rawValue.lowercased())." : "No chat matches \u{201C}\(query)\u{201D}.")
                         .font(.subheadline)
@@ -94,23 +89,11 @@ struct ChatsView: View {
     }
 
     private var search: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(.inkFaint)
-            TextField("Search chats", text: $query)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.inkFaint) }
-                    .buttonStyle(.plain)
-                    .frame(width: 44, height: 44)
-                    .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 52)
-        .glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous))
-        .padding(.leading, 60)
+        SearchField(prompt: "Search chats", text: $query)
+            .padding(.leading, 60)
     }
+
+    private var phase: LoadPhase { LoadPhase(loaded: !loading, error: error, isEmpty: threads.isEmpty) }
 
     private var days: [ChatGroups.Day] {
         ChatGroups.days(threads.filter { filter.keeps($0, state: running($0.agentId).state) }, matching: query)

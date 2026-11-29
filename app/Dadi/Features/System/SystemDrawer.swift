@@ -59,9 +59,7 @@ struct SystemDrawer: View {
                 }
             }
             if let problem = store.problem {
-                Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
-                    .foregroundStyle(.danger)
+                ProblemLabel(problem)
                     .padding(.horizontal, 6)
             }
         }

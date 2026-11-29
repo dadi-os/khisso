@@ -96,7 +96,7 @@ struct SystemPage: View {
                             VStack(spacing: 0) {
                                 ForEach(store.tasks) { task in
                                     TaskRow(hath: hath, nas: store.nas, task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
-                                    if task.id != store.tasks.last?.id { Rectangle().fill(.rule).frame(height: 1) }
+                                    if task.id != store.tasks.last?.id { Hairline() }
                                 }
                             }
                             .padding(.horizontal, 14)
@@ -114,7 +114,7 @@ struct SystemPage: View {
                                             }
                                             Button { copy(device.nodeName) } label: { Label("Copy name", systemImage: "textformat") }
                                         }
-                                    if device.id != store.devices.last?.id { Rectangle().fill(.rule).frame(height: 1) }
+                                    if device.id != store.devices.last?.id { Hairline() }
                                 }
                             }
                             .padding(.horizontal, 14)

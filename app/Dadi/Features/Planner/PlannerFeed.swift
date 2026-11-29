@@ -32,7 +32,7 @@ struct DayTimelineSkeleton: View {
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 ForEach(0..<8, id: \.self) { _ in
-                    Rectangle().fill(Color.rule).frame(height: 1).padding(.leading, 60)
+                    Hairline().padding(.leading, 60)
                     Spacer(minLength: 0)
                 }
             }

@@ -19,7 +19,7 @@ struct HelperTasks: View {
             VStack(spacing: 0) {
                 ForEach(tasks) { task in
                     TaskRow(hath: hath, nas: nas, task: task, owner: owner, changed: changed)
-                    if task.id != tasks.last?.id { Rectangle().fill(.rule).frame(height: 1) }
+                    if task.id != tasks.last?.id { Hairline() }
                 }
             }
         }

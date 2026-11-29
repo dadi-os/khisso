@@ -75,7 +75,7 @@ struct WakeRow: View {
     private var entries: some View {
         if let detailError, detail == nil {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Could not read this wake: \(detailError)", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
+                ProblemLabel("Could not read this wake: \(detailError)")
                 Button("Try again", action: retry).font(.footnote.weight(.semibold)).foregroundStyle(.sageDeep)
             }
         } else {

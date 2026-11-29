@@ -135,7 +135,7 @@ struct TaskTerminal: View {
     var body: some View {
         Group {
             if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
+                ProblemLabel(problem)
             } else if let output {
                 Text(output)
                     .font(.fitted(fontSize, design: .monospaced))

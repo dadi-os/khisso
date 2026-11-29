@@ -69,7 +69,7 @@ struct TagPage: View {
                                 tagChip(set)
                             }
                             Button { making = true } label: {
-                                GharChip(title: "New tag", dashed: true, height: 38)
+                                Chip(title: "New tag", dashed: true, height: 38)
                             }
                             .buttonStyle(.plain)
                         }

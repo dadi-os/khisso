@@ -42,9 +42,7 @@ struct GharDrawer: View {
                 }
             }
             if let error = store.error {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
-                    .foregroundStyle(.danger)
+                ProblemLabel(error)
                     .padding(.horizontal, 6)
             }
         }

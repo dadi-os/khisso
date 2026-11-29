@@ -26,20 +26,12 @@ struct ChaaviPage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 if let error = store.error {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .foregroundStyle(.danger)
+                    ProblemLabel(error, font: .callout)
                 }
                 if store.kind != .all && query.isEmpty {
                     kindHeader
                 }
-                if !store.loaded && store.error == nil {
-                    SkeletonRows(count: 7)
-                }
-                if store.loaded && shown.isEmpty && store.error == nil {
-                    EmptyState(title: emptyTitle, detail: emptyDetail)
-                        .padding(.top, 40)
-                }
+                PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), rows: 7, emptyTitle: emptyTitle, emptyDetail: emptyDetail)
                 if query.isEmpty && store.kind == .all {
                     if store.scope != nil {
                         BreadcrumbBar(scope: store.scope, root: ChaaviStore.Kind.all.rawValue) { path in
@@ -81,23 +73,9 @@ struct ChaaviPage: View {
             .animation(Motion.settle, value: store.kind)
         }
         .safeAreaBar(edge: .top) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.inkFaint)
-                TextField("Search Chaavi", text: $query)
-                    .textFieldStyle(.plain)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.inkFaint) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Clear search")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .glassEffect(.regular, in: .capsule)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
+            SearchField(prompt: "Search Chaavi", text: $query)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
         }
         .overlay(alignment: .bottom) {
             if let copied {
@@ -403,7 +381,7 @@ private struct ItemDetail: View {
             ActionRail(items: items)
         } sections: {
             if let problem {
-                Label(problem, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.danger)
+                ProblemLabel(problem)
             }
         }
         .task(id: totp?.code) {

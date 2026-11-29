@@ -78,20 +78,19 @@ enum ArchitectureAllowlist {
     ]
     /// View files over the line limit, with the length each may not grow past.
     static let longFiles: [String: Int] = [
-        "Components/Composer.swift": 340,
-        "Features/Camera/CameraPanel.swift": 345,
-        "Features/Chaavi/ChaaviPage.swift": 463,
-        "Features/Ghar/GharControls.swift": 307,
+        "Components/Composer.swift": 338,
+        "Features/Camera/CameraPanel.swift": 343,
+        "Features/Chaavi/ChaaviPage.swift": 441,
         "Features/Ghar/GharLayout.swift": 302,
         "Features/Ghar/TagPage.swift": 305,
         "Features/Home/PhoneHome.swift": 550,
-        "Features/Join/JoinView.swift": 366,
+        "Features/Join/JoinView.swift": 362,
         "Features/Planner/ChecklistView.swift": 345,
         "Features/Planner/DayView.swift": 384,
         "Features/Planner/PlannerSheets.swift": 309,
         "Features/Planner/WeekView.swift": 419,
         "Features/System/SystemPage.swift": 407,
-        "Features/Thread/ThreadView.swift": 488,
+        "Features/Thread/ThreadView.swift": 484,
     ]
     /// Design, Core, Components or Stores files that use a Features type, as `path uses Type`.
     static let sharedUsingFeatures: Set<String> = [

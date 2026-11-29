@@ -117,7 +117,7 @@ private struct TurnBlock: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Rectangle().fill(.rule).frame(width: 1)
+            Hairline(axis: .vertical)
             VStack(alignment: .leading, spacing: 6) {
                 if let text = turn.text {
                     AgentMarkdown(source: text, compact: true)
@@ -191,7 +191,7 @@ private struct CallRow: View {
             case .idle: EmptyView()
             case .loading: ProgressView().controlSize(.small)
             case .loaded(let text): block("FULL RESULT", text: text)
-            case .failed(let message): Label(message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.danger)
+            case .failed(let message): ProblemLabel(message, font: .caption)
             }
         }
     }

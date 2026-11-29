@@ -207,9 +207,7 @@ struct CameraPanel: View {
         VStack(spacing: 14) {
             Spacer()
             if let problem {
-                Label(problem, systemImage: "exclamationmark.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.white)
+                ProblemLabel(problem, color: .white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
                     .background(.black.opacity(0.5), in: .capsule)

@@ -82,13 +82,7 @@ struct GharPage: View {
                     field(title: "Everywhere", devices: store.devices, tag: nil)
                 }
 
-                if !store.loaded && store.error == nil {
-                    SkeletonRows(count: 4, height: 132)
-                }
-                if store.loaded && store.devices.isEmpty && store.error == nil {
-                    EmptyState(title: "No devices yet", detail: "Add devices from the Ghar page on your Mac or the box.")
-                        .padding(.top, 40)
-                }
+                PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: store.devices.isEmpty), rows: 4, rowHeight: 132, emptyTitle: "No devices yet", emptyDetail: "Add devices from the Ghar page on your Mac or the box.")
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
@@ -146,7 +140,7 @@ struct GharPage: View {
                 Button {
                     naming = true
                 } label: {
-                    GharChip(title: "New tag", symbol: "plus", dashed: true)
+                    Chip(title: "New tag", symbol: "plus", dashed: true)
                 }
                 .buttonStyle(.plain)
             }
@@ -162,7 +156,7 @@ struct GharPage: View {
         return Button {
             withAnimation(Motion.snap) { filter = target }
         } label: {
-            GharChip(title: title, symbol: symbol, selected: selected)
+            Chip(title: title, symbol: symbol, selected: selected)
                 .background {
                     if selected { Capsule().fill(Color.sageDeep).matchedGeometryEffect(id: "chip", in: chip) }
                 }
@@ -260,9 +254,7 @@ struct GharPage: View {
     }
 
     private func notice(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle")
-            .font(.callout)
-            .foregroundStyle(.danger)
+        ProblemLabel(text, font: .callout)
             .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 16)
         .transition(.opacity)

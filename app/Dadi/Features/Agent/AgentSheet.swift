@@ -130,9 +130,7 @@ struct AgentSheet: View {
     }
 
     private func problem(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle")
-            .font(.footnote)
-            .foregroundStyle(.danger)
+        ProblemLabel(text)
     }
 
     private func loadStanding() async {

@@ -38,27 +38,66 @@ struct SkeletonRows: View {
     /// Height of one row.
     var height: CGFloat = 64
 
-    @State private var sweep = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         VStack(spacing: 10) {
             ForEach(0..<count, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
-                    .fill(Color.sageLine.opacity(0.28))
-                    .overlay {
-                        LinearGradient(colors: [.clear, Color.sageLine.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
-                            .offset(x: sweep ? 320 : -320)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
-                    .frame(height: height)
+                SkeletonBar(radius: Radius.panel).frame(height: height)
             }
         }
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: false)) { sweep = true }
-        }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading")
+    }
+}
+
+/// A problem in one line, in danger ink: what a screen says when a read or a step failed. `color` is for dark surfaces.
+struct ProblemLabel: View {
+    let text: String
+    var font: Font = .footnote
+    var color: Color = .danger
+
+    init(_ text: String, font: Font = .footnote, color: Color = .danger) {
+        self.text = text
+        self.font = font
+        self.color = color
+    }
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle")
+            .font(font)
+            .foregroundStyle(color)
+    }
+}
+
+/// What a list that loads from a service is showing before it has rows: still loading, failed, or loaded with nothing.
+enum LoadPhase: Equatable {
+    case loading
+    case failed(String)
+    case empty
+    case ready
+
+    /// `loaded` once the first read finished; `error` the last read's failure; `isEmpty` whether there is nothing to list.
+    init(loaded: Bool, error: String?, isEmpty: Bool) {
+        if let error { self = .failed(error) } else if !loaded { self = .loading } else if isEmpty { self = .empty } else { self = .ready }
+    }
+}
+
+/// A list's placeholder for its phase: skeleton rows while loading, the empty state when there is nothing, and nothing once
+/// there are rows. A failure is the caller's `ProblemLabel`, which sits where its screen wants it.
+struct PhasePlaceholder: View {
+    let phase: LoadPhase
+    /// The skeleton's row count and row height.
+    let rows: Int
+    var rowHeight: CGFloat = 64
+    let emptyTitle: String
+    let emptyDetail: String
+    var emptyTop: CGFloat = 40
+
+    var body: some View {
+        switch phase {
+        case .loading: SkeletonRows(count: rows, height: rowHeight)
+        case .empty: EmptyState(title: emptyTitle, detail: emptyDetail).padding(.top, emptyTop)
+        case .failed, .ready: EmptyView()
+        }
     }
 }
 

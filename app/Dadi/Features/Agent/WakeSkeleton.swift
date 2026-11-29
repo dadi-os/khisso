@@ -13,7 +13,7 @@ struct WakeSkeleton: View {
                 bar(width: 230, height: 44, radius: 14)
             }
             HStack(alignment: .top, spacing: 10) {
-                Rectangle().fill(Color.rule).frame(width: 1)
+                Hairline(axis: .vertical)
                 VStack(alignment: .leading, spacing: 8) {
                     bar(width: 80, height: 10, radius: 5)
                     bar(width: nil, height: 12, radius: 6)

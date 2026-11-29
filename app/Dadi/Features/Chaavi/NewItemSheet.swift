@@ -90,9 +90,7 @@ struct NewItemSheet: View {
                 }
                 if let problem {
                     Section {
-                        Label(problem, systemImage: "exclamationmark.circle")
-                            .font(.footnote)
-                            .foregroundStyle(.danger)
+                        ProblemLabel(problem)
                     }
                 }
             }

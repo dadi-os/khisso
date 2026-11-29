@@ -198,9 +198,7 @@ struct JoinView: View {
             Spacer()
             VStack(spacing: 14) {
                 if let problem {
-                    Label(problem, systemImage: "exclamationmark.circle")
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(.white)
+                    ProblemLabel(problem, font: .callout.weight(.medium), color: .white)
                         .multilineTextAlignment(.leading)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
@@ -259,9 +257,7 @@ struct JoinView: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
             if let problem {
-                Label(problem, systemImage: "exclamationmark.circle")
-                    .font(.callout)
-                    .foregroundStyle(.danger)
+                ProblemLabel(problem, font: .callout)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
             Button {

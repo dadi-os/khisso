@@ -173,7 +173,7 @@ struct DayView: View {
             ZStack(alignment: .topLeading) {
                 ForEach(0...24, id: \.self) { hour in
                     ZStack(alignment: .topLeading) {
-                        Rectangle().fill(.rule).frame(height: 1).padding(.leading, Self.axisWidth - 4)
+                        Hairline().padding(.leading, Self.axisWidth - 4)
                         Text(hourLabel(hour))
                             .opacity(today && abs(CGFloat(hour * 60 - PlannerLayout.minute(of: now)) * Self.scale) < 28 ? 0 : 1)
                             .font(.caption2.monospacedDigit())

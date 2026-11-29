@@ -22,9 +22,7 @@ struct ChatsDrawer: View {
                 ForEach(ChatGroups.Filter.allCases) { row($0) }
             }
             if let error = store.error {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
-                    .foregroundStyle(.danger)
+                ProblemLabel(error)
                     .padding(.horizontal, 6)
             }
         }

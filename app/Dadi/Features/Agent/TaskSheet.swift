@@ -74,9 +74,7 @@ struct TaskSheet: View {
                     .disabled(busy)
             }
             if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
-                    .foregroundStyle(.danger)
+                ProblemLabel(problem)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, SheetLayout.inset)
             }

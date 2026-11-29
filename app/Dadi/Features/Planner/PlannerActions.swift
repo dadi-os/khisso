@@ -221,9 +221,7 @@ struct MarkBanner: View {
     }
 
     private func notice(_ text: String, dismiss: @escaping () -> Void) -> some View {
-        Label(text, systemImage: "exclamationmark.circle")
-            .font(.footnote)
-            .foregroundStyle(.danger)
+        ProblemLabel(text)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .glassEffect(.regular, in: .capsule)

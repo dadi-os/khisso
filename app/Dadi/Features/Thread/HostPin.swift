@@ -34,9 +34,7 @@ struct HostPin: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let problem {
-                Label("Helper tasks could not be read: \(problem)", systemImage: "exclamationmark.triangle")
-                    .font(.footnote)
-                    .foregroundStyle(.danger)
+                ProblemLabel("Helper tasks could not be read: \(problem)")
             }
         }
         .padding(.horizontal, 16)
