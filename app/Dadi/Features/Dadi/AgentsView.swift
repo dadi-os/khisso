@@ -126,6 +126,13 @@ struct AgentsView: View {
         AgentGroups.days(threads.filter { filter.keeps($0, state: running($0.agentId).state) }, matching: query)
     }
 
+    /// When the agent last spoke, in sage while there is something unread.
+    private func when(_ thread: ThreadSummary) -> some View {
+        Text(AgentGroups.when(thread.lastAt))
+            .font(.caption2)
+            .foregroundStyle(thread.unread > 0 ? Color.sageText : .inkFaint)
+    }
+
     private func card(_ thread: ThreadSummary) -> some View {
         let state = running(thread.agentId)
         return Button { open(thread.agentId) } label: {
@@ -142,9 +149,7 @@ struct AgentsView: View {
                         Text(mark.word).font(.caption2.weight(.medium)).foregroundStyle(Color.lateInk)
                     }
                     Spacer(minLength: 6)
-                    Text(AgentGroups.when(thread.lastAt))
-                        .font(.caption2)
-                        .foregroundStyle(thread.unread > 0 ? Color.sageText : .inkFaint)
+                    if !pane { when(thread) }
                 }
                 HStack(alignment: .top, spacing: Spacing.x2) {
                     Text(AgentGroups.line(thread, running: state))
@@ -152,7 +157,12 @@ struct AgentsView: View {
                         .foregroundStyle(thread.unread > 0 ? Color.ink : .inkMuted)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if thread.unread > 0 {
+                    if pane {
+                        VStack(alignment: .trailing, spacing: Spacing.x1) {
+                            when(thread)
+                            if thread.unread > 0 { UnreadBadge(count: thread.unread) }
+                        }
+                    } else if thread.unread > 0 {
                         UnreadBadge(count: thread.unread)
                     }
                 }

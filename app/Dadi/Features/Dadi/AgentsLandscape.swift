@@ -36,7 +36,7 @@ struct AgentsLandscape<Detail: View>: View {
     }
 
     var body: some View {
-        SplitPane(leadingShare: 0.4) {
+        SplitPane(leadingShare: 0.42) {
             AgentsView(threads: threads.threads, filter: $filter, running: agents.running(of:), error: threads.error, loading: !threads.loaded, reload: { await threads.load() }, open: select, details: details, markRead: { agentId in Task { await threads.markAllRead(agentId: agentId) } }, selected: selection, pane: true)
                 .task(id: threads.threads.prefix(ThreadsStore.warmThreads).map(\.agentId)) { await threads.warmHistories() }
         } trailing: {
