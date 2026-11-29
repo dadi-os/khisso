@@ -40,7 +40,10 @@ struct ThreadView: View {
     @State private var quoted = 0
     @State private var received = 0
     @Namespace private var glass
-    @State private var position = ScrollPosition(edge: .bottom)
+    /// Only for scrolling on demand. It starts unset: a position set to the bottom before the first layout, on a thread that
+    /// already has its messages, resolved past the rows that were realized and left the thread blank until it was touched.
+    /// `defaultScrollAnchor(.bottom)` opens the thread at its newest message.
+    @State private var position = ScrollPosition()
     /// True while the end of the thread is off screen.
     @State private var awayFromBottom = false
     /// What the agent's newest message leaves open, for the tag on that message.

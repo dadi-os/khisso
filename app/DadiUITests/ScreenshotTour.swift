@@ -97,6 +97,7 @@ final class ScreenshotTour: XCTestCase {
         need(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Message '")).firstMatch, "the thread's message bar")
         settle(10)
         shot("live-thread")
+        XCTAssertGreaterThan(app.scrollViews.element(boundBy: 1).staticTexts.count, 0, "the opened thread laid out no messages")
         app.scrollViews.firstMatch.swipeDown(velocity: .fast)
         settle(2)
         shot("live-thread-up")

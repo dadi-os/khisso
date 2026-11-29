@@ -226,7 +226,8 @@ final class HomeStore {
     }
 
     /// Tells Hath that Ankur has read `agentId`'s thread through `seq`, so every
-    /// device clears it, and clears it here at once.
+    /// device clears it, and clears it here at once. A refusal is a side problem, shown as a toast: it must not replace the
+    /// chats with an error.
     func markRead(_ hath: HathClient, agentId: String, through seq: Int) async {
         guard let thread = threads.first(where: { $0.agentId == agentId }), thread.readSeq.map({ $0 < seq }) ?? true else { return }
         do {
@@ -235,7 +236,7 @@ final class HomeStore {
         } catch is CancellationError {
             return
         } catch {
-            self.error = "Couldn't mark \(agentId) read: \(error.localizedDescription)"
+            sideProblem = "Couldn't mark \(agentId) read: \(error.localizedDescription)"
         }
     }
 
