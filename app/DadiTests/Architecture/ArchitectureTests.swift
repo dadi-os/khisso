@@ -174,6 +174,23 @@ import Testing
         enforce("features", "a feature composes shared components; promote what two features share to Components or Stores", offenders: offenders, allowed: ArchitectureAllowlist.featuresUsingFeatures)
     }
 
+    @Test func lowerLayersDoNotUseTheOnesAboveThem() {
+        let above = Self.topLevelTypes(in: SourceTree.files(in: ["Components", "Stores", "Features", "App"]))
+        var offenders: Set<String> = []
+        for file in SourceTree.files(in: ["Design", "Types", "Core"]) {
+            let code = file.code.joined(separator: "\n")
+            for (name, home) in above where code.contains(name) && (try? Regex("\\b\(name)\\b").firstMatch(in: code)) != nil {
+                offenders.insert("\(file.path) uses \(name) of \(home.layer)")
+            }
+        }
+        #expect(offenders.isEmpty, "Design, Types and Core are the foundation: they use nothing from Components, Stores, Features or App:\n    \(offenders.sorted().joined(separator: "\n    "))")
+    }
+
+    @Test func foundationLayersImportNoSwiftUI() {
+        let offenders = SourceTree.files(in: ["Types", "Core"]).filter { $0.code.contains { $0.hasPrefix("import SwiftUI") } }.map(\.path)
+        #expect(offenders.isEmpty, "Types and Core hold no views:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
     @Test func featuresAndComponentsReachServicesOnlyThroughStores() {
         let clients = try! NSRegularExpression(pattern: #"\b(HathClient|YaadClient|NasClient|ChaaviClient|GharClient|ServiceClient|Services)\b"#)
         var offenders: Set<String> = []

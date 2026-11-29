@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 /// What an agent is doing, as thaali words it: its one loop runs a step, it waits on a helper or another agent
 /// after its wake ended, or it rests.

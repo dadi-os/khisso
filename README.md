@@ -21,7 +21,7 @@ khisso/
   cmd/dadi/           C interface, built into Dadi.xcframework
   apple/              DadiTunnel Swift package: the packet-tunnel provider
   app/                the dadi app for iPhone and its watch app (XcodeGen project.yml)
-    Dadi/Types/       shared contracts: Hath, Yaad timeline, Ghar, Chaavi and Nas, plus the values derived from them (Standing, LightPreset)
+    Dadi/Types/       shared contracts: Hath, Yaad timeline, Ghar, Chaavi and Nas, plus the values derived from them (AgentState, Standing, LightPreset)
     Dadi/Design/      tokens only: type scale (text styles, Dynamic Type), 4 pt Spacing, radii, motion with Reduce Motion read in one place, haptics; the field and reveal
     Dadi/Core/        API clients (one per service) and ReconnectingStream, Connection (setup code, in-app node), the watch link, orientation, the Inbox upload
     Dadi/Components/  shared views in role folders: Agent, Controls, Files, Markdown, Sheets, States, Surfaces, Tasks, Thread (composer, camera), Toast
@@ -33,6 +33,10 @@ khisso/
     DadiUITests/      ScreenshotTour, a read-only UI tour for a device
   scripts/            build-xcframework.sh
 ```
+
+### Packages
+
+DadiDesign and DadiCore as local Swift packages were measured and not adopted (`khisso-tools/measure-build.sh`, M3 Air, simulator, 2026-11-28). A clean build of the one target takes 28 s with a peak of 570 MB resident; with nothing changed 4 s; after a value-neutral edit to `Design/Spacing.swift` 8.7 s (one Swift file recompiled), to `Core/API/ReconnectingStream.swift` 6.9 s (two) and to a feature file 5.6 s (two). Incremental builds already recompile one or two files, so a module boundary has nothing to save, and it would cost a `public` on every token and client, the asset-catalog colours moving into package resources shared with the watch, and `Connection` pulling the Go xcframework into the package graph. The boundaries a package would enforce are enforced by `ArchitectureTests` instead: Design, Types and Core use nothing from Components, Stores, Features or App; Types and Core import no SwiftUI; nothing below App uses it; no feature uses another; and only stores hold a client.
 
 ## Capabilities
 
@@ -109,7 +113,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Reply (hold) | Press and hold a message: Copy, Copy as Markdown, Reply (quote card above the composer, sent as a blockquote), Share, Show activity (agent messages); tap a quote to scroll to the original (matched by opening words) | Features/Thread/ThreadView.swift (actions, reveal); ReplyQuote.swift | Hath POST /messages | quote dismiss; original not in loaded history is a no-op |
 | Thread composer | Message Dadi bar rides the tab accessory; tapping opens a keyboard-riding field with attach and send; draft, quote and files survive leaving the thread | Components/Thread/Composer.swift (form .thread); DockAccessory.swift; ThreadDraft.swift | Hath POST /messages | sendError label; draft kept on failure |
 | Router composer | Talk to Dadi over the page: Dadi chooses the agent; success toasts Sent to NAME (tap opens thread); failure keeps the draft, copies it to the clipboard and toasts | Features/Dadi/RouterDock.swift (RouterCompose); Components/Thread/Composer.swift; App/PhoneHome.sendToRouter | Hath POST /router | second send waits while routing; failure toast |
-| Uploads to Inbox | Staged photos and files upload to ~/Inbox/yyyy-mm/ then the message carries one box:// link per file before the text; a retry skips files already uploaded; each tile shows progress and its own error; limit 8 per message | Core/Inbox.swift; Components/Thread/DraftFile.swift; FileStrip.swift | Nas POST /fs/upload | per-file upload state; failure keeps draft |
+| Uploads to Inbox | Staged photos and files upload to ~/Inbox/yyyy-mm/ then the message carries one box:// link per file before the text; a retry skips files already uploaded; each tile shows progress and its own error; limit 8 per message | Components/Thread/Inbox.swift; Components/Thread/DraftFile.swift; FileStrip.swift | Nas POST /fs/upload | per-file upload state; failure keeps draft |
 | Camera, photos, files | Plus menu: camera (pinch zoom, double-tap flip, torch, single or several mode), photo library, document picker | Components/Thread/CameraPanel.swift; CameraModel.swift; AttachMenu.swift; AttachPickers.swift | - | permission and add-failure alerts |
 | Status pill | Above the composer: working with tool-call count, or waiting on up to two targets plus N; nothing at rest. It does not say Needs your input; that tag sits on the agent's newest message (Needs your input or Blocked) | Components/Agent/ActivityPill.swift (ActivityLabel, ActivityPill); Thread/ThreadView.swift (standingTag) | Hath SSE wake_*; GET /agents/:id/messages, /wakes | hidden at rest |
 | Live updates | New messages from Hath append in order with a haptic; thread marks read through newest seq on every device | Features/Thread/ThreadView.swift; App/HomeView.swift (markRead) | Hath SSE message, thread_read; POST /agents/:id/read | reload on reconnect |
@@ -253,7 +257,6 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | --- | --- | --- |
 | Components/Agent/ActivityPill.swift | ActivityLabel and ActivityPill, the status above the composer | Thread, watch |
 | Components/Agent/Agent.swift | one-line message previews and agent naming | Chats list, Thread quote card, watch |
-| Components/Agent/AgentState.swift | AgentState and AgentMark, what an agent is doing and whether its job is late | Chats, Thread, agent sheet, watch |
 | Components/Agent/ProcessingMark.swift | ProcessingMark and the working sheen | Chats, Thread, watch |
 | Components/Agent/StateDot.swift | the state dot: sage pulse working, tide waiting, late ring | Chats, Thread, Chats drawer, watch |
 | Components/Agent/WakeFormat.swift | how wakes, outcomes and tool results are worded | Agent sheet, task sheet |
@@ -301,6 +304,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Thread/Composer.swift | the one composer: `.router` (glass field, send, in-place viewfinder) and `.thread` (compact bar) | router composer, thread dock composer |
 | Components/Thread/DraftFile.swift | a staged file with its upload state | Composer, Thread |
 | Components/Thread/FileStrip.swift | staged photos and files as removable tiles | Composer, Thread |
+| Components/Thread/Inbox.swift | the upload of staged files to the month's Inbox and the message that links them | Composer, thread draft, router dock |
 | Components/Thread/HeldPhotos.swift | what was taken in several-photo mode, with Done | CameraPanel |
 | Components/Thread/Viewfinder.swift | the camera preview layer | CameraPanel |
 | Components/Toast/Toasts.swift | Toast, Toaster, ToastStack; one Toaster for the app, shown by the newest surface that calls `.toasts` | Home, Ghar sheets |
