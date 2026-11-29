@@ -143,7 +143,7 @@ struct Composer: View {
 
     private var bar: some View {
         HStack(spacing: Spacing.x1) {
-            AttachMenu(corner: 18, choose: { choose?($0) }) {
+            AttachMenu(choose: { choose?($0) }) {
                 Image(systemName: "plus")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.inkMuted)
@@ -214,7 +214,7 @@ struct Composer: View {
                         removal: .opacity.animation(.easeIn(duration: 0.2).delay(0.12))
                     ))
             case .closed:
-                AttachMenu(corner: 23, choose: chooseSource) {
+                AttachMenu(choose: chooseSource) {
                     Image(systemName: "plus")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.sageDeep)

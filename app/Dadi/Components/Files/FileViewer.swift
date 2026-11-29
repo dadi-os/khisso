@@ -85,7 +85,8 @@ struct FileChip<Words: View>: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .liftMenu(corner: Radius.chip) {
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
+        .contextMenu {
             Button(action: open) { Label("Open", systemImage: "arrow.up.forward.app") }
             Button { UIPasteboard.general.string = link.href } label: { Label("Copy link", systemImage: "link") }
         }

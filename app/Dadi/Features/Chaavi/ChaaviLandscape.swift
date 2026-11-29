@@ -55,7 +55,8 @@ struct ChaaviLandscape<Menu: View>: View {
                             .background(opened?.id == item.id ? Color.sage.opacity(0.16) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
                             .onTapGesture { opened = item }
                             .modifier(ItemSwipe(copyable: item.login?.hasPassword == true, copy: { copyPassword(item) }, delete: { delete(item) }))
-                            .liftMenu(corner: Radius.card) { menu(item) }
+                            .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
+                            .contextMenu { menu(item) }
                             .accessibilityAddTraits(opened?.id == item.id ? .isSelected : [])
                     }
                 }
@@ -71,27 +72,29 @@ struct ChaaviLandscape<Menu: View>: View {
 
     /// The control that says which part of the vault is shown and opens its kinds, its folders and the lock.
     private var vault: some View {
-        Label(vaultName, systemImage: store.kind == .all ? "lock" : store.kind.symbol)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.ink)
-            .lineLimit(1)
-            .padding(.horizontal, Spacing.x4)
-            .frame(minHeight: 52)
-            .fixedSize()
-            .frostedBacking(.capsule)
-            .glassEffect(.regular, in: .capsule)
-            .liftMenu(corner: 26, trigger: .tap) {
-                ForEach(ChaaviStore.Kind.allCases, id: \.self) { kind in
-                    if kind == .all || store.count(kind) > 0 {
-                        Button { choose(kind, nil) } label: { Label("\(kind.rawValue)  \(store.count(kind))", systemImage: kind.symbol) }
-                    }
-                }
-                ForEach(FolderTree.children(of: nil, folders: store.folders, items: store.items)) { folder in
-                    Button { choose(.all, folder.path) } label: { Label("\(folder.name)  \(folder.count)", systemImage: "folder") }
-                }
-                Button { store.vault.lock() } label: { Label(store.vault.isOpen ? "Lock now" : "Locked", systemImage: store.vault.isOpen ? "lock.open" : "lock") }
-            }
-            .accessibilityLabel("Vault: \(vaultName)")
+        SwiftUI.Menu {
+            vaultChoices
+        } label: {
+            Label(vaultName, systemImage: store.kind == .all ? "lock" : store.kind.symbol)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .frame(minHeight: 36)
+        }
+        .buttonStyle(.glass)
+        .fixedSize()
+        .accessibilityLabel("Vault: \(vaultName)")
+    }
+
+    /// The vault menu's kinds with items, its top folders and the lock.
+    @ViewBuilder
+    private var vaultChoices: some View {
+        ForEach(ChaaviStore.Kind.allCases.filter { $0 == .all || store.count($0) > 0 }, id: \.self) { kind in
+            Button { choose(kind, nil) } label: { Label("\(kind.rawValue)  \(store.count(kind))", systemImage: kind.symbol) }
+        }
+        ForEach(FolderTree.children(of: nil, folders: store.folders, items: store.items)) { folder in
+            Button { choose(.all, folder.path) } label: { Label("\(folder.name)  \(folder.count)", systemImage: "folder") }
+        }
+        Button { store.vault.lock() } label: { Label(store.vault.isOpen ? "Lock now" : "Locked", systemImage: store.vault.isOpen ? "lock.open" : "lock") }
     }
 
     private var vaultName: String {

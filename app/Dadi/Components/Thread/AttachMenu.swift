@@ -26,22 +26,22 @@ extension AttachSource {
     }
 }
 
-/// The plus's menu: the plus lifts in place and the sources hang from it (`liftMenu` with a tap). It is drawn in the page's own
-/// hierarchy, not presented, so the field keeps the keyboard and the composer stays exactly where it is while it is open.
+/// The plus's menu: the system menu of sources hanging from the plus. A menu does not take first responder, so the field
+/// keeps the keyboard and the composer stays where it is while it is open.
 struct AttachMenu<Plus: View>: View {
-    /// The plus's corner radius: half its size, as it is a circle.
-    let corner: CGFloat
     /// Called with the source the person chose.
     let choose: (AttachSource) -> Void
     @ViewBuilder let label: Plus
 
     var body: some View {
-        label
-            .liftMenu(corner: corner, trigger: .tap) {
-                ForEach(AttachSource.options, id: \.self) { source in
-                    Button { choose(source) } label: { Label(source.title, systemImage: source.symbol) }
-                }
+        Menu {
+            ForEach(AttachSource.options, id: \.self) { source in
+                Button { choose(source) } label: { Label(source.title, systemImage: source.symbol) }
             }
-            .accessibilityLabel("Add a photo or file")
+        } label: {
+            label
+        }
+        .menuOrder(.fixed)
+        .accessibilityLabel("Add a photo or file")
     }
 }

@@ -62,7 +62,8 @@ struct BlockView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .liftMenu(corner: Radius.chip) { PlanMenu(plan: plan, actions: actions) }
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
+        .contextMenu { PlanMenu(plan: plan, actions: actions) }
         .accessibilityLabel("\(plan.title), \(planWhen(plan)), \(PlanTime.situation(plan, now: now, state: state))")
     }
 

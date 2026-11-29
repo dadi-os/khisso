@@ -124,7 +124,8 @@ struct GharLandscape: View {
                 chip("Everywhere", symbol: nil, count: GharLayout.summary(store.devices), target: .everywhere)
                 ForEach(tags) { set in
                     chip(set.name, symbol: "tag", count: GharLayout.summary(set.devices), target: .tag(set.id))
-                        .liftMenu(corner: 17) {
+                        .contentShape(.contextMenuPreview, .rect(cornerRadius: 17, style: .continuous))
+                        .contextMenu {
                             Button("Open tag", systemImage: "arrow.up.left.and.arrow.down.right") { openTag(set.tag) }
                             Button("Turn on", systemImage: "lightbulb.fill") { switched += 1; store.setOn(true, set.devices) }
                             Button("Turn off", systemImage: "lightbulb") { switched += 1; store.setOn(false, set.devices) }

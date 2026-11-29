@@ -86,7 +86,8 @@ private struct PinCard: View {
         .buttonStyle(.plain)
         .frame(maxWidth: Self.width)
         .accessibilityLabel(task.kind == "browser" ? "Open the browser" : "Open the terminal")
-        .liftMenu(corner: Radius.chip) {
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
+        .contextMenu {
             Button { acting = true } label: { Label(task.kind == "browser" ? "Open browser" : "Open terminal", systemImage: "rectangle.portrait.and.arrow.forward") }
             if let address = task.activeUrl {
                 Button { UIPasteboard.general.string = address } label: { Label("Copy address", systemImage: "link") }

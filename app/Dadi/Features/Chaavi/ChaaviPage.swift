@@ -115,7 +115,8 @@ struct ChaaviPage: View {
                     ItemRow(item: item, icons: store.icons, copy: { copyPassword(item) })
                         .onTapGesture { opened = item }
                         .modifier(ItemSwipe(copyable: item.login?.hasPassword == true, copy: { copyPassword(item) }, delete: { deleting = item }))
-                        .liftMenu(corner: Radius.card) { menu(item) }
+                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
+                        .contextMenu { menu(item) }
                         .transition(.opacity)
                 }
             }

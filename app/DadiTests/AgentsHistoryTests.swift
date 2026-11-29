@@ -3,42 +3,6 @@ import SwiftUI
 import Testing
 @testable import Khisso
 
-/// Where a lift menu hangs: under the held item when it fits, over it when that fits, else at the foot of the screen; leading
-/// or trailing by the side the item leans to, inside the gutter.
-@Suite struct LiftMenuPlacementTests {
-    private let screen = CGSize(width: 440, height: 956)
-    private let insets = EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0)
-    private let menu = CGSize(width: 250, height: 132)
-
-    @Test func hangsUnderACardThatHasRoomBelow() {
-        let card = CGRect(x: 16, y: 180, width: 408, height: 72)
-        let origin = LiftStage.menuOrigin(item: card, menu: menu, bounds: screen, insets: insets)
-        #expect(origin.y > card.maxY)
-        #expect(origin.y - card.maxY < 12)
-        #expect(origin.x >= 16 && origin.x <= card.minX)
-    }
-
-    @Test func goesOverACardNearTheFoot() {
-        let card = CGRect(x: 16, y: 800, width: 408, height: 72)
-        let origin = LiftStage.menuOrigin(item: card, menu: menu, bounds: screen, insets: insets)
-        #expect(origin.y + menu.height < card.minY)
-    }
-
-    @Test func sitsAtTheFootOverAMessageTallerThanTheScreen() {
-        let message = CGRect(x: 16, y: 40, width: 408, height: 1400)
-        let origin = LiftStage.menuOrigin(item: message, menu: menu, bounds: screen, insets: insets)
-        #expect(origin.y + menu.height <= screen.height - insets.bottom)
-        #expect(origin.y >= insets.top)
-    }
-
-    @Test func linesUpWithTheTrailingEdgeOfABubbleOnTheRight() {
-        let bubble = CGRect(x: 200, y: 300, width: 224, height: 60)
-        let origin = LiftStage.menuOrigin(item: bubble, menu: menu, bounds: screen, insets: insets)
-        #expect(abs(origin.x + menu.width - bubble.maxX) < 4 || origin.x + menu.width == screen.width - 16)
-        #expect(origin.x + menu.width <= screen.width - 16)
-    }
-}
-
 /// The Agents list opens threads at once from messages it already holds, keeps them current from Hath's stream, and marks a
 /// thread read from its hold menu through the newest message.
 @Suite(.serialized) struct AgentsHistoryTests {

@@ -137,7 +137,8 @@ struct GharPage: View {
                 chipButton(.everywhere, title: "Everywhere")
                 ForEach(tags) { set in
                     chipButton(.tag(set.id), title: set.name, symbol: "tag")
-                        .liftMenu(corner: Radius.chip) {
+                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
+                        .contextMenu {
                             Button("Open tag", systemImage: "arrow.up.left.and.arrow.down.right") { opened = set.tag }
                             Button("Turn on", systemImage: "lightbulb.fill") { switched += 1; store.setOn(true, set.devices) }
                             Button("Turn off", systemImage: "lightbulb") { switched += 1; store.setOn(false, set.devices) }

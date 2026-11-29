@@ -176,7 +176,8 @@ struct AgentsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("agent-card")
-        .liftMenu(corner: Radius.panel) {
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.panel, style: .continuous))
+        .contextMenu {
             Button { open(thread.agentId) } label: { Label("Open thread", systemImage: "bubble.left.and.text.bubble.right") }
             Button { details(thread.agentId) } label: { Label("Agent details", systemImage: "info.circle") }
             if thread.unread > 0 {

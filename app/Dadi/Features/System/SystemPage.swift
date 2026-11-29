@@ -88,7 +88,8 @@ struct SystemPage: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Spacing.x2)], spacing: Spacing.x2) {
                                 ForEach(status.services, id: \.name) { service in
                                     ServiceCard(service: service)
-                                        .liftMenu(corner: Radius.card) {
+                                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
+                                        .contextMenu {
                                             Button {
                                                 withAnimation(Motion.settle) { errorsFrom = service.name }
                                                 focus = .errors
@@ -129,7 +130,8 @@ struct SystemPage: View {
                             VStack(spacing: 0) {
                                 ForEach(store.devices) { device in
                                     DeviceRow(device: device)
-                                        .liftMenu(corner: Radius.card) {
+                                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
+                                        .contextMenu {
                                             if let address = device.ipAddresses.first {
                                                 Button { copy(address) } label: { Label("Copy address", systemImage: "doc.on.doc") }
                                             }
@@ -166,7 +168,8 @@ struct SystemPage: View {
                                 }
                                 ForEach(shownErrors) { group in
                                     ErrorRow(group: group) { opened = $0 }
-                                        .liftMenu(corner: Radius.card) {
+                                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
+                                        .contextMenu {
                                             Button { copy(group.entry.raw) } label: { Label("Copy line", systemImage: "doc.on.doc") }
                                         }
                                 }

@@ -65,7 +65,6 @@ struct HomeView: View {
 
     var body: some View {
         PhoneHome(toaster: toaster, online: online, page: $page)
-            .liftMenuHost()
             .domainStores(stores)
             .task { await stores.threads.load() }
             .task(id: stream) { await stores.follow() }

@@ -91,7 +91,8 @@ struct AllDayBand: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .liftMenu(corner: Radius.chip) { PlanMenu(plan: plan, actions: actions) }
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
+        .contextMenu { PlanMenu(plan: plan, actions: actions) }
         .accessibilityLabel(range.map { "\(plan.title), \($0)" } ?? plan.title)
     }
 }

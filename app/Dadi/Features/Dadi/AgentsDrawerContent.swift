@@ -63,7 +63,8 @@ struct AgentsDrawerContent: View {
         return DrawerRow(title: thread.agentName, leading: AnyView(StateDot(state: running.state, mark: running.mark(at: .now))), detail: "\(thread.unread)", current: false) { open(thread.agentId) }
             .accessibilityIdentifier("drawer-unread")
             .accessibilityLabel("\(thread.agentName), \(thread.unread) unread")
-            .liftMenu(corner: Radius.card) {
+            .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
+            .contextMenu {
                 Button { Task { await threads.markAllRead(agentId: thread.agentId) } } label: { Label("Mark read", systemImage: "checkmark.circle") }
                 Button { details(thread.agentId) } label: { Label("Agent details", systemImage: "info.circle") }
             }

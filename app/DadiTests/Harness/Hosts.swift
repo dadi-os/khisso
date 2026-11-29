@@ -136,7 +136,6 @@ struct PreloadedThreadHost: View {
     var body: some View {
         StoreHost(services: services) { stores, toaster in
             PhoneHome(toaster: toaster, online: true, page: $page)
-                .liftMenuHost()
                 .task { await stores.threads.load() }
                 .task {
                     await stores.threads.preloadThread(agentId: agentId)
@@ -158,7 +157,6 @@ struct ShellHost: View {
     var body: some View {
         StoreHost(services: services) { stores, toaster in
             PhoneHome(toaster: toaster, online: online, page: $page, drafts: drafts)
-                .liftMenuHost()
                 .task {
                     try? (routing ? "running" : "ok").write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
                     await stores.threads.loadRouter()
@@ -399,7 +397,6 @@ struct ComposeHost: View {
     var body: some View {
         StoreHost(services: services) { stores, toaster in
             PhoneHome(toaster: toaster, online: online, page: $page)
-                .liftMenuHost()
                 .task { await stores.threads.load() }
         }
     }
