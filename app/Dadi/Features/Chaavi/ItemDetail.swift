@@ -2,7 +2,7 @@ import LocalAuthentication
 import SwiftUI
 import UIKit
 
-/// An item's sheet in the shared detail anatomy: its name over its kind and site, then its username, a password that
+/// An item's sheet in the shared detail anatomy: its name over its kind, site and folder, then its username, a password that
 /// stays masked until it is revealed, the current one-time code with its countdown and its website as fact rows, and
 /// one rail of copy and open actions. Every secret asks for Face ID first.
 struct ItemDetail: View {
@@ -10,8 +10,6 @@ struct ItemDetail: View {
     let store: ChaaviStore
     let vault: VaultLock
     let copy: (String, String) -> Void
-    /// Closes the sheet and scopes the list to a folder path (nil for the whole vault).
-    let browse: (String?) -> Void
 
     @Environment(\.openURL) private var openURL
     @State private var password: String?
@@ -21,14 +19,7 @@ struct ItemDetail: View {
     private var login: ChaaviItem.Login? { item.login }
     private var site: URL? { item.host.flatMap { URL(string: "https://\($0)") } }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            Breadcrumb(steps: FolderTree.steps(path: folderPath, item: item.name, browse: browse), label: "Folder path")
-                .padding(.horizontal, SheetLayout.inset)
-                .padding(.top, Spacing.x4)
-            sheet
-        }
-    }
+    var body: some View { sheet }
 
     /// The full path of the folder the item is filed in.
     private var folderPath: String? { store.folders.first { $0.id == item.folderId }?.name }
@@ -36,7 +27,7 @@ struct ItemDetail: View {
     private var sheet: some View {
         let items = rail
         return DetailSheet(title: item.name, hasFacts: login != nil, hasRail: !items.isEmpty, hasSections: problem != nil) {
-            SituationLine(tone: .rest, text: [ChaaviItem.kindName(item.type), item.host].compactMap { $0 }.joined(separator: " · "))
+            SituationLine(tone: .rest, text: [ChaaviItem.kindName(item.type), item.host, folderPath.map { "in \($0.split(separator: FolderTree.separator).joined(separator: " › "))" }].compactMap { $0 }.joined(separator: " · "))
         } facts: {
             if let username = login?.username { FactRow(label: "Username", value: username) }
             if login?.hasPassword == true {

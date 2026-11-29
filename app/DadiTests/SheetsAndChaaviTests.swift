@@ -87,19 +87,10 @@ struct BreadcrumbTests {
         #expect(Breadcrumb.collapse(2, fits: 0) == (2, 0))
     }
 
-    @Test func chaaviStepsListEachFolderFromTheVaultAndBrowseTheirOwnPath() {
-        var browsed: [String?] = []
-        let steps = FolderTree.steps(path: "A/B/C") { browsed.append($0) }
-        #expect(steps.map(\.label) == ["Vault", "A", "B", "C"])
-        steps.forEach { $0.action?() }
-        #expect(browsed == [nil, "A", "A/B", "A/B/C"])
-    }
-
-    @Test func anItemIsTheCurrentLastStep() {
-        let steps = FolderTree.steps(path: "A", item: "Chase") { _ in }
-        #expect(steps.map(\.label) == ["Vault", "A", "Chase"])
-        #expect(steps.last?.action == nil)
-        #expect(FolderTree.steps(path: nil) { _ in }.map(\.label) == ["Vault"])
+    @Test func aFoldersAncestorsAreTheFoldersAboveItNearestFirst() {
+        #expect(FolderTree.ancestors(of: "A/B/C").map(\.path) == ["A/B", "A"])
+        #expect(FolderTree.ancestors(of: "A/B/C").map(\.name) == ["B", "A"])
+        #expect(FolderTree.ancestors(of: "A").isEmpty)
     }
 
     @Test func aBoxPathTrailsFromHome() {

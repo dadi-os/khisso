@@ -23,18 +23,20 @@ struct ChaaviPage: View {
     @Environment(\.landscape) private var landscape
 
     var body: some View {
-        Group {
-            if landscape {
-                ChaaviLandscape(store: store, query: $query, opened: $opened, shown: shown, loading: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), emptyTitle: emptyTitle, emptyDetail: emptyDetail, copyPassword: copyPassword(_:), copy: copy, delete: { deleting = $0 }, menu: menu(_:))
-            } else {
-                portrait
+        HStack(spacing: 0) {
+            list
+            if landscape, let item = opened {
+                Divider()
+                ItemDetail(item: item, store: store, vault: store.vault, copy: copy)
+                    .frame(width: 360)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
+        .animation(Motion.settle, value: opened?.id)
         .overlay(alignment: .bottom) {
             if let copied {
                 Label(copied, systemImage: "checkmark.circle.fill")
                     .font(.callout.weight(.semibold))
-                    .foregroundStyle(.ink)
                     .padding(.horizontal, Spacing.x4)
                     .padding(.vertical, Spacing.x3)
                     .glassEffect(.regular, in: .capsule)
@@ -46,10 +48,7 @@ struct ChaaviPage: View {
         .sensoryFeedback(.done, trigger: copies)
         .refreshable { await store.load() }
         .sheet(item: Binding(get: { landscape ? nil : opened }, set: { opened = $0 })) { item in
-            ItemDetail(item: item, store: store, vault: store.vault, copy: copy) { path in
-                opened = nil
-                withAnimation(Motion.settle) { store.scope = path }
-            }
+            ItemDetail(item: item, store: store, vault: store.vault, copy: copy)
                 .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $creating) {
@@ -70,7 +69,8 @@ struct ChaaviPage: View {
         } message: { _ in
             Text("It goes from Chaavi on every device, and from the agents it is shared with.")
         }
-        .navigationTitle("Chaavi")
+        .navigationTitle(title)
+        .toolbarTitleMenu { pathMenu }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Chaavi")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -86,72 +86,83 @@ struct ChaaviPage: View {
         .task(id: store.changes) { await store.load() }
     }
 
-    /// The page in portrait: the search field over the folders and items in one scroll.
-    private var portrait: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Spacing.x2) {
-                if let error = store.error {
-                    ProblemLabel(error, font: .callout)
-                }
-                if store.kind != .all && query.isEmpty {
-                    kindHeader
-                }
-                PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), rows: 7, emptyTitle: emptyTitle, emptyDetail: emptyDetail)
-                if query.isEmpty && store.kind == .all {
-                    if store.scope != nil {
-                        Breadcrumb(steps: FolderTree.steps(path: store.scope) { path in
-                            withAnimation(Motion.settle) { store.scope = path }
-                        }, label: "Folder path")
-                    }
-                    ForEach(FolderTree.children(of: store.scope, folders: store.folders, items: store.items)) { folder in
-                        Button { withAnimation(Motion.settle) { store.scope = folder.path } } label: {
-                            HStack(spacing: Spacing.x3) {
-                                Image(systemName: "folder.fill")
-                                    .font(.body)
-                                    .foregroundStyle(.sageDeep)
-                                    .frame(width: 42, height: 42)
-                                    .background(.sage.opacity(0.14), in: .rect(cornerRadius: Radius.chip, style: .continuous))
-                                Text(folder.name).font(.body.weight(.semibold)).foregroundStyle(.ink)
-                                Spacer()
-                                Text("\(folder.count)").font(.footnote.monospacedDigit()).foregroundStyle(.inkFaint)
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.inkFaint)
+    /// The folders and items as an inset grouped list, as Passwords lists a group: folder rows that open the folder, then the
+    /// items, favorites first. Swipe right copies a password, swipe left deletes after asking, holding opens the menu.
+    private var list: some View {
+        List {
+            if let error = store.error {
+                ProblemLabel(error)
+            }
+            if query.isEmpty && store.kind == .all {
+                let folders = FolderTree.children(of: store.scope, folders: store.folders, items: store.items)
+                if !folders.isEmpty {
+                    Section {
+                        ForEach(folders) { folder in
+                            Button { withAnimation(Motion.settle) { store.scope = folder.path } } label: {
+                                LabeledContent {
+                                    HStack(spacing: Spacing.x2) {
+                                        Text("\(folder.count)").monospacedDigit()
+                                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                                    }
+                                } label: {
+                                    Label {
+                                        Text(folder.name).foregroundStyle(Color.primary)
+                                    } icon: {
+                                        Image(systemName: "folder")
+                                    }
+                                }
                             }
-                            .padding(Spacing.x3)
-                            .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 18, style: .continuous))
                         }
-                        .buttonStyle(.plain)
                     }
-                }
-                ForEach(shown) { item in
-                    ItemRow(item: item, icons: store.icons, copy: { copyPassword(item) })
-                        .onTapGesture { opened = item }
-                        .modifier(ItemSwipe(copyable: item.login?.hasPassword == true, copy: { copyPassword(item) }, delete: { deleting = item }))
-                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-                        .contextMenu { menu(item) }
-                        .transition(.opacity)
                 }
             }
-            .padding(.horizontal, Spacing.x5)
-            .padding(.bottom, 40)
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
-            .animation(Motion.settle, value: shown)
-            .animation(Motion.settle, value: store.kind)
+            Section {
+                ForEach(shown) { item in
+                    Button { opened = item } label: {
+                        ItemRow(item: item, icons: store.icons, copy: { copyPassword(item) })
+                    }
+                    .listRowBackground(landscape && opened?.id == item.id ? Color(.systemGray5) : nil)
+                    .swipeActions(edge: .leading) {
+                        if item.login?.hasPassword == true {
+                            Button { copyPassword(item) } label: { Label("Copy password", systemImage: "key.fill") }
+                                .tint(.sageDeep)
+                        }
+                    }
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }
+                    }
+                    .contextMenu { menu(item) }
+                }
+            }
         }
+        .listStyle(.insetGrouped)
+        .overlay {
+            PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), rows: 7, emptyTitle: emptyTitle, emptyDetail: emptyDetail, emptySymbol: query.isEmpty ? "key.horizontal" : "magnifyingglass")
+        }
+        .animation(Motion.settle, value: shown)
+        .animation(Motion.settle, value: store.kind)
     }
 
-    /// The kind the menu narrowed to, with a way back to everything.
-    private var kindHeader: some View {
-        HStack {
-            Label(store.kind.rawValue, systemImage: store.kind.symbol)
-                .font(.headline)
-                .foregroundStyle(.ink)
-            Spacer()
-            Button("Show all") { withAnimation(Motion.settle) { store.kind = .all } }
-                .font(.subheadline.weight(.semibold))
-                .tint(.sageDeep)
+    /// The bar's title: the kind the menu narrowed to, else the open folder, else Chaavi.
+    private var title: String {
+        if store.kind != .all { return store.kind.rawValue }
+        return store.scope.flatMap { $0.split(separator: FolderTree.separator).last.map(String.init) } ?? "Chaavi"
+    }
+
+    /// The title's menu, as Files shows a folder's path: each folder above the open one, and the whole vault.
+    @ViewBuilder
+    private var pathMenu: some View {
+        if store.kind != .all {
+            Button("Show all", systemImage: "key.horizontal") { withAnimation(Motion.settle) { store.kind = .all } }
         }
-        .padding(.vertical, Spacing.x1)
+        if let scope = store.scope {
+            ForEach(FolderTree.ancestors(of: scope), id: \.path) { folder in
+                Button(folder.name, systemImage: "folder") {
+                    withAnimation(Motion.settle) { store.scope = folder.path }
+                }
+            }
+            Button("Chaavi", systemImage: "key.horizontal") { withAnimation(Motion.settle) { store.scope = nil } }
+        }
     }
 
     private var emptyTitle: String {

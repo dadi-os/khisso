@@ -150,14 +150,14 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Browse and search | Folders with counts, items favorites first then by name; the shared breadcrumb above the list, 'Vault › Folder › Subfolder' with each step re-scoping it; system search across the vault; kind and folder filter and Lock now from the bar's menu (All items, Favorites, Logins, Notes, others); New item is the bar's plus | Features/Chaavi/ChaaviPage.swift; Components/Controls/Breadcrumb.swift; FolderTree.swift; ChaaviStore.swift | Chaavi GET /v1/items, /v1/folders | skeleton; empty; error label |
-| Item detail | Sheet under its folder-path breadcrumb (each step closes it and re-scopes the list) with username, masked password with reveal, one-time code with countdown, website; rail: copy and open | Features/Chaavi/ChaaviPage.swift (item sheet) | Chaavi POST /v1/items/:id/reveal, /totp | error text |
+| Browse and search | An inset grouped list as Passwords: folder rows with counts that open the folder (the bar's title is the folder, and its title menu goes back up to each folder above it or the whole vault), then items favorites first then by name; system search across the vault; kind and folder filter and Lock now from the bar's menu (All items, Favorites, Logins, Notes, others); New item is the bar's plus | Features/Chaavi/ChaaviPage.swift; FolderTree.swift; ChaaviStore.swift | Chaavi GET /v1/items, /v1/folders | placeholder rows; empty; error label |
+| Item detail | Sheet whose situation line names the kind, site and folder, with username, masked password with reveal, one-time code with countdown, website; actions copy and open | Features/Chaavi/ItemDetail.swift | Chaavi POST /v1/items/:id/reveal, /totp | error text |
 | Face ID lock | Every reveal or copy asks Face ID or Touch ID, held 5 minutes; Lock now in the bar's menu | Features/Chaavi/ChaaviPage.swift (lock); ChaaviMenu.swift | LocalAuthentication | Refused message |
-| Copy | Copy password, username, code; clipboard is local-only and clears after 90 s; swipe right copies password; long press menu also has Open site | Features/Chaavi/ChaaviPage.swift | Chaavi POST /v1/items/:id/reveal | toast |
+| Copy | Copy password, username, code; clipboard is local-only and clears after 90 s; system swipe right copies the password, swipe left deletes after asking; the context menu also has Open site | Features/Chaavi/ChaaviPage.swift | Chaavi POST /v1/items/:id/reveal | toast |
 | Favorite and delete | Star or unstar; delete after confirmation (swipe left or menu) | Features/Chaavi/ChaaviPage.swift; ChaaviStore.swift | Chaavi PATCH /v1/items/:id, DELETE /v1/items/:id | store.error |
 | New item | Login (generated password with length and symbols, or typed; website, username, one-time-code key) or secure note; folder, star, notes | Features/Chaavi/NewItemSheet.swift | Chaavi POST /v1/items, POST /v1/generate | refusal shown in sheet |
 | Site icons | Icon per domain via Chaavi's proxy; failure or generic image keeps the letter tile; failed reads retried next time | Stores/SiteIcons.swift | Chaavi GET /icons/:domain/icon.png | letter tile |
-| Landscape | For finding and copying: the items (searched and narrowed from the bar) under the shared breadcrumb, two columns while nothing is open; the open item's detail docks on the trailing side instead of a sheet, where secrets still ask for Face ID | Features/Chaavi/ChaaviLandscape.swift; ChaaviPage.swift | Chaavi GET /v1/items, /v1/folders | as Browse and Item detail |
+| Landscape | The same list with the open item's detail docked on the trailing side instead of a sheet, its row selected; secrets still ask for Face ID | Features/Chaavi/ChaaviPage.swift | Chaavi GET /v1/items, /v1/folders | as Browse and Item detail |
 | Live | Vault reloads when Chaavi announces a change | Stores/ChaaviStore.swift | Chaavi SSE /v1/events | - |
 
 ### Ghar
@@ -267,7 +267,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Agent/ProcessingMark.swift | ProcessingMark, the three flowing dots | Agents, Thread, watch |
 | Components/Agent/StateDot.swift | the state dot: sage pulse working, tide waiting, late ring | Agents, Thread, watch |
 | Components/Agent/WakeFormat.swift | how wakes, outcomes and tool results are worded | Agent sheet, task sheet |
-| Components/Controls/Breadcrumb.swift | Breadcrumb and BreadcrumbStep: a path header, the last step current, the middle folded into an ellipsis menu when narrow, `Breadcrumb.collapse` | Chaavi list and item sheet, file viewer folder listing |
+| Components/Controls/Breadcrumb.swift | Breadcrumb and BreadcrumbStep: a box:// folder's path from Home, the middle folded into an ellipsis menu when narrow, `Breadcrumb.collapse` (kept: QuickLook has no folder path) | file viewer folder listing |
 | Components/Controls/CheckCircle.swift | animated round checkbox | Checklist, task sheet |
 | Components/Controls/Chip.swift | one chip, solid or dashed | Agents, Ghar tags, Chaavi |
 | Components/Controls/Hairline.swift | the one hairline divider | every list |

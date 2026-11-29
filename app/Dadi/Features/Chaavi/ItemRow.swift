@@ -2,8 +2,8 @@ import LocalAuthentication
 import SwiftUI
 import UIKit
 
-/// One vault item in the list: its site's initial, name, username, and a copy
-/// button for logins with a password.
+/// One vault item as a list row, as Passwords lists them: its site's icon (a star when it is a favorite), name and
+/// username, and a copy button for logins with a password.
 struct ItemRow: View {
     let item: ChaaviItem
     let icons: SiteIcons
@@ -18,26 +18,22 @@ struct ItemRow: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).font(.body.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
+                Text(item.name).foregroundStyle(Color.primary).lineLimit(1)
                 Text(item.login?.username ?? ChaaviItem.kindName(item.type))
-                    .font(.footnote)
-                    .foregroundStyle(.inkMuted)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
             if item.login?.hasPassword == true {
                 Button(action: copy) {
                     Image(systemName: "doc.on.doc")
-                        .font(.subheadline.weight(.medium))
-                        .frame(width: 22, height: 22)
+                        .frame(minWidth: 44, minHeight: 44)
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .buttonStyle(.borderless)
                 .accessibilityLabel("Copy password for \(item.name)")
             }
         }
-        .padding(Spacing.x3)
-        .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: 18, style: .continuous))
         .contentShape(.rect)
     }
 }
