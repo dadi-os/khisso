@@ -10,6 +10,7 @@ import Observation
 @MainActor
 @Observable
 final class CameraModel: NSObject, AVCapturePhotoCaptureDelegate {
+    /// Where the camera is: starting, running, denied by the person, or unavailable with the reason.
     enum State: Equatable {
         case starting
         case running

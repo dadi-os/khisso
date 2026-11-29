@@ -1,6 +1,7 @@
 /// What the viewfinder has taken and where it goes. In single mode, the default, the first picture goes
 /// straight to the message and the viewfinder closes; in multi mode pictures wait until the person is done.
 struct CaptureBatch<Shot> {
+    /// Whether the first picture closes the viewfinder (`single`) or pictures wait for the person to finish (`multi`).
     enum Mode: Equatable {
         case single, multi
     }

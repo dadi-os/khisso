@@ -18,7 +18,7 @@ import Testing
     // MARK: Documentation
 
     private static var declaration: Regex<(Substring, Substring, Substring, Substring)> { #/^\s*(?:@\w+(?:\([^)]*\))?\s+)*((?:[a-z]+\s+)*?)(struct|class|enum|actor|protocol|typealias|func)\s+([^\s(<:{=]+)/# }
-    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "init"]
+    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "photoOutput", "init"]
 
     @Test func everyNonPrivateTypeAndFunctionIsDocumented() {
         var offenders: Set<String> = []
@@ -27,7 +27,7 @@ import Testing
                 guard let match = try? Self.declaration.firstMatch(in: line) else { continue }
                 let modifiers = match.output.1
                 let kind = String(match.output.2), name = String(match.output.3)
-                if modifiers.contains("private") || Self.witnesses.contains(name) || line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { continue }
+                if modifiers.contains("private") || modifiers.contains("override") || Self.witnesses.contains(name) || line.trimmingCharacters(in: .whitespaces).hasPrefix("//") { continue }
                 var above = index - 1
                 while above >= 0, file.lines[above].trimmingCharacters(in: .whitespaces).hasPrefix("@") { above -= 1 }
                 if above < 0 || !file.lines[above].trimmingCharacters(in: .whitespaces).hasPrefix("///") { offenders.insert("\(file.path)::\(kind) \(name)") }

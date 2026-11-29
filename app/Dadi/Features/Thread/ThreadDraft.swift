@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// Where a file for a thread's message comes from.
-enum ThreadAttach: Equatable {
-    case library, camera, files
-}
-
 /// What a thread's composer holds for one agent: the words, the staged files, the message being quoted
 /// and the send in flight. The composer in the thread's page writes into it and the thread reads it,
 /// so the draft survives the thread being closed and opened again.
@@ -27,7 +22,7 @@ final class ThreadDraft {
     private(set) var sent = 0
     /// The file source being opened, which the thread presents. Whatever closes the viewfinder, the pictures it
     /// already took in several-photo mode join `files`.
-    var attaching: ThreadAttach? {
+    var attaching: AttachSource? {
         didSet {
             if attaching != .camera { shots.release(into: &files) }
         }
@@ -42,7 +37,7 @@ final class ThreadDraft {
 
     /// Whether `text` or `files` give a message to send while nothing is `sending`.
     nonisolated static func canSend(text: String, files: Int, sending: Bool) -> Bool {
-        !sending && (files > 0 || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        Composer.canSend(text: text, files: files, sending: sending)
     }
 
     /// Quotes `message` ahead of the reply.

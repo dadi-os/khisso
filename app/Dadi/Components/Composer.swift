@@ -1,17 +1,22 @@
-import Combine
-import PhotosUI
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
-/// The message field and its send button, two shapes of one liquid glass:
-/// once there is something to send, the button flows out of the field's end
-/// on one spring and the field draws in to make room, and it flows back in
-/// when the field empties. The glass only melds while the shapes move: at rest
-/// the gap between them is wider than the container's merge distance, so no
-/// bridge of glass is left between them. Sending puts the keyboard away, a beat after the bubble. Dadi's
-/// composer is this; a thread's is written in the dock's accessory.
+/// The message composer, in two forms that share the field, the send button and the way a send lowers the keyboard.
+///
+/// `.router` is Talk to Dadi's: two shapes of one liquid glass. Once there is something to send, the button flows out of
+/// the field's end on one spring and the field draws in to make room, and it flows back in when the field empties; the
+/// glass only melds while the shapes move. Its plus grows into the viewfinder in place, and it picks its own photos and
+/// files (`attachPickers` on it). Sending puts the keyboard away a beat after the bubble.
+///
+/// `.thread` is a thread's: a compact bar on glass at the foot of its page, whose plus hands the chosen source to
+/// `choose` so the thread presents it above the bar. Its field rides the keyboard, and sending lowers both at once.
 struct Composer: View {
+    /// Which composer this is.
+    enum Form {
+        case router, thread
+    }
+
+    let form: Form
     @Binding var text: String
     /// Photos and files waiting to go with the message.
     @Binding var files: [DraftFile]
@@ -21,6 +26,10 @@ struct Composer: View {
     /// True while the cursor is wanted in the field. Turning it off resigns the field, which lowers the keyboard and the
     /// composer riding it in one motion.
     var focusing = false
+    /// Called when the field loses the keyboard, so its owner can stop wanting it.
+    var focusLost: (() -> Void)?
+    /// Thread form: called with the source the plus chose. The router form handles its sources itself.
+    var choose: ((AttachSource) -> Void)?
     let send: () -> Void
 
     @Namespace private var glass
@@ -30,14 +39,13 @@ struct Composer: View {
     @State private var batch = CaptureBatch<DraftFile>()
     @State private var libraryOpen = false
     @State private var filesOpen = false
-    @State private var picked: [PhotosPickerItem] = []
     @State private var problem: String?
     @State private var opened = 0
     @State private var dismissing = false
     /// The composer's width, which the open viewfinder fills.
     @State private var width: CGFloat = 0
 
-    /// What the plus is showing: itself, with its menu of sources, or the camera.
+    /// What the router's plus is showing: itself, with its menu of sources, or the camera.
     private enum Attach: Equatable {
         case closed, camera
     }
@@ -46,13 +54,120 @@ struct Composer: View {
     private let gap: CGFloat = 10
     /// How near the two shapes must be for their glass to meld.
     private let merge: CGFloat = 6
+    /// How long the sent bubble leads before the keyboard starts down, so the two motions follow one another instead of
+    /// landing together.
+    private let keyboardLag: Duration = .milliseconds(160)
 
-    private var ready: Bool { !busy && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !files.isEmpty) }
+    /// Whether `text` or `files` give a message to send while nothing is `sending`.
+    nonisolated static func canSend(text: String, files: Int, sending: Bool) -> Bool {
+        !sending && (files > 0 || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    private var ready: Bool { Self.canSend(text: text, files: files.count, sending: busy) }
 
     /// The button is out while there is something to send or a send is in flight.
     private var showsSend: Bool { ready || busy }
 
     var body: some View {
+        switch form {
+        case .router: router
+        case .thread: bar
+        }
+    }
+
+    // MARK: Shared
+
+    private var field: some View {
+        TextField(placeholder, text: $text, axis: .vertical)
+            .focused($focused)
+            .lineLimit(1...(form == .router ? 6 : 4))
+            .textFieldStyle(.plain)
+            .foregroundStyle(.ink)
+            .onSubmit(submit)
+    }
+
+    private func sendButton(diameter: CGFloat, arrow: Font) -> some View {
+        Button(action: submit) {
+            ZStack {
+                if busy {
+                    ProgressView().controlSize(.small).tint(.bone)
+                } else {
+                    Image(systemName: "arrow.up")
+                        .font(arrow)
+                        .foregroundStyle(.bone)
+                }
+            }
+            .frame(width: diameter, height: diameter)
+            .background { if form == .thread { Circle().fill(Color.sageDeep) } }
+            .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var sendControl: some View {
+        Group {
+            switch form {
+            case .router:
+                sendButton(diameter: 46, arrow: .body.weight(.bold))
+                    .glassEffect(.regular.tint(.sageDeep).interactive(), in: .circle)
+                    .glassEffectID("send", in: glass)
+            case .thread:
+                sendButton(diameter: 34, arrow: .subheadline.weight(.bold))
+            }
+        }
+        .disabled(!ready)
+        .keyboardShortcut(.return, modifiers: .command)
+        .accessibilityLabel("Send")
+    }
+
+    /// Sends, then lowers the keyboard: the router's a beat behind the bubble, the thread's with the bar.
+    private func submit() {
+        if form == .router { closeCamera() }
+        guard ready else { return }
+        send()
+        switch form {
+        case .router:
+            Task {
+                do { try await Task.sleep(for: keyboardLag) } catch { return }
+                withAnimation(Motion.settle) { focused = false }
+            }
+        case .thread:
+            focused = false
+        }
+    }
+
+    // MARK: Thread
+
+    private var bar: some View {
+        HStack(spacing: 6) {
+            AttachMenu(choose: { choose?($0) }) {
+                Image(systemName: "plus")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.inkMuted)
+                    .frame(width: 36, height: 36)
+                    .background(.ink.opacity(0.06), in: .circle)
+                    .contentShape(.circle)
+            }
+            field
+                .padding(.horizontal, 4)
+                .frame(minHeight: 44)
+            if showsSend {
+                sendControl
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .frostedBacking(.rect(cornerRadius: 24, style: .continuous))
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
+        .animation(Motion.snap, value: showsSend)
+        .onChange(of: focusing, initial: true) { _, now in focused = now }
+        .onChange(of: focused) { _, has in if !has { focusLost?() } }
+    }
+
+    // MARK: Router
+
+    private var router: some View {
         VStack(spacing: 0) {
             if !files.isEmpty {
                 FileStrip(files: $files)
@@ -71,19 +186,7 @@ struct Composer: View {
         .animation(Motion.snap, value: problem)
         .sensoryFeedback(.arrive, trigger: opened)
         .frame(maxWidth: 680)
-        .photosPicker(isPresented: $libraryOpen, selection: $picked, maxSelectionCount: max(1, DraftFile.limit - files.count), matching: .images)
-        .onChange(of: picked) { _, items in
-            guard !items.isEmpty else { return }
-            picked = []
-            Task { await addPicked(items) }
-        }
-        .fileImporter(isPresented: $filesOpen, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            switch result {
-            case .success(let urls): addDocuments(urls)
-            case .failure(let error): problem = error.localizedDescription
-            }
-        }
-        .task { await camera.prepare() }
+        .attachPickers(files: $files, problem: $problem, library: $libraryOpen, documents: $filesOpen, camera: camera)
         .onDisappear { batch.release(into: &files) }
         .onChange(of: focusing, initial: true) { _, now in focused = now }
     }
@@ -108,7 +211,7 @@ struct Composer: View {
                         removal: .opacity.animation(.easeIn(duration: 0.2).delay(0.12))
                     ))
             case .closed:
-                AttachMenu(choose: choose) {
+                AttachMenu(choose: chooseSource) {
                     Image(systemName: "plus")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.sageDeep)
@@ -130,14 +233,9 @@ struct Composer: View {
         GlassEffectContainer(spacing: merge) {
             HStack(alignment: .bottom, spacing: attach == .closed ? gap : 0) {
                 surface
-                TextField(placeholder, text: $text, axis: .vertical)
-                    .focused($focused)
-                    .lineLimit(1...6)
-                    .textFieldStyle(.plain)
-                    .foregroundStyle(.ink)
+                field
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
-                    .onSubmit(submit)
                     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 23, style: .continuous))
                     .glassEffectID("field", in: glass)
                     .overlay {
@@ -150,25 +248,7 @@ struct Composer: View {
                     .allowsHitTesting(attach == .closed)
                     .accessibilityHidden(attach != .closed)
                 if attach == .closed, showsSend {
-                    Button(action: submit) {
-                        ZStack {
-                            if busy {
-                                ProgressView().controlSize(.small).tint(.bone)
-                            } else {
-                                Image(systemName: "arrow.up")
-                                    .font(.body.weight(.bold))
-                                    .foregroundStyle(.bone)
-                            }
-                        }
-                        .frame(width: 46, height: 46)
-                        .contentShape(.circle)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.tint(.sageDeep).interactive(), in: .circle)
-                    .glassEffectID("send", in: glass)
-                    .disabled(!ready)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .accessibilityLabel("Send")
+                    sendControl
                 }
             }
         }
@@ -177,7 +257,7 @@ struct Composer: View {
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: showsSend)
     }
 
-    private func choose(_ source: ThreadAttach) {
+    private func chooseSource(_ source: AttachSource) {
         switch source {
         case .camera: openCamera()
         case .library: libraryOpen = true
@@ -192,28 +272,6 @@ struct Composer: View {
         opened += 1
     }
 
-    /// Adds the picked library photos, as many as the message has room for.
-    private func addPicked(_ items: [PhotosPickerItem]) async {
-        for item in items {
-            do {
-                files.append(try await DraftFile.picked(item))
-            } catch {
-                problem = error.localizedDescription
-            }
-        }
-    }
-
-    /// Adds the files chosen in the document picker, as many as the message has room for.
-    private func addDocuments(_ urls: [URL]) {
-        for url in urls.prefix(max(0, DraftFile.limit - files.count)) {
-            do {
-                files.append(try DraftFile.document(at: url))
-            } catch {
-                problem = error.localizedDescription
-            }
-        }
-    }
-
     /// Closes in one motion: the controls fade while the surface shrinks back
     /// into the plus, the frozen preview clipped inside it; the panel stops the
     /// camera as it leaves.
@@ -226,112 +284,5 @@ struct Composer: View {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             dismissing = false
         }
-    }
-
-    /// How long the sent bubble leads before the keyboard starts down, so the
-    /// two motions follow one another instead of landing together.
-    private let keyboardLag: Duration = .milliseconds(160)
-
-    /// Sends, then eases the keyboard down behind the bubble.
-    private func submit() {
-        closeCamera()
-        guard ready else { return }
-        send()
-        Task {
-            do { try await Task.sleep(for: keyboardLag) } catch { return }
-            withAnimation(Motion.settle) { focused = false }
-        }
-    }
-}
-
-/// The photos and files waiting to be sent, as a row of tiles each with a button to take it back out: an image's own
-/// thumbnail, any other file's icon and name. A tile shows its upload as it goes, and a failed one its reason below.
-struct FileStrip: View {
-    @Binding var files: [DraftFile]
-
-    private var failures: [DraftFile] { files.filter(failed) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(files) { file in
-                        tile(file)
-                            .overlay(alignment: .topTrailing) { remove(file) }
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
-                    }
-                }
-                .padding(.top, 10)
-                .padding(.bottom, failures.isEmpty ? 12 : 2)
-                .padding(.horizontal, 4)
-            }
-            .scrollIndicators(.hidden)
-            ForEach(failures) { file in
-                Label("\(file.name): \(message(file))", systemImage: "exclamationmark.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.danger)
-                    .padding(.horizontal, 6)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func tile(_ file: DraftFile) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-        return ZStack {
-            if let thumbnail = file.thumbnail {
-                Image(uiImage: thumbnail).resizable().scaledToFill()
-            } else {
-                VStack(spacing: 4) {
-                    Image(systemName: "doc").font(.body).foregroundStyle(.sageDeep)
-                    Text(file.name).font(.caption2).foregroundStyle(.ink).lineLimit(2).truncationMode(.middle)
-                }
-                .padding(6)
-                .background(.boneRaised)
-            }
-        }
-        .frame(width: 64, height: 64)
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(failed(file) ? Color.danger : .clear, lineWidth: 2) }
-        .overlay { status(file) }
-        .accessibilityLabel(file.name)
-    }
-
-    private func failed(_ file: DraftFile) -> Bool {
-        if case .failed = file.upload { true } else { false }
-    }
-
-    private func message(_ file: DraftFile) -> String {
-        if case .failed(let message) = file.upload { message } else { "" }
-    }
-
-    @ViewBuilder
-    private func status(_ file: DraftFile) -> some View {
-        switch file.upload {
-        case .uploading:
-            ProgressView().controlSize(.small).tint(.bone).padding(8).background(.ink.opacity(0.55), in: .circle)
-        case .uploaded:
-            Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.bone).padding(7).background(.sageDeep, in: .circle)
-        case .pending, .failed:
-            EmptyView()
-        }
-    }
-
-    private func remove(_ file: DraftFile) -> some View {
-        Button {
-            file.discard()
-            files.removeAll { $0.id == file.id }
-        } label: {
-            Image(systemName: "xmark")
-                .font(.caption2.weight(.heavy))
-                .foregroundStyle(.bone)
-                .frame(width: 20, height: 20)
-                .background(.ink.opacity(0.75), in: .circle)
-                .frame(width: 32, height: 32)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .offset(x: 8, y: -8)
-        .accessibilityLabel("Remove \(file.name)")
     }
 }

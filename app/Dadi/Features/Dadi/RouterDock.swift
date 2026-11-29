@@ -134,7 +134,7 @@ struct RouterCompose: View {
                 .allowsHitTesting(dock.composing)
                 .onTapGesture { dock.composing = false }
             VStack(alignment: .leading, spacing: 8) {
-                Composer(text: $dock.draft, files: $dock.files, placeholder: "Message Dadi…", busy: active, focusing: dock.composing, send: send)
+                Composer(form: .router, text: $dock.draft, files: $dock.files, placeholder: "Message Dadi…", busy: active, focusing: dock.composing, send: send)
                 if active {
                     Text("Available when Dadi has finished routing")
                         .font(.caption)

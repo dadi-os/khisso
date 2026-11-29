@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// A message split by the reply encoding thaali and khisso share: `box://` link lines, then the quoted message as
 /// `> ` lines, one blank line, then the reply. `QuoteCard.blockquote` writes it.
@@ -37,4 +37,106 @@ struct ReplyQuote: Equatable {
     var body: String {
         links.isEmpty ? reply : reply.isEmpty ? links : links + "\n" + reply
     }
+}
+
+/// A reply's quote at the top of its bubble: the arrow, then the quoted words in two lines. Tapping it goes to the
+/// original message.
+struct ReplyQuoteBlock: View {
+    let text: String
+    /// True on Ankur's sage bubble, where it reads in bone.
+    let onSage: Bool
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "arrowshape.turn.up.left.fill")
+                    .font(.caption.weight(.semibold))
+                    .padding(.top, 2)
+                Text(text)
+                    .font(.footnote)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .foregroundStyle(onSage ? Color.bone.opacity(0.85) : .inkMuted)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background((onSage ? Color.bone : .sage).opacity(onSage ? 0.14 : 0.1), in: .rect(cornerRadius: Radius.chip, style: .continuous))
+            .contentShape(.rect(cornerRadius: Radius.chip, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Reply to: \(text)")
+        .accessibilityHint("Goes to the original message")
+    }
+}
+
+/// A message being replied to, over the composer: who wrote it and its first
+/// lines, with a button to drop it.
+struct QuoteCard: View {
+    let message: DurableMessage
+    let author: String
+    let dismiss: () -> Void
+
+    /// How much of a message a quote carries.
+    private static let quotedCharacters = 280
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "arrowshape.turn.up.left.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.sageText)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Replying to \(author)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.sageText)
+                Text(Agent.preview(message.content))
+                    .font(.footnote)
+                    .foregroundStyle(.inkMuted)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.inkFaint)
+                    .frame(width: 26, height: 26)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Don't quote")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 680)
+        .frostedBacking(.rect(cornerRadius: 18, style: .continuous))
+        .glassEffect(.regular.tint(Color.bone.opacity(0.5)), in: .rect(cornerRadius: 18, style: .continuous))
+    }
+
+    /// `content`'s opening as a markdown blockquote, ahead of a reply.
+    nonisolated static func blockquote(_ content: String) -> String {
+        let text = content.count > quotedCharacters ? String(content.prefix(quotedCharacters)) + "…" : content
+        return text.split(separator: "\n", omittingEmptySubsequences: false).map { "> \($0)" }.joined(separator: "\n") + "\n\n"
+    }
+}
+
+/// `markdown` as the text a reader sees: fence lines, heading and quote marks, emphasis and code
+/// marks dropped, links and images kept as their text, and runs of blank lines folded to one.
+func plainText(_ markdown: String) -> String {
+    let lines = markdown.components(separatedBy: "\n")
+        .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
+        .map { $0.replacing(/^\s*(#{1,6}\s+|>\s?)/, with: "") }
+    return lines.joined(separator: "\n")
+        .replacing(/!?\[([^\]]*)\]\([^)]*\)/) { String($0.output.1) }
+        .replacing(/(\*\*|__)(.+?)\1/) { String($0.output.2) }
+        .replacing(/\*([^*\n]+)\*/) { String($0.output.1) }
+        .replacing(/`([^`\n]+)`/) { String($0.output.1) }
+        .replacing(/\n{3,}/, with: "\n\n")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+extension Array where Element == DurableMessage {
+    /// The messages a thread shows: no notices or utterances.
+    var shown: [DurableMessage] { filter { $0.kind != .notice && $0.kind != .utterance } }
 }

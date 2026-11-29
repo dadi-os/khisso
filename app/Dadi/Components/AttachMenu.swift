@@ -1,8 +1,13 @@
 import SwiftUI
 
-extension ThreadAttach {
+/// Where a file for a message comes from.
+enum AttachSource: Equatable {
+    case library, camera, files
+}
+
+extension AttachSource {
     /// The sources a message can take photos and files from, in the order the menu lists them.
-    static let options: [ThreadAttach] = [.camera, .library, .files]
+    static let options: [AttachSource] = [.camera, .library, .files]
 
     var title: String {
         switch self {
@@ -25,12 +30,12 @@ extension ThreadAttach {
 /// keyboard and the focused field alone.
 struct AttachMenu<Plus: View>: View {
     /// Called with the source the person chose.
-    let choose: (ThreadAttach) -> Void
+    let choose: (AttachSource) -> Void
     @ViewBuilder let label: Plus
 
     var body: some View {
         Menu {
-            ForEach(ThreadAttach.options, id: \.self) { source in
+            ForEach(AttachSource.options, id: \.self) { source in
                 Button { choose(source) } label: { Label(source.title, systemImage: source.symbol) }
             }
         } label: {

@@ -26,7 +26,7 @@ khisso/
     Dadi/Core/        API clients (one per service), Connection (setup code, in-app node), the watch link, orientation
     Dadi/Components/  shared views: composer, sheets, markdown, `box://` links, the file viewer, toasts, states
     Dadi/Stores/      domain @Observable stores: Home, Ghar, Chaavi, System, live data
-    Dadi/Features/    screens composing components: Join, Home (shell, dock, drawer), Dadi (Chats, router dock), Thread, Camera, Agent, Planner, Ghar, Chaavi, System, Watch (the relay)
+    Dadi/Features/    screens composing components: Join, Home (shell, dock, drawer), Dadi (Chats, router dock), Thread, Agent, Planner, Ghar, Chaavi, System, Watch (the relay)
     DadiWatch/        the watch app: Talk to Dadi, Today, Agents, Box (no complications)
     DadiTests/        unit suites (291 tests) and PreviewHarness, the screenshot scenes
     DadiUITests/      ScreenshotTour, a read-only UI tour for a device
@@ -106,10 +106,10 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | box:// chips | A box:// link draws as a file-icon chip; tap opens the viewer, hold offers Open and Copy link; struck through and marked removed when Nas answers 404, rechecked once a minute | Components/BoxLink.swift; FileViewer.swift (FileChip, BoxFiles) | Nas GET /fs/stat | removed state |
 | File viewer | QuickLook for a file (PDF, images, text, Office) with Share; a folder lists its entries and opens each; File removed; Try again | Components/FileViewer.swift | Nas GET /fs/stat, /fs/list, /fs/raw | loading; removed; error with Try again |
 | Reply (hold) | Press and hold a message: Copy, Copy as Markdown, Reply (quote card above the composer, sent as a blockquote), Share, Show activity (agent messages); tap a quote to scroll to the original (matched by opening words) | Features/Thread/ThreadView.swift (actions, reveal); ReplyQuote.swift | Hath POST /messages | quote dismiss; original not in loaded history is a no-op |
-| Thread composer | Message Dadi bar rides the tab accessory; tapping opens a keyboard-riding field with attach and send; draft, quote and files survive leaving the thread | Features/Thread/ThreadComposerBar.swift; DockAccessory.swift; ThreadDraft.swift | Hath POST /messages | sendError label; draft kept on failure |
+| Thread composer | Message Dadi bar rides the tab accessory; tapping opens a keyboard-riding field with attach and send; draft, quote and files survive leaving the thread | Components/Composer.swift (form .thread); DockAccessory.swift; ThreadDraft.swift | Hath POST /messages | sendError label; draft kept on failure |
 | Router composer | Talk to Dadi over the page: Dadi chooses the agent; success toasts Sent to NAME (tap opens thread); failure keeps the draft, copies it to the clipboard and toasts | Features/Dadi/RouterDock.swift (RouterCompose); Components/Composer.swift; Home/PhoneHome.sendToRouter | Hath POST /router | second send waits while routing; failure toast |
-| Uploads to Inbox | Staged photos and files upload to ~/Inbox/yyyy-mm/ then the message carries one box:// link per file before the text; a retry skips files already uploaded; each tile shows progress and its own error; limit 8 per message | Features/Camera/Inbox.swift; DraftFile.swift; Components/Composer.swift (FileStrip) | Nas POST /fs/upload | per-file upload state; failure keeps draft |
-| Camera, photos, files | Plus menu: camera (pinch zoom, double-tap flip, torch, single or several mode), photo library, document picker | Features/Camera/CameraPanel.swift; CameraModel.swift; AttachMenu.swift; Thread/ThreadFilePickers.swift | - | permission and add-failure alerts |
+| Uploads to Inbox | Staged photos and files upload to ~/Inbox/yyyy-mm/ then the message carries one box:// link per file before the text; a retry skips files already uploaded; each tile shows progress and its own error; limit 8 per message | Core/Inbox.swift; Components/DraftFile.swift; FileStrip.swift | Nas POST /fs/upload | per-file upload state; failure keeps draft |
+| Camera, photos, files | Plus menu: camera (pinch zoom, double-tap flip, torch, single or several mode), photo library, document picker | Components/CameraPanel.swift; CameraModel.swift; AttachMenu.swift; AttachPickers.swift | - | permission and add-failure alerts |
 | Status pill | Above the composer: working with tool-call count, or waiting on up to two targets plus N; nothing at rest. It does not say Needs your input; that tag sits on the agent's newest message (Needs your input or Blocked) | Components/AgentActivity.swift (ActivityLabel, ActivityPill); Thread/ThreadView.swift (standingTag) | Hath SSE wake_*; GET /agents/:id/messages, /wakes | hidden at rest |
 | Live updates | New messages from Hath append in order with a haptic; thread marks read through newest seq on every device | Features/Thread/ThreadView.swift; Home/HomeView.swift (markRead) | Hath SSE message, thread_read; POST /agents/:id/read | reload on reconnect |
 | Pinned host | Newest live browser and terminal of the agent as small previews above the thread; tap opens the task card; browsers re-read every 2 s | Features/Thread/HostPin.swift; PinnedTasks.swift | Nas GET /tasks, SSE /events, /browsers/:id/stream, /terminals/:id/capture | problem label |
@@ -254,7 +254,9 @@ Every file in `app/Dadi/Components` plus `Design`:
 | BoxLink.swift | box:// parsing and building | Thread, Inbox, FileViewer, watch |
 | ChatLink.swift | link styling for markdown | AgentMarkdown |
 | CheckCircle.swift | animated round checkbox | Checklist, task sheet |
-| Composer.swift | message field with send, plus FileStrip | router composer (FileStrip also in Thread) |
+| Composer.swift | the one composer: `.router` (glass field, send, in-place viewfinder) and `.thread` (compact bar) | router composer, thread dock composer |
+| FileStrip.swift | staged photos and files as removable tiles with upload state | Composer, Thread |
+| AttachPickers.swift, AttachMenu.swift | the plus menu and the photo and document pickers both composers share | Composer, Thread |
 | DetailSheet.swift | shared sheet anatomy (header, facts, rail, inset cards) and SheetLayout | plan, task, agent, Chaavi item, System log line |
 | Expandable.swift | the app's one disclosure row | wakes, routines, charter, Someday, Checklist done |
 | FileViewer.swift | FileChip, BoxFiles, boxLinks modifier, QuickLook sheet | Thread, agent sheet |
@@ -276,7 +278,6 @@ Every file in `app/Dadi/Components` plus `Design`:
 
 | Pattern | Finding | file:line |
 | --- | --- | --- |
-| Two composers | Composer.swift:14 (router) vs ThreadComposerBar.swift:1 (thread) both build field, attach and send; unify behind one composer | Features/Thread/ThreadComposerBar.swift:41, Components/Composer.swift:14 |
 | Two toast stacks | Home's Toaster and Ghar's private Toaster show separate stacks | Features/Home/PhoneHome.swift:42, Stores/GharStore.swift:17 |
 | Inline error label | 20+ copies of Label(error, systemImage: exclamationmark...) in danger ink; should be one InlineError | Features/Dadi/ChatsView.swift:42, Ghar/GharPage.swift:263, Agent/AgentSheet.swift:133, Agent/TaskSheet.swift:77, Agent/TaskRow.swift:138, Agent/WakeRow.swift:78, Agent/WakeEntries.swift:194, System/SystemDrawer.swift:62, Thread/HostPin.swift:37, Thread/ThreadView.swift:92, Chaavi/NewItemSheet.swift:93, Camera/CameraPanel.swift:210, Join/JoinView.swift:201 |
 | Hairline divider | Rectangle().fill(.rule).frame(height: 1) row separators repeated | Features/Agent/HelperTasks.swift:22, System/SystemPage.swift:99, System/SystemPage.swift:117, Planner/PlannerFeed.swift:35, Planner/DayView.swift:175 |

@@ -13,13 +13,11 @@ enum ArchitectureAllowlist {
         "Components/MathDelimiters.swift::func emit",
         "Components/TabReselect.swift::class Probe",
         "Components/TabReselect.swift::func gestureRecognizer",
-        "Components/TabReselect.swift::func viewDidAppear",
         "Core/API/ChaaviClient.swift::struct Response",
         "Core/API/GharClient.swift::struct Response",
         "Core/API/HathClient.swift::struct Body",
         "Core/API/HathClient.swift::struct Halted",
         "Core/API/HathClient.swift::struct Response",
-        "Core/API/LiveReadOnly.swift::class func",
         "Core/API/NasClient.swift::struct Body",
         "Core/API/NasClient.swift::struct Response",
         "Core/API/ServiceClient.swift::func at",
@@ -33,11 +31,6 @@ enum ArchitectureAllowlist {
         "Design/FieldBloom.swift::func wobble",
         "Features/Agent/AgentBrief.swift::enum Kind",
         "Features/Agent/AgentFacts.swift::enum Tone",
-        "Features/Agent/BrowserView.swift::func layoutSubviews",
-        "Features/Camera/CameraModel.swift::enum State",
-        "Features/Camera/CameraModel.swift::func photoOutput",
-        "Features/Camera/CameraPanel.swift::class var",
-        "Features/Camera/CaptureBatch.swift::enum Mode",
         "Features/Chaavi/ChaaviPage.swift::func unlock",
         "Features/Chaavi/SiteIcons.swift::func of",
         "Features/Ghar/GharLayout.swift::enum Setting",
@@ -78,8 +71,7 @@ enum ArchitectureAllowlist {
     ]
     /// View files over the line limit, with the length each may not grow past.
     static let longFiles: [String: Int] = [
-        "Components/Composer.swift": 338,
-        "Features/Camera/CameraPanel.swift": 343,
+        "Components/CameraPanel.swift": 343,
         "Features/Chaavi/ChaaviPage.swift": 441,
         "Features/Ghar/GharLayout.swift": 302,
         "Features/Ghar/TagPage.swift": 305,
@@ -90,24 +82,16 @@ enum ArchitectureAllowlist {
         "Features/Planner/PlannerSheets.swift": 309,
         "Features/Planner/WeekView.swift": 419,
         "Features/System/SystemPage.swift": 407,
-        "Features/Thread/ThreadView.swift": 484,
+        "Features/Thread/ThreadView.swift": 385,
     ]
     /// Design, Core, Components or Stores files that use a Features type, as `path uses Type`.
     static let sharedUsingFeatures: Set<String> = [
-        "Components/Composer.swift uses AttachMenu",
-        "Components/Composer.swift uses CameraModel",
-        "Components/Composer.swift uses CameraPanel",
-        "Components/Composer.swift uses CaptureBatch",
-        "Components/Composer.swift uses DraftFile",
-        "Components/Composer.swift uses ThreadAttach",
         "Stores/ChaaviStore.swift uses SiteIcons",
         "Stores/ChaaviStore.swift uses VaultLock",
         "Stores/GharStore.swift uses LightPreset",
     ]
     /// Features files that use another feature's type, as `path uses Type of Domain`.
     static let featuresUsingFeatures: Set<String> = [
-        "Features/Camera/AttachMenu.swift uses ThreadAttach of Thread",
-        "Features/Dadi/RouterDock.swift uses DraftFile of Camera",
         "Features/Ghar/TagPage.swift uses NameBubble of Home",
         "Features/Home/PhoneHome.swift uses AgentSheet of Agent",
         "Features/Home/PhoneHome.swift uses ChaaviDrawer of Chaavi",
@@ -135,12 +119,6 @@ enum ArchitectureAllowlist {
         "Features/Thread/HostPin.swift uses BrowserWindow of Agent",
         "Features/Thread/HostPin.swift uses Reload of Planner",
         "Features/Thread/HostPin.swift uses TaskTerminal of Agent",
-        "Features/Thread/ThreadComposerBar.swift uses AttachMenu of Camera",
-        "Features/Thread/ThreadDraft.swift uses CaptureBatch of Camera",
-        "Features/Thread/ThreadDraft.swift uses DraftFile of Camera",
-        "Features/Thread/ThreadFilePickers.swift uses CameraModel of Camera",
-        "Features/Thread/ThreadView.swift uses CameraModel of Camera",
-        "Features/Thread/ThreadView.swift uses CameraPanel of Camera",
         "Features/Thread/ThreadView.swift uses Standing of Agent",
     ]
     /// Files that declare no type or extension named like the file.
