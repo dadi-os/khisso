@@ -154,35 +154,6 @@ struct CameraPanel: View {
         .opacity(arrived ? 1 : 0)
     }
 
-    /// What was taken in several-photo mode, with Done to attach it.
-    private var held: some View {
-        HStack(spacing: Spacing.x2) {
-            ScrollView(.horizontal) {
-                HStack(spacing: Spacing.x1) {
-                    ForEach(batch.held) { photo in
-                        if let thumbnail = photo.thumbnail {
-                            Image(uiImage: thumbnail)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 44, height: 44)
-                                .clipShape(.rect(cornerRadius: 10, style: .continuous))
-                        }
-                    }
-                }
-            }
-            .scrollIndicators(.hidden)
-            Button(action: finish) {
-                Text("Done \(batch.held.count)")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .padding(.horizontal, Spacing.x1)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(.sageDeep)
-            .accessibilityLabel("Attach \(batch.held.count) photos")
-        }
-        .transition(.opacity.combined(with: .offset(y: 6)))
-    }
-
     private var controls: some View {
         VStack(spacing: Spacing.x3) {
             Spacer()
@@ -193,7 +164,7 @@ struct CameraPanel: View {
                     .background(.black.opacity(0.5), in: .capsule)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             }
-            if !batch.held.isEmpty { held }
+            if !batch.held.isEmpty { HeldPhotos(photos: batch.held, finish: finish) }
             HStack {
                 sideButton("photo.on.rectangle", label: "Choose from library") { libraryOpen = true }
                     .frame(maxWidth: .infinity, alignment: .leading)

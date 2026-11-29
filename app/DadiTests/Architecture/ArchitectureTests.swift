@@ -161,6 +161,15 @@ import Testing
         enforce("stores", "a view reads and writes through the store of its domain, never a client", offenders: offenders, allowed: ArchitectureAllowlist.featuresUsingClients)
     }
 
+    @Test func viewFilesDoNoNetworking() {
+        let networking = try! NSRegularExpression(pattern: #"\b(URLRequest|JSONDecoder|JSONEncoder|URLSessionConfiguration)\b|URLSession\("#)
+        let offenders = SourceTree.files(in: ["App", "Features", "Components"]).filter { file in
+            let code = file.code.joined(separator: "\n")
+            return networking.firstMatch(in: code, range: NSRange(code.startIndex..., in: code)) != nil
+        }.map(\.path)
+        #expect(offenders.isEmpty, "requests and decoding belong to Core's clients, reached through a store:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
     @Test func nothingUsesTheApp() {
         let app = Self.topLevelTypes(in: SourceTree.files(in: ["App"]))
         var offenders: Set<String> = []

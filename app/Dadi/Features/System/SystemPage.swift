@@ -49,12 +49,12 @@ struct SystemPage: View {
                         ErrorCard(service: "nas", status: store.problemStatus, message: problem) { Task { await store.load() } }
                     }
                     if let status = store.status {
-                        overview(status)
+                        SystemOverview(status: status, healthy: store.healthy)
                             .id(Section.overview)
                         section(.services) {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Spacing.x2)], spacing: Spacing.x2) {
                                 ForEach(status.services, id: \.name) { service in
-                                    serviceCard(service)
+                                    ServiceCard(service: service)
                                         .contextMenu {
                                             Button {
                                                 withAnimation(Motion.settle) { errorsFrom = service.name }
@@ -105,7 +105,7 @@ struct SystemPage: View {
                         section(.devices) {
                             VStack(spacing: 0) {
                                 ForEach(store.devices) { device in
-                                    deviceRow(device)
+                                    DeviceRow(device: device)
                                         .contextMenu {
                                             if let address = device.ipAddresses.first {
                                                 Button { copy(address) } label: { Label("Copy address", systemImage: "doc.on.doc") }
@@ -142,7 +142,7 @@ struct SystemPage: View {
                                     }
                                 }
                                 ForEach(shownErrors) { group in
-                                    errorRow(group)
+                                    ErrorRow(group: group) { opened = $0 }
                                         .contextMenu {
                                             Button { copy(group.entry.raw) } label: { Label("Copy line", systemImage: "doc.on.doc") }
                                         }
@@ -195,105 +195,6 @@ struct SystemPage: View {
         return groups.filter { $0.entry.service == errorsFrom }
     }
 
-    private func serviceCard(_ service: NasStatus.Service) -> some View {
-        HStack(spacing: Spacing.x2) {
-            Circle()
-                .fill(service.healthy ? Color.sage : .danger)
-                .frame(width: 9, height: 9)
-                .shadow(color: (service.healthy ? Color.sage : .danger).opacity(0.6), radius: 4)
-            Text(service.name.capitalized).font(.subheadline.weight(.semibold)).foregroundStyle(.ink)
-            Spacer()
-            Text(service.healthy ? "Healthy" : "Down")
-                .font(.caption)
-                .foregroundStyle(service.healthy ? Color.inkMuted : .danger)
-        }
-        .padding(Spacing.x3)
-        .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .contentShape(.rect(cornerRadius: Radius.card))
-    }
-
-    private func deviceRow(_ device: NasClientDevice) -> some View {
-        HStack(spacing: Spacing.x3) {
-            Image(systemName: icon(device.nodeName))
-                .font(.body.weight(.medium))
-                .foregroundStyle(device.online ? Color.sageDeep : .inkFaint)
-                .frame(width: 30)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(device.nodeName).font(.subheadline.weight(.semibold)).foregroundStyle(device.online ? Color.ink : .inkFaint).lineLimit(1)
-                Text(device.pending ? "Setup code not used yet" : (device.ipAddresses.first ?? ""))
-                    .font(.caption.monospaced())
-                    .foregroundStyle(device.online ? Color.inkMuted : .inkFaint)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: Spacing.x1) {
-                Circle().fill(device.online ? Color.sage : .inkFaint).frame(width: 8, height: 8)
-                Text(device.online ? "Online" : "Offline")
-                    .font(.caption)
-                    .foregroundStyle(device.online ? Color.sageText : .inkMuted)
-            }
-            .fixedSize()
-        }
-        .accessibilityElement(children: .combine)
-        .padding(.vertical, Spacing.x2)
-        .contentShape(.rect)
-    }
-
-    private func errorRow(_ group: NasLogGroup) -> some View {
-        let entry = group.entry
-        return Button { opened = entry } label: {
-            VStack(alignment: .leading, spacing: Spacing.x1) {
-                HStack {
-                    Text(entry.service).font(.caption.weight(.bold)).foregroundStyle(.danger)
-                    if let code = entry.code {
-                        Text(code).font(.caption2.monospaced()).foregroundStyle(.inkMuted)
-                    }
-                    if group.count > 1 {
-                        Text("×\(group.count)").font(.caption2.weight(.semibold)).foregroundStyle(.inkMuted)
-                    }
-                    Spacer()
-                    Text(entry.time, style: .relative).font(.caption2).foregroundStyle(.inkFaint)
-                }
-                Text(entry.title).font(.footnote).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
-                if let detail = entry.detail {
-                    Text(detail).font(.caption).foregroundStyle(.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
-                }
-            }
-            .padding(Spacing.x3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.danger.opacity(0.06), in: .rect(cornerRadius: Radius.control, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func overview(_ status: NasStatus) -> some View {
-        VStack(spacing: Spacing.x4) {
-            HStack(spacing: Spacing.x2) {
-                let healthy = store.healthy
-                Image(systemName: healthy ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                    .font(.title2)
-                    .foregroundStyle(healthy ? Color.sageDeep : .danger)
-                    .symbolEffect(.bounce, value: healthy)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(healthy ? "dadi is healthy" : "Something's down")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.ink)
-                    Text("Up \(SystemPage.uptime(status.uptimeSeconds))")
-                        .font(.footnote)
-                        .foregroundStyle(.inkMuted)
-                }
-                Spacer()
-            }
-            HStack(spacing: 0) {
-                SystemRing(title: "CPU", percent: status.cpu.usedPercent)
-                SystemRing(title: "Memory", percent: status.memory.usedPercent)
-                SystemRing(title: "Disk", percent: status.disk.usedPercent)
-            }
-        }
-        .padding(Spacing.x5)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
-    }
-
     /// How long the box has been up: "11 days, 4 hours".
     static func uptime(_ seconds: Int) -> String {
         Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide, maximumUnitCount: 2))
@@ -312,15 +213,6 @@ struct SystemPage: View {
             content()
         }
         .id(section)
-    }
-
-    private func icon(_ name: String) -> String {
-        let lower = name.lowercased()
-        if lower == "os" { return "server.rack" }
-        if lower.contains("phone") { return "iphone" }
-        if lower.contains("mac") { return "laptopcomputer" }
-        if lower.contains("watch") { return "applewatch" }
-        return "desktopcomputer"
     }
 
     /// Puts `value` on this device's clipboard.

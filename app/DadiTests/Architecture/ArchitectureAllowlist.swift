@@ -4,12 +4,7 @@ enum ArchitectureAllowlist {
     /// Non-private types and functions without a `///` comment, as `path::kind name`.
     static let undocumented: Set<String> = []
     /// View files over the line limit, with the length each may not grow past.
-    static let longFiles: [String: Int] = [
-        "Components/Thread/CameraPanel.swift": 323,
-        "App/PhoneHome.swift": 482,
-        "Features/System/SystemPage.swift": 334,
-        "Features/Thread/ThreadView.swift": 364,
-    ]
+    static let longFiles: [String: Int] = [:]
     /// Design, Core, Components or Stores files that use a Features type, as `path uses Type`.
     static let sharedUsingFeatures: Set<String> = []
     /// Features files that use another feature's type, as `path uses Type of Domain`.

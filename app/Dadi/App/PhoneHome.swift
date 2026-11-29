@@ -1,17 +1,9 @@
 import SwiftUI
 
-/// The iPhone's Home: dadi's five pages in the dock, one at a time on the
-/// field, with the drawer lying underneath. The dock is the system tab bar,
-/// liquid glass that shrinks while a page scrolls down; each page keeps its
-/// own place while another is open, and Dadi keeps the thread that was open.
-/// Swipe from the left edge or tap the menu button and the whole page, dock
-/// and all, slides right to uncover the drawer, following the finger and
-/// springing open or closed by where and how fast it was let go. Opening it
-/// puts the keyboard away; a swipe left anywhere on the page, or a tap on it,
-/// closes it. Pages run the full height of the screen: their content scrolls
-/// up under the floating menu button, the page's name in its glass bubble
-/// and the page's action, on past the Dynamic Island, and down under the
-/// dock, softening as it goes under either so nothing reads through the glass.
+/// The iPhone's Home: dadi's five pages in the system tab bar (liquid glass that shrinks while a page scrolls), with the drawer
+/// lying underneath. A swipe from the left edge or the menu button slides the whole page, dock and all, to uncover the drawer,
+/// following the finger and springing open or closed by where and how fast it was let go; a swipe left or a tap on the page closes
+/// it. Pages run the full height of the screen, their content scrolling up under the floating bar and down under the dock.
 struct PhoneHome: View {
     /// The toasts over the page.
     let toaster: Toaster
@@ -21,8 +13,7 @@ struct PhoneHome: View {
     @State private var open = false
     @State private var drag: CGFloat = 0
     @State private var opened = 0
-    /// What the Chats tab shows: the list or a thread, kept while another
-    /// tab is open.
+    /// What the Chats tab shows: the list or a thread, kept while another tab is open.
     @State private var dadiPage: HomeView.Page = .dadi
     /// What the drawer narrowed the chat list to.
     @State private var chatsFilter = ChatGroups.Filter.all
@@ -68,9 +59,8 @@ struct PhoneHome: View {
     /// The System section the drawer asked the page to scroll to.
     @State private var systemFocus: SystemPage.Section?
 
-    /// The strip along the left edge that opens the drawer. It sits over the
-    /// page, so a swipe that starts in it always pulls the drawer instead of
-    /// moving the page, as the Planner's day swipe would.
+    /// The strip along the left edge that opens the drawer. It sits over the page, so a swipe that starts in it always pulls
+    /// the drawer instead of moving the page, as the Planner's day swipe would.
     private let edge: CGFloat = 36
 
     var body: some View {
@@ -81,46 +71,7 @@ struct PhoneHome: View {
             ZStack(alignment: .leading) {
                 FieldBloom()
                 Drawer {
-                    switch page.tab {
-                    case .ghar:
-                        GharDrawer(store: ghar, filter: gharFilter) { next in
-                            guard !swiping else { return }
-                            withAnimation(Motion.snap) { gharFilter = next }
-                            set(open: false)
-                        }
-                    case .chaavi:
-                        ChaaviDrawer(store: chaavi) { kind, scope in
-                            guard !swiping else { return }
-                            withAnimation(Motion.settle) {
-                                chaavi.kind = kind
-                                chaavi.scope = scope
-                            }
-                            set(open: false)
-                        }
-                    case .system:
-                        SystemDrawer(store: system) { section in
-                            guard !swiping else { return }
-                            systemFocus = section
-                            set(open: false)
-                        }
-                    case .planner:
-                        PlannerDrawer(store: plannerStore, route: planner, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:)) { next in
-                            guard !swiping else { return }
-                            withAnimation(Motion.settle) { planner = next }
-                            set(open: false)
-                        }
-                    case .dadi:
-                        ChatsDrawer(filter: chatsFilter) {
-                            guard !swiping else { return }
-                            set(open: false)
-                            router.compose()
-                        } choose: { next in
-                            guard !swiping else { return }
-                            withAnimation(Motion.snap) { chatsFilter = next }
-                            show(.dadi)
-                            set(open: false)
-                        }
-                    }
+                    HomeDrawerContent(tab: page.tab, planner: $planner, gharFilter: $gharFilter, chatsFilter: $chatsFilter, systemFocus: $systemFocus, online: online, swiping: swiping, close: { set(open: false) }, compose: { router.compose() }, showChats: { show(.dadi) }, message: plannerMessage(_:ready:))
                 }
                     .frame(width: width)
                     .opacity(progress > 0 ? 1 : 0)
@@ -170,24 +121,14 @@ struct PhoneHome: View {
         }
         .toasts(toaster, inset: 64)
         .sensoryFeedback(.done, trigger: router.handedOff)
-        .onChange(of: threads.sideProblem) { _, problem in sideProblem(problem) }
-        .onChange(of: agents.sideProblem) { _, problem in sideProblem(problem) }
-        .onChange(of: agents.wakeFailure) { _, failure in
-            guard let failure else { return }
-            let name = threads.name(of: failure.agentId)
-            toaster.show(Toast(key: "wake-failed-\(failure.agentId)", title: "\(name)'s run failed", detail: "Its activity has the reason.", symbol: "exclamationmark.triangle.fill", failure: true) { agentSheet = failure.agentId })
-        }
-        .onChange(of: threads.routerFailure) { _, failure in
-            guard let failure, !router.sending else { return }
-            toaster.show(Toast(key: "router-failed", title: "Dadi could not route a message", detail: failure.message, symbol: "exclamationmark.triangle.fill", failure: true))
-        }
+        .homeToasts(toaster, routerSending: router.sending, openAgent: { agentSheet = $0 })
     }
 
     /// The five pages in the system tab bar.
     private var dock: some View {
         TabView(selection: tabSelection) {
             Tab(value: HomeView.Tab.dadi) {
-                chrome(dadiContent, tab: .dadi)
+                chrome(ChatsTab(page: $page, dadiPage: $dadiPage, filter: $chatsFilter, drafts: drafts, show: show(_:), openDetails: { agentSheet = $0 }), tab: .dadi)
             } label: {
                 Label("Chats", image: page.tab == .dadi ? "AgentMarkFill" : "AgentMark")
             }
@@ -244,36 +185,6 @@ struct PhoneHome: View {
         }
     }
 
-    /// Chats, with the open thread pushed on it. The stack follows `dadiPage`, so opening a thread, the edge-swipe back and a
-    /// re-tap of the Chats tab are all the system's push and pop, and a thread brings its own composer with its page.
-    private var dadiContent: some View {
-        NavigationStack(path: Binding {
-            ChatsRoute.path(for: dadiPage)
-        } set: { path in
-            let next = ChatsRoute.page(for: path)
-            dadiPage = next
-            if page.tab == .dadi { page = next }
-        }) {
-            ChatsView(threads: threads.threads, filter: $chatsFilter, running: agents.running(of:), error: threads.error, loading: !threads.loaded, retry: { Task { await threads.load() } }) { agentId in
-                Task {
-                    await threads.preloadThread(agentId: agentId)
-                    show(.thread(agentId))
-                }
-            } details: { agentId in
-                agentSheet = agentId
-            }
-            .background { FieldBloom() }
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: String.self) { agentId in
-                ThreadView(agentId: agentId, draft: drafts.draft(for: agentId), history: threads.history[agentId]) {
-                    agentSheet = agentId
-                }
-                .background { FieldBloom() }
-                .toolbar(.hidden, for: .navigationBar)
-            }
-        }
-    }
-
     /// The open thread's composer for the dock's accessory, with its own draft.
     private var threadAccessory: ThreadAccessory? {
         guard case .thread(let agentId) = page else { return nil }
@@ -309,88 +220,9 @@ struct PhoneHome: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { FieldBloom() }
             .scrollEdgeEffectStyle(.soft, for: .all)
-            .safeAreaBar(edge: .top) { topBar(tab) }
-    }
-
-    private func topBar(_ tab: HomeView.Tab) -> some View {
-        let shown = tab == .dadi ? dadiPage : tab.home
-        return HStack {
-            Button { set(open: !open) } label: {
-                Image(systemName: "line.3.horizontal")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 22, height: 22)
+            .safeAreaBar(edge: .top) {
+                HomeTopBar(tab: tab, shown: tab == .dadi ? dadiPage : tab.home, title: title(of: tab == .dadi ? dadiPage : tab.home), planner: $planner, plannerLabel: plannerLabel, wide: wide, arrived: arrived, routing: threads.routing, toggleDrawer: { set(open: !open) }, openDetails: { agentSheet = $0 }, newItem: { creatingItem = true })
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .frostedBacking(.circle)
-            .accessibilityLabel("Open sidebar")
-            Spacer()
-            if tab == .planner {
-                if planner.section == .checklist {
-                    NameBubble(title: "Checklist", details: nil)
-                } else {
-                    Text(plannerLabel)
-                        .font(.headline)
-                        .foregroundStyle(.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity)
-                        .contentTransition(.opacity)
-                }
-            } else if let title = title(of: shown) {
-                NameBubble(title: title, details: shown.isThread ? { if case .thread(let agentId) = shown { agentSheet = agentId } } : nil)
-                    .id(title)
-                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
-            }
-            Spacer()
-            if tab == .chaavi {
-                Button { creatingItem = true } label: {
-                    Image(systemName: "plus")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 22, height: 22)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("New login or note")
-            } else if tab == .planner, planner.section == .timeline, !wide {
-                Menu {
-                    Picker("View", selection: Binding(get: { planner.mode }, set: { mode in withAnimation(Motion.settle) { planner.show(mode) } })) {
-                        ForEach(PlannerMode.allCases, id: \.self) { mode in
-                            Label(mode.rawValue, systemImage: mode.symbol).tag(mode)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: Spacing.x1) {
-                        Text(planner.mode.rawValue)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.ink)
-                            .contentTransition(.opacity)
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.inkFaint)
-                    }
-                    .padding(.horizontal, Spacing.x3)
-                    .padding(.vertical, Spacing.x2)
-                    .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .accessibilityLabel("Planner view: \(planner.mode.rawValue)")
-                .sensoryFeedback(.pick, trigger: planner.mode)
-            } else if shown.isThread {
-                RouterMark(active: threads.routing)
-                    .frame(width: 52, height: 52)
-                    .opacity(threads.routing ? 1 : 0)
-            } else {
-                Color.clear.frame(width: 52, height: 52)
-            }
-        }
-        .controlSize(wide ? .regular : .large)
-        .padding(.horizontal, Spacing.x4)
-        .padding(.top, wide ? 0 : Spacing.x1)
-        .padding(.bottom, wide ? Spacing.x1 : Spacing.x3)
-        .opacity(arrived ? 1 : 0)
-        .animation(Motion.snap, value: shown)
     }
 
     /// The page's name for its bubble; the Chats list has none, its search sits beside the menu button.
@@ -421,11 +253,6 @@ struct PhoneHome: View {
     private func plannerMessage(_ agentId: String, ready text: String?) {
         if let text { drafts.draft(for: agentId).text = text }
         show(.thread(agentId))
-    }
-
-    private func sideProblem(_ problem: String?) {
-        guard let problem else { return }
-        toaster.show(Toast(key: "side-problem", title: "Chats may be out of date", detail: problem, symbol: "exclamationmark.triangle.fill", failure: true))
     }
 
     private func show(_ next: HomeView.Page) {
