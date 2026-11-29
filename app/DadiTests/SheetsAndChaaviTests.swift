@@ -169,7 +169,7 @@ struct SheetContentTests {
     @Test func theAgentRailLeadsWithReplyOrOpenThreadAndOffersStopOnlyWhenThereIsSomethingToStop() {
         func titles(replying: Bool, stoppable: Bool, stopping: Bool = false) -> [String] {
             AgentSheet.rail(replying: replying, stoppable: stoppable, stopping: stopping, openThread: {}, toggleStop: {}).map {
-                if case .action(let title, _, _, _) = $0 { title } else { "" }
+                if case .action(let title, _, _, _, _) = $0 { title } else { "" }
             }
         }
         #expect(titles(replying: true, stoppable: false) == ["Reply"])

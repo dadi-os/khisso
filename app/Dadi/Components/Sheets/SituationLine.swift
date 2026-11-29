@@ -14,7 +14,7 @@ enum SituationTone: Equatable {
     }
 }
 
-/// The one situation line of a sheet's header: a 7 pt dot (a check when `done`) and one short phrase in 13.5 pt
+/// The one situation line at the top of a sheet: a 7 pt dot (a check when `done`) and one short phrase in 13.5 pt
 /// medium type. Plain type, never a pill.
 struct SituationLine: View {
     let tone: SituationTone
@@ -34,24 +34,5 @@ struct SituationLine: View {
                 .foregroundStyle(tone == .late ? Color.lateInk : .ink)
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The head of every sheet: identity over exactly one situation line. The title wraps and never truncates.
-struct SheetHeader<Situation: View>: View {
-    let title: String
-    @ViewBuilder let situation: () -> Situation
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.x1) {
-            Text(title)
-                .font(.title3.weight(.semibold))
-                .tracking(-0.2)
-                .foregroundStyle(.ink)
-                .textSelection(.enabled)
-            situation()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
     }
 }

@@ -131,7 +131,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Agent sheet | Name, one situation line, facts (parent, job, answer clock, counts), one rail (Reply or Open thread, Stop), helper tasks, routines and reminders, wakes, charter; tap a parent or target to switch agent | Features/Agent/AgentSheet.swift; AgentFacts.swift; AgentBrief.swift; AgentLink.swift | Hath GET /agents, /messages, /wakes; Nas GET /tasks | skeleton; per-section error labels |
 | State dot | Sage pulse working, tide waiting, ring overdue or stopped, none at rest, with VoiceOver words | Components/Agent/StateDot.swift | Hath GET /agents, SSE wake_* | - |
 | Wakes | Newest first by page, one open at a time with messages, model turns, tool calls (full result fetched on demand) and Hath notes; running wake updates live | Features/Agent/WakeTimeline.swift; WakeRow.swift; WakeEntryList.swift; WakeFormat.swift | Hath GET /agents/:id/wakes, /wakes/:id, /logs/:id; SSE wake_* | WakeSkeleton; empty; stale; read errors |
-| Stop agent | Stop confirms in place (Ends the run and its helper tasks; Stop or Keep going); Hath lists tasks it could not halt | Features/Agent/StopConfirm.swift; AgentSheet.stopAgent | Hath POST /agents/:id/stop | Stopping...; haltFailed lines; error text |
+| Stop agent | Stop asks in a system confirmation dialog (Ends the run and its helper tasks; Stop or Keep going); Hath lists tasks it could not halt | Features/Agent/StopConfirm.swift; AgentSheet.stopAgent | Hath POST /agents/:id/stop | Stopping...; haltFailed lines; error text |
 | Routines and reminders | Read each with cadence and next run; Cancel with confirm. No editor | Features/Agent/RoutinesSection.swift; RoutineFormat.swift | Hath GET /agents/:id/routines, DELETE /routines/:id, /reminders/:id; SSE schedules_changed | loading; hidden when empty; failure text |
 | Helper tasks | Rows with state capsule, purpose, location; tap opens the task sheet (an asleep task is inert) | Features/Agent/HelperTasks.swift; TaskRow.swift | Nas GET /tasks, SSE /events | error label |
 | Task sheet | Facts and state, Pause or Resume, Stop task (confirms; halts through Hath and tells the agent); browser or terminal shown live | Components/Tasks/TaskSheet.swift | Nas POST /tasks/:kind/:id/pause, /resume; Hath POST /agents/:id/sessions/:task/halt | problem label; confirmation |
@@ -271,7 +271,6 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Controls/CheckCircle.swift | animated round checkbox | Checklist, task sheet |
 | Components/Controls/Chip.swift | one chip, solid or dashed | Agents, Ghar tags, Chaavi |
 | Components/Controls/Hairline.swift | the one hairline divider | every list |
-| Components/Controls/SearchField.swift | the one search field | Agents, Chaavi |
 | Components/Controls/TabReselect.swift | tab re-tap detection and reset rules | Home |
 | Components/Files/BoxLink.swift | box:// parsing and building | Thread, Inbox, FileViewer, watch |
 | Components/Files/FileViewer.swift | FileChip, BoxFiles, the boxLinks modifier, the QuickLook sheet | Thread, agent sheet |
@@ -283,11 +282,10 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Markdown/MathDelimiters.swift | thaali's single-dollar math rule | AgentMarkdown, UnicodeMath, watch |
 | Components/Markdown/UnicodeMath.swift | LaTeX to Unicode for previews | Agent previews, watch |
 | Components/Markdown/View+ChatLinks.swift | link styling for markdown | AgentMarkdown |
-| Components/Sheets/ActionRail.swift | ActionRail, ChoiceControl, RailItem | plan, task, agent, Ghar, Chaavi sheets |
-| Components/Sheets/DetailSheet.swift | the one sheet anatomy: header with an accessory, controls, facts, rail, problem line, inset cards, optional full-width screen; SheetRule and SheetLayout | plan, task, agent, light, Chaavi item, System log |
-| Components/Sheets/FactRow.swift | FactRow and InsetCard | all sheets and System |
-| Components/Sheets/FittedSheet.swift | fittedSheet and sheetSurface: a sheet sized to its content on the raised surface | every sheet |
-| Components/Sheets/SheetHeader.swift | SheetHeader, SituationLine and SituationTone | all sheets |
+| Components/Sheets/ActionRail.swift | ActionRail and RailItem: a sheet's actions as list rows (destructive in red), a yes/no question as two bordered buttons | plan, task, agent, Ghar, Chaavi sheets |
+| Components/Sheets/DetailSheet.swift | the one sheet anatomy, as Apple's detail sheets: a navigation bar with the title and Done over an inset grouped list (situation and accessory, facts, actions, problem, sections, a full-width live screen); SheetLayout | plan, task, agent, light, Chaavi item, System log |
+| Components/Sheets/FactRow.swift | FactRow (a LabeledContent row, or label over a wrapped value) and InsetCard (a titled list section) | all sheets and System |
+| Components/Sheets/SituationLine.swift | SituationLine and SituationTone: the one status line at the top of a sheet | all sheets |
 | Components/States/EmptyState.swift | the empty state | every page |
 | Components/States/ErrorCard.swift | the error card with its Try again | Planner, System |
 | Components/States/LoadPhase.swift | LoadPhase and PhasePlaceholder: loading, failed, empty or ready | Agents, Ghar, Chaavi |
@@ -324,7 +322,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Design/SensoryFeedback+Haptics.swift | haptics by meaning: pick, done, caution, fail, press, touch, arrive | all pages |
 | Design/Spacing.swift | the 4 pt spacing scale, Spacing.x1 to x8 | all pages |
 
-One owner per concern: state views in States, every sheet through DetailSheet and sheetSurface, every composer through Composer, every toast through the one Toaster, every network call through a store, every gap through Spacing and every font through a text style.
+One owner per concern: state views in States, every sheet through DetailSheet with the system detents, every composer through Composer, every toast through the one Toaster, every network call through a store, every gap through Spacing and every font through a text style.
 
 ## Config vs env
 

@@ -37,9 +37,20 @@ struct SomedaySheet: View {
     /// How far ahead the loose plans are looked for.
     nonisolated static let lookAheadDays = 60
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            content(now: context.date)
+        NavigationStack {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                content(now: context.date)
+            }
+            .navigationTitle("Someday")
+            .navigationSubtitle(summary)
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by title or keeper")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
         }
         .task(id: planner.changes) { await model.load(planner, ticker: actions.ticker) }
         .toasts(toaster, inset: Spacing.x3)
@@ -59,7 +70,6 @@ struct SomedaySheet: View {
         let plans = model.shownPlans(keeper: { keeper($0.owner) })
         let total = model.tasks.count + model.plans.count
         let armed = model.armed.flatMap { id in model.tasks.first { $0.id == id } }
-        let head = header(total: total)
         let scroller = scrolling(tasks: tasks, plans: plans, now: now)
         let dock = SomedayDock(days: SomedayBoard.days(from: now), now: now, armedTitle: armed?.title, enabled: online, grid: landscape, pick: { day in
             if let armed { schedule(armed, on: day) }
@@ -70,13 +80,12 @@ struct SomedaySheet: View {
         return Group {
             if landscape {
                 HStack(spacing: 0) {
-                    VStack(spacing: 0) { head; scroller }
+                    scroller
                     Rectangle().fill(.rule).frame(width: 1)
                     if total > 0 { ScrollView { dock }.frame(width: 320) }
                 }
             } else {
                 VStack(spacing: 0) {
-                    head
                     scroller
                     if total > 0 { dock }
                 }
@@ -84,16 +93,10 @@ struct SomedaySheet: View {
         }
     }
 
-    private func header(total: Int) -> some View {
-        VStack(alignment: .leading, spacing: SheetLayout.gap) {
-            SheetHeader(title: "Someday") {
-                SituationLine(tone: .rest, text: model.loaded ? "\(total) \(total == 1 ? "thing" : "things") with no time yet" : "Loading")
-            }
-            if total > 0 { SearchField(prompt: "Search by title or keeper", text: $model.query) }
-        }
-        .padding(.horizontal, SheetLayout.inset)
-        .padding(.top, SheetLayout.inset)
-        .padding(.bottom, SheetLayout.gap)
+    /// What waits, under the title.
+    private var summary: String {
+        let total = model.tasks.count + model.plans.count
+        return model.loaded ? "\(total) \(total == 1 ? "thing" : "things") with no time yet" : "Loading"
     }
 
     private func scrolling(tasks: [PlanTask], plans: [Plan], now: Date) -> some View {

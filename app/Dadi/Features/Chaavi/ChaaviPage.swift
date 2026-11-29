@@ -50,12 +50,11 @@ struct ChaaviPage: View {
                 opened = nil
                 withAnimation(Motion.settle) { store.scope = path }
             }
-                .sheetSurface()
+                .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $creating) {
             NewItemSheet(store: store)
                 .presentationDetents([.large])
-                .presentationBackground(Color.boneRaised)
         }
         .confirmationDialog("Delete this item?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { item in
             Button("Delete \(item.name)", role: .destructive) {

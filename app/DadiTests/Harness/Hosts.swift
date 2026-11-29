@@ -445,7 +445,7 @@ struct ChaaviItemHost: View {
     var body: some View {
         Group {
             if let store, let item = store.items.first(where: { $0.id == "i4" }) {
-                ItemDetail(item: item, store: store, vault: store.vault, copy: { _, _ in }, browse: { _ in }).sheetSurface()
+                ItemDetail(item: item, store: store, vault: store.vault, copy: { _, _ in }, browse: { _ in })
             }
         }
         .task {

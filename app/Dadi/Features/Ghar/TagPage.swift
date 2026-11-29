@@ -101,21 +101,21 @@ struct TagPage: View {
         .sensoryFeedback(.press, trigger: switched)
         .sheet(item: $focused) { device in
             LightSheet(store: store, deviceId: device.id)
-                .sheetSurface(cornerRadius: 34)
+                .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $filling) {
             if let tag {
                 DevicePicker(store: store, title: "Add lights to \(tag.name)", action: "Add", devices: store.devices.filter { !$0.tags.contains(tag) }) { _, chosen in
                     await store.addTag(tag.name, to: chosen)
                 }
-                .sheetSurface()
+                .presentationDetents([.large])
             }
         }
         .sheet(isPresented: $making) {
             DevicePicker(store: store, title: "New tag", action: "Make tag", devices: devices, naming: "Tag name, like Nightstands") { name, chosen in
                 await store.addTag(name, to: chosen)
             }
-            .sheetSurface()
+            .presentationDetents([.large])
         }
         .alert("Rename tag", isPresented: $renaming) {
             TextField("Tag name", text: $name)

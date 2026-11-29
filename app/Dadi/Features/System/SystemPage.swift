@@ -48,7 +48,6 @@ struct SystemPage: View {
         .sheet(item: Binding(get: { opened.map(LogSheetItem.init) }, set: { opened = $0?.entry })) { item in
             LogDetail(entry: item.entry)
                 .presentationDetents([.medium, .large])
-                .presentationBackground(Color.boneRaised)
         }
         .navigationTitle("System")
         .toolbar {

@@ -56,7 +56,7 @@ struct TaskSheet: View {
 
     var body: some View {
         let situation = Self.situation(of: task, owner: owner)
-        DetailSheet(title: task.purpose, hasRail: task.stoppable, hasSections: false, problem: problem, bottomInset: terminal ? 0 : SheetLayout.inset) {
+        DetailSheet(title: task.purpose, hasRail: task.stoppable, hasSections: false, problem: problem) {
             SituationLine(tone: situation.tone, text: situation.text)
         } facts: {
             ForEach(Self.facts(of: task, owner: owner), id: \.label) { row in
@@ -72,7 +72,6 @@ struct TaskSheet: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !terminal { fitted = $0 } }
         .presentationDetents(terminal ? [.height(Self.terminalHeight), .large] : [.height(fitted)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(.boneRaised)
         .task { await follow() }
         .confirmationDialog("Stop this task?", isPresented: $confirmingStop, titleVisibility: .visible) {
             Button("Stop task", role: .destructive) { stop() }
@@ -88,7 +87,7 @@ struct TaskSheet: View {
             task.status == "paused"
                 ? .action(title: "Resume", symbol: "play.fill") { change { try await system.resume(task, note: nil) } }
                 : .action(title: "Pause", symbol: "pause.fill") { change { try await system.pause(task) } },
-            .action(title: "Stop task", symbol: "power") { confirmingStop = true },
+            .action(title: "Stop task", symbol: "power", destructive: true) { confirmingStop = true },
         ]
     }
 

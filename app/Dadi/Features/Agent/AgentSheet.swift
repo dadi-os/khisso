@@ -52,27 +52,12 @@ struct AgentSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            TimelineView(.periodic(from: .now, by: 15)) { context in
-                ScrollView {
-                    Group {
-                        if let agent {
-                            detail(agent, now: context.date)
-                        } else {
-                            SkeletonRows(count: 2, height: 72).padding(SheetLayout.inset)
-                        }
-                    }
-                    .frame(maxWidth: 760, alignment: .leading)
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .scrollIndicators(.hidden)
-            .background(Color.boneRaised.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            if let agent {
+                detail(agent, now: context.date)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task(id: StandingKey(connections: connections, working: agent?.running.working ?? false)) { await loadStanding() }
@@ -101,8 +86,8 @@ struct AgentSheet: View {
                 }
             }
         } rail: {
-            ActionRail(items: Self.rail(replying: standing != nil, stoppable: stoppable, stopping: stop.pending, openThread: openThread, toggleStop: { confirming.toggle() }))
-            StopConfirm(stop: stop, confirming: $confirming) { Task { await stopAgent() } }
+            ActionRail(items: Self.rail(replying: standing != nil, stoppable: stoppable, stopping: stop.pending, openThread: openThread, toggleStop: { confirming = true }))
+            StopConfirm(stop: stop)
         } sections: {
             if !tasks.isEmpty {
                 HelperTasks(owner: name, tasks: tasks) { await loadHost() }
@@ -113,6 +98,7 @@ struct AgentSheet: View {
             if let standingError { problem("Couldn't read what the thread waits on: \(standingError)") }
             CharterRow(agent: agent)
         }
+        .stopDialog($confirming) { Task { await stopAgent() } }
         .sensoryFeedback(.caution, trigger: stop.pending)
         .boxLinks()
     }
@@ -121,7 +107,7 @@ struct AgentSheet: View {
     static func rail(replying: Bool, stoppable: Bool, stopping: Bool, openThread: @escaping () -> Void, toggleStop: @escaping () -> Void) -> [RailItem] {
         var items: [RailItem] = [.action(title: replying ? "Reply" : "Open thread", symbol: nil, emphasis: true, run: openThread)]
         if stoppable || stopping {
-            items.append(.action(title: stopping ? "Stopping…" : "Stop", symbol: nil) { if !stopping { toggleStop() } })
+            items.append(.action(title: stopping ? "Stopping…" : "Stop", symbol: nil, destructive: true) { if !stopping { toggleStop() } })
         }
         return items
     }

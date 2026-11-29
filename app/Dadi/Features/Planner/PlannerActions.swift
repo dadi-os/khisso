@@ -132,10 +132,10 @@ extension View {
     func plannerSheets(actions: PlannerActions, online: Bool) -> some View {
         sheet(item: Bindable(actions).sheet) { sheet in
             switch sheet {
-            case .plan(let plan): PlanSheet(plan: plan, actions: actions).sheetSurface(.thinMaterial)
-            case .task(let task): PlanTaskSheet(task: task, actions: actions).sheetSurface(.thinMaterial)
-            case .day(let day): DayCardSheet(day: day, actions: actions).sheetSurface(.thinMaterial)
-            case .someday: SomedaySheet(actions: actions, online: online).presentationBackground(.thinMaterial)
+            case .plan(let plan): PlanSheet(plan: plan, actions: actions).presentationDetents([.medium, .large])
+            case .task(let task): PlanTaskSheet(task: task, actions: actions).presentationDetents([.medium, .large])
+            case .day(let day): DayCardSheet(day: day, actions: actions).presentationDetents([.medium, .large])
+            case .someday: SomedaySheet(actions: actions, online: online)
             }
         }
     }

@@ -39,19 +39,19 @@ struct GharPage: View {
         .sensoryFeedback(.press, trigger: switched)
         .sheet(item: Binding(get: { landscape ? nil : focused }, set: { focused = $0 })) { device in
             LightSheet(store: store, deviceId: device.id)
-                .sheetSurface(cornerRadius: 34)
+                .presentationDetents([.medium, .large])
         }
         .sheet(item: $filling) { tag in
             DevicePicker(store: store, title: "Add lights to \(tag.name)", action: "Add", devices: store.devices.filter { !$0.tags.contains(tag) }) { _, chosen in
                 await store.addTag(tag.name, to: chosen)
             }
-            .sheetSurface()
+            .presentationDetents([.large])
         }
         .sheet(isPresented: $naming) {
             DevicePicker(store: store, title: "New tag", action: "Make tag", devices: store.devices, naming: "Tag name, like Ankur's bed lights") { name, chosen in
                 await store.addTag(name, to: chosen)
             }
-            .sheetSurface()
+            .presentationDetents([.large])
         }
         .navigationDestination(item: $opened) { tag in
             TagPage(store: store, tagId: tag.id)

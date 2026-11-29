@@ -19,24 +19,15 @@ struct DevicePicker: View {
 
     var body: some View {
         let ready = !chosen.isEmpty && (naming == nil || !trimmed.isEmpty) && !working
-        VStack(alignment: .leading, spacing: SheetLayout.gap) {
-            SheetHeader(title: title) {
-                SituationLine(tone: chosen.isEmpty ? .rest : .live, text: Self.summary(chosen: chosen.count))
-            }
-            if let naming {
-                TextField(naming, text: $name)
-                    .font(.subheadline)
-                    .padding(.horizontal, Spacing.x4)
-                    .frame(height: 46)
-                    .overlay(Capsule().strokeBorder(Color.sageLine, lineWidth: 1))
-            }
-            if devices.isEmpty {
-                Text("There are no other devices to choose.")
-                    .font(.subheadline)
-                    .foregroundStyle(.inkMuted)
-            }
-            ScrollView {
-                VStack(spacing: 0) {
+        NavigationStack {
+            List {
+                if let naming {
+                    Section { TextField(naming, text: $name) }
+                }
+                Section {
+                    if devices.isEmpty {
+                        Text("There are no other devices to choose.").foregroundStyle(.secondary)
+                    }
                     ForEach(devices) { device in
                         let picked = chosen.contains(device.id)
                         Button {
@@ -45,49 +36,50 @@ struct DevicePicker: View {
                             }
                         } label: {
                             HStack(spacing: Spacing.x3) {
-                                Image(systemName: GharLayout.symbol(device.kind, on: false))
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.inkMuted)
-                                    .frame(width: 34, height: 34)
-                                    .background(Color.boneDeep, in: .circle)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(device.name).font(.subheadline.weight(.semibold)).foregroundStyle(.ink)
-                                    Text(device.tagNames.isEmpty ? "Untagged" : device.tagNames.joined(separator: ", ")).lineLimit(1).font(.footnote).foregroundStyle(.inkMuted)
+                                Label {
+                                    Text(device.name).foregroundStyle(Color.primary)
+                                    Text(device.tagNames.isEmpty ? "Untagged" : device.tagNames.joined(separator: ", "))
+                                } icon: {
+                                    Image(systemName: GharLayout.symbol(device.kind, on: false))
                                 }
                                 Spacer()
                                 Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                                    .font(.title2)
-                                    .foregroundStyle(picked ? Color.sageDeep : .inkFaint)
+                                    .font(.title3)
+                                    .foregroundStyle(picked ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                                     .contentTransition(.symbolEffect(.replace))
                             }
-                            .frame(height: 56)
-                            .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(picked ? .isSelected : [])
                         .sensoryFeedback(.pick, trigger: picked)
-                        SheetRule()
                     }
+                } footer: {
+                    Text(Self.summary(chosen: chosen.count))
                 }
             }
-            .frame(maxHeight: 360)
-            .fixedSize(horizontal: false, vertical: true)
-            SheetRule()
-            ActionRail(items: [.action(title: working ? "Working…" : action, symbol: nil, emphasis: true) {
-                working = true
-                Task {
-                    let picked = devices.filter { chosen.contains($0.id) }
-                    if await done(trimmed, picked) { dismiss() }
-                    working = false
+            .listStyle(.insetGrouped)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
                 }
-            }])
-            .disabled(!ready)
-            .opacity(ready ? 1 : 0.5)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(working ? "Working\u{2026}" : action) {
+                        working = true
+                        Task {
+                            let picked = devices.filter { chosen.contains($0.id) }
+                            if await done(trimmed, picked) { dismiss() }
+                            working = false
+                        }
+                    }
+                    .disabled(!ready)
+                }
+            }
         }
-        .padding(SheetLayout.inset)
         .toasts(store.toaster)
     }
 
-    /// The header's one line: how many lights are chosen.
+    /// The list's footer: how many lights are chosen.
     static func summary(chosen: Int) -> String {
         switch chosen {
         case 0: "Choose lights"

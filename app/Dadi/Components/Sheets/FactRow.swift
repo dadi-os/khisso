@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One fact of a sheet: a quiet label at the left and its value at the right on a line 32 pt tall at least, or, when
-/// `wrap`, the label (and its hint) over a value of up to two lines (four when `long`).
+/// One fact of a sheet as a system `LabeledContent` row: the label leading and its value trailing, or, when `wrap`, the
+/// label (and its hint) over a value of up to two lines (four when `long`). A `late` value reads in the late colour.
 struct FactRow<Value: View>: View {
     let label: String
     var hint: String?
@@ -14,32 +14,29 @@ struct FactRow<Value: View>: View {
         Group {
             if wrap {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                        Text(label).foregroundStyle(.inkMuted)
-                        if let hint { Text(hint).foregroundStyle(.inkFaint) }
-                    }
-                    valueView.lineLimit(long ? 4 : 2).font(.footnote.weight(.medium))
+                    labelText.foregroundStyle(.secondary).font(.subheadline)
+                    valueView.lineLimit(long ? 4 : 2)
                 }
-                .padding(.vertical, Spacing.x1)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.x3) {
-                    Text(label).foregroundStyle(.inkMuted)
-                    Spacer(minLength: 8)
-                    valueView.lineLimit(1).multilineTextAlignment(.trailing).fontWeight(.medium)
-                    if let hint { Text(hint).foregroundStyle(.inkFaint).lineLimit(1) }
+                LabeledContent {
+                    valueView.lineLimit(1)
+                } label: {
+                    labelText
                 }
-                .frame(minHeight: 32)
             }
         }
-        .font(.footnote)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private var labelText: Text {
+        guard let hint else { return Text(label) }
+        return Text("\(label) ") + Text(hint).foregroundStyle(.tertiary)
     }
 
     private var valueView: some View {
         value()
             .monospacedDigit()
-            .foregroundStyle(late ? Color.lateInk : .ink)
+            .foregroundStyle(late ? AnyShapeStyle(Color.lateInk) : AnyShapeStyle(.secondary))
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: wrap)
     }
@@ -52,7 +49,8 @@ extension FactRow where Value == Text {
     }
 }
 
-/// An inset section: a 14 pt rounded soft sage card with 16 pt sides, a caps header and its content.
+/// A sheet's titled block as a list section: its header (with how many rows it holds, when that is worth saying) over its
+/// rows.
 struct InsetCard<Content: View>: View {
     let title: String
     /// How many rows it holds, when that is a fact worth showing.
@@ -60,17 +58,10 @@ struct InsetCard<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.x1) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                Text(title.uppercased()).font(.caption2.weight(.semibold)).tracking(1.6).foregroundStyle(.inkFaint)
-                if let count { Text(count).font(.caption2).foregroundStyle(.inkFaint) }
-            }
-            .accessibilityAddTraits(.isHeader)
+        Section {
             content()
+        } header: {
+            if let count { Text("\(title) · \(count)") } else { Text(title) }
         }
-        .padding(.horizontal, Spacing.x4)
-        .padding(.vertical, Spacing.x3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.sage.opacity(0.1), in: .rect(cornerRadius: Radius.control, style: .continuous))
     }
 }
