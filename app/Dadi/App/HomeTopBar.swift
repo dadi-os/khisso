@@ -62,7 +62,9 @@ struct HomeTopBar: View {
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
                 .accessibilityLabel("New login or note")
-            } else if tab == .planner, planner.section == .timeline, !wide {
+            } else if tab == .planner, planner.section == .timeline, wide {
+                PlannerViewPicker(route: $planner)
+            } else if tab == .planner, planner.section == .timeline {
                 Menu {
                     Picker("View", selection: Binding(get: { planner.mode }, set: { mode in withAnimation(Motion.settle) { planner.show(mode) } })) {
                         ForEach(PlannerMode.allCases, id: \.self) { mode in
@@ -92,7 +94,7 @@ struct HomeTopBar: View {
                     .frame(width: 52, height: 52)
                     .opacity(routing ? 1 : 0)
             } else {
-                Color.clear.frame(width: 52, height: 52)
+                Color.clear.frame(width: 52, height: 52).allowsHitTesting(false)
             }
         }
         .controlSize(wide ? .regular : .large)

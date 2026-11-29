@@ -68,9 +68,12 @@ struct MonthView: View {
     let online: Bool
     /// Shows `day` in the Day view.
     let openDay: (Date) -> Void
+    /// True in landscape, where the grid stands beside the chosen day's agenda instead of over it.
+    var split = false
 
-    /// The height of one week of the grid; the pager holds six so the agenda never moves.
+    /// The height of one week of the grid in portrait; the pager holds six so the agenda never moves.
     static let weekHeight: CGFloat = 48
+    private var rowHeight: CGFloat { split ? 38 : Self.weekHeight }
 
     @State private var month: Date? = MonthPaging.first(of: .now)
     @State private var selected = Calendar.current.startOfDay(for: .now)
@@ -91,10 +94,26 @@ struct MonthView: View {
             } else if !loaded, let error {
                 ErrorCard(service: "Yaad", status: nil, message: error) { retries += 1 }.padding(.horizontal, Spacing.x5).frame(maxHeight: .infinity, alignment: .top)
             } else {
-                VStack(spacing: 0) {
-                    weekdays
-                    pager
-                    agenda
+                Group {
+                    if split {
+                        SplitPane(leadingShare: 0.46) {
+                            ScrollView {
+                                VStack(spacing: 0) {
+                                    weekdays
+                                    pager
+                                }
+                            }
+                            .scrollIndicators(.hidden)
+                        } trailing: {
+                            agenda
+                        }
+                    } else {
+                        VStack(spacing: 0) {
+                            weekdays
+                            pager
+                            agenda
+                        }
+                    }
                 }
                 .opacity(online ? 1 : 0.6)
             }
@@ -135,7 +154,8 @@ struct MonthView: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $month)
-        .frame(height: 6 * Self.weekHeight)
+        .clipped()
+        .frame(height: 6 * rowHeight)
     }
 
     private func grid(of first: Date) -> some View {
@@ -159,7 +179,7 @@ struct MonthView: View {
                 Text(day, format: .dateTime.day())
                     .font(.body.weight(chosen || today ? .semibold : .regular).monospacedDigit())
                     .foregroundStyle(chosen ? Color.bone : today ? .sageDeep : .ink)
-                    .frame(width: 36, height: 36)
+                    .frame(width: split ? 28 : 36, height: split ? 28 : 36)
                     .background {
                         if chosen {
                             Circle().fill(Color.sageDeep)
@@ -173,7 +193,7 @@ struct MonthView: View {
                 }
                 .frame(height: 5)
             }
-            .frame(maxWidth: .infinity, minHeight: Self.weekHeight)
+            .frame(maxWidth: .infinity, minHeight: rowHeight)
             .opacity(MonthPaging.isFocused(day, in: month) ? 1 : 0.38)
             .contentShape(.rect)
         }
@@ -223,7 +243,7 @@ struct MonthView: View {
                 }
             }
             .scrollIndicators(.hidden)
-            .contentMargins(.bottom, 140, for: .scrollContent)
+            .contentMargins(.bottom, split ? Spacing.x6 : 140, for: .scrollContent)
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }

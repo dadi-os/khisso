@@ -10,9 +10,11 @@ struct PhoneHome: View {
     let online: Bool
     @Binding var page: HomeView.Page
 
-    /// - Parameter drafts: the thread drafts to start from; a scene passes some already typed.
-    init(toaster: Toaster, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts()) {
-        (self.toaster, self.online, _page, _drafts) = (toaster, online, page, State(initialValue: drafts))
+    /// - Parameters:
+    ///   - drafts: the thread drafts to start from; a scene passes some already typed.
+    ///   - route: where the Planner starts; a scene passes the Week or the Month.
+    init(toaster: Toaster, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts(), route: PlannerRoute = PlannerRoute()) {
+        (self.toaster, self.online, _page, _drafts, _planner) = (toaster, online, page, State(initialValue: drafts), State(initialValue: route))
     }
 
     @State private var open = false
@@ -41,10 +43,10 @@ struct PhoneHome: View {
     @Namespace private var sheetWordmark
     @Environment(\.verticalSizeClass) private var vertical
 
-    /// True while the Planner is turned to landscape, where it shows the Week over the whole screen: no dock, a slim top bar.
-    private var wide: Bool { page.tab == .planner && vertical == .compact }
+    /// True while the phone is turned to landscape, where every page shows its landscape view under the same tab bar and dock.
+    private var wide: Bool { LandscapeLayout.isLandscape(vertical) }
     /// What the Planner shows, set from its name bubble, its drawer, Week and Month, and a re-tap of its tab.
-    @State private var planner = PlannerRoute()
+    @State private var planner: PlannerRoute
     /// Bumped to bring the Planner's Day view to now.
     @State private var plannerScrollNow = 0
     @Environment(ThreadsStore.self) private var threads
@@ -120,7 +122,6 @@ struct PhoneHome: View {
         .onChange(of: page, initial: true) {
             if page.tab == .dadi { dadiPage = page }
         }
-        .onChange(of: page.tab, initial: true) { AppOrientation.allow(OrientationPolicy.mask(for: page.tab)) }
         .overlay { RouterCompose(dock: router, active: threads.routing, send: sendToRouter) }
         .toasts(toaster, inset: 64)
         .sensoryFeedback(.done, trigger: router.handedOff)
@@ -131,7 +132,7 @@ struct PhoneHome: View {
     private var dock: some View {
         TabView(selection: tabSelection) {
             Tab(value: HomeView.Tab.dadi) {
-                chrome(AgentsTab(page: $page, dadiPage: $dadiPage, filter: $agentsFilter, drafts: drafts, show: show(_:), openDetails: { agentSheet = $0 }), tab: .dadi)
+                chrome(agentsContent, tab: .dadi)
             } label: {
                 Label("Agents", image: page.tab == .dadi ? "AgentMarkFill" : "AgentMark")
             }
@@ -141,7 +142,6 @@ struct PhoneHome: View {
                     PlannerPage(store: plannerStore, route: $planner, label: $plannerLabel, scrollNow: plannerScrollNow, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:)),
                     tab: .planner
                 )
-                .toolbarVisibility(wide ? .hidden : .automatic, for: .tabBar)
             }
             Tab("Ghar", systemImage: "house", value: HomeView.Tab.ghar) {
                 chrome(GharPage(store: ghar, filter: $gharFilter), tab: .ghar)
@@ -154,8 +154,8 @@ struct PhoneHome: View {
             }
         }
         .tabBarMinimizeBehavior(page.isThread ? .onScrollUp : .onScrollDown)
-        .tabViewBottomAccessory(isEnabled: !wide) {
-            DockAccessory(presentation: presentation, router: router, active: threads.routing, online: online, thread: threadAccessory)
+        .tabViewBottomAccessory {
+            DockAccessory(presentation: DockPresentation.of(page: wide ? .dadi : page), router: router, active: threads.routing, online: online, thread: threadAccessory)
                 .denseDynamicType()
         }
         .tint(.sageDeep)
@@ -191,11 +191,6 @@ struct PhoneHome: View {
         return ThreadAccessory(name: threads.name(of: agentId), draft: drafts.draft(for: agentId))
     }
 
-    /// What the dock's accessory shows for the open page.
-    private var presentation: DockPresentation {
-        DockPresentation.of(page: page)
-    }
-
     /// The Agents tab's badge: Ankur's unread replies.
     private var agentsBadge: Int { threads.unread }
 
@@ -213,16 +208,18 @@ struct PhoneHome: View {
         }
     }
 
-    /// A page on the field under its floating bar, running the full height
-    /// of the screen.
+    /// The Agents tab: its list and threads in portrait, the list beside the open thread in landscape.
+    @ViewBuilder private var agentsContent: some View {
+        if wide {
+            AgentsLandscapeTab(page: $page, dadiPage: $dadiPage, filter: $agentsFilter, drafts: drafts, show: show(_:), openDetails: { agentSheet = $0 })
+        } else {
+            AgentsTab(page: $page, dadiPage: $dadiPage, filter: $agentsFilter, drafts: drafts, show: show(_:), openDetails: { agentSheet = $0 })
+        }
+    }
+
+    /// A page of Home under its floating bar.
     private func chrome(_ content: some View, tab: HomeView.Tab) -> some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { FieldBloom() }
-            .scrollEdgeEffectStyle(.soft, for: .all)
-            .safeAreaBar(edge: .top) {
-                HomeTopBar(tab: tab, shown: tab == .dadi ? dadiPage : tab.home, title: title(of: tab == .dadi ? dadiPage : tab.home), planner: $planner, plannerLabel: plannerLabel, wide: wide, arrived: arrived, routing: threads.routing, toggleDrawer: { set(open: !open) }, openDetails: { agentSheet = $0 }, newItem: { creatingItem = true })
-            }
+        content.homeChrome(bar: HomeTopBar(tab: tab, shown: tab == .dadi ? dadiPage : tab.home, title: title(of: tab == .dadi ? dadiPage : tab.home), planner: $planner, plannerLabel: plannerLabel, wide: wide, arrived: arrived, routing: threads.routing, toggleDrawer: { set(open: !open) }, openDetails: { agentSheet = $0 }, newItem: { creatingItem = true }))
     }
 
     /// The page's name for its bubble; the Agents list has none, its search sits beside the menu button.
@@ -291,10 +288,4 @@ struct PhoneHome: View {
                 }
             }
     }
-}
-
-/// Puts the keyboard away, whichever field has it.
-@MainActor
-private func dismissKeyboard() {
-    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }

@@ -1,12 +1,21 @@
 import UIKit
 import os
 
-/// Which interface orientations each tab allows: portrait everywhere, landscape only on the Planner, where it shows the
-/// Week.
+/// Which interface orientations each screen of the app allows: every page of Home turns to landscape, while the join and
+/// connecting screens, which only work upright, stay in portrait.
 enum OrientationPolicy {
-    /// The orientations `tab` allows.
-    static func mask(for tab: HomeView.Tab) -> UIInterfaceOrientationMask {
-        tab == .planner ? .allButUpsideDown : .portrait
+    /// The screens the policy tells apart.
+    enum Screen: Equatable {
+        case join, connecting, home
+    }
+
+    /// The orientations `screen` allows. Home allows both landscapes on every tab; sheets and the in-place camera follow the
+    /// scene, so they turn with it.
+    static func mask(for screen: Screen) -> UIInterfaceOrientationMask {
+        switch screen {
+        case .join, .connecting: .portrait
+        case .home: .allButUpsideDown
+        }
     }
 }
 

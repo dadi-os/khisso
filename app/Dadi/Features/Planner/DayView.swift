@@ -25,6 +25,7 @@ struct DayView: View {
     @State private var position = ScrollPosition(y: 0)
     @State private var scroll = GridScroll()
     @State private var nudge = 0
+    @Environment(\.landscape) private var landscape
 
     /// Points per minute on the axis: 56 pt an hour.
     static let scale: CGFloat = 56.0 / 60
@@ -144,7 +145,7 @@ struct DayView: View {
         }
         .scrollIndicators(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .contentMargins(.bottom, 140, for: .scrollContent)
+        .contentMargins(.bottom, landscape ? Spacing.x6 : 140, for: .scrollContent)
         .scrollPosition($position)
         .onScrollGeometryChange(for: GridScroll.self) { GridScroll(offset: $0.contentOffset.y, height: $0.containerSize.height) } action: { _, new in scroll = new }
         .task(id: Positioning(day: day, loaded: loaded, nudge: nudge)) {

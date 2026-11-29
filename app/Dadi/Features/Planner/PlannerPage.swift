@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The ways to look at the Planner's timeline in portrait, chosen from the top bar's menu. Week is not one of them: it is
-/// what the Planner shows when the phone is turned to landscape.
+/// a landscape view, chosen from the landscape bar's segmented control (`PlannerRoute.week`).
 enum PlannerMode: String, CaseIterable, Hashable {
     case day = "Day"
     case month = "Month"
@@ -37,11 +37,21 @@ struct PlannerRoute: Equatable {
     var mode = PlannerMode.day
     /// The day Day shows when it was opened from another view; nil for today.
     var day: Date?
+    /// True while landscape shows the Week; portrait has no Week and shows Day.
+    var week = false
 
     /// Shows the timeline in `mode`, on today.
     mutating func show(_ mode: PlannerMode) {
         section = .timeline
         self.mode = mode
+        week = false
+        day = nil
+    }
+
+    /// Shows the Week (landscape).
+    mutating func showWeek() {
+        section = .timeline
+        week = true
         day = nil
     }
 
@@ -54,12 +64,13 @@ struct PlannerRoute: Equatable {
     mutating func open(day: Date, calendar: Calendar = .current) {
         section = .timeline
         mode = .day
+        week = false
         self.day = calendar.startOfDay(for: day)
     }
 
     /// True when the Planner is on its root: Day on today.
     func isRoot(calendar: Calendar = .current, now: Date = .now) -> Bool {
-        section == .timeline && mode == .day && (day.map { calendar.isDate($0, inSameDayAs: now) } ?? true)
+        section == .timeline && mode == .day && !week && (day.map { calendar.isDate($0, inSameDayAs: now) } ?? true)
     }
 
     /// A tap on the already selected Planner tab: anywhere but the root it returns to Timeline, Day, today and answers
@@ -82,7 +93,7 @@ struct PlannerLabelKey: PreferenceKey {
     }
 }
 
-/// The Planner: its plans (Day and Month, and the Week when the phone is in landscape) or its tasks (the Checklist), one at a time. Plans and tasks are
+/// The Planner: its plans (Day and Month, and in landscape the Week with its own Day and Month) or its tasks (the Checklist), one at a time. Plans and tasks are
 /// read-only here: Ankur ticks a task, says whether he attended a plan, and messages the agent that keeps either. A
 /// task swipes right to tick and left to message its agent; a plan or task taps open its sheet and a plan long-presses
 /// for a menu.
@@ -119,7 +130,7 @@ struct PlannerPage: View {
                 ChecklistView(actions: actions, online: online)
                     .transition(.opacity)
             case .timeline where landscape:
-                WeekView(actions: actions, online: online)
+                PlannerLandscape(actions: actions, online: online, route: route, scrollNow: scrollNow, openDay: show(_:))
                     .transition(.opacity)
             case .timeline:
                 switch route.mode {

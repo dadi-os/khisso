@@ -37,9 +37,11 @@ struct DadiApp: App {
             let presentation = ReconnectPresentation.of(connection.state, everOnline: connection.everOnline, elapsed: elapsed)
             if presentation == .splash {
                 ConnectingView(connection: connection, wordmark: wordmark)
+                    .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .connecting)) }
                     .transition(.opacity)
             } else if let services = connection.services {
                 HomeView(services: services, online: presentation == .none)
+                    .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .home)) }
                     .reconnecting(presentation, retry: connection.retry)
                     .transition(.opacity)
             }

@@ -712,18 +712,20 @@ struct PlanCardLookTests {
     }
 }
 
-/// Landscape is the Planner's alone: every other tab stays in portrait.
+/// Landscape is allowed on every page of Home; join and connecting stay upright.
 struct OrientationPolicyTests {
-    @Test func onlyThePlannerMayTurnToLandscape() {
-        #expect(OrientationPolicy.mask(for: .planner) == .allButUpsideDown)
-        for tab in [HomeView.Tab.dadi, .ghar, .chaavi, .system] {
-            #expect(OrientationPolicy.mask(for: tab) == .portrait)
-        }
+    @Test func everyHomePageMayTurnAndTheEntryScreensStayPortrait() {
+        #expect(OrientationPolicy.mask(for: .home) == .allButUpsideDown)
+        #expect(OrientationPolicy.mask(for: .join) == .portrait)
+        #expect(OrientationPolicy.mask(for: .connecting) == .portrait)
     }
 
-    @Test func portraitOffersDayAndMonthAndNoWeek() {
-        #expect(PlannerMode.allCases == [.day, .month])
-        #expect(PlannerMode(rawValue: "Week") == nil)
+    @Test func theWeekIsALandscapeRouteNotAPortraitMode() {
+        var route = PlannerRoute()
+        route.showWeek()
+        #expect(route.week && !route.isRoot() && PlannerMode.allCases == [.day, .month])
+        route.show(.month)
+        #expect(!route.week)
     }
 }
 

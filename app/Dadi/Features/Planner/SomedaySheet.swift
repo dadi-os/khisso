@@ -12,7 +12,7 @@ enum SomedayCount {
     }
 }
 
-/// Someday as a grouped list in a full-height sheet: Tasks as quiet rows (ring, title, keeper and "Checked 3d ago"), repeated
+/// Someday as a grouped list in a full-height sheet (in landscape the list on the left and the days as a grid of tiles on the right): Tasks as quiet rows (ring, title, keeper and "Checked 3d ago"), repeated
 /// titles folded into one counted expandable row, loose plans in their own section, and a strip of the next seven days at the
 /// foot. A task is given a day by asking the agent that keeps it: drop its row on a tile, or tap its Schedule then a tile, and
 /// `SomedayAsks` sends that agent `Please schedule "…" for Fri, Nov 27.` as Ankur. Tapping the ring ticks it with an Undo.
@@ -25,6 +25,7 @@ struct SomedaySheet: View {
     let online: Bool
 
     @State private var model: SomedayModel
+    @Environment(\.landscape) private var landscape
 
     /// - Parameter model: what the sheet holds between reads; a scene passes one already armed.
     init(actions: PlannerActions, online: Bool, model: SomedayModel = SomedayModel()) {
@@ -58,34 +59,53 @@ struct SomedaySheet: View {
         let plans = model.shownPlans(keeper: { keeper($0.owner) })
         let total = model.tasks.count + model.plans.count
         let armed = model.armed.flatMap { id in model.tasks.first { $0.id == id } }
-        return VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: SheetLayout.gap) {
-                SheetHeader(title: "Someday") {
-                    SituationLine(tone: .rest, text: model.loaded ? "\(total) \(total == 1 ? "thing" : "things") with no time yet" : "Loading")
+        let head = header(total: total)
+        let scroller = scrolling(tasks: tasks, plans: plans, now: now)
+        let dock = SomedayDock(days: SomedayBoard.days(from: now), now: now, armedTitle: armed?.title, enabled: online, grid: landscape, pick: { day in
+            if let armed { schedule(armed, on: day) }
+        }, drop: { id, day in
+            guard let task = model.tasks.first(where: { $0.id == id }) else { return false }
+            return schedule(task, on: day)
+        })
+        return Group {
+            if landscape {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) { head; scroller }
+                    Rectangle().fill(.rule).frame(width: 1)
+                    if total > 0 { ScrollView { dock }.frame(width: 320) }
                 }
-                if total > 0 { SearchField(prompt: "Search by title or keeper", text: $model.query) }
-            }
-            .padding(.horizontal, SheetLayout.inset)
-            .padding(.top, SheetLayout.inset)
-            .padding(.bottom, SheetLayout.gap)
-            ScrollView {
-                VStack(alignment: .leading, spacing: SheetLayout.inner) {
-                    if !online, let readAt = model.readAt { StaleBanner(since: readAt) }
-                    list(tasks: tasks, plans: plans, now: now)
+            } else {
+                VStack(spacing: 0) {
+                    head
+                    scroller
+                    if total > 0 { dock }
                 }
-                .padding(.horizontal, SheetLayout.inset)
-                .padding(.bottom, SheetLayout.inset)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            if total > 0 {
-                SomedayDock(days: SomedayBoard.days(from: now), now: now, armedTitle: armed?.title, enabled: online, pick: { day in
-                    if let armed { schedule(armed, on: day) }
-                }, drop: { id, day in
-                    guard let task = model.tasks.first(where: { $0.id == id }) else { return false }
-                    return schedule(task, on: day)
-                })
             }
         }
+    }
+
+    private func header(total: Int) -> some View {
+        VStack(alignment: .leading, spacing: SheetLayout.gap) {
+            SheetHeader(title: "Someday") {
+                SituationLine(tone: .rest, text: model.loaded ? "\(total) \(total == 1 ? "thing" : "things") with no time yet" : "Loading")
+            }
+            if total > 0 { SearchField(prompt: "Search by title or keeper", text: $model.query) }
+        }
+        .padding(.horizontal, SheetLayout.inset)
+        .padding(.top, SheetLayout.inset)
+        .padding(.bottom, SheetLayout.gap)
+    }
+
+    private func scrolling(tasks: [PlanTask], plans: [Plan], now: Date) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SheetLayout.inner) {
+                if !online, let readAt = model.readAt { StaleBanner(since: readAt) }
+                list(tasks: tasks, plans: plans, now: now)
+            }
+            .padding(.horizontal, SheetLayout.inset)
+            .padding(.bottom, SheetLayout.inset)
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     @ViewBuilder

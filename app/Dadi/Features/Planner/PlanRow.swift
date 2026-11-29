@@ -54,7 +54,7 @@ struct PlanRow: View {
         .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
         .planCardSurface(rowLook(look), radius: 12)
         .contentShape(.rect)
-        .contextMenu { PlanMenu(plan: plan, actions: actions) }
+        .liftMenu(corner: Radius.card) { PlanMenu(plan: plan, actions: actions) }
         .accessibilityElement(children: .combine)
     }
 

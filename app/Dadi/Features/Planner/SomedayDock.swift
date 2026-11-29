@@ -10,6 +10,8 @@ struct SomedayDock: View {
     let armedTitle: String?
     /// False while dadi is out of reach: no ask can be sent.
     let enabled: Bool
+    /// True in landscape, where the days are a grid of tiles beside the list instead of a strip under it.
+    var grid = false
     /// Gives the waiting task this day.
     let pick: (Date) -> Void
     /// Gives the dropped task this day; false when it cannot take one.
@@ -20,10 +22,16 @@ struct SomedayDock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
-            Text(hint).font(.footnote).foregroundStyle(.inkMuted).lineLimit(2)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Spacing.x2) {
+            Text(hint).font(.footnote).foregroundStyle(.inkMuted).lineLimit(grid ? 4 : 2)
+            if grid {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.x2), count: 2), spacing: Spacing.x2) {
                     ForEach(days, id: \.self) { day in tile(day) }
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Spacing.x2) {
+                        ForEach(days, id: \.self) { day in tile(day) }
+                    }
                 }
             }
             if armedTitle != nil {
@@ -38,7 +46,7 @@ struct SomedayDock: View {
         .padding(.top, Spacing.x3)
         .padding(.bottom, Spacing.x4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(alignment: .top) { Hairline() }
+        .background(alignment: .top) { if !grid { Hairline() } }
         .background(Color.boneRaised.opacity(0.9))
         .dadiAnimation(Motion.snap, value: armedTitle)
     }
@@ -58,7 +66,8 @@ struct SomedayDock: View {
                 Text(words.date).font(.footnote.monospacedDigit()).foregroundStyle(.inkMuted).lineLimit(1)
             }
             .padding(.horizontal, Spacing.x3)
-            .frame(width: 96, height: 64, alignment: .leading)
+            .frame(width: grid ? nil : 96, height: 64, alignment: .leading)
+            .frame(maxWidth: grid ? .infinity : nil, alignment: .leading)
             .background(isHot || armedTitle != nil ? Color.sage.opacity(isHot ? 0.3 : 0.12) : Color.boneRaised, in: .rect(cornerRadius: Radius.control, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(isHot ? Color.sageDeep : .rule))
             .scaleEffect(isHot ? 1.05 : 1)

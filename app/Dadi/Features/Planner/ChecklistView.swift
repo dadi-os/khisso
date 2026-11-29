@@ -231,7 +231,7 @@ struct ChecklistView: View {
                     .tint(.tide)
             }
         }
-        .contextMenu {
+        .liftMenu(corner: Radius.card) {
             Button { actions.ticker.tick(id: task.id, title: task.title, done: !done) } label: {
                 Label(done ? "Take back" : "Check off", systemImage: done ? "arrow.uturn.backward" : "checkmark.circle")
             }
