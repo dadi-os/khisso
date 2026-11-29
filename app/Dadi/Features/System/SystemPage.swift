@@ -30,11 +30,44 @@ struct SystemPage: View {
     /// The module whose errors the list is narrowed to.
     @State private var errorsFrom: String?
     @State private var copies = 0
+    @Environment(\.landscape) private var landscape
 
     private let refresh: Duration = .seconds(2)
     private let logRefresh: Duration = .seconds(10)
 
     var body: some View {
+        Group {
+            if landscape {
+                SystemLandscape(store: store, focus: $focus, nameOf: nameOf, online: online, errorsFrom: $errorsFrom, errors: shownErrors, openLog: { opened = $0 }, copy: copy(_:))
+            } else {
+                portrait
+            }
+        }
+        .refreshable { await store.load() }
+        .sensoryFeedback(.done, trigger: copies)
+        .sheet(item: Binding(get: { opened.map(LogSheetItem.init) }, set: { opened = $0?.entry })) { item in
+            LogDetail(entry: item.entry)
+                .presentationDetents([.medium, .large])
+                .presentationBackground(Color.boneRaised)
+        }
+        .navigationTitle("System")
+        .task(id: store.changes) { await store.load() }
+        .task {
+            while !Task.isCancelled {
+                await store.load()
+                do { try await Task.sleep(for: refresh) } catch { return }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                await store.loadErrors()
+                do { try await Task.sleep(for: logRefresh) } catch { return }
+            }
+        }
+    }
+
+    /// The page in portrait: every section in one scroll.
+    private var portrait: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.x5) {
@@ -55,7 +88,7 @@ struct SystemPage: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Spacing.x2)], spacing: Spacing.x2) {
                                 ForEach(status.services, id: \.name) { service in
                                     ServiceCard(service: service)
-                                        .contextMenu {
+                                        .liftMenu(corner: Radius.card) {
                                             Button {
                                                 withAnimation(Motion.settle) { errorsFrom = service.name }
                                                 focus = .errors
@@ -68,19 +101,9 @@ struct SystemPage: View {
                         section(.drives) {
                             VStack(spacing: Spacing.x2) {
                                 ForEach(status.disks, id: \.name) { disk in
-                                    VStack(alignment: .leading, spacing: Spacing.x2) {
-                                        HStack {
-                                            Text(disk.model ?? disk.name).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
-                                            Spacer()
-                                            Text("\(ByteCountFormatter.string(fromByteCount: disk.freeBytes, countStyle: .file)) free")
-                                                .font(.caption.monospacedDigit())
-                                                .foregroundStyle(.inkMuted)
-                                        }
-                                        ProgressView(value: disk.usedPercent, total: 100).tint(disk.usedPercent > 85 ? .danger : .sage)
-                                        Text(disk.mount).font(.caption2.monospaced()).foregroundStyle(.inkFaint)
-                                    }
-                                    .padding(Spacing.x3)
-                                    .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
+                                    DriveRow(disk: disk)
+                                        .padding(Spacing.x3)
+                                        .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
                                 }
                             }
                         }
@@ -106,7 +129,7 @@ struct SystemPage: View {
                             VStack(spacing: 0) {
                                 ForEach(store.devices) { device in
                                     DeviceRow(device: device)
-                                        .contextMenu {
+                                        .liftMenu(corner: Radius.card) {
                                             if let address = device.ipAddresses.first {
                                                 Button { copy(address) } label: { Label("Copy address", systemImage: "doc.on.doc") }
                                             }
@@ -143,7 +166,7 @@ struct SystemPage: View {
                                 }
                                 ForEach(shownErrors) { group in
                                     ErrorRow(group: group) { opened = $0 }
-                                        .contextMenu {
+                                        .liftMenu(corner: Radius.card) {
                                             Button { copy(group.entry.raw) } label: { Label("Copy line", systemImage: "doc.on.doc") }
                                         }
                                 }
@@ -163,27 +186,6 @@ struct SystemPage: View {
                 guard let focus else { return }
                 withAnimation(Motion.settle) { reader.scrollTo(focus, anchor: .top) }
                 self.focus = nil
-            }
-        }
-        .refreshable { await store.load() }
-        .sensoryFeedback(.done, trigger: copies)
-        .sheet(item: Binding(get: { opened.map(LogSheetItem.init) }, set: { opened = $0?.entry })) { item in
-            LogDetail(entry: item.entry)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(Color.boneRaised)
-        }
-        .navigationTitle("System")
-        .task(id: store.changes) { await store.load() }
-        .task {
-            while !Task.isCancelled {
-                await store.load()
-                do { try await Task.sleep(for: refresh) } catch { return }
-            }
-        }
-        .task {
-            while !Task.isCancelled {
-                await store.loadErrors()
-                do { try await Task.sleep(for: logRefresh) } catch { return }
             }
         }
     }

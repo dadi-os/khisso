@@ -4,7 +4,8 @@ import SwiftUI
 struct SystemRing: View {
     let title: String
     let percent: Double
-    private let diameter: CGFloat = 74
+    /// The ring's width and height.
+    var diameter: CGFloat = 74
 
     var body: some View {
         VStack(spacing: Spacing.x2) {

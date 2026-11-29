@@ -181,6 +181,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Tasks | Browser and terminal helper tasks not asleep, with owner; tap opens the task sheet | Features/System/SystemPage.swift; Components/Tasks/TaskRow.swift | Nas GET /tasks, SSE /events | hidden when empty |
 | Devices on dadi | Every device but the box, online first; hold: Copy address or name. Read-only | Features/System/SystemPage.swift; SystemStore.swift | Nas GET /clients (every 2 s) | hidden when empty |
 | Recent errors | Latest error log lines grouped; narrow to a module; tap for the raw JSON line; hold copies the line | Features/System/SystemPage.swift; SystemStore.swift | Nas GET /logs?level=error (every 10 s) | error state |
+| Landscape | A dashboard of panes: health with the CPU, memory and disk rings in one row, services beside the drives, and a scroll away the devices on dadi, the helper tasks and the recent errors in three columns; the drawer still jumps to a section | Features/System/SystemLandscape.swift; DriveRow.swift; SystemPage.swift | Nas GET /status, /tasks, /clients, /logs | as Overview |
 | System drawer | Jump to a section | Features/System/SystemDrawer.swift | - | - |
 
 ### Toasts, haptics, notifications
