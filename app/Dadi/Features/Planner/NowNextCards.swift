@@ -12,7 +12,7 @@ struct NowNextCards: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let glance = PlannerDrawer.nowNext(actions.shown(plans), now: context.date)
+            let glance = PlannerGoTo.nowNext(actions.shown(plans), now: context.date)
             HStack(spacing: 0) {
                 half("Now", plan: glance.current, detail: glance.current.map { PlanTime.status($0, now: context.date, state: .now) }, empty: "Nothing on now")
                 Rectangle().fill(.rule).frame(width: 1, height: 32)

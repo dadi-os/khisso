@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The ways to look at the Planner's timeline in portrait, chosen from the top bar's menu. Week is not one of them: it is
+/// The ways to look at the Planner's timeline in portrait, chosen from the title menu. Week is not one of them: it is
 /// a landscape view, chosen from the landscape bar's segmented control (`PlannerRoute.week`).
 enum PlannerMode: String, CaseIterable, Hashable {
     case day = "Day"
@@ -17,7 +17,7 @@ enum PlannerMode: String, CaseIterable, Hashable {
     }
 }
 
-/// What the Planner page shows: its plans or its tasks, one at a time; the side drawer switches between them.
+/// What the Planner page shows: its plans or its tasks, one at a time; the title menu switches between them.
 enum PlannerSection: String, CaseIterable, Hashable {
     case timeline = "Timeline"
     case checklist = "Checklist"
@@ -31,7 +31,7 @@ enum PlannerSection: String, CaseIterable, Hashable {
 }
 
 /// Where the Planner is: the section, the timeline's view, and the day Day was opened on from Week or Month. The one
-/// state the drawer, the name bubble, Week and Month and a re-tap of the Planner tab all change.
+/// state the title menu, Go to date, Today, Week and Month and a re-tap of the Planner tab all change.
 struct PlannerRoute: Equatable {
     var section = PlannerSection.timeline
     var mode = PlannerMode.day
@@ -82,7 +82,7 @@ struct PlannerRoute: Equatable {
     }
 }
 
-/// The period a timeline view shows (a month, a week's range, a day), which the top bar prints between its buttons.
+/// The period a timeline view shows (a month, a week's range, a day), which the navigation bar prints as its title.
 struct PlannerLabelKey: PreferenceKey {
     static let defaultValue = ""
 
@@ -99,24 +99,24 @@ struct PlannerLabelKey: PreferenceKey {
 /// for a menu.
 struct PlannerPage: View {
     @Binding var route: PlannerRoute
-    /// Bumped to scroll the Day view to now.
-    let scrollNow: Int
     /// False while dadi is out of reach: every view shows the last answer.
     let online: Bool
-    /// Receives the label of the period the timeline shows.
-    @Binding var label: String
 
     @State private var actions: PlannerActions
+    /// The period the timeline shows, the bar's title.
+    @State private var label = ""
+    /// Bumped to scroll the Day view to now.
+    @State private var scrollNow = 0
+    /// True while Go to date is up.
+    @State private var goingTo = false
     @Environment(\.landscape) private var landscape
 
     /// - Parameters:
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
     ///   - reachable: whether an agent can still be messaged.
     ///   - nameOf: an agent's name for display.
-    init(store: PlannerStore, route: Binding<PlannerRoute>, label: Binding<String> = .constant(""), scrollNow: Int, online: Bool, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
+    init(store: PlannerStore, route: Binding<PlannerRoute>, online: Bool, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
         _route = route
-        _label = label
-        self.scrollNow = scrollNow
         self.online = online
         _actions = State(initialValue: PlannerActions(store: store, message: message, reachable: reachable, nameOf: nameOf))
     }
@@ -151,6 +151,13 @@ struct PlannerPage: View {
         }
         .onPreferenceChange(PlannerLabelKey.self) { label = $0 }
         .plannerSheets(actions: actions, online: online)
+        .sheet(isPresented: $goingTo) {
+            PlannerGoTo(actions: actions, route: route, online: online) { next in
+                goingTo = false
+                withAnimation(Motion.settle) { route = next }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .onAppear {
             actions.openDay = { day in
                 actions.sheet = nil
@@ -158,7 +165,44 @@ struct PlannerPage: View {
             }
         }
         .sensoryFeedback(.pick, trigger: route)
-        .navigationTitle("Planner")
+        .navigationTitle(route.section == .checklist ? "Checklist" : label)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleMenu { titleMenu }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Today") {
+                    withAnimation(Motion.settle) { route.show(route.section == .timeline && !route.week ? route.mode : .day) }
+                    scrollNow += 1
+                }
+                .disabled(route.section == .checklist)
+            }
+            if landscape, route.section == .timeline {
+                ToolbarItem(placement: .principal) { PlannerViewPicker(route: $route) }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { goingTo = true } label: { Label("Go to date", systemImage: "calendar") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { actions.sheet = .someday } label: { Label("Someday", systemImage: PlannerMode.somedaySymbol) }
+            }
+        }
+    }
+
+    /// The title's menu: Timeline or Checklist, and in portrait the timeline's Day or Month.
+    @ViewBuilder
+    private var titleMenu: some View {
+        Picker("Page", selection: Binding(get: { route.section }, set: { next in withAnimation(Motion.settle) { route = PlannerGoTo.picking(next, from: route) } })) {
+            ForEach(PlannerSection.allCases, id: \.self) { section in
+                Label(section.rawValue, systemImage: section.symbol).tag(section)
+            }
+        }
+        if route.section == .timeline, !landscape {
+            Picker("View", selection: Binding(get: { route.mode }, set: { mode in withAnimation(Motion.settle) { route.show(mode) } })) {
+                ForEach(PlannerMode.allCases, id: \.self) { mode in
+                    Label(mode.rawValue, systemImage: mode.symbol).tag(mode)
+                }
+            }
+        }
     }
 
     /// Shows `day` in the Day view.

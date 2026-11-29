@@ -148,19 +148,12 @@ import Testing
     }
 }
 
-/// The Agents tab's stack follows Home's page, and the drawer's filters are true counts of the list.
+/// A re-tap of the Agents tab goes back to the list, and the filter menu's choices are true counts of the list.
 @Suite struct AgentsNavigationTests {
-    @Test func aThreadIsOneAgentPushedOnTheListAndTheListIsAnEmptyStack() {
-        #expect(AgentsRoute.path(for: .thread("career")) == ["career"])
-        #expect(AgentsRoute.path(for: .dadi).isEmpty)
-        #expect(AgentsRoute.page(for: ["career"]) == .thread("career"))
-        #expect(AgentsRoute.page(for: []) == .dadi)
-    }
-
-    @MainActor @Test func aReselectPopsTheStackTheSameWayABackSwipeDoes() {
+    @MainActor @Test func aReselectGoesBackToTheListTheSameWayTheBackButtonDoes() {
         let reset = TabReselect.reset(tab: .dadi, page: .thread("career"), inSubState: false)
         #expect(reset == .agentsList)
-        #expect(AgentsRoute.path(for: TabReselect.root(for: .thread("career")) ?? .dadi).isEmpty)
+        #expect(TabReselect.root(for: .thread("career")) == .dadi)
     }
 
     private func thread(_ id: String, unread: Int) throws -> ThreadSummary {

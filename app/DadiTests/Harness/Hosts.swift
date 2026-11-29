@@ -166,41 +166,6 @@ struct ShellHost: View {
     }
 }
 
-/// A drawer's content on the frosted sheet, beside a sliver of field, as it lies under the page.
-struct DrawerHost<Content: View>: View {
-    @ViewBuilder let content: Content
-    var body: some View {
-        ZStack(alignment: .leading) {
-            FieldBloom()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("દાદી").font(.wordmark(34)).inkCentered(.word, size: 34).foregroundStyle(.sageDeep).padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 14)
-                    content
-                }
-            }
-            .frame(width: 340)
-            .background { Rectangle().fill(.thinMaterial).overlay(Color.bone.opacity(0.35)).ignoresSafeArea() }
-        }
-    }
-}
-
-/// The Agents drawer with loaded stores: the unread agents, then the filters.
-struct AgentsDrawerHost: View {
-    let services: Services
-    /// Marks every thread read once loaded, for All caught up.
-    var caughtUp = false
-    var body: some View {
-        StoreHost(services: services) { stores, _ in
-            DrawerHost { AgentsDrawerContent(filter: .all, open: { _ in }, details: { _ in }, choose: { _ in }) }
-                .task {
-                    await stores.threads.load()
-                    guard caughtUp else { return }
-                    for thread in stores.threads.threads where thread.unread > 0 { await stores.threads.markRead(agentId: thread.agentId, through: 1_000_000) }
-                }
-        }
-    }
-}
-
 /// One Planner view on the field, as its tab shows it.
 struct PlannerHost: View {
     let services: Services
@@ -208,7 +173,7 @@ struct PlannerHost: View {
     var online = true
     var body: some View {
         StoreHost(services: services) { stores, _ in
-            PlannerPage(store: stores.planner, route: .constant(route), scrollNow: 0, online: online, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
+            PlannerPage(store: stores.planner, route: .constant(route), online: online, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
                 .padding(.top, 60)
                 .background { FieldBloom() }
         }
@@ -292,12 +257,12 @@ private struct PlannerSheets: View {
     }
 }
 
-/// The Planner drawer, with its widget.
-struct PlannerDrawerHost: View {
+/// The Planner's Go to date sheet with its glance and month.
+struct PlannerGoToHost: View {
     let services: Services
     var body: some View {
         StoreHost(services: services) { stores, _ in
-            DrawerHost { PlannerDrawer(store: stores.planner, route: PlannerRoute(), online: true, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }, choose: { _ in }) }
+            PlannerGoTo(actions: PlannerActions(store: stores.planner, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }), route: PlannerRoute(), online: true, choose: { _ in })
         }
     }
 }
@@ -377,15 +342,6 @@ struct ZoneHost<Content: View>: View {
                 NSTimeZone.default = TimeZone(identifier: zone)!
                 ready = true
             }
-    }
-}
-
-/// The System drawer with a loaded store.
-struct SystemDrawerHost: View {
-    @State var store: SystemStore
-    var body: some View {
-        DrawerHost { SystemDrawer(store: store, choose: { _ in }) }
-            .task { await store.load(); await store.loadErrors() }
     }
 }
 
@@ -471,7 +427,7 @@ struct ChaaviScopedHost: View {
     @State private var store: ChaaviStore?
     var body: some View {
         Group {
-            if let store { ChaaviPage(store: store, creating: .constant(false)).padding(.top, 70).background(Color.bone.ignoresSafeArea()) }
+            if let store { NavigationStack { ChaaviPage(store: store, creating: .constant(false)) } }
         }
         .task {
             let made = ChaaviStore(chaavi: services.chaavi)

@@ -4,7 +4,8 @@ import SwiftUI
 /// thaali's activity pill above the dock while the agent works or waits, a
 /// caret beside it that returns to the newest message once the thread is
 /// scrolled up. Replies are written in the thread's own composer at the foot of its page, which slides in and out with the page and rides the keyboard. Agent text runs the full
-/// width on the field as rendered markdown and scrolls up under the bars;
+/// width as rendered markdown and scrolls up under the system navigation bar, whose title is the agent and whose subtitle says
+/// what it is doing;
 /// Ankur's words are sage bubbles. Holding a message lifts it with Copy,
 /// Reply with quote, Share and, for the agent's, its activity. A quote waits above the dock and goes out as a
 /// blockquote ahead of the reply. The agent's live browser and terminal are
@@ -127,10 +128,6 @@ struct ThreadView: View {
         .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(draft.focusing ? TapGesture().onEnded { draft.focusing = false } : nil)
-        .scrollEdgeEffectHidden(true, for: .bottom)
-        .scrollEdgeEffectHidden(true, for: .top)
-        .scrollEdge(.top, size: ScrollEdge.threadTop)
-        .scrollEdge(.bottom, size: ScrollEdge.threadBottom)
         .safeAreaInset(edge: .top, spacing: 0) {
             HostPin(agentId: agentId, owner: name)
         }
@@ -186,6 +183,8 @@ struct ThreadView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .navigationTitle(name)
+        .navigationSubtitle(stateLine)
+        .navigationBarTitleDisplayMode(.inline)
         .attachPickers(files: drafting.files, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), camera: camera, alerting: true)
         .boxLinks()
         .onDisappear { if draft.attaching == .camera { draft.attaching = nil } }
@@ -206,6 +205,12 @@ struct ThreadView: View {
         .onChange(of: draft.delivered) { _, message in
             if let message { insert(message) }
         }
+    }
+
+    /// What the agent is doing, under its name in the bar; empty at rest.
+    private var stateLine: String {
+        let word = running.mark(at: .now)?.word ?? ActivityLabel.text(running) ?? ""
+        return word.prefix(1).uppercased() + word.dropFirst()
     }
 
     /// Whether the field is on screen: while it has the keyboard, or always in a pane.

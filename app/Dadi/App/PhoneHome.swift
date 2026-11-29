@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The iPhone's Home: dadi's five pages in the system tab bar (liquid glass that shrinks while a page scrolls), with the drawer
-/// lying underneath. A swipe from the left edge or the menu button slides the whole page, dock and all, to uncover the drawer,
-/// following the finger and springing open or closed by where and how fast it was let go; a swipe left or a tap on the page closes
-/// it. Pages run the full height of the screen, their content scrolling up under the floating bar and down under the dock.
+/// The iPhone's Home: dadi's five pages in the system tab bar (liquid glass that shrinks while a page scrolls), each in its own
+/// navigation stack with a real navigation bar, its title and its toolbar; Agents is a split view. Talk to Dadi is the tab
+/// bar's bottom accessory in portrait and a toolbar button in landscape, where a second bar would cost too much height.
 struct PhoneHome: View {
     /// The toasts over the page.
     let toaster: Toaster
@@ -17,138 +16,90 @@ struct PhoneHome: View {
         (self.toaster, self.online, _page, _drafts, _planner) = (toaster, online, page, State(initialValue: drafts), State(initialValue: route))
     }
 
-    @State private var open = false
-    @State private var drag: CGFloat = 0
-    @State private var opened = 0
     /// What the Agents tab shows: the list or a thread, kept while another tab is open.
     @State private var dadiPage: HomeView.Page = .dadi
-    /// What the drawer narrowed the agent list to.
+    /// What the filter menu narrowed the agent list to.
     @State private var agentsFilter = AgentGroups.Filter.all
-    /// False until Home has settled in from Connecting, so the bar fades in
-    /// after Connecting rather than arriving with it.
-    @State private var arrived = false
-    /// True while a sideways drag is moving the drawer and just after, so the
-    /// row a swipe ends on is not taken as a tap.
-    @State private var swiping = false
     /// The agent whose sheet is up.
     @State private var agentSheet: String?
     /// The router dock: the draft, the composer over the page and the last send.
     @State private var router = RouterDock()
     /// Each thread's draft, which the dock's accessory writes while its thread is open.
     @State private var drafts: ThreadDrafts
-    /// The period the Planner shows, printed in its top bar.
-    @State private var plannerLabel = ""
     /// The dock's re-select of the tab already open.
     @State private var reselect = TabReselect()
-    @Namespace private var sheetWordmark
     @Environment(\.landscape) private var wide
 
-    /// What the Planner shows, set from its name bubble, its drawer, Week and Month, and a re-tap of its tab.
+    /// What the Planner shows, set from its title menu, Week and Month, and a re-tap of its tab.
     @State private var planner: PlannerRoute
-    /// Bumped to bring the Planner's Day view to now.
-    @State private var plannerScrollNow = 0
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
     @Environment(PlannerStore.self) private var plannerStore
     @Environment(FilesStore.self) private var fileStore
-    /// Ghar's devices and tags, which its page and its drawer share.
     @Environment(GharStore.self) private var ghar
-    /// What the Ghar page is narrowed to, set from its chips or its drawer.
+    /// What the Ghar page is narrowed to, set from its tag buttons or its filter menu.
     @State private var gharFilter = GharPage.Filter.everywhere
-    /// Chaavi's vault, which its page and its drawer share.
     @Environment(ChaaviStore.self) private var chaavi
     /// True while Chaavi's new item sheet is up.
     @State private var creatingItem = false
-    /// The box's status, devices and errors, which System's page and drawer share.
     @Environment(SystemStore.self) private var system
-    /// The System section the drawer asked the page to scroll to.
+    /// The System section the jump menu asked the page to scroll to.
     @State private var systemFocus: SystemPage.Section?
 
-    /// The strip along the left edge that opens the drawer. It sits over the page, so a swipe that starts in it always pulls
-    /// the drawer instead of moving the page, as the Planner's day swipe would.
-    private let edge: CGFloat = 36
-
     var body: some View {
-        GeometryReader { proxy in
-            let width = min(proxy.size.width * 0.84, 340)
-            let shift = max(0, min(width, (open ? width : 0) + drag))
-            let progress = shift / width
-            ZStack(alignment: .leading) {
-                FieldBloom()
-                Drawer {
-                    HomeDrawerContent(tab: page.tab, planner: $planner, gharFilter: $gharFilter, agentsFilter: $agentsFilter, systemFocus: $systemFocus, online: online, swiping: swiping, close: { set(open: false) }, openThread: { show(.thread($0)) }, details: { agentSheet = $0 }, showAgents: { show(.dadi) }, message: plannerMessage(_:ready:))
-                }
-                    .frame(width: width)
-                    .opacity(progress > 0 ? 1 : 0)
-                dock
-                    .overlay {
-                        Color.black.opacity(0.18 * progress)
-                            .ignoresSafeArea()
-                            .allowsHitTesting(open)
-                            .onTapGesture { set(open: false) }
+        dock
+            .sheet(isPresented: Binding { agentSheet != nil } set: { if !$0 { agentSheet = nil } }) {
+                if let agentId = agentSheet {
+                    AgentSheet(agentId: agentId, selectAgent: { agentSheet = $0 }) {
+                        agentSheet = nil
+                        show(.thread(agentId))
                     }
-                    .overlay(alignment: .leading) {
-                        if !open && !page.isThread {
-                            Color.clear
-                                .frame(width: edge)
-                                .contentShape(.rect)
-                                .ignoresSafeArea()
-                                .gesture(drawerDrag(width: width))
-                        }
-                    }
-                    .clipShape(.rect(cornerRadius: 44 * min(1, progress * 4), style: .continuous))
-                    .shadow(color: .black.opacity(0.14 * progress), radius: 18, x: -4)
-                    .offset(x: shift)
-                    .ignoresSafeArea()
-            }
-            .gesture(open ? drawerDrag(width: width) : nil)
-        }
-        .sheet(isPresented: Binding { agentSheet != nil } set: { if !$0 { agentSheet = nil } }) {
-            if let agentId = agentSheet {
-                AgentSheet(agentId: agentId, selectAgent: { agentSheet = $0 }) {
-                    agentSheet = nil
-                    show(.thread(agentId))
+                        .id(agentId)
+                        .presentationDetents([.medium, .large])
                 }
-                    .id(agentId)
-                    .presentationDetents([.medium, .large])
-                    .presentationBackground(.boneRaised)
             }
-        }
-        .sensoryFeedback(.pick, trigger: opened)
-        .sensoryFeedback(.pick, trigger: page.tab)
-        .onAppear { withAnimation(Motion.settle.delay(0.35)) { arrived = true } }
-        .onChange(of: page, initial: true) {
-            if page.tab == .dadi { dadiPage = page }
-        }
-        .overlay { RouterCompose(dock: router, active: threads.routing, send: sendToRouter) }
-        .toasts(toaster, inset: 64)
-        .sensoryFeedback(.done, trigger: router.handedOff)
-        .homeToasts(toaster, routerSending: router.sending, openAgent: { agentSheet = $0 })
+            .sensoryFeedback(.pick, trigger: page.tab)
+            .onChange(of: page, initial: true) {
+                if page.tab == .dadi { dadiPage = page }
+            }
+            .overlay { RouterCompose(dock: router, active: threads.routing, send: sendToRouter) }
+            .toasts(toaster, inset: 64)
+            .sensoryFeedback(.done, trigger: router.handedOff)
+            .homeToasts(toaster, routerSending: router.sending, openAgent: { agentSheet = $0 })
     }
 
     /// The five pages in the system tab bar.
     private var dock: some View {
         TabView(selection: tabSelection) {
             Tab(value: HomeView.Tab.dadi) {
-                chrome(agentsContent, tab: .dadi)
+                AgentsTab(page: $page, dadiPage: $dadiPage, filter: $agentsFilter, drafts: drafts, wide: wide, online: online, show: show(_:), openDetails: { agentSheet = $0 }, talk: { router.compose() })
             } label: {
                 Label("Agents", image: page.tab == .dadi ? "AgentMarkFill" : "AgentMark")
             }
-            .badge(agentsBadge)
+            .badge(threads.unread)
             Tab("Planner", systemImage: "calendar", value: HomeView.Tab.planner) {
-                chrome(
-                    PlannerPage(store: plannerStore, route: $planner, label: $plannerLabel, scrollNow: plannerScrollNow, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:)),
-                    tab: .planner
-                )
+                NavigationStack {
+                    PlannerPage(store: plannerStore, route: $planner, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:))
+                        .toolbar { talkItem }
+                }
             }
             Tab("Ghar", systemImage: "house", value: HomeView.Tab.ghar) {
-                chrome(GharPage(store: ghar, filter: $gharFilter), tab: .ghar)
+                NavigationStack {
+                    GharPage(store: ghar, filter: $gharFilter)
+                        .toolbar { talkItem }
+                }
             }
             Tab("Chaavi", systemImage: "key.horizontal", value: HomeView.Tab.chaavi) {
-                chrome(ChaaviPage(store: chaavi, creating: $creatingItem), tab: .chaavi)
+                NavigationStack {
+                    ChaaviPage(store: chaavi, creating: $creatingItem)
+                        .toolbar { talkItem }
+                }
             }
             Tab("System", systemImage: "server.rack", value: HomeView.Tab.system) {
-                chrome(SystemPage(store: system, focus: $systemFocus, nameOf: threads.name(of:), online: online), tab: .system)
+                NavigationStack {
+                    SystemPage(store: system, focus: $systemFocus, nameOf: threads.name(of:), online: online)
+                        .toolbar { talkItem }
+                }
             }
         }
         .tabBarMinimizeBehavior(page.isThread ? .onScrollUp : .onScrollDown)
@@ -159,6 +110,18 @@ struct PhoneHome: View {
         .tint(.sageDeep)
         .environment(reselect)
         .background { TabReselectProbe(reselected: reselected) }
+    }
+
+    /// Talk to Dadi in a page's bar while the tab bar's accessory is off (landscape).
+    @ToolbarContentBuilder
+    private var talkItem: some ToolbarContent {
+        if wide {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { router.compose() } label: { RouterMark(active: threads.routing, size: 26) }
+                    .disabled(!online)
+                    .accessibilityLabel("Talk to Dadi")
+            }
+        }
     }
 
     /// The dock's re-select, the same for every tab: a page in a sub-state goes back to its root; one already at its
@@ -189,9 +152,6 @@ struct PhoneHome: View {
         return ThreadAccessory(name: threads.name(of: agentId), draft: drafts.draft(for: agentId))
     }
 
-    /// The Agents tab's badge: Ankur's unread replies.
-    private var agentsBadge: Int { threads.unread }
-
     /// Hands the composer's words to the router and toasts where they went. A
     /// failed run keeps the draft, copies it to the clipboard and toasts the
     /// router's own words; tapping the toast reopens the composer.
@@ -206,39 +166,13 @@ struct PhoneHome: View {
         }
     }
 
-    /// The Agents tab: its list and threads in portrait, the list beside the open thread in landscape.
-    @ViewBuilder private var agentsContent: some View {
-        if wide {
-            AgentsLandscapeTab(page: $page, dadiPage: $dadiPage, filter: $agentsFilter, drafts: drafts, show: show(_:), openDetails: { agentSheet = $0 })
-        } else {
-            AgentsTab(page: $page, dadiPage: $dadiPage, filter: $agentsFilter, drafts: drafts, show: show(_:), openDetails: { agentSheet = $0 })
-        }
-    }
-
-    /// A page of Home under its floating bar.
-    private func chrome(_ content: some View, tab: HomeView.Tab) -> some View {
-        content.homeChrome(bar: HomeTopBar(tab: tab, shown: tab == .dadi ? dadiPage : tab.home, title: title(of: tab == .dadi ? dadiPage : tab.home), planner: $planner, plannerLabel: plannerLabel, wide: wide, arrived: arrived, routing: threads.routing, toggleDrawer: { set(open: !open) }, openDetails: { agentSheet = $0 }, newItem: { creatingItem = true }, online: online, talk: { router.compose() }))
-    }
-
-    /// The page's name for its bubble; the Agents list has none, its search sits beside the menu button.
-    private func title(of page: HomeView.Page) -> String? {
-        switch page {
-        case .dadi: nil
-        case .thread(let agentId): threads.name(of: agentId)
-        case .planner: "Planner"
-        case .ghar: "Ghar"
-        case .chaavi: "Chaavi"
-        case .system: "System"
-        }
-    }
-
     /// The dock's selection: choosing Dadi goes back to the thread it had open.
     private var tabSelection: Binding<HomeView.Tab> {
         Binding {
             page.tab
         } set: { next in
             guard next != page.tab else { return }
-            dismissKeyboard()
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             page = next == .dadi ? dadiPage : next.home
         }
     }
@@ -256,34 +190,5 @@ struct PhoneHome: View {
             if next.tab == .dadi { dadiPage = next }
             page = next
         }
-    }
-
-    private func set(open next: Bool) {
-        if next { dismissKeyboard() }
-        if next != open { opened += 1 }
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
-            open = next
-            drag = 0
-        }
-    }
-
-    /// Follows the finger from the left edge (or anywhere while open) and
-    /// settles by the predicted end, so a flick opens or closes it.
-    private func drawerDrag(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { value in
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                if !open && drag == 0 { dismissKeyboard() }
-                swiping = true
-                drag = value.translation.width
-            }
-            .onEnded { value in
-                let end = (open ? width : 0) + value.predictedEndTranslation.width
-                set(open: end > width / 2)
-                Task {
-                    do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-                    swiping = false
-                }
-            }
     }
 }

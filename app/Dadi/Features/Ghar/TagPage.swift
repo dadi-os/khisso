@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// One tag: a brightness slab for every light carrying it with its switch,
-/// those lights, the other tags among them, and renaming the tag or adding
-/// lights to it. The "…" menu also deletes the tag, which only takes the tag
-/// off its lights; they stay.
+/// those lights and the other tags among them, pushed from Ghar under its own navigation bar. The bar's "…" menu renames
+/// the tag, adds lights to it, or deletes it, which only takes the tag off its lights; they stay.
 struct TagPage: View {
     let store: GharStore
     let tagId: String
@@ -83,22 +82,20 @@ struct TagPage: View {
             .padding(.horizontal, Spacing.x5)
             .padding(.bottom, Spacing.x7)
         }
-        .background { FieldBloom() }
-        .safeAreaBar(edge: .top) { topBar(tag: tag) }
-        .safeAreaBar(edge: .bottom) {
-            if let tag {
-                HStack(spacing: Spacing.x2) {
-                    Button { name = tag.name; renaming = true } label: {
-                        Text("Rename tag").frame(maxWidth: .infinity)
+        .navigationTitle(tag?.name ?? "")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Rename tag", systemImage: "pencil") {
+                        name = tag?.name ?? ""
+                        renaming = true
                     }
-                    .buttonStyle(GharButtonStyle(height: 46))
-                    Button { filling = true } label: {
-                        Text("Add lights").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(GharButtonStyle(prominent: true, height: 46))
+                    Button("Add lights", systemImage: "plus") { filling = true }
+                    Divider()
+                    Button("Delete tag", systemImage: "trash", role: .destructive) { deleting = true }
+                } label: {
+                    Label("Tag options", systemImage: "ellipsis")
                 }
-                .padding(.horizontal, Spacing.x5)
-                .padding(.bottom, Spacing.x2)
             }
         }
         .sensoryFeedback(.press, trigger: switched)
@@ -140,44 +137,6 @@ struct TagPage: View {
         .onChange(of: tag == nil) { _, gone in
             if gone && store.loaded { dismiss() }
         }
-    }
-
-    private func topBar(tag: GharDevice.Tag?) -> some View {
-        HStack {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 22, height: 22)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel("Back to Ghar")
-            Spacer()
-            if let tag {
-                NameBubble(title: tag.name)
-            }
-            Spacer()
-            Menu {
-                Button("Rename tag", systemImage: "pencil") {
-                    name = tag?.name ?? ""
-                    renaming = true
-                }
-                Button("Add lights", systemImage: "plus") { filling = true }
-                Divider()
-                Button("Delete tag", systemImage: "trash", role: .destructive) { deleting = true }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 22, height: 22)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel("Tag options")
-        }
-        .controlSize(.large)
-        .padding(.horizontal, Spacing.x4)
-        .padding(.top, Spacing.x1)
-        .padding(.bottom, Spacing.x3)
     }
 
     private func heading(_ text: String) -> some View {

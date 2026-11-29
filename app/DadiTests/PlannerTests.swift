@@ -615,9 +615,9 @@ struct PlannerRouteTests {
     @Test func theDrawerSwitchesBetweenTimelineAndChecklist() {
         var route = PlannerRoute()
         route.show(.month)
-        let checklist = PlannerDrawer.picking(.checklist, from: route)
+        let checklist = PlannerGoTo.picking(.checklist, from: route)
         #expect(checklist.section == .checklist && checklist.mode == .month)
-        let back = PlannerDrawer.picking(.timeline, from: checklist)
+        let back = PlannerGoTo.picking(.timeline, from: checklist)
         #expect(back.section == .timeline && back.mode == .month)
         var day = checklist
         day.show(.day)
@@ -775,33 +775,33 @@ struct OrientationPolicyTests {
     @Test func pickingADayOnTheMonthOpensItInTheDayViewFromAnyPage() {
         var route = PlannerRoute()
         route.showChecklist()
-        let picked = PlannerDrawer.picking(day: Day.at("15:00", "2026-11-20"), from: route, calendar: calendar)
+        let picked = PlannerGoTo.picking(day: Day.at("15:00", "2026-11-20"), from: route, calendar: calendar)
         #expect(picked.section == .timeline && picked.mode == .day)
         #expect(picked.day == Day.at("00:00", "2026-11-20"))
     }
 
     @Test func aDimmedDayOfAnotherMonthOpensToo() {
-        let picked = PlannerDrawer.picking(day: Day.midnight("2026-10-28"), from: PlannerRoute(), calendar: calendar)
+        let picked = PlannerGoTo.picking(day: Day.midnight("2026-10-28"), from: PlannerRoute(), calendar: calendar)
         #expect(picked.day == Day.midnight("2026-10-28") && picked.mode == .day)
     }
 
     @Test func theMonthChoosesTheDayOnlyWhileTheDayViewShowsOne() {
         var route = PlannerRoute()
-        #expect(PlannerDrawer.selectedDay(route, now: Day.noon, calendar: calendar) == Day.at("00:00"))
+        #expect(PlannerGoTo.selectedDay(route, now: Day.noon, calendar: calendar) == Day.at("00:00"))
         route.open(day: Day.at("12:00", "2026-11-18"), calendar: calendar)
-        #expect(PlannerDrawer.selectedDay(route, now: Day.noon, calendar: calendar) == Day.at("00:00", "2026-11-18"))
+        #expect(PlannerGoTo.selectedDay(route, now: Day.noon, calendar: calendar) == Day.at("00:00", "2026-11-18"))
         route.show(.month)
-        #expect(PlannerDrawer.selectedDay(route, now: Day.noon, calendar: calendar) == nil)
+        #expect(PlannerGoTo.selectedDay(route, now: Day.noon, calendar: calendar) == nil)
         route.showChecklist()
-        #expect(PlannerDrawer.selectedDay(route, now: Day.noon, calendar: calendar) == nil)
+        #expect(PlannerGoTo.selectedDay(route, now: Day.noon, calendar: calendar) == nil)
     }
 
     @Test func theSectionPickKeepsTheView() {
         var route = PlannerRoute()
         route.show(.month)
-        let checklist = PlannerDrawer.picking(.checklist, from: route)
+        let checklist = PlannerGoTo.picking(.checklist, from: route)
         #expect(checklist.section == .checklist && checklist.mode == .month)
-        #expect(PlannerDrawer.picking(.timeline, from: checklist).mode == .month)
+        #expect(PlannerGoTo.picking(.timeline, from: checklist).mode == .month)
     }
 
     @Test func aDayIsMarkedWhenItHoldsAPlanAnkurKeeps() {
@@ -817,9 +817,9 @@ struct OrientationPolicyTests {
 
     @Test func nowAndNextAreTheKeptPlansOnAndComingToday() {
         let plans = [Day.plan("past", "09:00", "10:00"), Day.plan("now", "11:30", "12:30"), Day.plan("skipped", "13:00", "14:00", rsvp: .no), Day.plan("next", "14:00", "15:00"), Day.plan("later", "16:00", "17:00")]
-        let glance = PlannerDrawer.nowNext(plans, now: Day.noon, calendar: calendar)
+        let glance = PlannerGoTo.nowNext(plans, now: Day.noon, calendar: calendar)
         #expect(glance.current?.id == "now" && glance.next?.id == "next")
-        let over = PlannerDrawer.nowNext(plans, now: Day.at("18:00"), calendar: calendar)
+        let over = PlannerGoTo.nowNext(plans, now: Day.at("18:00"), calendar: calendar)
         #expect(over.current == nil && over.next == nil)
     }
 

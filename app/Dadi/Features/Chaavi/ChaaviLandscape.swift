@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Chaavi in landscape, for finding an item and copying from it: the items of the vault under one row of a Vault control (kinds,
-/// folders and the lock, as a lifted menu) and the search field, with the shared breadcrumb once a folder is chosen, and the
+/// Chaavi in landscape, for finding an item and copying from it: the items of the vault (searched and narrowed from the
+/// navigation bar), with the shared breadcrumb once a folder is chosen, and the
 /// opened item's detail docked on the trailing side in place of the sheet. With nothing open the items run in two columns; a
 /// secret in the detail still asks for Face ID.
 struct ChaaviLandscape<Menu: View>: View {
@@ -37,10 +37,6 @@ struct ChaaviLandscape<Menu: View>: View {
 
     private var items: some View {
         VStack(spacing: Spacing.x2) {
-            HStack(spacing: Spacing.x2) {
-                vault
-                SearchField(prompt: "Search Chaavi", text: $query)
-            }
             if query.isEmpty && store.kind == .all && store.scope != nil {
                 Breadcrumb(steps: FolderTree.steps(path: store.scope) { path in
                     withAnimation(Motion.settle) { store.scope = path }
@@ -68,43 +64,6 @@ struct ChaaviLandscape<Menu: View>: View {
         }
         .padding(.horizontal, Spacing.x4)
         .padding(.top, Spacing.x1)
-    }
-
-    /// The control that says which part of the vault is shown and opens its kinds, its folders and the lock.
-    private var vault: some View {
-        SwiftUI.Menu {
-            vaultChoices
-        } label: {
-            Label(vaultName, systemImage: store.kind == .all ? "lock" : store.kind.symbol)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .frame(minHeight: 36)
-        }
-        .buttonStyle(.glass)
-        .fixedSize()
-        .accessibilityLabel("Vault: \(vaultName)")
-    }
-
-    /// The vault menu's kinds with items, its top folders and the lock.
-    @ViewBuilder
-    private var vaultChoices: some View {
-        ForEach(ChaaviStore.Kind.allCases.filter { $0 == .all || store.count($0) > 0 }, id: \.self) { kind in
-            Button { choose(kind, nil) } label: { Label("\(kind.rawValue)  \(store.count(kind))", systemImage: kind.symbol) }
-        }
-        ForEach(FolderTree.children(of: nil, folders: store.folders, items: store.items)) { folder in
-            Button { choose(.all, folder.path) } label: { Label("\(folder.name)  \(folder.count)", systemImage: "folder") }
-        }
-        Button { store.vault.lock() } label: { Label(store.vault.isOpen ? "Lock now" : "Locked", systemImage: store.vault.isOpen ? "lock.open" : "lock") }
-    }
-
-    private var vaultName: String {
-        if store.kind != .all { return store.kind.rawValue }
-        return store.scope.flatMap { $0.split(separator: FolderTree.separator).last.map(String.init) } ?? "Vault"
-    }
-
-    private func choose(_ kind: ChaaviStore.Kind, _ scope: String?) {
-        withAnimation(Motion.settle) { (store.kind, store.scope) = (kind, scope) }
-        opened = nil
     }
 
     @ViewBuilder private var detail: some View {

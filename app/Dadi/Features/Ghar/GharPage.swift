@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Ghar: what is on at a glance, All off and Evening, chips to narrow to a tag
-/// (the drawer narrows it too), then the chosen tag on the field with its
+/// (the bar's menu narrows it too), then the chosen tag on the field with its
 /// switch, its brightness and its lights as tiles. A device carries any number
 /// of tags and shows under each. Tap a tile to switch it, hold it for the
 /// light sheet, tap a tag's name for the tag page. The page reads Ghar again
@@ -16,7 +16,7 @@ struct GharPage: View {
     }
 
     let store: GharStore
-    /// What the page is narrowed to, shared with the drawer.
+    /// What the page is narrowed to, shared with the bar's menu.
     @Binding var filter: Filter
 
     @State private var focused: GharDevice?
@@ -53,9 +53,13 @@ struct GharPage: View {
             }
             .sheetSurface()
         }
-        .fullScreenCover(item: $opened) { tag in
+        .navigationDestination(item: $opened) { tag in
             TagPage(store: store, tagId: tag.id)
                 .navigationTransition(.zoom(sourceID: tag.id, in: zoom))
+        }
+        .navigationTitle("Ghar")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { GharMenu(store: store, filter: $filter) }
         }
         .onChange(of: store.devices) {
             switch filter {

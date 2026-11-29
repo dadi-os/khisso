@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Chaavi: the vault's logins and notes, browsed by folder or searched across
-/// the whole vault, favorites first, narrowed by kind from the drawer.
+/// the whole vault, favorites first, narrowed by kind from the bar's menu.
 /// Nothing secret is fetched until it is asked for: copying or revealing a
 /// password or code asks for Face ID or Touch ID, which then holds for five
 /// minutes. Copies stay on this device and clear after 90 seconds. Swipe a
@@ -72,6 +72,18 @@ struct ChaaviPage: View {
             Text("It goes from Chaavi on every device, and from the agents it is shared with.")
         }
         .navigationTitle("Chaavi")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Chaavi")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ChaaviMenu(store: store) { kind, scope in
+                    withAnimation(Motion.settle) { (store.kind, store.scope) = (kind, scope) }
+                    opened = nil
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { creating = true } label: { Label("New login or note", systemImage: "plus") }
+            }
+        }
         .task(id: store.changes) { await store.load() }
     }
 
@@ -127,14 +139,9 @@ struct ChaaviPage: View {
             .animation(Motion.settle, value: shown)
             .animation(Motion.settle, value: store.kind)
         }
-        .safeAreaBar(edge: .top) {
-            SearchField(prompt: "Search Chaavi", text: $query)
-                .padding(.horizontal, Spacing.x5)
-                .padding(.bottom, Spacing.x2)
-        }
     }
 
-    /// The kind the drawer narrowed to, with a way back to everything.
+    /// The kind the menu narrowed to, with a way back to everything.
     private var kindHeader: some View {
         HStack {
             Label(store.kind.rawValue, systemImage: store.kind.symbol)

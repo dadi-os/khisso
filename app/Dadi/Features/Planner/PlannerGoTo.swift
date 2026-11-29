@@ -1,39 +1,33 @@
 import SwiftUI
 
-/// What is on and what is next today, for the drawer's glance.
+/// What is on and what is next today, for Go to date's glance.
 struct NowNext: Equatable {
     let current: Plan?
     let next: Plan?
 }
 
-/// The Planner's drawer: what is on now and next as two quiet lines, the page (Timeline or Checklist), a month to jump
-/// to a date (a dot under each day with plans, a Today button) and Someday with its true count. The timeline's Day,
-/// Week and Month are chosen in the top bar. Sections are set apart by space, not by cards or headings.
-struct PlannerDrawer: View {
+/// Go to date, a sheet from the Planner's bar: what is on now and next (a tap opens today), then a month to jump to a date,
+/// a dot under each day with plans, with Today in the bar. Choosing a day shows it in the Day view and closes the sheet.
+struct PlannerGoTo: View {
     @Environment(PlannerStore.self) private var planner
+    let actions: PlannerActions
     let route: PlannerRoute
     /// False while dadi is out of reach.
     let online: Bool
-    /// Shows `route` and closes the drawer.
+    /// Shows `route` and closes the sheet.
     let choose: (PlannerRoute) -> Void
 
-    @State private var actions: PlannerActions
     @State private var month = MonthPaging.first(of: .now)
     @State private var monthPlans: [Plan] = []
     @State private var todayPlans: [Plan] = []
-    @State private var somedayCount: Int?
     @State private var error: String?
     @State private var readAt: Date?
 
-    /// - Parameters:
-    ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
-    ///   - reachable: whether an agent is still running.
-    ///   - nameOf: an agent's name for display.
-    init(store: PlannerStore, route: PlannerRoute, online: Bool, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String, choose: @escaping (PlannerRoute) -> Void) {
+    init(actions: PlannerActions, route: PlannerRoute, online: Bool, choose: @escaping (PlannerRoute) -> Void) {
+        self.actions = actions
         self.route = route
         self.online = online
         self.choose = choose
-        _actions = State(initialValue: PlannerActions(store: store, message: message, reachable: reachable, nameOf: nameOf))
         _month = State(initialValue: MonthPaging.first(of: route.day ?? .now))
     }
 
@@ -68,20 +62,33 @@ struct PlannerDrawer: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.x8) {
-            FeedBanner(online: online, error: error, readAt: readAt)
-            glance
-            pages
-            calendar
-            someday
+        NavigationStack {
+            List {
+                FeedBanner(online: online, error: error, readAt: readAt)
+                Section { glance }
+                Section {
+                    MiniCalendar(month: $month, marked: MiniCalendar.marks(actions.shown(monthPlans), days: PlannerLayout.monthGrid(month)), selected: Self.selectedDay(route), pick: { day in
+                        choose(Self.picking(day: day, from: route))
+                    }, today: {
+                        month = MonthPaging.first(of: .now)
+                        choose(PlannerRoute())
+                    })
+                    .opacity(online ? 1 : 0.6)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Go to date")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Today") {
+                        month = MonthPaging.first(of: .now)
+                        choose(PlannerRoute())
+                    }
+                }
+            }
         }
-        .padding(.horizontal, Spacing.x4)
-        .animation(Motion.snap, value: route.section)
-        .plannerSheets(actions: actions, online: online)
         .task(id: Reload(month: month, change: planner.changes)) { await load() }
-        .onChange(of: route.day) { _, day in
-            if let day { month = MonthPaging.first(of: day) }
-        }
     }
 
     private var glance: some View {
@@ -93,7 +100,6 @@ struct PlannerDrawer: View {
                     glanceRow("Next", plan: glance.next, detail: glance.next.map { PlanTime.status($0, now: context.date, state: .next) }, empty: "Nothing else today")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Spacing.x2)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -116,30 +122,6 @@ struct PlannerDrawer: View {
         }
     }
 
-    private var pages: some View {
-        VStack(alignment: .leading, spacing: Spacing.x1) {
-            ForEach(PlannerSection.allCases, id: \.self) { section in
-                DrawerRow(title: section.rawValue, symbol: section.symbol, current: route.section == section, emphasis: .weight) { choose(Self.picking(section, from: route)) }
-            }
-        }
-    }
-
-    private var calendar: some View {
-        MiniCalendar(month: $month, marked: MiniCalendar.marks(actions.shown(monthPlans), days: PlannerLayout.monthGrid(month)), selected: Self.selectedDay(route), pick: { day in
-            choose(Self.picking(day: day, from: route))
-        }, today: {
-            month = MonthPaging.first(of: .now)
-            choose(PlannerRoute())
-        })
-        .padding(.horizontal, Spacing.x2)
-        .opacity(online ? 1 : 0.6)
-    }
-
-    private var someday: some View {
-        DrawerRow(title: "Someday", symbol: PlannerMode.somedaySymbol, detail: somedayCount.map(String.init), current: false, emphasis: .weight) { actions.sheet = .someday }
-            .accessibilityLabel("Someday\(somedayCount.map { ", \($0)" } ?? "")")
-    }
-
     private struct Reload: Hashable {
         let month: Date
         let change: Int
@@ -152,12 +134,10 @@ struct PlannerDrawer: View {
         do {
             async let todays = planner.plans(from: today, to: tomorrow)
             async let monthly = planner.plans(from: first, to: end)
-            async let count = SomedayCount.of(planner)
-            let (t, m, c) = try await (todays, monthly, count)
+            let (t, m) = try await (todays, monthly)
             actions.settle(t + m)
             todayPlans = t
             monthPlans = m
-            somedayCount = c
             error = nil
             readAt = .now
         } catch is CancellationError {

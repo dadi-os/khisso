@@ -17,6 +17,20 @@ struct ThreadMessage: View {
     /// Opens the agent's sheet, where its activity is.
     let details: () -> Void
 
+    /// The agent text's width, which its lifted preview keeps.
+    @State private var width: CGFloat = 360
+
+    /// The agent's message as holding it lifts it: on the page's own surface (plain text lifted alone shows the thread through
+    /// it), at its width in the thread, its first screenful when it is long, as Messages lifts a long bubble.
+    private var preview: some View {
+        AgentMarkdown(source: message.content, selectable: false)
+            .frame(width: width, alignment: .leading)
+            .padding(Spacing.x4)
+            .frame(maxHeight: 460, alignment: .top)
+            .clipped()
+            .background(Color(.systemBackground))
+    }
+
     /// What holding a message offers.
     @ViewBuilder
     private var actions: some View {
@@ -67,8 +81,8 @@ struct ThreadMessage: View {
                     Text(agentName).font(.footnote.weight(.semibold)).foregroundStyle(.inkMuted)
                 }
                 AgentMarkdown(source: message.content, selectable: false)
-                    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.chip + Spacing.x3, style: .continuous).inset(by: -Spacing.x3))
-                    .contextMenu { actions }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                    .contextMenu { actions } preview: { preview }
                 HStack(spacing: Spacing.x2) {
                     time(message)
                     if let tag = standingTag(message) { tag }

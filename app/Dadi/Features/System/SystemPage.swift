@@ -4,11 +4,11 @@ import SwiftUI
 /// long it has been up, each module's health, every device on dadi but the
 /// box, every browser and terminal helper task (tapping one opens its card), and the latest errors in the logs. The meters and devices refresh
 /// every two seconds while open, as in thaali; the slower log read keeps its
-/// own pace so it never holds them up. The drawer jumps to a section; holding
+/// own pace so it never holds them up. The bar's menu jumps to a section; holding
 /// a module shows its errors or copies its status, holding a device copies
 /// its address, and holding an error copies its line.
 struct SystemPage: View {
-    /// The page's sections, which the drawer jumps to.
+    /// The page's sections, which the bar's menu jumps to.
     enum Section: String, CaseIterable, Hashable {
         case overview = "Overview"
         case services = "Services"
@@ -19,7 +19,7 @@ struct SystemPage: View {
     }
 
     let store: SystemStore
-    /// The section the drawer asked for; the page scrolls to it and clears it.
+    /// The section the bar's menu asked for; the page scrolls to it and clears it.
     @Binding var focus: Section?
     /// An agent's name from its id.
     let nameOf: (String) -> String
@@ -51,6 +51,9 @@ struct SystemPage: View {
                 .presentationBackground(Color.boneRaised)
         }
         .navigationTitle("System")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { SystemMenu(store: store) { focus = $0 } }
+        }
         .task(id: store.changes) { await store.load() }
         .task {
             while !Task.isCancelled {
