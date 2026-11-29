@@ -6,8 +6,6 @@ import SwiftUI
 /// every Nas change and, while a browser is live, every two seconds, since the page in front changes with no
 /// event announcing it. Leaving the thread closes the streams.
 struct HostPin: View {
-    let hath: HathClient
-    let nas: NasClient
     let agentId: String
     /// The agent's name.
     let owner: String
@@ -15,7 +13,7 @@ struct HostPin: View {
     @State private var pins = PinnedTasks(of: [])
     @State private var problem: String?
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(LiveData.self) private var live: LiveData?
+    @Environment(SystemStore.self) private var system
 
     private static let poll: Duration = .seconds(2)
 
@@ -28,8 +26,8 @@ struct HostPin: View {
         VStack(alignment: .leading, spacing: Spacing.x1) {
             if scenePhase == .active, !pins.isEmpty {
                 HStack(spacing: Spacing.x2) {
-                    if let browser = pins.browser { PinCard(hath: hath, nas: nas, task: browser, owner: owner) { await load() } }
-                    if let terminal = pins.terminal { PinCard(hath: hath, nas: nas, task: terminal, owner: owner) { await load() } }
+                    if let browser = pins.browser { PinCard(task: browser, owner: owner) { await load() } }
+                    if let terminal = pins.terminal { PinCard(task: terminal, owner: owner) { await load() } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -43,7 +41,7 @@ struct HostPin: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { if scenePhase == .active, !pins.isEmpty || problem != nil { Rectangle().fill(.ultraThinMaterial) } }
         .animation(Motion.settle, value: pins)
-        .task(id: Reload(changes: live?.nas ?? 0, forward: scenePhase == .active)) { await follow() }
+        .task(id: Reload(changes: system.changes, forward: scenePhase == .active)) { await follow() }
     }
 
     /// Reads the tasks now, and again every `poll` while a browser is live.
@@ -58,7 +56,7 @@ struct HostPin: View {
 
     private func load() async {
         do {
-            pins = PinnedTasks(of: try await nas.tasks().filter { $0.owner == agentId })
+            pins = PinnedTasks(of: try await system.fetchTasks().filter { $0.owner == agentId })
             problem = nil
         } catch is CancellationError {
             return
@@ -72,8 +70,6 @@ struct HostPin: View {
 /// the live page) or a terminal (its address, then its last lines). Only active tasks are pinned, so the card
 /// carries no status. The whole card is the button that opens the task card.
 private struct PinCard: View {
-    let hath: HathClient
-    let nas: NasClient
     let task: NasTask
     let owner: String
     let changed: () async -> Void
@@ -90,13 +86,13 @@ private struct PinCard: View {
         .buttonStyle(.plain)
         .frame(maxWidth: Self.width)
         .accessibilityLabel(task.kind == "browser" ? "Open the browser" : "Open the terminal")
-        .taskSheet(isPresented: $acting, hath: hath, nas: nas, task: task, owner: owner, changed: changed)
+        .taskSheet(isPresented: $acting, task: task, owner: owner, changed: changed)
     }
 
     @ViewBuilder
     private var preview: some View {
         if task.kind == "browser", let resource = task.resource, let id = Int(resource) {
-            BrowserWindow(nas: nas, browserId: id, address: task.activeUrl, compact: true)
+            BrowserWindow(browserId: id, address: task.activeUrl, compact: true)
         } else if let resource = task.resource {
             VStack(spacing: 0) {
                 HStack(spacing: Spacing.x1) {
@@ -106,7 +102,7 @@ private struct PinCard: View {
                 }
                 .padding(.horizontal, Spacing.x2)
                 .frame(height: 26)
-                TaskTerminal(nas: nas, terminalId: resource, lines: 12, fontSize: 8)
+                TaskTerminal(terminalId: resource, lines: 12, fontSize: 8)
                     .frame(height: Self.screenHeight, alignment: .bottom)
                     .clipped()
             }

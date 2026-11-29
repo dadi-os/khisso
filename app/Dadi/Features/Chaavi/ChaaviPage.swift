@@ -14,7 +14,6 @@ struct ChaaviPage: View {
     /// True while the new item sheet is up; the bar's plus sets it.
     @Binding var creating: Bool
 
-    @Environment(LiveData.self) private var live
     @State private var query = ""
     @State private var opened: ChaaviItem?
     @State private var deleting: ChaaviItem?
@@ -93,7 +92,7 @@ struct ChaaviPage: View {
         .sensoryFeedback(.done, trigger: copies)
         .refreshable { await store.load() }
         .sheet(item: $opened) { item in
-            ItemDetail(item: item, chaavi: store.chaavi, vault: store.vault, copy: copy)
+            ItemDetail(item: item, store: store, vault: store.vault, copy: copy)
                 .sheetSurface()
         }
         .sheet(isPresented: $creating) {
@@ -116,7 +115,7 @@ struct ChaaviPage: View {
             Text("It goes from Chaavi on every device, and from the agents it is shared with.")
         }
         .navigationTitle("Chaavi")
-        .task(id: live.chaavi) { await store.load() }
+        .task(id: store.changes) { await store.load() }
     }
 
     /// The kind the drawer narrowed to, with a way back to everything.
@@ -190,7 +189,7 @@ struct ChaaviPage: View {
         Task {
             do {
                 try await store.vault.unlock()
-                copy(try await store.chaavi.reveal("password", of: item.id), "Password copied")
+                copy(try await store.reveal("password", of: item.id), "Password copied")
             } catch {
                 store.error = error.localizedDescription
             }

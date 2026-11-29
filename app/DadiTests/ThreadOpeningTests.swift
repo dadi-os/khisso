@@ -24,9 +24,9 @@ import Testing
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ReadOnlyHath.self]
         let hath = HathClient(session: URLSession(configuration: configuration))
-        let store = HomeStore()
-        await store.load(hath)
-        await store.markRead(hath, agentId: "a", through: 5)
+        let store = ThreadsStore(hath: hath)
+        await store.load()
+        await store.markRead(agentId: "a", through: 5)
         #expect(store.error == nil)
         #expect(store.sideProblem?.contains("Couldn't mark a read") == true)
         #expect(store.threads.count == 1)

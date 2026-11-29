@@ -6,8 +6,10 @@ import SwiftUI
 /// answer. Every failure of a change is a toast on the app's one `toaster`.
 @Observable @MainActor
 final class GharStore {
-    let ghar: GharClient
+    private let ghar: GharClient
 
+    /// Moves each time Ghar announces a change and each time its stream (re)connects.
+    private(set) var changes = 0
     private(set) var devices: [GharDevice] = []
     private(set) var loaded = false
     /// Why the last read of Ghar failed.
@@ -21,6 +23,14 @@ final class GharStore {
     init(ghar: GharClient, toaster: Toaster) {
         self.ghar = ghar
         self.toaster = toaster
+    }
+
+    /// What the device list shows before it has rows.
+    var phase: LoadPhase { LoadPhase(loaded: loaded, error: error, isEmpty: devices.isEmpty) }
+
+    /// Follows Ghar's change stream until cancelled.
+    func follow() async {
+        await ReconnectingStream(name: "Ghar", open: ghar.changes).run(connected: { changes += 1 }, received: { _ in changes += 1 })
     }
 
     /// The device with this id, while Ghar lists it.

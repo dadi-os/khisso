@@ -20,11 +20,11 @@ final class RouterDock {
         composing = true
     }
 
-    /// Uploads the staged files to the month's Inbox through `nas`, then hands the router one link per file and the
+    /// Uploads the staged files to the month's Inbox through `store`, then hands the router one link per file and the
     /// draft. `sent` runs with each message the router sent, once it is done; a run that sent nothing is a valid outcome
     /// and leaves the dock quiet. `failed` runs with the reason after the draft is back in the composer, the files
     /// with their own upload states so a retry skips those already on the box.
-    func send(_ hath: HathClient, nas: NasClient, sent: @escaping @MainActor ([RoutedMessage]) -> Void, failed: @escaping @MainActor (String) -> Void) {
+    func send(threads: ThreadsStore, files store: FilesStore, sent: @escaping @MainActor ([RoutedMessage]) -> Void, failed: @escaping @MainActor (String) -> Void) {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !files.isEmpty, !sending else { return }
         draft = ""
@@ -33,8 +33,8 @@ final class RouterDock {
         Task {
             defer { sending = false }
             do {
-                let paths = try await Inbox.upload(files, now: .now, put: { folder, file in try await nas.upload(file.url, named: file.name, mediaType: file.mediaType, to: folder) }, report: { files.setUpload($0, $1) })
-                let response = try await hath.route(Inbox.message(paths: paths, typed: text))
+                let paths = try await store.uploadToInbox(files) { files.setUpload($0, $1) }
+                let response = try await threads.route(Inbox.message(paths: paths, typed: text))
                 files.forEach { $0.discard() }
                 files = []
                 if !response.messages.isEmpty {

@@ -13,8 +13,8 @@ import SwiftUI
 /// and the page's action, on past the Dynamic Island, and down under the
 /// dock, softening as it goes under either so nothing reads through the glass.
 struct PhoneHome: View {
-    let services: Services
-    let store: HomeStore
+    /// The toasts over the page.
+    let toaster: Toaster
     let online: Bool
     @Binding var page: HomeView.Page
 
@@ -38,8 +38,6 @@ struct PhoneHome: View {
     @State private var router = RouterDock()
     /// Each thread's draft, which the dock's accessory writes while its thread is open.
     @State private var drafts = ThreadDrafts()
-    /// The toasts over the page.
-    private let toaster: Toaster
     /// The period the Planner shows, printed in its top bar.
     @State private var plannerLabel = ""
     /// The dock's re-select of the tab already open.
@@ -53,16 +51,20 @@ struct PhoneHome: View {
     @State private var planner = PlannerRoute()
     /// Bumped to bring the Planner's Day view to now.
     @State private var plannerScrollNow = 0
+    @Environment(ThreadsStore.self) private var threads
+    @Environment(AgentsStore.self) private var agents
+    @Environment(PlannerStore.self) private var plannerStore
+    @Environment(FilesStore.self) private var fileStore
     /// Ghar's devices and tags, which its page and its drawer share.
-    @State private var ghar: GharStore
+    @Environment(GharStore.self) private var ghar
     /// What the Ghar page is narrowed to, set from its chips or its drawer.
     @State private var gharFilter = GharPage.Filter.everywhere
     /// Chaavi's vault, which its page and its drawer share.
-    @State private var chaavi: ChaaviStore
+    @Environment(ChaaviStore.self) private var chaavi
     /// True while Chaavi's new item sheet is up.
     @State private var creatingItem = false
     /// The box's status, devices and errors, which System's page and drawer share.
-    @State private var system: SystemStore
+    @Environment(SystemStore.self) private var system
     /// The System section the drawer asked the page to scroll to.
     @State private var systemFocus: SystemPage.Section?
 
@@ -70,18 +72,6 @@ struct PhoneHome: View {
     /// page, so a swipe that starts in it always pulls the drawer instead of
     /// moving the page, as the Planner's day swipe would.
     private let edge: CGFloat = 36
-
-    init(services: Services, store: HomeStore, online: Bool, page: Binding<HomeView.Page>) {
-        self.services = services
-        self.store = store
-        self.online = online
-        _page = page
-        let toaster = Toaster()
-        self.toaster = toaster
-        _ghar = State(initialValue: GharStore(ghar: services.ghar, toaster: toaster))
-        _chaavi = State(initialValue: ChaaviStore(chaavi: services.chaavi))
-        _system = State(initialValue: SystemStore(nas: services.nas))
-    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -114,13 +104,13 @@ struct PhoneHome: View {
                             set(open: false)
                         }
                     case .planner:
-                        PlannerDrawer(yaad: services.yaad, route: planner, online: online, message: plannerMessage(_:ready:), reachable: store.isActive, nameOf: store.name(of:)) { next in
+                        PlannerDrawer(store: plannerStore, route: planner, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:)) { next in
                             guard !swiping else { return }
                             withAnimation(Motion.settle) { planner = next }
                             set(open: false)
                         }
                     case .dadi:
-                        ChatsDrawer(store: store, filter: chatsFilter) {
+                        ChatsDrawer(filter: chatsFilter) {
                             guard !swiping else { return }
                             set(open: false)
                             router.compose()
@@ -159,7 +149,7 @@ struct PhoneHome: View {
         }
         .sheet(isPresented: Binding { agentSheet != nil } set: { if !$0 { agentSheet = nil } }) {
             if let agentId = agentSheet {
-                AgentSheet(services: services, agentId: agentId, name: store.name(of: agentId), agent: store.agents[agentId], counts: store.counts(of: agentId), connections: store.connections, wakeChanges: store.wakeChanges[agentId, default: 0], scheduleChanges: store.scheduleChanges, nameOf: store.name(of:), refreshAgents: { await store.refreshAgents(services.hath) }, selectAgent: { agentSheet = $0 }) {
+                AgentSheet(agentId: agentId, selectAgent: { agentSheet = $0 }) {
                     agentSheet = nil
                     show(.thread(agentId))
                 }
@@ -176,20 +166,18 @@ struct PhoneHome: View {
         }
         .onChange(of: page.tab, initial: true) { AppOrientation.allow(OrientationPolicy.mask(for: page.tab)) }
         .overlay {
-            RouterCompose(dock: router, active: store.routing, send: sendToRouter)
+            RouterCompose(dock: router, active: threads.routing, send: sendToRouter)
         }
         .toasts(toaster, inset: 64)
         .sensoryFeedback(.done, trigger: router.handedOff)
-        .onChange(of: store.sideProblem) { _, problem in
-            guard let problem else { return }
-            toaster.show(Toast(key: "side-problem", title: "Chats may be out of date", detail: problem, symbol: "exclamationmark.triangle.fill", failure: true))
-        }
-        .onChange(of: store.wakeFailure) { _, failure in
+        .onChange(of: threads.sideProblem) { _, problem in sideProblem(problem) }
+        .onChange(of: agents.sideProblem) { _, problem in sideProblem(problem) }
+        .onChange(of: agents.wakeFailure) { _, failure in
             guard let failure else { return }
-            let name = store.name(of: failure.agentId)
+            let name = threads.name(of: failure.agentId)
             toaster.show(Toast(key: "wake-failed-\(failure.agentId)", title: "\(name)'s run failed", detail: "Its activity has the reason.", symbol: "exclamationmark.triangle.fill", failure: true) { agentSheet = failure.agentId })
         }
-        .onChange(of: store.routerFailure) { _, failure in
+        .onChange(of: threads.routerFailure) { _, failure in
             guard let failure, !router.sending else { return }
             toaster.show(Toast(key: "router-failed", title: "Dadi could not route a message", detail: failure.message, symbol: "exclamationmark.triangle.fill", failure: true))
         }
@@ -206,7 +194,7 @@ struct PhoneHome: View {
             .badge(chatsBadge)
             Tab("Planner", systemImage: "calendar", value: HomeView.Tab.planner) {
                 chrome(
-                    PlannerPage(yaad: services.yaad, route: $planner, label: $plannerLabel, scrollNow: plannerScrollNow, online: online, message: plannerMessage(_:ready:), reachable: store.isActive, nameOf: store.name(of:)),
+                    PlannerPage(store: plannerStore, route: $planner, label: $plannerLabel, scrollNow: plannerScrollNow, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:)),
                     tab: .planner
                 )
                 .toolbarVisibility(wide ? .hidden : .automatic, for: .tabBar)
@@ -218,12 +206,12 @@ struct PhoneHome: View {
                 chrome(ChaaviPage(store: chaavi, creating: $creatingItem), tab: .chaavi)
             }
             Tab("System", systemImage: "server.rack", value: HomeView.Tab.system) {
-                chrome(SystemPage(hath: services.hath, store: system, focus: $systemFocus, nameOf: store.name(of:), online: online), tab: .system)
+                chrome(SystemPage(store: system, focus: $systemFocus, nameOf: threads.name(of:), online: online), tab: .system)
             }
         }
         .tabBarMinimizeBehavior(page.isThread ? .onScrollUp : .onScrollDown)
         .tabViewBottomAccessory(isEnabled: !wide) {
-            DockAccessory(presentation: presentation, router: router, active: store.routing, online: online, thread: threadAccessory)
+            DockAccessory(presentation: presentation, router: router, active: threads.routing, online: online, thread: threadAccessory)
                 .denseDynamicType()
         }
         .tint(.sageDeep)
@@ -266,9 +254,9 @@ struct PhoneHome: View {
             dadiPage = next
             if page.tab == .dadi { page = next }
         }) {
-            ChatsView(threads: store.threads, filter: $chatsFilter, running: store.running(of:), error: store.error, loading: !store.loaded, retry: { Task { await store.load(services.hath) } }) { agentId in
+            ChatsView(threads: threads.threads, filter: $chatsFilter, running: agents.running(of:), error: threads.error, loading: !threads.loaded, retry: { Task { await threads.load() } }) { agentId in
                 Task {
-                    await store.preloadThread(services.hath, agentId: agentId)
+                    await threads.preloadThread(agentId: agentId)
                     show(.thread(agentId))
                 }
             } details: { agentId in
@@ -277,9 +265,7 @@ struct PhoneHome: View {
             .background { FieldBloom() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { agentId in
-                ThreadView(hath: services.hath, nas: services.nas, agentId: agentId, name: store.name(of: agentId), live: store.live, running: store.running(of: agentId), counts: store.counts(of: agentId), connections: store.connections, draft: drafts.draft(for: agentId), history: store.history[agentId]) { seq in
-                    Task { await store.markRead(services.hath, agentId: agentId, through: seq) }
-                } details: {
+                ThreadView(agentId: agentId, draft: drafts.draft(for: agentId), history: threads.history[agentId]) {
                     agentSheet = agentId
                 }
                 .background { FieldBloom() }
@@ -291,7 +277,7 @@ struct PhoneHome: View {
     /// The open thread's composer for the dock's accessory, with its own draft.
     private var threadAccessory: ThreadAccessory? {
         guard case .thread(let agentId) = page else { return nil }
-        return ThreadAccessory(name: store.name(of: agentId), draft: drafts.draft(for: agentId))
+        return ThreadAccessory(name: threads.name(of: agentId), draft: drafts.draft(for: agentId))
     }
 
     /// What the dock's accessory shows for the open page.
@@ -300,16 +286,16 @@ struct PhoneHome: View {
     }
 
     /// The Chats tab's badge: Ankur's unread replies.
-    private var chatsBadge: Int { store.threads.reduce(0) { $0 + $1.unread } }
+    private var chatsBadge: Int { threads.unread }
 
     /// Hands the composer's words to the router and toasts where they went. A
     /// failed run keeps the draft, copies it to the clipboard and toasts the
     /// router's own words; tapping the toast reopens the composer.
     private func sendToRouter() {
-        router.send(services.hath, nas: services.nas) { messages in
+        router.send(threads: threads, files: fileStore) { messages in
             guard let first = messages.first else { return }
             let agent = first.toAgentId
-            toaster.show(Toast(key: "routed", title: "Sent to \(store.name(of: agent))", detail: first.content, symbol: "checkmark.circle.fill") { show(.thread(agent)) })
+            toaster.show(Toast(key: "routed", title: "Sent to \(threads.name(of: agent))", detail: first.content, symbol: "checkmark.circle.fill") { show(.thread(agent)) })
         } failed: { message in
             UIPasteboard.general.string = router.draft
             toaster.show(Toast(key: "router-send-failed", title: "Not sent, copied to your clipboard", detail: message, symbol: "exclamationmark.triangle.fill", failure: true) { router.compose() })
@@ -392,9 +378,9 @@ struct PhoneHome: View {
                 .accessibilityLabel("Planner view: \(planner.mode.rawValue)")
                 .sensoryFeedback(.pick, trigger: planner.mode)
             } else if shown.isThread {
-                RouterMark(active: store.routing)
+                RouterMark(active: threads.routing)
                     .frame(width: 52, height: 52)
-                    .opacity(store.routing ? 1 : 0)
+                    .opacity(threads.routing ? 1 : 0)
             } else {
                 Color.clear.frame(width: 52, height: 52)
             }
@@ -411,7 +397,7 @@ struct PhoneHome: View {
     private func title(of page: HomeView.Page) -> String? {
         switch page {
         case .dadi: nil
-        case .thread(let agentId): store.name(of: agentId)
+        case .thread(let agentId): threads.name(of: agentId)
         case .planner: "Planner"
         case .ghar: "Ghar"
         case .chaavi: "Chaavi"
@@ -435,6 +421,11 @@ struct PhoneHome: View {
     private func plannerMessage(_ agentId: String, ready text: String?) {
         if let text { drafts.draft(for: agentId).text = text }
         show(.thread(agentId))
+    }
+
+    private func sideProblem(_ problem: String?) {
+        guard let problem else { return }
+        toaster.show(Toast(key: "side-problem", title: "Chats may be out of date", detail: problem, symbol: "exclamationmark.triangle.fill", failure: true))
     }
 
     private func show(_ next: HomeView.Page) {

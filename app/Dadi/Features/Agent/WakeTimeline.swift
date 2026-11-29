@@ -5,7 +5,7 @@ import SwiftUI
 /// chosen; one wake is open at a time. It reads again when Hath's event stream reconnects or reports a
 /// wake changing.
 struct WakeTimeline: View {
-    let hath: HathClient
+    @Environment(AgentsStore.self) private var agents
     let agentId: String
     let nameOf: (String) -> String
     /// Opens the sheet of an agent a wake names.
@@ -68,7 +68,7 @@ struct WakeTimeline: View {
                     VStack(alignment: .leading, spacing: Spacing.x1) {
                         ForEach(wakes) { wake in
                             WakeRow(
-                                hath: hath, wake: wake, open: openId == wake.id, detail: details[wake.id], detailError: detailErrors[wake.id],
+                                wake: wake, open: openId == wake.id, detail: details[wake.id], detailError: detailErrors[wake.id],
                                 routines: routines, nameOf: nameOf, now: context.date,
                                 toggle: { chosen = .some(openId == wake.id ? nil : wake.id) }, selectAgent: selectAgent,
                                 retry: { Task { await loadDetails([wake.id]) } }
@@ -100,7 +100,7 @@ struct WakeTimeline: View {
     /// Reads the newest page, keeping the older wakes already loaded below it.
     private func loadFirst() async {
         do {
-            let page = try await hath.wakes(agentId: agentId, limit: Self.pageSize)
+            let page = try await agents.wakes(agentId: agentId, limit: Self.pageSize)
             if wakes == nil { nextBefore = page.nextBefore }
             wakes = Self.merged(wakes ?? [], with: page.wakes)
             error = nil
@@ -117,7 +117,7 @@ struct WakeTimeline: View {
         loadingMore = true
         defer { loadingMore = false }
         do {
-            let page = try await hath.wakes(agentId: agentId, limit: Self.pageSize, before: cursor)
+            let page = try await agents.wakes(agentId: agentId, limit: Self.pageSize, before: cursor)
             wakes = (wakes ?? []) + page.wakes.filter { wake in !(wakes ?? []).contains { $0.id == wake.id } }
             nextBefore = page.nextBefore
         } catch is CancellationError {
@@ -130,7 +130,7 @@ struct WakeTimeline: View {
     private func loadDetails(_ ids: Set<String>) async {
         for id in ids {
             do {
-                details[id] = try await hath.wake(agentId: agentId, wakeId: id)
+                details[id] = try await agents.wake(agentId: agentId, wakeId: id)
                 detailErrors[id] = nil
             } catch is CancellationError {
                 return

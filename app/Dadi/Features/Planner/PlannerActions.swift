@@ -29,7 +29,7 @@ final class PlannerActions {
     }
 
     let ticker: TaskTicker
-    private let yaad: YaadClient
+    private let store: PlannerStore
     private let message: (String, String?) -> Void
     private let reachable: (String) -> Bool
     private let nameOf: (String) -> String
@@ -46,12 +46,12 @@ final class PlannerActions {
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
     ///   - reachable: whether an agent is still running.
     ///   - nameOf: an agent's name for display.
-    init(yaad: YaadClient, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
-        self.yaad = yaad
+    init(store: PlannerStore, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
+        self.store = store
         self.message = message
         self.reachable = reachable
         self.nameOf = nameOf
-        ticker = TaskTicker { id, done in _ = try await yaad.setDone(done, task: id) }
+        ticker = TaskTicker { id, done in try await store.setDone(done, task: id) }
     }
 
     /// The agent to message about something owned by `owner`; nil for a source and for a retired agent.
@@ -103,7 +103,7 @@ final class PlannerActions {
         }
         Task {
             do {
-                _ = try await yaad.setAttended(attended, plan: plan.id)
+                try await store.setAttended(attended, plan: plan.id)
             } catch {
                 withAnimation(Motion.settle) {
                     answers[plan.id] = nil
@@ -129,14 +129,14 @@ final class PlannerActions {
 
 extension View {
     /// Presents whatever sheet `actions` holds: a plan, a task, a day card or Someday, each in the one anatomy.
-    func plannerSheets(actions: PlannerActions, yaad: YaadClient) -> some View {
+    func plannerSheets(actions: PlannerActions) -> some View {
         sheet(item: Bindable(actions).sheet) { sheet in
             Group {
                 switch sheet {
                 case .plan(let plan): PlanSheet(plan: plan, actions: actions)
                 case .task(let task): PlanTaskSheet(task: task, actions: actions)
-                case .day(let day): DayCardSheet(day: day, yaad: yaad, actions: actions)
-                case .someday: SomedaySheet(yaad: yaad, actions: actions)
+                case .day(let day): DayCardSheet(day: day, actions: actions)
+                case .someday: SomedaySheet(actions: actions)
                 }
             }
             .sheetSurface(.thinMaterial)

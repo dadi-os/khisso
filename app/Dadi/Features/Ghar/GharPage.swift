@@ -19,7 +19,6 @@ struct GharPage: View {
     /// What the page is narrowed to, shared with the drawer.
     @Binding var filter: Filter
 
-    @Environment(LiveData.self) private var live
     @State private var focused: GharDevice?
     @State private var opened: GharDevice.Tag?
     @State private var filling: GharDevice.Tag?
@@ -82,7 +81,7 @@ struct GharPage: View {
                     field(title: "Everywhere", devices: store.devices, tag: nil)
                 }
 
-                PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: store.devices.isEmpty), rows: 4, rowHeight: 132, emptyTitle: "No devices yet", emptyDetail: "Add devices from the Ghar page on your Mac or the box.")
+                PhasePlaceholder(phase: store.phase, rows: 4, rowHeight: 132, emptyTitle: "No devices yet", emptyDetail: "Add devices from the Ghar page on your Mac or the box.")
             }
             .padding(.horizontal, Spacing.x5)
             .padding(.bottom, 40)
@@ -117,7 +116,7 @@ struct GharPage: View {
             case .everywhere: break
             }
         }
-        .task(id: live.ghar) { await store.load() }
+        .task(id: store.changes) { await store.load() }
     }
 
     private func chips(tags: [GharTagSet]) -> some View {

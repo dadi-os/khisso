@@ -3,32 +3,24 @@ import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
-extension EnvironmentValues {
-    /// Nas, for a `box://` link to check that its file still exists. Set by `boxLinks(nas:)`.
-    @Entry var boxNas: NasClient?
-}
-
 extension View {
-    /// Makes the `box://` links below open in a `FileViewer` sheet, and lets each check that its file still exists.
-    func boxLinks(nas: NasClient) -> some View {
-        modifier(BoxLinks(nas: nas))
+    /// Makes the `box://` links below open in a `FileViewer` sheet.
+    func boxLinks() -> some View {
+        modifier(BoxLinks())
     }
 }
 
 private struct BoxLinks: ViewModifier {
-    let nas: NasClient
-
     @State private var opened: BoxLink?
 
     func body(content: Content) -> some View {
         content
-            .environment(\.boxNas, nas)
             .environment(\.openURL, OpenURLAction { url in
                 guard let link = BoxLink(href: url.absoluteString) else { return .systemAction }
                 opened = link
                 return .handled
             })
-            .sheet(item: $opened) { FileViewer(nas: nas, link: $0) }
+            .sheet(item: $opened) { FileViewer(link: $0) }
     }
 }
 
@@ -45,10 +37,10 @@ enum BoxFiles {
 
     /// True only when Nas answers that `path` is gone. Any other failure leaves the link as it is: the file may still be
     /// there, and the viewer shows the failure when it is opened.
-    static func gone(_ path: String, nas: NasClient) async -> Bool {
+    static func gone(_ path: String, files: FilesStore) async -> Bool {
         if let check = checks[path], Date.now.timeIntervalSince(check.at) < fresh { return check.gone }
         do {
-            _ = try await nas.stat(path)
+            _ = try await files.stat(path)
             checks[path] = (.now, false)
             return false
         } catch where isGone(error) {
@@ -67,7 +59,7 @@ struct FileChip<Words: View>: View {
     @ViewBuilder let label: Words
 
     @Environment(\.openURL) private var openURL
-    @Environment(\.boxNas) private var nas
+    @Environment(FilesStore.self) private var files: FilesStore?
     @State private var gone = false
 
     private var symbol: String {
@@ -98,8 +90,8 @@ struct FileChip<Words: View>: View {
             Button { UIPasteboard.general.string = link.href } label: { Label("Copy link", systemImage: "link") }
         }
         .task(id: link.path) {
-            guard let nas else { return }
-            gone = await BoxFiles.gone(link.path, nas: nas)
+            guard let files else { return }
+            gone = await BoxFiles.gone(link.path, files: files)
         }
         .accessibilityLabel(gone ? "\(link.name), removed" : link.name)
         .accessibilityHint(link.folder ? "Opens the folder" : "Opens the file")
@@ -134,15 +126,14 @@ private struct BoxLinkView: View {
 /// A file or folder on the box in a sheet: a file opens in QuickLook (PDF, images, text, office documents and more) with
 /// Share for the file itself, a folder lists what is in it and opens each entry in turn. A removed file says so.
 struct FileViewer: View {
-    let nas: NasClient
     let link: BoxLink
 
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            FileScreen(nas: nas, link: link)
-                .navigationDestination(for: BoxLink.self) { FileScreen(nas: nas, link: $0) }
+            FileScreen(link: link)
+                .navigationDestination(for: BoxLink.self) { FileScreen(link: $0) }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { dismiss() } label: { Image(systemName: "xmark") }
@@ -154,8 +145,9 @@ struct FileViewer: View {
 }
 
 private struct FileScreen: View {
-    let nas: NasClient
     let link: BoxLink
+
+    @Environment(FilesStore.self) private var files
 
     private enum Content {
         case loading
@@ -227,8 +219,8 @@ private struct FileScreen: View {
     private func load() async {
         content = .loading
         do {
-            let entry = try await nas.stat(link.path)
-            content = entry.kind == .folder ? .folder(try await nas.list(entry.path).entries) : .file(try await nas.download(entry))
+            let entry = try await files.stat(link.path)
+            content = entry.kind == .folder ? .folder(try await files.list(entry.path).entries) : .file(try await files.download(entry))
         } catch is CancellationError {
             return
         } catch where BoxFiles.isGone(error) {

@@ -5,29 +5,16 @@ import SwiftUI
 /// Stop), its helper tasks, what it has done by wake, its routines and reminders, and what it is. The wakes
 /// reload when the event stream reconnects or reports one changing; the routines when it reports them changing.
 struct AgentSheet: View {
-    let services: Services
     let agentId: String
-    let name: String
-    /// The agent as Home holds it, with its live state; nil until Home has read the roster.
-    let agent: AgentRecord?
-    /// What the running wake has done so far.
-    let counts: WakeCounts?
-    /// Changes each time Home's event stream reconnects; the sheet reloads on it.
-    let connections: Int
-    /// Wake events Home has seen for this agent; the wakes reload on it.
-    let wakeChanges: Int
-    /// Routine and reminder changes Home has seen; the lists reload on it.
-    let scheduleChanges: Int
-    let nameOf: (String) -> String
-    /// Reads the roster again, after the agent was stopped.
-    let refreshAgents: () async -> Void
     /// Replaces the sheet's content with another agent's.
     let selectAgent: (String) -> Void
     /// Closes the sheet and opens the agent's thread.
     let openThread: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(LiveData.self) private var live: LiveData?
+    @Environment(ThreadsStore.self) private var threads
+    @Environment(AgentsStore.self) private var agents
+    @Environment(SystemStore.self) private var system
     @State private var standing: Standing?
     @State private var standingError: String?
     @State private var routines: Routines?
@@ -36,6 +23,16 @@ struct AgentSheet: View {
     @State private var tasks: [NasTask] = []
     @State private var hostError: String?
     @State private var stop = StopState()
+
+    private var name: String { threads.name(of: agentId) }
+    /// The agent as Home holds it, with its live state; nil until Home has read the roster.
+    private var agent: AgentRecord? { agents.agents[agentId] }
+    private var counts: WakeCounts? { agents.counts(of: agentId) }
+    /// Changes each time Home's event stream reconnects; the sheet reloads on it.
+    private var connections: Int { threads.connections }
+    private var scheduleChanges: Int { agents.scheduleChanges }
+
+    private func nameOf(_ id: String) -> String { threads.name(of: id) }
 
     /// What makes the standing read again: a reconnect, or the agent starting or ending a wake.
     private struct StandingKey: Hashable {
@@ -80,7 +77,7 @@ struct AgentSheet: View {
         }
         .task(id: StandingKey(connections: connections, working: agent?.running.working ?? false)) { await loadStanding() }
         .task(id: RoutinesKey(connections: connections, scheduleChanges: scheduleChanges)) { await loadRoutines() }
-        .task(id: live?.nas) { await loadHost() }
+        .task(id: system.changes) { await loadHost() }
     }
 
     /// The shared detail anatomy: the name over its situation line, the true facts, one action rail (Reply when the
@@ -108,16 +105,16 @@ struct AgentSheet: View {
             StopConfirm(stop: stop, confirming: $confirming) { Task { await stopAgent() } }
         } sections: {
             if !tasks.isEmpty {
-                HelperTasks(hath: services.hath, nas: services.nas, owner: name, tasks: tasks) { await loadHost() }
+                HelperTasks(owner: name, tasks: tasks) { await loadHost() }
             }
             if let hostError { problem("Couldn't read the agent's tasks: \(hostError)") }
             RoutinesSection(feed: feed, cancelRoutine: cancelRoutine, cancelReminder: cancelReminder, message: openThread, now: now)
-            WakeTimeline(hath: services.hath, agentId: agentId, nameOf: nameOf, selectAgent: selectAgent, refresh: .init(connections: connections, wakeChanges: wakeChanges), routines: routines)
+            WakeTimeline(agentId: agentId, nameOf: nameOf, selectAgent: selectAgent, refresh: .init(connections: connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
             if let standingError { problem("Couldn't read what the thread waits on: \(standingError)") }
             CharterRow(agent: agent)
         }
         .sensoryFeedback(.caution, trigger: stop.pending)
-        .boxLinks(nas: services.nas)
+        .boxLinks()
     }
 
     /// The sheet's one rail: the primary action, then Stop while there is something to stop.
@@ -135,7 +132,7 @@ struct AgentSheet: View {
 
     private func loadStanding() async {
         do {
-            standing = try await services.hath.standing(agentId: agentId)
+            standing = try await agents.standing(agentId: agentId)
             standingError = nil
         } catch is CancellationError {
             return
@@ -146,7 +143,7 @@ struct AgentSheet: View {
 
     private func loadRoutines() async {
         do {
-            routines = try await services.hath.routines(agentId: agentId)
+            routines = try await agents.routines(agentId: agentId)
             routinesError = nil
         } catch is CancellationError {
             return
@@ -156,12 +153,12 @@ struct AgentSheet: View {
     }
 
     private func cancelRoutine(_ id: String) async throws {
-        try await services.hath.cancelRoutine(id)
+        try await agents.cancelRoutine(id)
         await loadRoutines()
     }
 
     private func cancelReminder(_ id: String) async throws {
-        try await services.hath.cancelReminder(id)
+        try await agents.cancelReminder(id)
         await loadRoutines()
     }
 
@@ -169,18 +166,18 @@ struct AgentSheet: View {
     private func stopAgent() async {
         stop = StopState(pending: true)
         do {
-            stop = StopState(result: try await services.hath.stop(agentId: agentId))
+            stop = StopState(result: try await agents.stop(agentId: agentId))
         } catch {
             stop = StopState(error: error.localizedDescription)
         }
-        await refreshAgents()
+        await agents.refresh()
         await loadHost()
     }
 
     /// Reads the helper tasks this agent owns, newest activity first.
     private func loadHost() async {
         do {
-            tasks = try await services.nas.tasks().filter { $0.owner == agentId }.sorted { $0.lastActivity > $1.lastActivity }
+            tasks = try await system.fetchTasks().filter { $0.owner == agentId }.sorted { $0.lastActivity > $1.lastActivity }
             hostError = nil
         } catch is CancellationError {
             return

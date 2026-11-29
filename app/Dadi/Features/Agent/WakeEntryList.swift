@@ -3,7 +3,6 @@ import SwiftUI
 /// The entries of an open wake, oldest to newest: messages as bubbles aligned by direction, model turns
 /// as quiet blocks, and Hath's own notes to the agent as dashed bubbles.
 struct WakeEntryList: View {
-    let hath: HathClient
     /// The agent whose wake it is; a truncated result is fetched under its id.
     let agentId: String
     /// The entries to draw, oldest first.
@@ -20,7 +19,7 @@ struct WakeEntryList: View {
                     ForEach(group.entries) { entry in
                         switch entry {
                         case .message(let message): MessageBubble(entry: message, nameOf: nameOf, selectAgent: selectAgent)
-                        case .turn(let turn): TurnBlock(hath: hath, agentId: agentId, turn: turn)
+                        case .turn(let turn): TurnBlock(agentId: agentId, turn: turn)
                         }
                     }
                 }
@@ -105,7 +104,6 @@ private struct MessageBubble: View {
 
 /// One model turn: what it said, its thinking in a compact expandable row, and a row per tool call.
 private struct TurnBlock: View {
-    let hath: HathClient
     let agentId: String
     let turn: WakeTurn
 
@@ -134,7 +132,7 @@ private struct TurnBlock: View {
                     }
                 }
                 ForEach(turn.calls) { call in
-                    CallRow(hath: hath, agentId: agentId, call: call)
+                    CallRow(agentId: agentId, call: call)
                 }
             }
         }
@@ -143,9 +141,10 @@ private struct TurnBlock: View {
 
 /// One tool call as a line (state dot, name, target, a cut-short mark) that opens to its input and result.
 private struct CallRow: View {
-    let hath: HathClient
     let agentId: String
     let call: WakeToolCall
+
+    @Environment(AgentsStore.self) private var agents
 
     /// Where the full result stands once asked for.
     private enum Full {
@@ -209,7 +208,7 @@ private struct CallRow: View {
     private func load(_ logId: String) async {
         full = .loading
         do {
-            full = .loaded(WakeFormat.pretty(text: WakeFormat.rawContent(try await hath.log(agentId: agentId, logId: logId))))
+            full = .loaded(WakeFormat.pretty(text: WakeFormat.rawContent(try await agents.log(agentId: agentId, logId: logId))))
         } catch is CancellationError {
             full = .idle
         } catch {

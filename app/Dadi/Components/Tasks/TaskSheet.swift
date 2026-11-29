@@ -5,14 +5,14 @@ import SwiftUI
 /// the active tab's address, or its terminal's output following the end. The card is as tall as its browser needs; a terminal
 /// opens medium and pulls up to full height.
 struct TaskSheet: View {
-    let hath: HathClient
-    let nas: NasClient
     /// The owning agent's name.
     let owner: String
     /// Reads the tasks again after the task was paused, resumed or stopped.
     let changed: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AgentsStore.self) private var agents
+    @Environment(SystemStore.self) private var system
     @State private var task: NasTask
     @State private var actionProblem: String?
     @State private var readProblem: String?
@@ -24,9 +24,7 @@ struct TaskSheet: View {
     private static let terminalLines = 400
     private static let terminalHeight: CGFloat = 420
 
-    init(hath: HathClient, nas: NasClient, task: NasTask, owner: String, changed: @escaping () async -> Void) {
-        self.hath = hath
-        self.nas = nas
+    init(task: NasTask, owner: String, changed: @escaping () async -> Void) {
         self.owner = owner
         self.changed = changed
         _task = State(initialValue: task)
@@ -88,8 +86,8 @@ struct TaskSheet: View {
     private var rail: [RailItem] {
         [
             task.status == "paused"
-                ? .action(title: "Resume", symbol: "play.fill") { change { try await nas.resume(task, note: nil) } }
-                : .action(title: "Pause", symbol: "pause.fill") { change { try await nas.pause(task) } },
+                ? .action(title: "Resume", symbol: "play.fill") { change { try await system.resume(task, note: nil) } }
+                : .action(title: "Pause", symbol: "pause.fill") { change { try await system.pause(task) } },
             .action(title: "Stop task", symbol: "power") { confirmingStop = true },
         ]
     }
@@ -97,12 +95,12 @@ struct TaskSheet: View {
     @ViewBuilder
     private var screen: some View {
         if task.kind == "browser", let resource = task.resource, let browserId = Int(resource) {
-            BrowserWindow(nas: nas, browserId: browserId, address: task.activeUrl)
+            BrowserWindow(browserId: browserId, address: task.activeUrl)
                 .padding(.horizontal, SheetLayout.inset)
         } else if let resource = task.resource {
             GeometryReader { pane in
                 ScrollView {
-                    TaskTerminal(nas: nas, terminalId: resource, lines: Self.terminalLines, fontSize: 12)
+                    TaskTerminal(terminalId: resource, lines: Self.terminalLines, fontSize: 12)
                         .frame(minHeight: pane.size.height, alignment: .top)
                 }
                 .defaultScrollAnchor(.bottom)
@@ -120,7 +118,7 @@ struct TaskSheet: View {
         while !Task.isCancelled {
             do {
                 try await Task.sleep(for: Self.refresh)
-                guard let fresh = try await nas.tasks().first(where: { $0.id == task.id }) else {
+                guard let fresh = try await system.fetchTasks().first(where: { $0.id == task.id }) else {
                     readProblem = "The task is no longer on the box."
                     continue
                 }
@@ -155,7 +153,7 @@ struct TaskSheet: View {
         Task {
             defer { busy = false }
             do {
-                try await hath.haltSession(agentId: task.owner, taskId: task.id)
+                try await agents.haltSession(agentId: task.owner, taskId: task.id)
                 await changed()
                 dismiss()
             } catch is CancellationError {
@@ -169,9 +167,9 @@ struct TaskSheet: View {
 
 extension View {
     /// Presents the task card for `task` over this view.
-    func taskSheet(isPresented: Binding<Bool>, hath: HathClient, nas: NasClient, task: NasTask, owner: String, changed: @escaping () async -> Void) -> some View {
+    func taskSheet(isPresented: Binding<Bool>, task: NasTask, owner: String, changed: @escaping () async -> Void) -> some View {
         sheet(isPresented: isPresented) {
-            TaskSheet(hath: hath, nas: nas, task: task, owner: owner, changed: changed)
+            TaskSheet(task: task, owner: owner, changed: changed)
         }
     }
 }

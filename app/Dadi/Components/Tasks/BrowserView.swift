@@ -114,7 +114,7 @@ private struct DisplayLayerView: UIViewRepresentable {
 /// keeping the last frame under a badge, and fails with its last error and a
 /// Retry once those run out.
 struct BrowserView: View {
-    let nas: NasClient
+    @Environment(SystemStore.self) private var system
     let browserId: Int
     /// What the stream costs and shows.
     var profile = StreamProfile.watch
@@ -193,7 +193,7 @@ struct BrowserView: View {
         while !Task.isCancelled {
             let failure: String
             do {
-                for try await event in Self.events(from: try await nas.browserStream(browserId, profile: profile)) {
+                for try await event in Self.events(from: try await system.browserStream(browserId, profile: profile)) {
                     switch event {
                     case .config(let sps, let pps):
                         try renderer.configure(sps: sps, pps: pps)

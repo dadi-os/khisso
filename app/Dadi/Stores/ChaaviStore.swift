@@ -37,10 +37,12 @@ final class ChaaviStore {
         }
     }
 
-    let chaavi: ChaaviClient
+    private let chaavi: ChaaviClient
     let vault = VaultLock()
     let icons: SiteIcons
 
+    /// Moves each time Chaavi announces a change and each time its stream (re)connects.
+    private(set) var changes = 0
     private(set) var items: [ChaaviItem] = []
     private(set) var folders: [ChaaviFolder] = []
     private(set) var loaded = false
@@ -91,4 +93,18 @@ final class ChaaviStore {
         try await chaavi.delete(item.id)
         await load()
     }
+
+    /// Follows Chaavi's change stream until cancelled.
+    func follow() async {
+        await ReconnectingStream(name: "Chaavi", open: chaavi.changes).run(connected: { changes += 1 }, received: { _ in changes += 1 })
+    }
+
+    /// The secret `field` of an item, which the caller has unlocked the vault for.
+    func reveal(_ field: String, of itemId: String) async throws -> String { try await chaavi.reveal(field, of: itemId) }
+
+    /// An item's current one-time code.
+    func totp(of itemId: String) async throws -> ChaaviTotp { try await chaavi.totp(of: itemId) }
+
+    /// A random password.
+    func generate(length: Int, symbols: Bool) async throws -> String { try await chaavi.generate(length: length, symbols: symbols) }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 /// closing), Open day, and every plan and task closing that day as a row with its status in words.
 struct DayCardSheet: View {
     let day: Date
-    let yaad: YaadClient
+    @Environment(PlannerStore.self) private var planner
     let actions: PlannerActions
 
     @State private var plans: [Plan] = []
@@ -90,8 +90,8 @@ struct DayCardSheet: View {
         let start = Calendar.current.startOfDay(for: day)
         guard let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return }
         do {
-            async let p = yaad.plans(from: start, to: end)
-            async let t = yaad.tasks(on: TaskLogic.key(start))
+            async let p = planner.plans(from: start, to: end)
+            async let t = planner.tasks(on: TaskLogic.key(start))
             let (fetchedPlans, fetchedTasks) = try await (p, t)
             plans = fetchedPlans.filter { PlanFilter.overlaps($0, day: start) }.sorted { $0.startAt < $1.startAt }
             tasks = fetchedTasks

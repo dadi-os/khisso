@@ -63,7 +63,7 @@ struct MonthMark: Equatable {
 /// the neighbouring months' head and tail days faint. Under the grid the chosen day's agenda reads as the Day view's
 /// rows, plans open their sheet and tasks tick; only the agenda scrolls. "Open day" shows the day in Day.
 struct MonthView: View {
-    let yaad: YaadClient
+    @Environment(PlannerStore.self) private var planner
     let actions: PlannerActions
     let online: Bool
     /// Shows `day` in the Day view.
@@ -72,7 +72,6 @@ struct MonthView: View {
     /// The height of one week of the grid; the pager holds six so the agenda never moves.
     static let weekHeight: CGFloat = 48
 
-    @Environment(LiveData.self) private var live: LiveData?
     @State private var month: Date? = MonthPaging.first(of: .now)
     @State private var selected = Calendar.current.startOfDay(for: .now)
     @State private var plans: [Plan] = []
@@ -101,7 +100,7 @@ struct MonthView: View {
             }
         }
         .preference(key: PlannerLabelKey.self, value: focus.formatted(.dateTime.month(.wide).year()))
-        .task(id: PeriodReload(start: focus, change: live?.yaad ?? 0, retry: retries)) { await load() }
+        .task(id: PeriodReload(start: focus, change: planner.changes, retry: retries)) { await load() }
         .onChange(of: month) { _, next in
             if let next { selected = MonthPaging.selection(keeping: selected, in: next, now: .now) }
         }
@@ -258,8 +257,8 @@ struct MonthView: View {
         let days = PlannerLayout.monthGrid(focus)
         guard let window = MonthPaging.window(of: focus) else { return }
         do {
-            async let monthly = yaad.plans(from: window.from, to: window.to)
-            async let tasks = yaad.taskLists(for: days)
+            async let monthly = planner.plans(from: window.from, to: window.to)
+            async let tasks = planner.taskLists(for: days)
             let (fetched, t) = try await (monthly, tasks)
             actions.settle(fetched)
             actions.ticker.settle()

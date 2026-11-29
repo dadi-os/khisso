@@ -151,6 +151,16 @@ import Testing
         enforce("features", "a feature composes shared components; promote what two features share to Components or Stores", offenders: offenders, allowed: ArchitectureAllowlist.featuresUsingFeatures)
     }
 
+    @Test func featuresAndComponentsReachServicesOnlyThroughStores() {
+        let clients = try! NSRegularExpression(pattern: #"\b(HathClient|YaadClient|NasClient|ChaaviClient|GharClient|ServiceClient|Services)\b"#)
+        var offenders: Set<String> = []
+        for file in SourceTree.files(in: ["Features", "Components"]) {
+            let code = file.code.joined(separator: "\n")
+            if clients.firstMatch(in: code, range: NSRange(code.startIndex..., in: code)) != nil { offenders.insert(file.path) }
+        }
+        enforce("stores", "a view reads and writes through the store of its domain, never a client", offenders: offenders, allowed: ArchitectureAllowlist.featuresUsingClients)
+    }
+
     @Test func nothingUsesTheApp() {
         let app = Self.topLevelTypes(in: SourceTree.files(in: ["App"]))
         var offenders: Set<String> = []
@@ -180,9 +190,9 @@ import Testing
 
     @Test func storesAreObservableClasses() {
         let offenders = SourceTree.files(in: ["Stores"]).filter { file in
-            !file.code.contains { $0.contains("@Observable") }
+            !file.code.contains { $0.contains("@Observable") || $0.contains("@MainActor") }
         }.map(\.path)
-        #expect(offenders.isEmpty, "Stores holds domain @Observable classes:\n    \(offenders.joined(separator: "\n    "))")
+        #expect(offenders.isEmpty, "Stores holds the domain @MainActor classes:\n    \(offenders.joined(separator: "\n    "))")
     }
 
     @Test func aFileDeclaresATypeNamedLikeItself() {

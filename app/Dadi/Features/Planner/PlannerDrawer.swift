@@ -10,14 +10,13 @@ struct NowNext: Equatable {
 /// to a date (a dot under each day with plans, a Today button) and Someday with its true count. The timeline's Day,
 /// Week and Month are chosen in the top bar. Sections are set apart by space, not by cards or headings.
 struct PlannerDrawer: View {
-    let yaad: YaadClient
+    @Environment(PlannerStore.self) private var planner
     let route: PlannerRoute
     /// False while dadi is out of reach.
     let online: Bool
     /// Shows `route` and closes the drawer.
     let choose: (PlannerRoute) -> Void
 
-    @Environment(LiveData.self) private var live: LiveData?
     @State private var actions: PlannerActions
     @State private var month = MonthPaging.first(of: .now)
     @State private var monthPlans: [Plan] = []
@@ -30,12 +29,11 @@ struct PlannerDrawer: View {
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
     ///   - reachable: whether an agent is still running.
     ///   - nameOf: an agent's name for display.
-    init(yaad: YaadClient, route: PlannerRoute, online: Bool, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String, choose: @escaping (PlannerRoute) -> Void) {
-        self.yaad = yaad
+    init(store: PlannerStore, route: PlannerRoute, online: Bool, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String, choose: @escaping (PlannerRoute) -> Void) {
         self.route = route
         self.online = online
         self.choose = choose
-        _actions = State(initialValue: PlannerActions(yaad: yaad, message: message, reachable: reachable, nameOf: nameOf))
+        _actions = State(initialValue: PlannerActions(store: store, message: message, reachable: reachable, nameOf: nameOf))
         _month = State(initialValue: MonthPaging.first(of: route.day ?? .now))
     }
 
@@ -79,8 +77,8 @@ struct PlannerDrawer: View {
         }
         .padding(.horizontal, Spacing.x4)
         .animation(Motion.snap, value: route.section)
-        .plannerSheets(actions: actions, yaad: yaad)
-        .task(id: Reload(month: month, change: live?.yaad ?? 0)) { await load() }
+        .plannerSheets(actions: actions)
+        .task(id: Reload(month: month, change: planner.changes)) { await load() }
         .onChange(of: route.day) { _, day in
             if let day { month = MonthPaging.first(of: day) }
         }
@@ -152,9 +150,9 @@ struct PlannerDrawer: View {
         let days = PlannerLayout.monthGrid(month)
         guard let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today), let first = days.first, let last = days.last, let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return }
         do {
-            async let todays = yaad.plans(from: today, to: tomorrow)
-            async let monthly = yaad.plans(from: first, to: end)
-            async let count = SomedayCount.of(yaad)
+            async let todays = planner.plans(from: today, to: tomorrow)
+            async let monthly = planner.plans(from: first, to: end)
+            async let count = SomedayCount.of(planner)
             let (t, m, c) = try await (todays, monthly, count)
             actions.settle(t + m)
             todayPlans = t

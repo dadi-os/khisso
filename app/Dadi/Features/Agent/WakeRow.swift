@@ -30,7 +30,6 @@ struct OutcomeWord: View {
 /// One wake of the timeline in the shared Expandable: why it began and how it ended on the first line, when and for
 /// how long and what it did on the second. Opened, it lists its entries.
 struct WakeRow: View {
-    let hath: HathClient
     let wake: WakeSummary
     /// Whether the wake shows its entries.
     let open: Bool
@@ -91,7 +90,7 @@ struct WakeRow: View {
             if detail.entries.isEmpty {
                 Text(wake.activityTrimmed ? "No messages were kept." : "Nothing recorded yet.").font(.footnote).foregroundStyle(.inkMuted)
             } else {
-                WakeEntryList(hath: hath, agentId: wake.agentId, entries: detail.entries, nameOf: nameOf, selectAgent: selectAgent)
+                WakeEntryList(agentId: wake.agentId, entries: detail.entries, nameOf: nameOf, selectAgent: selectAgent)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

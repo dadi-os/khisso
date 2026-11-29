@@ -464,7 +464,7 @@ extension Recorded {
 /// Attendance shows at once, is put back when it is not saved, and RSVP only opens a chat.
 @MainActor struct PlannerActionsTests {
     private func actions(status: Int = 200, message: @escaping (String, String?) -> Void = { _, _ in }) -> PlannerActions {
-        PlannerActions(yaad: YaadClient(session: Recording.session(status: status, reply: status == 200 ? #"{"plan_id":"a","attended":true}"# : #"{"error":{"type":"boom","message":"boom"}}"#)), message: message, reachable: { $0 == "schedule-specialist" }, nameOf: { $0 })
+        PlannerActions(store: PlannerStore(yaad: YaadClient(session: Recording.session(status: status, reply: status == 200 ? #"{"plan_id":"a","attended":true}"# : #"{"error":{"type":"boom","message":"boom"}}"#))), message: message, reachable: { $0 == "schedule-specialist" }, nameOf: { $0 })
     }
 
     @Test func anAttendanceAnswerShowsAtOnceAndIsSaved() async throws {

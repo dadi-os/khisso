@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Home: dadi's pages in the dock, with Chats and every agent thread
-/// live from Hath, and the drawer beside them (PhoneHome). Home owns the event
-/// stream that keeps threads, what each agent is doing and the open thread current.
+/// live from Hath, and the drawer beside them (PhoneHome). Home builds the domain stores and owns the event streams
+/// that keep them current.
 struct HomeView: View {
     /// The page Home shows.
     enum Page: Hashable {
@@ -45,26 +45,31 @@ struct HomeView: View {
         }
     }
 
-    let services: Services
     /// False while dadi is out of reach and Home shows what it last reported.
     let online: Bool
+    @State private var stores: DomainStores
+    @State private var toaster: Toaster
 
-    @State private var store = HomeStore()
-    @State private var live = LiveData()
     @State private var page: Page = .dadi
-    /// Bumped each time the app comes forward, which reopens the event stream
+    /// Bumped each time the app comes forward, which reopens the event streams
     /// at once instead of trusting a connection iOS may have dropped.
     @State private var stream = 0
     @Environment(\.scenePhase) private var scenePhase
 
+    init(services: Services, online: Bool) {
+        let toaster = Toaster()
+        self.online = online
+        _toaster = State(initialValue: toaster)
+        _stores = State(initialValue: DomainStores(services: services, toaster: toaster))
+    }
+
     var body: some View {
-        PhoneHome(services: services, store: store, online: online, page: $page)
-        .environment(live)
-        .task { await store.load(services.hath) }
-        .task(id: stream) { await store.follow(services.hath) }
-        .task(id: stream) { await live.follow(services) }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { stream += 1 }
-        }
+        PhoneHome(toaster: toaster, online: online, page: $page)
+            .domainStores(stores)
+            .task { await stores.threads.load() }
+            .task(id: stream) { await stores.follow() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { stream += 1 }
+            }
     }
 }

@@ -13,12 +13,11 @@ private struct ChecklistReload: Hashable {
 /// right ticks a task, a swipe left messages the agent that keeps it, a tap opens its sheet, and a ticked row settles
 /// into Done. A task with no close is Someday and appears only there.
 struct ChecklistView: View {
-    let yaad: YaadClient
+    @Environment(PlannerStore.self) private var planner
     let actions: PlannerActions
     /// False while dadi is out of reach: what shows is the last answer.
     let online: Bool
 
-    @Environment(LiveData.self) private var live: LiveData?
     @State private var tasks: [PlanTask] = []
     @State private var somedayCount = 0
     @State private var loaded = false
@@ -53,7 +52,7 @@ struct ChecklistView: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .task(id: ChecklistReload(day: TaskLogic.key(day), change: live?.yaad ?? 0, retry: retries)) { await load() }
+        .task(id: ChecklistReload(day: TaskLogic.key(day), change: planner.changes, retry: retries)) { await load() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Checklist")
     }
@@ -246,8 +245,8 @@ struct ChecklistView: View {
     private func load() async {
         let key = TaskLogic.key(day)
         do {
-            async let dayTasks = yaad.tasks(on: key)
-            async let somedayTotal = SomedayCount.of(yaad)
+            async let dayTasks = planner.tasks(on: key)
+            async let somedayTotal = SomedayCount.of(planner)
             let (fetched, total) = try await (dayTasks, somedayTotal)
             actions.ticker.settle()
             tasks = fetched

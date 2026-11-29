@@ -87,7 +87,6 @@ struct PlannerLabelKey: PreferenceKey {
 /// task swipes right to tick and left to message its agent; a plan or task taps open its sheet and a plan long-presses
 /// for a menu.
 struct PlannerPage: View {
-    let yaad: YaadClient
     @Binding var route: PlannerRoute
     /// Bumped to scroll the Day view to now.
     let scrollNow: Int
@@ -105,32 +104,31 @@ struct PlannerPage: View {
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
     ///   - reachable: whether an agent can still be messaged.
     ///   - nameOf: an agent's name for display.
-    init(yaad: YaadClient, route: Binding<PlannerRoute>, label: Binding<String> = .constant(""), scrollNow: Int, online: Bool, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
-        self.yaad = yaad
+    init(store: PlannerStore, route: Binding<PlannerRoute>, label: Binding<String> = .constant(""), scrollNow: Int, online: Bool, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
         _route = route
         _label = label
         self.scrollNow = scrollNow
         self.online = online
-        _actions = State(initialValue: PlannerActions(yaad: yaad, message: message, reachable: reachable, nameOf: nameOf))
+        _actions = State(initialValue: PlannerActions(store: store, message: message, reachable: reachable, nameOf: nameOf))
     }
 
     var body: some View {
         Group {
             switch route.section {
             case .checklist:
-                ChecklistView(yaad: yaad, actions: actions, online: online)
+                ChecklistView(actions: actions, online: online)
                     .transition(.opacity)
             case .timeline where landscape:
-                WeekView(yaad: yaad, actions: actions, online: online)
+                WeekView(actions: actions, online: online)
                     .transition(.opacity)
             case .timeline:
                 switch route.mode {
                 case .day:
-                    DayView(yaad: yaad, actions: actions, online: online, day: route.day ?? .now, scrollNow: scrollNow)
+                    DayView(actions: actions, online: online, day: route.day ?? .now, scrollNow: scrollNow)
                         .id(route.day)
                         .transition(.opacity)
                 case .month:
-                    MonthView(yaad: yaad, actions: actions, online: online, openDay: show(_:))
+                    MonthView(actions: actions, online: online, openDay: show(_:))
                         .transition(.opacity)
                 }
             }
@@ -143,7 +141,7 @@ struct PlannerPage: View {
                 .animation(Motion.settle, value: actions.attendedFailure)
         }
         .onPreferenceChange(PlannerLabelKey.self) { label = $0 }
-        .plannerSheets(actions: actions, yaad: yaad)
+        .plannerSheets(actions: actions)
         .onAppear {
             actions.openDay = { day in
                 actions.sheet = nil

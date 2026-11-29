@@ -10,28 +10,17 @@ import SwiftUI
 /// blockquote ahead of the reply. The agent's live browser and terminal are
 /// pinned above the thread.
 struct ThreadView: View {
-    let hath: HathClient
-    /// Nas, for the agent's pinned browser and terminal.
-    let nas: NasClient
     let agentId: String
-    let name: String
-    /// The newest event from Home's stream; messages for this agent are added.
-    let live: HathEvent?
-    /// What the agent is doing now.
-    let running: AgentRecord.Running
-    /// What the running wake has done so far.
-    let counts: WakeCounts?
-    /// Changes each time Home's event stream reconnects; the thread reloads to
-    /// catch what arrived while it was down.
-    let connections: Int
     /// The thread's draft, which its composer writes into.
     let draft: ThreadDraft
     /// The messages Home read before opening the thread, shown from the first frame; nil when it has none.
     let history: [DurableMessage]?
-    /// Ankur has seen the thread through this message.
-    let read: (Int) -> Void
     /// Opens the agent's sheet, where its activity is.
     let details: () -> Void
+
+    @Environment(ThreadsStore.self) private var threads
+    @Environment(AgentsStore.self) private var agents
+    @Environment(FilesStore.self) private var fileStore
 
     @State private var messages: [DurableMessage]
     @State private var loaded: Bool
@@ -52,22 +41,22 @@ struct ThreadView: View {
     /// The camera the composer's plus opens, prepared ahead.
     @State private var camera = CameraModel()
 
-    init(hath: HathClient, nas: NasClient, agentId: String, name: String, live: HathEvent?, running: AgentRecord.Running, counts: WakeCounts?, connections: Int, draft: ThreadDraft, history: [DurableMessage]?, read: @escaping (Int) -> Void, details: @escaping () -> Void) {
-        self.hath = hath
-        self.nas = nas
+    init(agentId: String, draft: ThreadDraft, history: [DurableMessage]?, details: @escaping () -> Void) {
         self.agentId = agentId
-        self.name = name
-        self.live = live
-        self.running = running
-        self.counts = counts
-        self.connections = connections
         self.draft = draft
         self.history = history
-        self.read = read
         self.details = details
         _messages = State(initialValue: history ?? [])
         _loaded = State(initialValue: history != nil)
     }
+
+    private var name: String { threads.name(of: agentId) }
+    /// What the agent is doing now.
+    private var running: AgentRecord.Running { agents.running(of: agentId) }
+    /// What the running wake has done so far.
+    private var counts: WakeCounts? { agents.counts(of: agentId) }
+    /// Changes each time Home's event stream reconnects; the thread reloads to catch what arrived while it was down.
+    private var connections: Int { threads.connections }
 
     /// What makes the standing read again: a reconnect, a new message, or the agent starting or ending a wake.
     private struct StandingKey: Hashable {
@@ -141,7 +130,7 @@ struct ThreadView: View {
         .scrollEdge(.top, size: ScrollEdge.threadTop)
         .scrollEdge(.bottom, size: ScrollEdge.threadBottom)
         .safeAreaInset(edge: .top, spacing: 0) {
-            HostPin(hath: hath, nas: nas, agentId: agentId, owner: name)
+            HostPin(agentId: agentId, owner: name)
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: Spacing.x3) {
@@ -186,7 +175,7 @@ struct ThreadView: View {
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
                 if draft.focusing {
-                    Composer(form: .thread, text: drafting.text, files: drafting.files, placeholder: "Message \(name)\u{2026}", busy: draft.sending, focusing: true, focusLost: { draft.focusing = false }, choose: { draft.attaching = $0 }) { draft.send(hath, nas: nas, to: agentId) }
+                    Composer(form: .thread, text: drafting.text, files: drafting.files, placeholder: "Message \(name)\u{2026}", busy: draft.sending, focusing: true, focusLost: { draft.focusing = false }, choose: { draft.attaching = $0 }) { draft.send(threads: threads, files: fileStore, to: agentId) }
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
@@ -199,7 +188,7 @@ struct ThreadView: View {
         }
         .navigationTitle(name)
         .attachPickers(files: drafting.files, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), camera: camera, alerting: true)
-        .boxLinks(nas: nas)
+        .boxLinks()
         .onDisappear { if draft.attaching == .camera { draft.attaching = nil } }
         .animation(Motion.snap, value: draft.quote)
         .animation(Motion.snap, value: draft.sendError)
@@ -208,12 +197,12 @@ struct ThreadView: View {
         .sensoryFeedback(.arrive, trigger: received)
         .task(id: connections) { await load() }
         .task(id: StandingKey(connections: connections, working: running.working, newest: messages.last?.seq)) {
-            standing = try? await hath.standing(agentId: agentId)
+            standing = try? await agents.standing(agentId: agentId)
         }
-        .onChange(of: live) { _, event in
+        .onChange(of: threads.live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
             if insert(message), !message.fromUser { received += 1 }
-            read(message.seq)
+            Task { await threads.markRead(agentId: agentId, through: message.seq) }
         }
         .onChange(of: draft.delivered) { _, message in
             if let message { insert(message) }
@@ -316,12 +305,12 @@ struct ThreadView: View {
 
     private func load() async {
         do {
-            let shown = try await hath.messages(agentId: agentId).shown
+            let shown = try await threads.messages(agentId: agentId).shown
             var quiet = Transaction()
             quiet.disablesAnimations = !loaded
             withTransaction(quiet) { messages = shown }
             loadError = nil
-            if let newest = messages.last { read(newest.seq) }
+            if let newest = messages.last { Task { await threads.markRead(agentId: agentId, through: newest.seq) } }
         } catch is CancellationError {
             return
         } catch {

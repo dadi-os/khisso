@@ -3,11 +3,11 @@ import SwiftUI
 /// How many things wait in Someday: the open tasks with no close and the plans with a start but no end.
 enum SomedayCount {
     /// The count of things waiting in Someday inside the look-ahead window.
-    static func of(_ yaad: YaadClient, calendar: Calendar = .current) async throws -> Int {
+    static func of(_ planner: PlannerStore, calendar: Calendar = .current) async throws -> Int {
         let today = calendar.startOfDay(for: .now)
         guard let end = calendar.date(byAdding: .day, value: SomedaySheet.lookAheadDays, to: today) else { return 0 }
-        async let tasks = yaad.somedayTasks()
-        async let plans = yaad.plans(from: today, to: end)
+        async let tasks = planner.somedayTasks()
+        async let plans = planner.plans(from: today, to: end)
         return try await tasks.count + PlanFilter.loose(plans).count
     }
 }
@@ -16,7 +16,7 @@ enum SomedayCount {
 /// the shared Expandable with their dates inside. A row names its keeper only when an agent keeps it and "checked 3d
 /// ago" only from a day on.
 struct SomedaySheet: View {
-    let yaad: YaadClient
+    @Environment(PlannerStore.self) private var planner
     let actions: PlannerActions
 
     @State private var tasks: [PlanTask] = []
@@ -138,8 +138,8 @@ struct SomedaySheet: View {
         let today = Calendar.current.startOfDay(for: .now)
         guard let end = Calendar.current.date(byAdding: .day, value: Self.lookAheadDays, to: today) else { return }
         do {
-            async let t = yaad.somedayTasks()
-            async let p = yaad.plans(from: today, to: end)
+            async let t = planner.somedayTasks()
+            async let p = planner.plans(from: today, to: end)
             let (fetchedTasks, fetchedPlans) = try await (t, p)
             actions.ticker.settle()
             tasks = fetchedTasks

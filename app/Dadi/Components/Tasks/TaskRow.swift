@@ -4,8 +4,6 @@ import SwiftUI
 /// id, the owner where the row stands apart from its agent, a state capsule, what it is for and where it is
 /// now, and under it the helper's own words when it asked its agent. Tapping the row opens the task card, except an asleep task, which is inert.
 struct TaskRow: View {
-    let hath: HathClient
-    let nas: NasClient
     let task: NasTask
     /// The owning agent's name.
     let owner: String
@@ -33,7 +31,7 @@ struct TaskRow: View {
             }
             note
         }
-        .taskSheet(isPresented: $acting, hath: hath, nas: nas, task: task, owner: owner, changed: changed)
+        .taskSheet(isPresented: $acting, task: task, owner: owner, changed: changed)
     }
 
     private var head: some View {
@@ -115,7 +113,6 @@ struct TaskStateWord: View {
 
 /// The tail of a Nas terminal, read again every `poll` while shown and the app is forward.
 struct TaskTerminal: View {
-    let nas: NasClient
     let terminalId: String
     /// Lines read from the pane.
     let lines: Int
@@ -125,6 +122,7 @@ struct TaskTerminal: View {
     @State private var output: String?
     @State private var problem: String?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(SystemStore.self) private var system
 
     private struct ReadKey: Hashable {
         let terminalId: String
@@ -151,7 +149,7 @@ struct TaskTerminal: View {
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
                 do {
-                    output = try await nas.terminalCapture(terminalId, lines: lines)
+                    output = try await system.terminalCapture(terminalId, lines: lines)
                     problem = nil
                 } catch is CancellationError {
                     return

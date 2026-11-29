@@ -7,13 +7,12 @@ import UIKit
 /// 45 minutes before now or the next plan and carries the Now line, with a quiet "Now ↓" control when the line is
 /// off screen. A drag across the empty day moves a day once it goes far enough. A plan taps open its sheet.
 struct DayView: View {
-    let yaad: YaadClient
+    @Environment(PlannerStore.self) private var planner
     let actions: PlannerActions
     /// False while dadi is out of reach: what shows is the last answer.
     let online: Bool
     let scrollNow: Int
 
-    @Environment(LiveData.self) private var live: LiveData?
     @State private var day: Date
     @State private var plans: [Plan] = []
     @State private var tasks: [PlanTask] = []
@@ -43,8 +42,7 @@ struct DayView: View {
     /// - Parameters:
     ///   - day: the day shown first; today by default.
     ///   - scrollNow: bumped to bring the day back to today, scrolled to now.
-    init(yaad: YaadClient, actions: PlannerActions, online: Bool, day: Date = .now, scrollNow: Int = 0) {
-        self.yaad = yaad
+    init(actions: PlannerActions, online: Bool, day: Date = .now, scrollNow: Int = 0) {
         self.actions = actions
         self.online = online
         _day = State(initialValue: Calendar.current.startOfDay(for: day))
@@ -62,7 +60,7 @@ struct DayView: View {
         }
         .preference(key: PlannerLabelKey.self, value: "\(title) · \(day.formatted(.dateTime.month(.abbreviated).day()))")
         .sensoryFeedback(.pick, trigger: day)
-        .task(id: Reload(day: day, change: live?.yaad ?? 0, retry: retries)) { await load() }
+        .task(id: Reload(day: day, change: planner.changes, retry: retries)) { await load() }
         .onChange(of: scrollNow) {
             go(to: .now)
             nudge += 1
@@ -241,8 +239,8 @@ struct DayView: View {
     private func load() async {
         guard let end = Calendar.current.date(byAdding: .day, value: 1, to: day) else { return }
         do {
-            async let fetchedPlans = yaad.plans(from: day, to: end)
-            async let fetchedTasks = yaad.tasks(on: TaskLogic.key(day))
+            async let fetchedPlans = planner.plans(from: day, to: end)
+            async let fetchedTasks = planner.tasks(on: TaskLogic.key(day))
             let (p, t) = try await (fetchedPlans, fetchedTasks)
             actions.settle(p)
             if p != plans || !loaded { withAnimation(Motion.settle) { plans = p } }

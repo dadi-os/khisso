@@ -188,7 +188,7 @@ struct NewItemSheet: View {
         generating = true
         defer { generating = false }
         do {
-            password = try await store.chaavi.generate(length: length, symbols: symbols)
+            password = try await store.generate(length: length, symbols: symbols)
             made += 1
             problem = nil
         } catch is CancellationError {

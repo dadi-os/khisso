@@ -18,7 +18,6 @@ struct SystemPage: View {
         case errors = "Recent errors"
     }
 
-    let hath: HathClient
     let store: SystemStore
     /// The section the drawer asked for; the page scrolls to it and clears it.
     @Binding var focus: Section?
@@ -31,7 +30,6 @@ struct SystemPage: View {
     /// The module whose errors the list is narrowed to.
     @State private var errorsFrom: String?
     @State private var copies = 0
-    @Environment(LiveData.self) private var live: LiveData?
 
     private let refresh: Duration = .seconds(2)
     private let logRefresh: Duration = .seconds(10)
@@ -95,7 +93,7 @@ struct SystemPage: View {
                         section(.tasks, detail: "\(store.tasks.filter { $0.status == "working" }.count) working") {
                             VStack(spacing: 0) {
                                 ForEach(store.tasks) { task in
-                                    TaskRow(hath: hath, nas: store.nas, task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
+                                    TaskRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
                                     if task.id != store.tasks.last?.id { Hairline() }
                                 }
                             }
@@ -175,7 +173,7 @@ struct SystemPage: View {
                 .presentationBackground(Color.boneRaised)
         }
         .navigationTitle("System")
-        .task(id: live?.nas) { await store.load() }
+        .task(id: store.changes) { await store.load() }
         .task {
             while !Task.isCancelled {
                 await store.load()

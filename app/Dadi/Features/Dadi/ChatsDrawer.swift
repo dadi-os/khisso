@@ -3,7 +3,8 @@ import SwiftUI
 /// The Chats tab's drawer: Talk to Dadi, then the filters that narrow the chat list (All, Unread, Working, Waiting,
 /// Idle), each with how many chats it keeps and the chosen one tinted sage.
 struct ChatsDrawer: View {
-    let store: HomeStore
+    @Environment(ThreadsStore.self) private var threads
+    @Environment(AgentsStore.self) private var agents
     let filter: ChatGroups.Filter
     /// Opens the router composer and closes the drawer.
     let talk: () -> Void
@@ -21,7 +22,7 @@ struct ChatsDrawer: View {
                     .padding(.bottom, Spacing.x1)
                 ForEach(ChatGroups.Filter.allCases) { row($0) }
             }
-            if let error = store.error {
+            if let error = threads.error {
                 ProblemLabel(error)
                     .padding(.horizontal, Spacing.x1)
             }
@@ -32,28 +33,28 @@ struct ChatsDrawer: View {
     }
 
     private func row(_ option: ChatGroups.Filter) -> some View {
-        DrawerRow(title: option.rawValue, detail: "\(option.count(in: store.threads) { store.running(of: $0).state })", current: filter == option) { choose(option) }
+        DrawerRow(title: option.rawValue, detail: "\(option.count(in: threads.threads) { agents.running(of: $0).state })", current: filter == option) { choose(option) }
     }
 
     private var talkToDadi: some View {
         Button(action: talk) {
             HStack(spacing: Spacing.x3) {
                 ZStack {
-                    if store.routing {
+                    if threads.routing {
                         PulseOut()
                     }
                     Text("દ")
                         .font(.wordmark(21))
-                        .foregroundStyle(store.routing ? Color.sageDeep : .sageText)
+                        .foregroundStyle(threads.routing ? Color.sageDeep : .sageText)
                         .inkCentered(.letter, size: 21)
                         .frame(width: 34, height: 34)
-                        .background(.sage.opacity(store.routing ? 0.26 : 0.14), in: .circle)
+                        .background(.sage.opacity(threads.routing ? 0.26 : 0.14), in: .circle)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Talk to Dadi")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.ink)
-                    if store.routing {
+                    if threads.routing {
                         HStack(spacing: Spacing.x1) {
                             ProcessingMark()
                             Text("routing").font(.footnote).foregroundStyle(.sageText)
@@ -68,7 +69,7 @@ struct ChatsDrawer: View {
                 }
                 Spacer()
             }
-            .animation(Motion.settle, value: store.routing)
+            .animation(Motion.settle, value: threads.routing)
             .padding(.horizontal, Spacing.x3)
             .padding(.vertical, Spacing.x2)
             .frame(maxWidth: .infinity)

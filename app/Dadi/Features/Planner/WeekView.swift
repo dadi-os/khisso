@@ -7,11 +7,10 @@ import SwiftUI
 /// neighbouring weeks. The week's range is the top bar's label. The grid runs at 64 pt an hour, opens one hour before the
 /// week's earliest plan and never jumps.
 struct WeekView: View {
-    let yaad: YaadClient
+    @Environment(PlannerStore.self) private var planner
     let actions: PlannerActions
     let online: Bool
 
-    @Environment(LiveData.self) private var live: LiveData?
     @State private var start = PlannerCalendar.monday(of: .now)
     @State private var plans: [Plan] = []
     @State private var lists: [String: [PlanTask]] = [:]
@@ -44,7 +43,7 @@ struct WeekView: View {
             }
         }
         .preference(key: PlannerLabelKey.self, value: title)
-        .task(id: PeriodReload(start: start, change: live?.yaad ?? 0, retry: retries)) { await load() }
+        .task(id: PeriodReload(start: start, change: planner.changes, retry: retries)) { await load() }
         .sensoryFeedback(.pick, trigger: start)
     }
 
@@ -67,8 +66,8 @@ struct WeekView: View {
     private func load() async {
         guard let end = Calendar.current.date(byAdding: .day, value: 7, to: start) else { return }
         do {
-            async let fetched = yaad.plans(from: start, to: end)
-            async let tasks = yaad.taskLists(for: days)
+            async let fetched = planner.plans(from: start, to: end)
+            async let tasks = planner.taskLists(for: days)
             let (p, t) = try await (fetched, tasks)
             actions.settle(p)
             actions.ticker.settle()

@@ -12,8 +12,10 @@ final class SystemStore {
     /// How many recent errors the page lists.
     private static let errorCount = 8
 
-    let nas: NasClient
+    private let nas: NasClient
 
+    /// Moves each time Nas announces a task change and each time its stream (re)connects.
+    private(set) var changes = 0
     private(set) var status: NasStatus?
     private(set) var devices: [NasClientDevice] = []
     /// Every browser and terminal helper task that is not asleep, newest activity first.
@@ -72,4 +74,30 @@ final class SystemStore {
             problem = error.localizedDescription
         }
     }
+
+    /// Follows Nas's change stream until cancelled.
+    func follow() async {
+        await ReconnectingStream(name: "Nas", open: nas.changes).run(connected: { changes += 1 }, received: { _ in changes += 1 })
+    }
+
+    /// Every helper task, as Nas lists it now.
+    func fetchTasks() async throws -> [NasTask] { try await nas.tasks() }
+
+    /// Pauses a helper task.
+    func pause(_ task: NasTask) async throws -> NasTask { try await nas.pause(task) }
+
+    /// Resumes a paused helper task, with a note for it when given.
+    func resume(_ task: NasTask, note: String?) async throws -> NasTask { try await nas.resume(task, note: note) }
+
+    /// Stops a helper task.
+    func stop(_ task: NasTask) async throws -> NasTask { try await nas.stop(task) }
+
+    /// The last `lines` lines of terminal `id`.
+    func terminalCapture(_ id: String, lines: Int) async throws -> String { try await nas.terminalCapture(id, lines: lines) }
+
+    /// The live picture of browser `id`.
+    func browserStream(_ id: Int, profile: StreamProfile) async throws -> URLSession.AsyncBytes { try await nas.browserStream(id, profile: profile) }
+
+    /// The box's status for the watch.
+    func fetchStatus() async throws -> NasStatus { try await nas.status() }
 }

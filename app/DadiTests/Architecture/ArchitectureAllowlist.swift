@@ -16,4 +16,10 @@ enum ArchitectureAllowlist {
     static let featuresUsingFeatures: Set<String> = []
     /// Files that declare no type or extension named like the file.
     static let filesNamedUnlikeTheirTypes: Set<String> = []
+    /// Features and Components files that mention a service client, as `path`. Each needs a reason here.
+    static let featuresUsingClients: Set<String> = [
+        // The watch relay is a background service, not a view: it answers the watch from the phone's connection even when Home
+        // (which owns the stores) has never been on screen, so it reads through `Services` directly.
+        "Features/Watch/WatchRelay.swift",
+    ]
 }

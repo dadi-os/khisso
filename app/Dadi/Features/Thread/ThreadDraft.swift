@@ -45,10 +45,10 @@ final class ThreadDraft {
         quote = message
     }
 
-    /// Uploads the staged files to the month's Inbox through `nas`, then sends `agentId` one link per file and the words.
+    /// Uploads the staged files to the month's Inbox through `store`, then sends `agentId` one link per file and the words.
     /// A failure keeps the words and every file, each with its own state, and sets `sendError`; sending again skips the
     /// files already on the box.
-    func send(_ hath: HathClient, nas: NasClient, to agentId: String) {
+    func send(threads: ThreadsStore, files store: FilesStore, to agentId: String) {
         shots.release(into: &files)
         guard canSend else { return }
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -58,8 +58,8 @@ final class ThreadDraft {
         Task {
             defer { sending = false }
             do {
-                let paths = try await Inbox.upload(files, now: .now, put: { folder, file in try await nas.upload(file.url, named: file.name, mediaType: file.mediaType, to: folder) }, report: { files.setUpload($0, $1) })
-                let reply = try await hath.send(Inbox.message(paths: paths, typed: typed), to: agentId)
+                let paths = try await store.uploadToInbox(files) { files.setUpload($0, $1) }
+                let reply = try await threads.send(Inbox.message(paths: paths, typed: typed), to: agentId)
                 files.forEach { $0.discard() }
                 text = ""
                 files = []

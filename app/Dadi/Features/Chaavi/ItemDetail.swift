@@ -7,7 +7,7 @@ import UIKit
 /// one rail of copy and open actions. Every secret asks for Face ID first.
 struct ItemDetail: View {
     let item: ChaaviItem
-    let chaavi: ChaaviClient
+    let store: ChaaviStore
     let vault: VaultLock
     let copy: (String, String) -> Void
 
@@ -39,7 +39,7 @@ struct ItemDetail: View {
                     if let totp {
                         Text(totp.code.chunked).font(.footnote.monospaced()).contentTransition(.numericText())
                     } else {
-                        Button("Show") { run { totp = try await chaavi.totp(of: item.id) } }.buttonStyle(.plain)
+                        Button("Show") { run { totp = try await store.totp(of: item.id) } }.buttonStyle(.plain)
                     }
                 }
             }
@@ -55,7 +55,7 @@ struct ItemDetail: View {
             guard let current = totp else { return }
             do {
                 try await Task.sleep(for: .seconds(current.remaining))
-                totp = try await chaavi.totp(of: item.id)
+                totp = try await store.totp(of: item.id)
             } catch is CancellationError {
                 return
             } catch {
@@ -69,7 +69,7 @@ struct ItemDetail: View {
         if let username = login?.username { items.append(.action(title: "Copy username", symbol: "doc.on.doc", run: { copy(username, "Username copied") })) }
         if login?.hasPassword == true {
             items.append(.action(title: "Copy password", symbol: "key", emphasis: true) {
-                run { copy(try await chaavi.reveal("password", of: item.id), "Password copied") }
+                run { copy(try await store.reveal("password", of: item.id), "Password copied") }
             })
         }
         if let totp { items.append(.action(title: "Copy code", symbol: "doc.on.doc", run: { copy(totp.code, "Code copied") })) }
@@ -79,7 +79,7 @@ struct ItemDetail: View {
 
     private func togglePassword() {
         if password == nil {
-            run { password = try await chaavi.reveal("password", of: item.id) }
+            run { password = try await store.reveal("password", of: item.id) }
         } else {
             password = nil
         }
