@@ -52,8 +52,8 @@ struct CaptureBatchTests {
 /// The plus offers each source once, with its own words.
 struct AttachMenuTests {
     @Test func listsCameraPhotosThenFilesWithDistinctTitles() {
-        #expect(ThreadAttach.options == [.camera, .library, .files])
-        #expect(Set(ThreadAttach.options.map(\.title)).count == ThreadAttach.options.count)
+        #expect(AttachSource.options == [.camera, .library, .files])
+        #expect(Set(AttachSource.options.map(\.title)).count == AttachSource.options.count)
     }
 }
 
@@ -66,7 +66,7 @@ struct GharToastTests {
     }
 
     @Test func switchingAnUnreachableDeviceToastsItsName() throws {
-        let store = GharStore(ghar: GharClient(session: .shared))
+        let store = GharStore(ghar: GharClient(session: .shared), toaster: Toaster())
         store.setOn(true, [try device("Desk lamp", online: false)])
         let toast = try #require(store.toaster.toasts.first)
         #expect(toast.failure)
@@ -74,7 +74,7 @@ struct GharToastTests {
     }
 
     @Test func aGroupWithOneDeviceAnsweringIsLeftQuiet() throws {
-        let store = GharStore(ghar: GharClient(session: .shared))
+        let store = GharStore(ghar: GharClient(session: .shared), toaster: Toaster())
         store.setOn(false, [try device("Desk lamp", online: false)])
         store.toaster.dismiss("ghar-unreachable")
         #expect(store.toaster.toasts.isEmpty)
