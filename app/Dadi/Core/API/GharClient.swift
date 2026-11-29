@@ -11,7 +11,11 @@ struct GharClient: Sendable {
     let client: ServiceClient
 
     init(session: URLSession) {
-        client = ServiceClient(session: session, baseURL: Self.baseURL)
+        self.init(transport: Transport(session: session))
+    }
+
+    init(transport: Transport) {
+        client = ServiceClient(transport: transport, baseURL: Self.baseURL)
     }
 
     /// GET /changes: one element per change to a device's state or the registry.

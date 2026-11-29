@@ -27,11 +27,10 @@ struct SomedayDock: View {
                 }
             }
             if armedTitle != nil {
-                DatePicker("Another date", selection: $later, in: (days.first ?? now)..., displayedComponents: .date)
+                DatePicker("Another date", selection: Binding(get: { later }, set: { later = $0; pick(Calendar.current.startOfDay(for: $0)) }), in: (days.first ?? now)..., displayedComponents: .date)
                     .font(.subheadline)
                     .foregroundStyle(.inkMuted)
                     .disabled(!enabled)
-                    .onChange(of: later) { _, day in pick(Calendar.current.startOfDay(for: day)) }
                     .transition(.opacity)
             }
         }

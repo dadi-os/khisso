@@ -33,12 +33,6 @@ final class Connection {
     private(set) var everOnline = false
     /// When an online connection stopped hearing from dadi; nil while online or before it has ever been online.
     private(set) var interruptedAt: Date?
-    /// The services Home was last live on, which Home keeps showing while the node reconnects.
-    private(set) var liveServices: Services?
-    /// Changes when the node was replaced and is back online, so Home is rebuilt on the new node's services.
-    private(set) var liveGeneration = 0
-    /// Counts the nodes started, to tell a restarted node from a connection that merely missed a check.
-    private var nodeGeneration = 0
 
     private var node: InAppNode?
     private var checking = false
@@ -98,6 +92,7 @@ final class Connection {
     func join(pasted: String) throws {
         let code = try SetupCode(pasted: pasted)
         stopNode()
+        dropServices()
         try FileManager.default.removeItemIfPresent(at: try Self.stateDirectory())
         try SetupStore.save(code)
         try run(code)
@@ -106,6 +101,7 @@ final class Connection {
     /// Stops the node and deletes this device's setup code and node state.
     func forget() {
         stopNode()
+        dropServices()
         do {
             try SetupStore.delete()
             try FileManager.default.removeItemIfPresent(at: try Self.stateDirectory())
@@ -166,8 +162,11 @@ final class Connection {
             Task { @MainActor in self?.nodeChanged() }
         }
         node = started
-        nodeGeneration += 1
-        services = Services(session: started.session)
+        if let services {
+            services.transport.replace(with: started.session)
+        } else {
+            services = Services(session: started.session)
+        }
         log.info("node started as \(code.nodeName, privacy: .public)")
     }
 
@@ -242,22 +241,23 @@ final class Connection {
         case .online:
             everOnline = true
             interruptedAt = nil
-            if liveServices == nil || liveGeneration != nodeGeneration {
-                liveServices = services
-                liveGeneration = nodeGeneration
-            }
         case .needsSetup:
             everOnline = false
             interruptedAt = nil
-            liveServices = nil
         case .connecting, .failed:
             if old == .online { interruptedAt = .now }
         }
     }
 
+    /// Stops the node. The services stay: their transport still points at the stopped node's session, so requests fail as
+    /// ordinary errors until the next node replaces it.
     private func stopNode() {
         node?.stop()
         node = nil
+    }
+
+    /// Drops this device's services, for a new identity: what was built on them belongs to the old one.
+    private func dropServices() {
         services = nil
     }
 

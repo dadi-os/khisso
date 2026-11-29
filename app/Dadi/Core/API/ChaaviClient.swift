@@ -13,8 +13,12 @@ struct ChaaviClient: Sendable {
     private let vault: ServiceClient
 
     init(session: URLSession) {
-        client = ServiceClient(session: session, baseURL: Self.baseURL)
-        vault = ServiceClient(session: session, baseURL: Self.vaultURL)
+        self.init(transport: Transport(session: session))
+    }
+
+    init(transport: Transport) {
+        client = ServiceClient(transport: transport, baseURL: Self.baseURL)
+        vault = ServiceClient(transport: transport, baseURL: Self.vaultURL)
     }
 
     /// GET /icons/:domain/icon.png on Chaavi's own icon proxy, so a login's domain never reaches a third party. A

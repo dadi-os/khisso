@@ -151,10 +151,12 @@ struct ShellHost: View {
     @State var page: HomeView.Page
     var routing = false
     var online = true
+    /// Drafts already typed, for a scene that shows one.
+    var drafts = ThreadDrafts()
 
     var body: some View {
         StoreHost(services: services) { stores, toaster in
-            PhoneHome(toaster: toaster, online: online, page: $page)
+            PhoneHome(toaster: toaster, online: online, page: $page, drafts: drafts)
                 .task {
                     try? (routing ? "running" : "ok").write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
                     await stores.threads.loadRouter()
@@ -547,6 +549,34 @@ private struct SomedayFrame: View {
                     model.armed = nil
                 case .tick: actions.ticker.tick(id: task.id, title: task.title, done: true)
                 }
+            }
+    }
+}
+
+/// A thread open with its composer, through a node interruption and replacement: Home is never rebuilt, so the thread, the
+/// draft and the composer stay, and the stores reload through the new transport once the connection is back.
+struct RestoreHost: View {
+    let services: Services
+    @State private var presentation = ReconnectPresentation.none
+    @State private var drafts: ThreadDrafts = {
+        let drafts = ThreadDrafts()
+        drafts.draft(for: "cse-431-specialist").text = "A draft that must survive the reconnect"
+        return drafts
+    }()
+
+    var body: some View {
+        ShellHost(services: services, page: .thread("cse-431-specialist"), online: presentation == .none, drafts: drafts)
+            .reconnecting(presentation, retry: {})
+            .task {
+                try? await Task.sleep(for: .seconds(4))
+                presentation = .pulse
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [StubProtocol.self]
+                services.transport.replace(with: URLSession(configuration: config))
+                try? await Task.sleep(for: .seconds(2))
+                presentation = .line
+                try? await Task.sleep(for: .seconds(3))
+                presentation = .none
             }
     }
 }

@@ -16,7 +16,11 @@ struct HathClient: Sendable {
     let client: ServiceClient
 
     init(session: URLSession) {
-        client = ServiceClient(session: session, baseURL: Self.baseURL)
+        self.init(transport: Transport(session: session))
+    }
+
+    init(transport: Transport) {
+        client = ServiceClient(transport: transport, baseURL: Self.baseURL)
     }
 
     /// GET /health, given up after `timeout` seconds.

@@ -59,8 +59,20 @@ enum ServiceJSON {
 /// request carries an `X-Request-Id` and a timeout; failures throw
 /// `ServiceError` with the service's own message.
 struct ServiceClient: Sendable {
-    let session: URLSession
+    let transport: Transport
     let baseURL: URL
+
+    /// The session the transport sends through at this moment, read per request.
+    private var session: URLSession { transport.session }
+
+    init(transport: Transport, baseURL: URL) {
+        self.transport = transport
+        self.baseURL = baseURL
+    }
+
+    init(session: URLSession, baseURL: URL) {
+        self.init(transport: Transport(session: session), baseURL: baseURL)
+    }
 
     /// GET `path` and decode the response as `T`.
     func get<T: Decodable>(_ path: String, query: [URLQueryItem] = [], timeout: TimeInterval = 30, decoder: JSONDecoder = ServiceJSON.decoder) async throws -> T {

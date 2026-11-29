@@ -47,4 +47,22 @@ enum Drive {
         guard let element = find(label, in: controller.view) ?? find(label, in: window) else { return false }
         return element.accessibilityActivate()
     }
+
+    /// Types `text` into the first text field or text view in the window, as the keyboard would.
+    static func type(_ text: String, window: UIWindow) -> Bool {
+        func field(in view: UIView) -> UIView? {
+            if view is UITextField || view is UITextView { return view }
+            for sub in view.subviews { if let found = field(in: sub) { return found } }
+            return nil
+        }
+        guard let root = top(window)?.view, let target = field(in: root) ?? field(in: window) else { return false }
+        if let view = target as? UITextView {
+            view.becomeFirstResponder()
+            view.insertText(text)
+        } else if let view = target as? UITextField {
+            view.becomeFirstResponder()
+            view.insertText(text)
+        }
+        return true
+    }
 }

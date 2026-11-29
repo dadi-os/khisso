@@ -7,12 +7,19 @@ struct Services: Sendable {
     let ghar: GharClient
     let chaavi: ChaaviClient
     let nas: NasClient
+    /// What every client sends through; replacing its session moves them all to another node without recreating anything.
+    let transport: Transport
+
+    init(transport: Transport) {
+        self.transport = transport
+        hath = HathClient(transport: transport)
+        yaad = YaadClient(transport: transport)
+        ghar = GharClient(transport: transport)
+        chaavi = ChaaviClient(transport: transport)
+        nas = NasClient(transport: transport)
+    }
 
     init(session: URLSession) {
-        hath = HathClient(session: session)
-        yaad = YaadClient(session: session)
-        ghar = GharClient(session: session)
-        chaavi = ChaaviClient(session: session)
-        nas = NasClient(session: session)
+        self.init(transport: Transport(session: session))
     }
 }

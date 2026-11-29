@@ -15,6 +15,8 @@ struct Scene {
 struct Step {
     var tap: String
     var text: String?
+    /// Text typed into the field that has the keyboard, in place of a tap.
+    var typing: String?
     let shot: String
     var wait: TimeInterval = 1.5
 }
@@ -119,6 +121,10 @@ enum Scenes {
             Scene(name: "reconnectPulse", view: AnyView(ShellHost(services: services, page: .dadi, online: false).reconnecting(.pulse, retry: {})), wait: 4),
             Scene(name: "reconnectLine", view: AnyView(ShellHost(services: services, page: .dadi, online: false).reconnecting(.line, retry: {})), wait: 4),
             Scene(name: "reconnectFailed", view: AnyView(ShellHost(services: services, page: .dadi, online: false).reconnecting(.failure("The node could not start: no route to the control server."), retry: {})), wait: 4),
+            Scene(name: "restoreThread", view: AnyView(RestoreHost(services: services)), wait: 3, steps: [
+                Step(tap: "", shot: "restoreDuring", wait: 3),
+                Step(tap: "", shot: "restoreAfter", wait: 5),
+            ]),
             Scene(name: "links", view: AnyView(LinksHost()), wait: 4),
             Scene(name: "linksDark", view: AnyView(LinksHost().preferredColorScheme(.dark)), wait: 4),
             Scene(name: "states", view: AnyView(VStack(spacing: 28) {

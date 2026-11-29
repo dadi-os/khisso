@@ -38,9 +38,8 @@ struct DadiApp: App {
             if presentation == .splash {
                 ConnectingView(connection: connection, wordmark: wordmark)
                     .transition(.opacity)
-            } else if let services = connection.liveServices {
+            } else if let services = connection.services {
                 HomeView(services: services, online: presentation == .none)
-                    .id(connection.liveGeneration)
                     .reconnecting(presentation, retry: connection.retry)
                     .transition(.opacity)
             }

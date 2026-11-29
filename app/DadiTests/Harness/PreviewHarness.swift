@@ -44,7 +44,7 @@ import UIKit
             taken[scene.name] = image
             if writing { try image.pngData()!.write(to: URL(fileURLWithPath: "\(shotsDir)/\(scene.name).png")) }
             for step in scene.steps where writing {
-                let pressed = Drive.tap(step.tap, text: step.text, window: window)
+                let pressed = step.typing.map { Drive.type($0, window: window) } ?? (step.tap.isEmpty ? true : Drive.tap(step.tap, text: step.text, window: window))
                 let line = "STEP \(scene.name) \(step.tap) -> \(pressed ? "pressed" : "NOT FOUND")\n"
                 if let handle = FileHandle(forWritingAtPath: "\(shotsDir)/requests.log") { handle.seekToEndOfFile(); handle.write(Data(line.utf8)); handle.closeFile() }
                 try await Task.sleep(for: .seconds(step.wait))

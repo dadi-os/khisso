@@ -41,9 +41,8 @@ final class SomedayModel {
             error = nil
             loaded = true
             readAt = .now
-        } catch is CancellationError {
-            return
         } catch {
+            if Task.isCancelled { return }
             self.error = error.localizedDescription
         }
     }

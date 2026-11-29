@@ -10,6 +10,11 @@ struct PhoneHome: View {
     let online: Bool
     @Binding var page: HomeView.Page
 
+    /// - Parameter drafts: the thread drafts to start from; a scene passes some already typed.
+    init(toaster: Toaster, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts()) {
+        (self.toaster, self.online, _page, _drafts) = (toaster, online, page, State(initialValue: drafts))
+    }
+
     @State private var open = false
     @State private var drag: CGFloat = 0
     @State private var opened = 0
@@ -28,7 +33,7 @@ struct PhoneHome: View {
     /// The router dock: the draft, the composer over the page and the last send.
     @State private var router = RouterDock()
     /// Each thread's draft, which the dock's accessory writes while its thread is open.
-    @State private var drafts = ThreadDrafts()
+    @State private var drafts: ThreadDrafts
     /// The period the Planner shows, printed in its top bar.
     @State private var plannerLabel = ""
     /// The dock's re-select of the tab already open.
@@ -116,9 +121,7 @@ struct PhoneHome: View {
             if page.tab == .dadi { dadiPage = page }
         }
         .onChange(of: page.tab, initial: true) { AppOrientation.allow(OrientationPolicy.mask(for: page.tab)) }
-        .overlay {
-            RouterCompose(dock: router, active: threads.routing, send: sendToRouter)
-        }
+        .overlay { RouterCompose(dock: router, active: threads.routing, send: sendToRouter) }
         .toasts(toaster, inset: 64)
         .sensoryFeedback(.done, trigger: router.handedOff)
         .homeToasts(toaster, routerSending: router.sending, openAgent: { agentSheet = $0 })
@@ -175,10 +178,7 @@ struct PhoneHome: View {
         switch TabReselect.reset(tab: tab, page: page, inSubState: inSubState) {
         case .chatsList: show(.dadi)
         case .chaaviEverything:
-            withAnimation(Motion.settle) {
-                chaavi.kind = .all
-                chaavi.scope = nil
-            }
+            withAnimation(Motion.settle) { (chaavi.kind, chaavi.scope) = (.all, nil) }
         case .gharEverywhere: withAnimation(Motion.settle) { gharFilter = .everywhere }
         case .systemOverview: systemFocus = nil
         case .none: break
@@ -248,13 +248,13 @@ struct PhoneHome: View {
         }
     }
 
-    /// Opens `next`, in its own tab.
     /// Opens the thread of the agent a Planner item belongs to, with Ankur's RSVP ready in its composer when given.
     private func plannerMessage(_ agentId: String, ready text: String?) {
         if let text { drafts.draft(for: agentId).text = text }
         show(.thread(agentId))
     }
 
+    /// Opens `next`, in its own tab.
     private func show(_ next: HomeView.Page) {
         withAnimation(Motion.settle) {
             if next.tab == .dadi { dadiPage = next }

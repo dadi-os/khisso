@@ -9,7 +9,11 @@ struct YaadClient: Sendable {
     let client: ServiceClient
 
     init(session: URLSession) {
-        client = ServiceClient(session: session, baseURL: Self.baseURL)
+        self.init(transport: Transport(session: session))
+    }
+
+    init(transport: Transport) {
+        client = ServiceClient(transport: transport, baseURL: Self.baseURL)
     }
 
     /// POST /planner/plans: every plan touching [from, to), earliest first, declined ones included. What each
