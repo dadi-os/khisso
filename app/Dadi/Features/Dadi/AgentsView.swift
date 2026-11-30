@@ -2,9 +2,10 @@ import SwiftUI
 
 /// Agents, as a Now grid over a list: the agents that are working, waiting, have unread replies or leave something open as
 /// glass tiles (Now), then every other active agent in a system list under "Agents" with its last message when it has one.
-/// A tile or a row opens the agent's thread: beside the list where there is room, pushed where there is not (a thread not read
-/// ahead is read before it opens). Swipe left on a row opens the agent's details, and holding a tile
-/// (Mark read is there too) or a row opens the system context menu. The title shares the bar with the search button (no filter: Ankur wants Now and Idle always); Talk to Dadi is the
+/// The page is one plain scroll (not a List: a List cell gives all its content one context menu, so tiles could not each be
+/// held). A tile or a row opens the agent's thread: beside the list where there is room, pushed where there is not (a thread
+/// not read ahead is read before it opens); holding a tile or a row lifts its own peek and menu (Open Thread, Agent Details,
+/// Mark as Read, Stop), which replaced the List-only swipe. The title shares the bar with the search button (no filter: Ankur wants Now and Idle always); Talk to Dadi is the
 /// tab bar's accessory, not this page.
 struct AgentsView: View {
     /// Every active agent, as the stores read them.
@@ -48,25 +49,24 @@ struct AgentsView: View {
 
     var body: some View {
         let split = split
-        List(selection: widthClass == .regular ? $selection : nil) {
-            if let error, !entries.isEmpty {
-                ProblemLabel(error)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if let error, !entries.isEmpty {
+                    ProblemLabel(error).padding(.bottom, Spacing.x3)
+                }
+                if !split.now.isEmpty || (query.isEmpty && !entries.isEmpty) {
+                    now(split.now)
+                }
+                if !split.rest.isEmpty {
+                    listHeader(split.rest.count)
+                    ForEach(Array(split.rest.enumerated()), id: \.element.id) { index, entry in
+                        row(entry, last: index == split.rest.count - 1)
+                    }
+                }
             }
-            if !split.now.isEmpty || (query.isEmpty && !entries.isEmpty) {
-                Section { now(split.now) }
-            }
-            if !split.rest.isEmpty {
-                Section { ForEach(split.rest) { row($0) } } header: { listHeader(split.rest.count) }
-            }
+            .padding(.horizontal, Self.edge)
+            .padding(.bottom, Spacing.x6)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListHeaderHeight, 0)
-        .contentMargins(.top, 0, for: .scrollContent)
-        .listSectionSpacing(0)
-        .contentMargins(.horizontal, Self.edge, for: .scrollContent)
         .overlay { unavailable(split) }
         .refreshable { await reload() }
         .searchable(text: $query, isPresented: $searching, prompt: "Search agents")
@@ -89,22 +89,15 @@ struct AgentsView: View {
         .sensoryFeedback(.caution, trigger: stopping?.id)
     }
 
-    /// The Now grid as one list row whose tiles are each their own tap and hold (no Button, which would make the whole row one
-    /// target; a section header cannot host context menus), or the quiet tile when nobody is live.
+    /// The Now grid, each tile its own tap and hold (a plain grid in the scroll, as Photos lays out its items: a List cell
+    /// gives all its content one context menu), or the quiet tile when nobody is live.
     @ViewBuilder
     private func now(_ tiles: [AgentEntry]) -> some View {
-        Group {
-            if tiles.isEmpty {
-                QuietEmblem()
-            } else {
-                NowGrid(tiles: tiles, selected: widthClass == .regular ? selection : nil, open: { selection = $0 }, details: details, markRead: markRead, legend: legend, stop: { stopping = $0 })
-            }
+        if tiles.isEmpty {
+            QuietEmblem()
+        } else {
+            NowGrid(tiles: tiles, selected: widthClass == .regular ? selection : nil, open: { selection = $0 }, details: details, markRead: markRead, legend: legend, stop: { stopping = $0 })
         }
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-        .textCase(nil)
-        .selectionDisabled()
     }
 
     /// "Idle" with how many are listed under it, the count in the same text style.
@@ -113,8 +106,9 @@ struct AgentsView: View {
             Text("Idle").font(.title2.weight(.bold)).foregroundStyle(.primary)
             Text("\(count)").font(.title2.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit()
         }
-        .textCase(nil)
-        .listRowInsets(EdgeInsets(top: Self.sectionGap, leading: Self.idleInset, bottom: Spacing.x2, trailing: Self.idleInset))
+        .padding(.top, Self.sectionGap)
+        .padding(.bottom, Spacing.x2)
+        .padding(.horizontal, Self.idleInset)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -144,17 +138,22 @@ struct AgentsView: View {
         }
     }
 
-    private func row(_ entry: AgentEntry) -> some View {
+    /// One idle agent: a tap opens its thread, a hold lifts its own peek and menu; a hairline under it as Thaali's rail rows.
+    private func row(_ entry: AgentEntry, last: Bool) -> some View {
         AgentRow(entry: entry)
-            .listRowBackground(Color.clear)
-            .listRowSeparatorTint(Color.primary.opacity(0.08))
-            .listRowInsets(EdgeInsets(top: Spacing.x2, leading: Self.idleInset, bottom: Spacing.x2, trailing: Self.idleInset))
-            .swipeActions(edge: .trailing) {
-                Button { details(entry.id) } label: { Label("Details", systemImage: "info.circle") }
-                    .tint(.gray)
-            }
+            .padding(.vertical, Spacing.x2)
+            .padding(.horizontal, Self.idleInset)
+            .background(selection == entry.id && widthClass == .regular ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .contentShape(.rect)
+            .onTapGesture { selection = entry.id }
+            .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
             .contextMenu {
                 AgentHoldMenu(entry: entry, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
             } preview: { PresencePeek(entry: entry) }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { selection = entry.id }
+            .overlay(alignment: .bottom) {
+                if !last { Hairline().padding(.leading, Self.idleInset + 40 + Spacing.x3).padding(.trailing, Self.idleInset) }
+            }
     }
 }

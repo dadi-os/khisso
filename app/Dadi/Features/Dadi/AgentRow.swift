@@ -2,13 +2,13 @@ import SwiftUI
 
 /// AgentRow is an agent in the Agents list (not working, not waiting, nothing unread), drawn as Thaali's rail draws a
 /// conversation, straight on the field rather than on a white card: its glass orb, its full name wrapping as it must, when
-/// it last wrote and one line of that message (nothing when it has no thread with Ankur); a stopped agent says so. It is a
-/// system navigation link, so the stack pushes its thread and the split view selects it.
+/// it last wrote and one line of that message (nothing when it has no thread with Ankur); a stopped agent says so. The page makes it a
+/// tap and a hold of its own.
 struct AgentRow: View {
     let entry: AgentEntry
 
     var body: some View {
-        NavigationLink(value: entry.id) {
+        Group {
             HStack(alignment: entry.thread == nil ? .center : .top, spacing: Spacing.x3) {
                 AgentTile(icon: entry.icon, size: 40)
                 VStack(alignment: .leading, spacing: 3) {
@@ -26,8 +26,6 @@ struct AgentRow: View {
                 }
             }
         }
-        .navigationLinkIndicatorVisibility(.hidden)
-        .tag(entry.id)
         .accessibilityLabel(entry.name)
         .accessibilityValue(value)
         .accessibilityIdentifier("agent-card")
