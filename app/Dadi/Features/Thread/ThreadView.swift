@@ -31,7 +31,8 @@ struct ThreadView: View {
     /// `defaultScrollAnchor(.bottom)` opens the thread at its newest message.
     @State private var position = ScrollPosition()
     /// How far the thread's end is below the visible bottom and the visible height; the list's opacity, dipped during a long jump.
-    @State private var belowBottom: CGFloat = 0, viewHeight: CGFloat = 0, listOpacity: Double = 1
+    @State private var reach: (below: CGFloat, height: CGFloat) = (0, 0)
+    @State private var listOpacity: Double = 1
     @ReducedMotion private var reduceMotion
     /// True while the end of the thread is off screen.
     @State private var awayFromBottom = false
@@ -124,7 +125,7 @@ struct ThreadView: View {
             let visibleBottom = geometry.contentOffset.y + geometry.containerSize.height - geometry.contentInsets.bottom
             return [max(0, geometry.contentSize.height - visibleBottom), geometry.containerSize.height]
         } action: { _, values in
-            (belowBottom, viewHeight) = (values[0], values[1])
+            reach = (values[0], values[1])
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectStyle(.soft, for: .bottom)
@@ -284,7 +285,7 @@ struct ThreadView: View {
     private func scrollToNewest() {
         var plain = Transaction(); plain.disablesAnimations = true
         if reduceMotion { return withTransaction(plain) { position.scrollTo(edge: .bottom) } }
-        if belowBottom <= viewHeight * 2 || messages.count < 6 { return withAnimation(.easeOut(duration: 0.4)) { position.scrollTo(edge: .bottom) } }
+        if reach.below <= reach.height * 2 || messages.count < 6 { return withAnimation(.easeOut(duration: 0.4)) { position.scrollTo(edge: .bottom) } }
         let landing = messages[messages.count - 4].seq
         Task {
             withAnimation(.easeOut(duration: 0.12)) { listOpacity = 0 }
