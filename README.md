@@ -292,7 +292,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Controls/GlassPebble.swift | a round glass control holding a symbol, tinted by what it stands for, with a ring (brightness progress, or dashed when out of reach); custom because Apple has no round tinted control with a progress ring | Ghar light pebbles |
 | Components/Controls/PebbleRing.swift | what circles a GlassPebble: none, a progress arc over a faint track, or a dashed ring | Ghar |
 | Components/Controls/GlassMenu.swift | one glass button that opens a system Menu in place of a chip row; prominent and named while its choice narrows the page | pages with a filter or scope |
-| Components/Controls/HeldCellStyle.swift | the press of a Now tile or an Agents row (a soft card fades in behind the cell) and `liftedCard()`, the opaque card the system's hold lifts the same cell on | Agents |
+| Components/Controls/LiftCellStyle.swift | the press of a Now tile or an Agents row: draws nothing, so the context menu lifts the live cell with the system's own dip, platter and shadow (research: press-and-hold-research.md) | Agents |
 | Components/Controls/Hairline.swift | the one hairline divider | every list |
 | Components/Controls/TabReselect.swift | tab re-tap detection and reset rules | Home |
 | Components/Files/BoxLink.swift | box:// parsing and building | Thread, Inbox, FileViewer, watch |

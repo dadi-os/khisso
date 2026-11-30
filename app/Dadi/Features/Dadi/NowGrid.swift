@@ -24,16 +24,18 @@ struct NowGrid: View {
                 ForEach(tiles) { tile in
                     Button { open(tile.id) } label: {
                         PresenceTile(entry: tile, side: plan.side)
-                            .padding(Spacing.x1)
+                            .padding(.horizontal, Spacing.x3)
+                            .padding(.vertical, Spacing.x2)
                             .background(selected == tile.id ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
                             .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
                     }
-                    .buttonStyle(HeldCellStyle())
+                    .buttonStyle(LiftCellStyle())
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
                     .contextMenu {
                         AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
-                    } preview: {
-                        PresenceTile(entry: tile, side: plan.side).padding(Spacing.x1).frame(width: plan.side + Spacing.x8).liftedCard()
+                    }
+                    .accessibilityActions {
+                        AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
                     }
                     .frame(maxWidth: .infinity)
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
