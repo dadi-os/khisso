@@ -75,7 +75,6 @@ struct AgentFactsInput {
     var parent: (id: String, name: String)?
     var routines: Routines?
     /// What the newest message to Ankur leaves open.
-    var standing: Standing?
     /// What the running wake has done so far.
     var counts: WakeCounts?
     /// The agent's helper tasks as Nas reports them now.
@@ -86,12 +85,9 @@ struct AgentFactsInput {
 
 /// The agent sheet's copy: its situation line and the facts block, each fact only when it is true.
 enum AgentFacts {
-    /// The agent's situation, the most pressing first: it needs Ankur's answer, it is blocked, it was stopped, its
-    /// answer is overdue, it works, it waits, or it is idle.
-    static func situation(_ agent: AgentRecord, standing: Standing?, now: Date) -> AgentSituation {
-        if let standing {
-            return standing.kind == .blocked ? AgentSituation(tone: .late, text: "Blocked") : AgentSituation(tone: .wait, text: "Needs your input")
-        }
+    /// The agent's situation, the most pressing first: it was stopped, its answer is overdue, it works, it waits, or it
+    /// is idle. A message's status (needs input, blocked) is not a situation: Dadi has no "needs you" layer.
+    static func situation(_ agent: AgentRecord, now: Date) -> AgentSituation {
         let brief = AgentBrief.of(agent, now: now)
         let job = agent.running.job
         if brief.tone == .stopped, let stopped = job?.stopped {
@@ -125,9 +121,6 @@ enum AgentFacts {
         let brief = AgentBrief.of(agent, now: now)
         let job = agent.running.job
         var facts: [AgentFact] = []
-        if let standing = input.standing {
-            facts.append(AgentFact(label: standing.kind == .blocked ? "Stuck on" : "Asked you", value: oneLine(standing.content), hint: AgentTime.relative(standing.at, now: now), wrap: true, long: true))
-        }
         if let job, let ask = brief.ask {
             facts.append(AgentFact(label: ask.routine ? "Started by" : "Asked by", value: ask.routine ? "Its own routine" : job.requester.map(input.nameOf) ?? "You", hint: AgentTime.relative(job.opened.at, now: now)))
             facts.append(AgentFact(label: ask.routine ? "Procedure" : "Task", value: oneLine(ask.text), wrap: true))

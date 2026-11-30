@@ -28,18 +28,6 @@ struct WakeEntryList: View {
     }
 }
 
-/// What a message's status says it leaves open, as a tag.
-enum StatusTag {
-    /// "Needs input" or "Blocked"; nil for `done` and no status.
-    static func text(_ status: MessageStatus?) -> String? {
-        switch status {
-        case .needsInput: "Needs input"
-        case .blocked: "Blocked"
-        case .done, nil: nil
-        }
-    }
-}
-
 /// One message of the wake: received at the left, sent at the right, under its counterpart's name and the time.
 private struct MessageBubble: View {
     let entry: WakeMessageEntry
@@ -66,10 +54,6 @@ private struct MessageBubble: View {
                 } else {
                     Text(received ? "From " : "To ")
                     AgentLink(agentId: counterpartId, name: counterpartId.map(nameOf) ?? "Ankur", select: selectAgent)
-                }
-                if let tag = StatusTag.text(entry.message.status) {
-                    Text(" · ")
-                    Text(tag.lowercased()).fontWeight(.medium).foregroundStyle(entry.message.status == .blocked ? Color.lateInk : .tideText)
                 }
             }
             .font(.caption2)

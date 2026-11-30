@@ -28,12 +28,23 @@ struct HathClient: Sendable {
         try await client.get("/health", timeout: timeout)
     }
 
-    /// GET /threads: every human↔agent conversation.
+    /// GET /threads: every human↔agent conversation. The answer is kept on disk (`HathCache`), so the next launch paints it
+    /// at once.
     func threads() async throws -> [ThreadSummary] {
-        struct Response: Decodable { let threads: [ThreadSummary] }
-        let response: Response = try await client.get("/threads")
-        return response.threads
+        let data = try await client.data("/threads")
+        let threads = try Self.threads(from: data)
+        HathCache.keep(data, as: HathCache.threads)
+        return threads
     }
+
+    /// The threads in an answer of GET /threads.
+    static func threads(from data: Data) throws -> [ThreadSummary] {
+        struct Response: Decodable { let threads: [ThreadSummary] }
+        return try ServiceJSON.decoder.decode(Response.self, from: data).threads
+    }
+
+    /// The threads Hath last listed on this phone, nil before the first answer.
+    static func cachedThreads() -> [ThreadSummary]? { HathCache.read(HathCache.threads).flatMap { try? threads(from: $0) } }
 
     /// GET /agents/:id/messages: a thread's history, oldest first; `limit` keeps only the newest messages.
     func messages(agentId: String, limit: Int? = nil) async throws -> [DurableMessage] {
@@ -42,12 +53,22 @@ struct HathClient: Sendable {
         return response.messages
     }
 
-    /// GET /agents: every agent, active and retired, each with its parent.
+    /// GET /agents: every agent, active and retired, each with its parent; kept on disk as the threads are.
     func agents() async throws -> [AgentRecord] {
-        struct Response: Decodable { let agents: [AgentRecord] }
-        let response: Response = try await client.get("/agents")
-        return response.agents
+        let data = try await client.data("/agents")
+        let agents = try Self.agents(from: data)
+        HathCache.keep(data, as: HathCache.agents)
+        return agents
     }
+
+    /// The agents in an answer of GET /agents.
+    static func agents(from data: Data) throws -> [AgentRecord] {
+        struct Response: Decodable { let agents: [AgentRecord] }
+        return try ServiceJSON.decoder.decode(Response.self, from: data).agents
+    }
+
+    /// The agents Hath last listed on this phone, nil before the first answer.
+    static func cachedAgents() -> [AgentRecord]? { HathCache.read(HathCache.agents).flatMap { try? agents(from: $0) } }
 
     /// GET /agents/:id/wakes: one page of the agent's wakes, newest first. Pass the previous
     /// page's `nextBefore` as `before` for the page after it.

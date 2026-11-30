@@ -19,25 +19,25 @@ struct AgentEntry: Identifiable, Equatable {
     /// How many replies Ankur has not read.
     var unread: Int { thread?.unread ?? 0 }
 
-    /// Whether the agent belongs in Now: it works or waits, has unread replies, or its newest message leaves something open.
-    var isNow: Bool { presence.state == .working || presence.state == .waiting || unread > 0 || presence.standing != nil }
+    /// Whether the agent belongs in Now: it works or waits, or has replies Ankur has not read.
+    var isNow: Bool { presence.state == .working || presence.state == .waiting || unread > 0 }
 
     /// Whether a working agent is thinking (a live thought, or Hath's activity is Thinking or not yet known) rather than working
     /// through a tool; it picks the lane mark's motion.
     var isThinking: Bool { thought != nil || presence.activity == nil || presence.activity == "Thinking" }
 
-    /// Now's order: open standings first, then working, waiting and unread.
+    /// Now's order: working, then waiting, then the rest with unread replies.
     var rank: Int {
-        if presence.standing != nil { return 0 }
         switch presence.state {
-        case .working: return 1
-        case .waiting: return 2
-        case .stopped, .idle: return 3
+        case .working: return 0
+        case .waiting: return 1
+        case .stopped, .idle: return 2
         }
     }
 
     /// The tile's one line under the name: what the working agent thinks, else what Hath says is in flight, else the state's
-    /// word; Waiting for the waiting agent (its target is in the hold menu's peek); else the standing, the unread count or the state at rest.
+    /// word; Waiting for the waiting agent (its target is in the hold menu's peek); Stopped; nothing for an idle agent (in Now
+    /// only for its unread replies, which its name's dot shows).
     var line: String {
         switch presence.state {
         case .working:
@@ -45,33 +45,27 @@ struct AgentEntry: Identifiable, Equatable {
         case .waiting:
             return presence.state.label
         case .stopped, .idle:
-            if let standing = presence.standing { return standing.kind.words }
-            if unread > 0 { return unread == 1 ? "1 new reply" : "\(unread) new replies" }
-            return presence.state == .stopped ? "Stopped" : "Idle"
+            return presence.state == .stopped ? "Stopped" : ""
         }
     }
 
-    /// Everything the tile's marks say, for VoiceOver: the name, the state, the line, the standing and the unread count.
+    /// Everything the tile's marks say, for VoiceOver: the name, the state, the line and whether replies are unread.
     var words: String {
         var parts = [name, presence.state.words(overdue: overdue)]
         if presence.state == .working || presence.state == .waiting, line != presence.state.label, !overdue { parts.append(line) }
-        if let standing = presence.standing { parts.append(standing.kind.words) }
-        if unread > 0 { parts.append("\(unread) unread") }
+        if unread > 0 { parts.append("unread replies") }
         return parts.joined(separator: ", ")
     }
 
-    /// The active agents as the page lists them: every active agent Hath lists, plus any agent with a thread that the roster
-    /// has not been read for yet (so the page is never empty while only the roster is missing). A retired agent is not one.
+    /// The agents as the page lists them: exactly the conversations Hath lists (GET /threads), as Thaali's rail shows them.
+    /// An agent Ankur has never messaged and that never messaged him is not on the page, even while it works; the roster
+    /// only adds each agent's icon and presence (at rest until the roster is read).
     @MainActor
     static func all(agents: AgentsStore, threads: ThreadsStore) -> [AgentEntry] {
-        let byAgent = Dictionary(threads.threads.map { ($0.agentId, $0) }, uniquingKeysWith: { first, _ in first })
-        let listed = agents.agents.values.filter(\.active).map { record in
-            AgentEntry(id: record.id, name: byAgent[record.id]?.agentName ?? record.name, icon: record.icon, presence: record.presence,
-                       thought: agents.thought(of: record.id), overdue: record.running.overdue(at: .now), thread: byAgent[record.id])
+        threads.threads.map { thread in
+            let record = agents.agents[thread.agentId]
+            return AgentEntry(id: thread.agentId, name: thread.agentName, icon: record?.icon ?? "", presence: record?.presence ?? .quiet,
+                              thought: agents.thought(of: thread.agentId), overdue: record?.running.overdue(at: .now) ?? false, thread: thread)
         }
-        let unlisted = threads.threads.filter { agents.agents[$0.agentId] == nil }.map { thread in
-            AgentEntry(id: thread.agentId, name: thread.agentName, icon: "", presence: .quiet, thought: nil, overdue: false, thread: thread)
-        }
-        return listed + unlisted
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 /// How the Agents page sorts its agents: the filter the menu narrows them with, the split into Now and the list, and how a
 /// conversation's time reads.
 enum AgentGroups {
-    /// What the page keeps of the agents: Now (working, waiting, unread or standing) and the rest of the active agents.
+    /// What the page keeps of the agents: Now (working, waiting or unread) and the rest of the active agents.
     struct Split: Equatable {
         let now: [AgentEntry]
         let rest: [AgentEntry]

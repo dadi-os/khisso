@@ -64,8 +64,6 @@ struct AgentTile: View {
         .frame(width: size, height: size)
         .clipShape(shape)
         .glassEffect(interactive ? .regular.tint(.sage.opacity(0.12)).interactive() : .regular.tint(.sage.opacity(0.12)), in: shape)
-        .shadow(color: .black.opacity(dark ? 0.3 : 0.1), radius: 0.5, y: 1)
-        .shadow(color: .black.opacity(dark ? 0.3 : 0.08), radius: 4, y: 3)
         .accessibilityHidden(true)
     }
 }

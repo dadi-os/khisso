@@ -29,7 +29,7 @@ struct PresenceTests {
         #expect(UIImage(systemName: AgentIconCatalogue.unknown) != nil && AgentIconCatalogue.symbol("no-such-key") == AgentIconCatalogue.unknown)
     }
 
-    @Test func decodesAWaitingPresenceWithItsStanding() throws {
+    @Test func decodesAWaitingPresenceAndIgnoresItsStanding() throws {
         let json = #"""
         {"state":"waiting","activity":"Waiting on a browser helper (piazza.com) and finance-specialist",
          "waiting_on":[{"kind":"helper","task":"task/browser/3f2a","helper":"browser","status":"working","host":"piazza.com"},{"kind":"agent","agent_id":"finance-specialist"}],
@@ -39,7 +39,6 @@ struct PresenceTests {
         let presence = try ServiceJSON.decoder.decode(Presence.self, from: Data(json.utf8))
         #expect(presence.state == .waiting && presence.waitingOn.count == 2)
         #expect(presence.waitingOn[0].host == "piazza.com" && presence.waitingOn[1].agentId == "finance-specialist")
-        #expect(presence.standing == Standing(kind: .needsInput, seq: 30112, content: "Which section…", at: try #require(Date.hathInstant("2026-11-29T17:52:10.000Z"))))
         let idle = try ServiceJSON.decoder.decode(Presence.self, from: Data(#"{"state":"idle","activity":null,"waiting_on":[],"standing":null,"since":null}"#.utf8))
         #expect(idle == .quiet)
     }
@@ -70,7 +69,7 @@ struct PresenceTests {
     }
 
     private static func presence(_ state: AgentState, _ activity: String?) -> Presence {
-        Presence(state: state, activity: activity, waitingOn: [], standing: nil, since: .now)
+        Presence(state: state, activity: activity, waitingOn: [], since: .now)
     }
 
     @Test func presenceEventsMoveTheRosterAndEndThoughts() async throws {

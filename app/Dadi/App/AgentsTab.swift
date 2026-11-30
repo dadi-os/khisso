@@ -31,13 +31,10 @@ struct AgentsTab: View {
     @State private var columns = NavigationSplitViewVisibility.all
     /// True while the legend of the marks is up.
     @State private var legend = false
-    /// True while the Retired Agents sheet is up.
-    @State private var retired = false
 
     var body: some View {
         content
             .sheet(isPresented: $legend) { PresenceLegend() }
-            .sheet(isPresented: $retired) { RetiredAgents { show(.thread($0)) } }
     }
 
     /// The split view or the stack, by the width.
@@ -82,6 +79,7 @@ struct AgentsTab: View {
                 ToolbarItem(placement: .topBarLeading) { talkButton }
             }
             ToolbarItem(placement: .topBarTrailing) { filterMenu }
+            DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
         }
     }
 
@@ -108,7 +106,7 @@ struct AgentsTab: View {
         } choose: { next in
             withAnimation(Motion.snap) { filter = next }
             show(.dadi)
-        } retired: { retired = true } legend: { legend = true }
+        } legend: { legend = true }
     }
 
     private var talkButton: some View {

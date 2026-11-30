@@ -72,7 +72,6 @@ extension Scenes {
             page("agentsTier4Thoughts", roster: "4", thoughts: ["cse-300-specialist": "Checking whether the Graph Algorithms quiz moved to Thursday, then the syllabus", "cse-335-specialist": "Reading the diff"]),
             page("agentsReflow", roster: "6", reflowTo: 9, wait: 4.8, steps: reflow),
             sheet("agentsLegend") { PresenceLegend() }, sheet("agentsLegendDark", dark: true) { PresenceLegend() },
-            sheet("agentsRetired") { RetiredAgents { _ in } },
             land("landscapeAgentsNow", roster: "6"), land("landscapeAgentsNowDark", roster: "6", dark: true), land("landscapeAgentsNowType", roster: "6", type: .accessibility2),
         ]
     }

@@ -11,6 +11,8 @@ struct NowGrid: View {
     let details: (String) -> Void
     let markRead: (String) -> Void
     let legend: () -> Void
+    /// Asks to stop a working agent.
+    let stop: (AgentEntry) -> Void
     @State private var width: CGFloat = 390
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -25,7 +27,7 @@ struct NowGrid: View {
                             .background(selected == tile.id ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
                             .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
                             .contextMenu {
-                                AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, legend: legend)
+                                AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
                             } preview: { PresencePeek(entry: tile) }
                     }
                     .buttonStyle(.plain)

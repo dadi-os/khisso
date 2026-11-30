@@ -5,8 +5,6 @@ import SwiftUI
 /// message, what it leaves open. Holding either lifts it in place with its actions in the system context menu.
 struct ThreadMessage: View {
     let message: DurableMessage
-    /// What the agent's newest message leaves open, for the tag on that message.
-    let standing: Standing?
     /// Scrolls to the message a tapped reply quote led to.
     let reveal: (String) -> Void
     /// Quotes this message in the composer.
@@ -76,22 +74,10 @@ struct ThreadMessage: View {
                 AgentMarkdown(source: message.content, selectable: false)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     .contextMenu { actions } preview: { preview }
-                HStack(spacing: Spacing.x2) {
-                    time(message)
-                    if let tag = standingTag(message) { tag }
-                }
+                time(message)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    /// The tag on the agent's newest message when it is parked on Ankur's answer or blocked.
-    private func standingTag(_ message: DurableMessage) -> Text? {
-        guard let standing, standing.seq == message.seq else { return nil }
-        let blocked = standing.kind == .blocked
-        return Text(blocked ? "Blocked" : "Needs your input")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(blocked ? Color.lateInk : Color.tideText)
     }
 
     /// A message's time under it, as thaali marks each message; the day is the separator's.

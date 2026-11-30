@@ -13,7 +13,7 @@ struct AgentsView: View {
     @Binding var filter: AgentGroups.Filter
     /// Why the threads could not be read, if they could not.
     let error: String?
-    /// True until the first answer.
+    /// True until the first answer on a phone that has never listed its agents (a kept list paints at once instead).
     let loading: Bool
     /// Reads the threads again, from Try again or a pull.
     let reload: () async -> Void
@@ -27,6 +27,13 @@ struct AgentsView: View {
     let legend: () -> Void
 
     @State private var query = ""
+    /// Whether the search field is open; held here so closing it stays closed while the page redraws.
+    @State private var searching = false
+    /// Whether the search field has the keyboard; tied to `searching` both ways so the close button really closes it.
+    @FocusState private var searchFocused: Bool
+    /// The agent whose Stop is being asked about.
+    @State private var stopping: AgentEntry?
+    @Environment(AgentsStore.self) private var agents
     /// Regular beside a split view's detail, where the list keeps the open thread selected; compact rows push.
     @Environment(\.horizontalSizeClass) private var widthClass
 
@@ -40,15 +47,11 @@ struct AgentsView: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
-            if loading {
-                ForEach(0..<6, id: \.self) { _ in placeholderRow }
-            } else {
-                if !split.now.isEmpty || (filter == .all && query.isEmpty && !entries.isEmpty) {
-                    Section { now(split.now) }
-                }
-                if !split.rest.isEmpty {
-                    Section { ForEach(split.rest) { row($0) } } header: { listHeader(split.rest.count) }
-                }
+            if !split.now.isEmpty || (filter == .all && query.isEmpty && !entries.isEmpty) {
+                Section { now(split.now) }
+            }
+            if !split.rest.isEmpty {
+                Section { ForEach(split.rest) { row($0) } } header: { listHeader(split.rest.count) }
             }
         }
         .listStyle(.insetGrouped)
@@ -57,11 +60,24 @@ struct AgentsView: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .overlay { unavailable(split) }
         .refreshable { await reload() }
-        .searchable(text: $query, prompt: "Search agents")
+        .searchable(text: $query, isPresented: $searching, prompt: "Search agents")
+        .searchFocused($searchFocused)
         .searchToolbarBehavior(.minimize)
+        .onChange(of: searching) { _, open in if !open { searchFocused = false; query = "" } }
+        .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .navigationTitle("Now")
         .toolbarTitleDisplayMode(.inlineLarge)
         .dadiAnimation(Motion.settle, value: split.rest.map(\.id))
+        .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
+            Button("Stop", role: .destructive) {
+                if let id = stopping?.id { Task { _ = try? await agents.stop(agentId: id) } }
+                stopping = nil
+            }
+            Button("Keep going", role: .cancel) { stopping = nil }
+        } message: {
+            Text("Ends the run and its helper tasks.")
+        }
+        .sensoryFeedback(.caution, trigger: stopping?.id)
     }
 
     /// The Now grid as one list row, or the quiet tile when nobody is live.
@@ -71,7 +87,7 @@ struct AgentsView: View {
             if tiles.isEmpty {
                 QuietEmblem()
             } else {
-                NowGrid(tiles: tiles, selected: widthClass == .regular ? selection : nil, open: { selection = $0 }, details: details, markRead: markRead, legend: legend)
+                NowGrid(tiles: tiles, selected: widthClass == .regular ? selection : nil, open: { selection = $0 }, details: details, markRead: markRead, legend: legend, stop: { stopping = $0 })
             }
         }
         .listRowBackground(Color.clear)
@@ -94,8 +110,8 @@ struct AgentsView: View {
     /// The failed, empty and no-match states, as the system draws them.
     @ViewBuilder
     private func unavailable(_ split: AgentGroups.Split) -> some View {
-        if loading {
-            EmptyView()
+        if loading, entries.isEmpty {
+            ProgressView().controlSize(.large)
         } else if let error, entries.isEmpty {
             ContentUnavailableView {
                 Label("Agents could not be read", systemImage: "exclamationmark.triangle")
@@ -124,24 +140,17 @@ struct AgentsView: View {
         }
     }
 
-    /// A row's shape with nothing in it yet, drawn redacted while the first read is out.
-    private var placeholderRow: some View {
-        VStack(alignment: .leading, spacing: Spacing.x1) {
-            Text("an-agent-name").font(.headline)
-            Text("The last thing the agent said, over two lines of text in the list.").font(.subheadline).lineLimit(2)
-        }
-        .redacted(reason: .placeholder)
-        .accessibilityHidden(true)
-    }
-
     private func row(_ entry: AgentEntry) -> some View {
         AgentRow(entry: entry)
+            .listRowBackground(Color.clear)
+            .listRowSeparatorTint(Color.primary.opacity(0.08))
+            .listRowInsets(EdgeInsets(top: Spacing.x2, leading: Spacing.x1, bottom: Spacing.x2, trailing: Spacing.x1))
             .swipeActions(edge: .trailing) {
                 Button { details(entry.id) } label: { Label("Details", systemImage: "info.circle") }
                     .tint(.gray)
             }
             .contextMenu {
-                AgentHoldMenu(entry: entry, open: { selection = $0 }, details: details, markRead: markRead)
+                AgentHoldMenu(entry: entry, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
             } preview: { PresencePeek(entry: entry) }
     }
 }

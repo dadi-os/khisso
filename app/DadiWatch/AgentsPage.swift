@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The latest agent threads: a working or waiting agent says so in place of its last line, and one parked on
-/// Ankur's answer or blocked says that. A thread opens on its latest message with a dictated reply.
+/// The latest agent threads: a working or waiting agent says so in place of its last line. A thread opens on its latest
+/// message with a dictated reply.
 struct AgentsPage: View {
     let store: WatchStore
 
@@ -49,11 +49,7 @@ private struct Row: View {
                             .background(.sage, in: .capsule)
                     }
                 }
-                if let attention = thread.attention {
-                    Text(attention == .blocked ? "Blocked" : "Needs your input")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(attention == .blocked ? Color.lateInk : .tide)
-                } else if thread.state != .idle {
+                if thread.state != .idle {
                     Text(thread.activity ?? thread.state.label)
                         .font(.caption2)
                         .foregroundStyle(thread.state == .working ? Color.sage : thread.state == .stopped ? Color.lateInk : .tide)
@@ -80,11 +76,7 @@ private struct ThreadPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                if let attention = thread.attention {
-                    Text(attention == .blocked ? "\(thread.name) is blocked" : "\(thread.name) needs your input")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(attention == .blocked ? Color.lateInk : .tide)
-                } else if thread.state != .idle {
+                if thread.state != .idle {
                     Text(thread.activity ?? thread.state.label).font(.caption.weight(.semibold)).foregroundStyle(thread.state == .working ? Color.sage : thread.state == .stopped ? Color.lateInk : .tide)
                 }
                 Text(thread.lastAt, format: .relative(presentation: .named))

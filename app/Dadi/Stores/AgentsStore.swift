@@ -29,8 +29,12 @@ final class AgentsStore {
     /// Why the roster could not be read; shown as a toast.
     private(set) var sideProblem: String?
 
-    init(hath: HathClient) {
+    /// A store over `hath`; `seeded` starts it from the agents Hath last listed on this phone.
+    init(hath: HathClient, seeded: Bool = false) {
         self.hath = hath
+        if seeded, let kept = HathClient.cachedAgents() {
+            agents = Dictionary(kept.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
     }
 
     /// Whether `agentId` is an agent that can still be messaged.

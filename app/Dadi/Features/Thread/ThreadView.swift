@@ -65,8 +65,6 @@ struct ThreadView: View {
     private var name: String { threads.name(of: agentId) }
     /// What Hath says the agent is doing now.
     private var presence: Presence { agents.presence(of: agentId) }
-    /// What the agent's newest message leaves open, for the tag on that message.
-    private var standing: Standing? { presence.standing }
     /// Changes each time Home's event stream reconnects; the thread reloads to catch what arrived while it was down.
     private var connections: Int { threads.connections }
 
@@ -95,7 +93,7 @@ struct ThreadView: View {
                     if index == 0 || !Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) {
                         DayMark(date: message.createdAt)
                     }
-                    ThreadMessage(message: message, standing: standing, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
+                    ThreadMessage(message: message, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
                         .id(message.seq)
                         .background {
                             if wash(message.seq) > 0 {

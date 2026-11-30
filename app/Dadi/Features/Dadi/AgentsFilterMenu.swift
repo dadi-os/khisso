@@ -12,8 +12,6 @@ struct AgentsFilterMenu: View {
     let open: (String) -> Void
     /// Narrows the page and shows it.
     let choose: (AgentGroups.Filter) -> Void
-    /// Opens the Retired Agents sheet.
-    let retired: () -> Void
     /// Opens the legend of the marks.
     let legend: () -> Void
 
@@ -39,7 +37,6 @@ struct AgentsFilterMenu: View {
             }
             .pickerStyle(.inline)
             Section {
-                Button { retired() } label: { Label("Retired Agents · \(agents.agents.values.filter { !$0.active }.count)", systemImage: "archivebox") }
                 Button { legend() } label: { Label("What the Marks Mean", systemImage: "info.circle") }
             }
         } label: {

@@ -1,8 +1,8 @@
 import Foundation
 
 /// What Hath says an agent is doing (`presence` on every agent record, and the `agent_presence` event): its state, one
-/// sentence of what is in flight or what it waits on, the targets of its wait, what its newest message leaves open, and
-/// since when. Computed by Hath without a model; `GET /agents` is authoritative.
+/// sentence of what is in flight or what it waits on, the targets of its wait, and since when. Hath's `standing` (what a
+/// message's status leaves open) is not read: Dadi has no "needs you" concept; an agent that needs Ankur messages him. Computed by Hath without a model; `GET /agents` is authoritative.
 struct Presence: Decodable, Sendable, Hashable {
     /// One thing a waiting agent watches: a helper task, with its status and the host of its page as Nas last reported
     /// them, or another agent.
@@ -39,21 +39,18 @@ struct Presence: Decodable, Sendable, Hashable {
     let activity: String?
     /// The wait's targets in stored order; empty unless waiting.
     let waitingOn: [Target]
-    /// What the newest message to Ankur leaves open; independent of the state.
-    let standing: Standing?
     /// When the state began: the lock, the stop, the watch; nil when idle.
     let since: Date?
 
     /// An agent at rest with nothing open.
-    static let quiet = Presence(state: .idle, activity: nil, waitingOn: [], standing: nil, since: nil)
+    static let quiet = Presence(state: .idle, activity: nil, waitingOn: [], since: nil)
 
-    private enum CodingKeys: String, CodingKey { case state, activity, waitingOn, standing, since }
+    private enum CodingKeys: String, CodingKey { case state, activity, waitingOn, since }
 
-    init(state: AgentState, activity: String?, waitingOn: [Target], standing: Standing?, since: Date?) {
+    init(state: AgentState, activity: String?, waitingOn: [Target], since: Date?) {
         self.state = state
         self.activity = activity
         self.waitingOn = waitingOn
-        self.standing = standing
         self.since = since
     }
 
@@ -62,7 +59,6 @@ struct Presence: Decodable, Sendable, Hashable {
         state = try c.decode(AgentState.self, forKey: .state)
         activity = try c.decodeIfPresent(String.self, forKey: .activity)
         waitingOn = try c.decode([Target].self, forKey: .waitingOn)
-        standing = try c.decodeIfPresent(Standing.self, forKey: .standing)
         since = try c.decodeInstantIfPresent(forKey: .since)
     }
 }

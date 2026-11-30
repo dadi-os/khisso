@@ -25,10 +25,6 @@ struct WatchSnapshot: Codable, Sendable, Equatable {
 
     /// One agent thread with what its agent is doing.
     struct Thread: Codable, Sendable, Hashable, Identifiable {
-        /// What the agent's newest message to Ankur leaves open.
-        enum Attention: String, Codable, Sendable, Hashable {
-            case needsInput, blocked
-        }
 
         let agentId: String
         let name: String
@@ -41,8 +37,6 @@ struct WatchSnapshot: Codable, Sendable, Equatable {
         let state: AgentState
         /// What Hath says the agent is doing ("Reading piazza.com"); nil at rest.
         let activity: String?
-        /// Set when the agent is parked on Ankur's answer or blocked.
-        let attention: Attention?
         /// The agent's messages Ankur has not read.
         let unread: Int
 

@@ -131,8 +131,8 @@ enum Fixtures {
     static func iso(_ fractional: String) -> String { fractional.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression) }
 
     /// A presence as Hath serves it.
-    static func presence(_ state: String, activity: String? = nil, waitingOn: [[String: Any]] = [], standing: [String: Any]? = nil, since: Double? = nil) -> [String: Any] {
-        ["state": state, "activity": activity ?? NSNull(), "waiting_on": waitingOn, "standing": standing ?? NSNull(), "since": since.map { ago($0) } ?? NSNull()]
+    static func presence(_ state: String, activity: String? = nil, waitingOn: [[String: Any]] = [], since: Double? = nil) -> [String: Any] {
+        ["state": state, "activity": activity ?? NSNull(), "waiting_on": waitingOn, "since": since.map { ago($0) } ?? NSNull()]
     }
 
     static var browserTarget: [String: Any] { ["kind": "helper", "task": "task/browser/4", "helper": "browser", "status": "working", "host": "cse.msu.edu"] }
@@ -156,8 +156,7 @@ enum Fixtures {
             running = ["working": false, "waiting_on": NSNull(), "job": ledger(opened: 12, answerBy: nil, stopped: ["at": iso(ago(2)), "by": "ankur"])]
             main = presence("stopped", since: 2)
         case "needs_input", "blocked":
-            let content = mode == "blocked" ? "The course page needs a login I do not have." : "Which afternoon do you want the prep on, Monday or Wednesday?"
-            main = presence("idle", standing: ["status": mode, "seq": 10, "content": content, "at": ago(2)])
+            main = presence("idle")
         default: break
         }
         func record(_ id: String, _ icon: String, _ running: [String: Any], _ presence: [String: Any]) -> [String: Any] {

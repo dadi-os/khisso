@@ -9,13 +9,11 @@ struct PresenceLegend: View {
         NavigationStack {
             List {
                 Section("In Now") {
-                    row(Presence(state: .working, activity: "Reading piazza.com", waitingOn: [], standing: nil, since: nil), title: "Working",
-                        text: "Its run is taking a step. A soft light travels round the tile while it works, and the line says what it is doing.")
-                    row(Presence(state: .waiting, activity: "Waiting on a browser helper", waitingOn: [], standing: nil, since: nil), title: "Waiting",
+                    row(Presence(state: .working, activity: "Reading piazza.com", waitingOn: [], since: nil), title: "Working",
+                        text: "Its run is taking a step. Three dots move on the tile's shoulder while it works, and the line says what it is doing.")
+                    row(Presence(state: .waiting, activity: "Waiting on a browser helper", waitingOn: [], since: nil), title: "Waiting",
                         text: "Its run paused on a helper or another agent: a still ring and the word Waiting. Hold the tile to see on whom. It wakes by itself.")
-                    row(.quiet, unread: 2, title: "Unread replies", text: "The count of its messages you have not read. It stays in Now until you read them.")
-                    row(Self.open(.needsInput), title: "Needs your input", text: "Its newest message asks you something. Shown apart from the state: an idle agent can need you.")
-                    row(Self.open(.blocked), title: "Blocked", text: "Its newest message says it cannot go on without something from you.")
+                    row(.quiet, unread: 2, title: "Unread replies", text: "A sage dot before its name: it sent replies you have not read. It stays in Now until you read them.")
                 }
                 Section("In Agents") {
                     plain(icon: "clock", title: Text("Idle").font(.headline), text: "Nothing running and nothing unread. Every other agent is listed under Agents.")
@@ -28,11 +26,6 @@ struct PresenceLegend: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    /// A presence that leaves a standing open.
-    private static func open(_ kind: Standing.Kind) -> Presence {
-        Presence(state: .idle, activity: nil, waitingOn: [], standing: Standing(kind: kind, seq: 0, content: "", at: .now), since: nil)
     }
 
     private func row(_ presence: Presence, unread: Int = 0, title: String, text: String) -> some View {

@@ -115,15 +115,15 @@ struct SheetContentTests {
         #expect(TaskSheet.situation(of: asking, owner: "CSE").text == "Waiting on CSE")
     }
 
-    @Test func theAgentRailLeadsWithReplyOrOpenThreadAndOffersStopOnlyWhenThereIsSomethingToStop() {
-        func titles(replying: Bool, stoppable: Bool, stopping: Bool = false) -> [String] {
-            AgentSheet.rail(replying: replying, stoppable: stoppable, stopping: stopping, openThread: {}, toggleStop: {}).map {
+    @Test func theAgentRailLeadsWithOpenThreadAndOffersStopOnlyWhenThereIsSomethingToStop() {
+        func titles(stoppable: Bool, stopping: Bool = false) -> [String] {
+            AgentSheet.rail(stoppable: stoppable, stopping: stopping, openThread: {}, toggleStop: {}).map {
                 if case .action(let title, _, _, _, _) = $0 { title } else { "" }
             }
         }
-        #expect(titles(replying: true, stoppable: false) == ["Reply"])
-        #expect(titles(replying: false, stoppable: true) == ["Open thread", "Stop"])
-        #expect(titles(replying: false, stoppable: false, stopping: true) == ["Open thread", "Stopping…"])
+        #expect(titles(stoppable: false) == ["Open thread"])
+        #expect(titles(stoppable: true) == ["Open thread", "Stop"])
+        #expect(titles(stoppable: false, stopping: true) == ["Open thread", "Stopping…"])
     }
 }
 

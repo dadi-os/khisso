@@ -60,10 +60,9 @@ struct AgentSheet: View {
     /// thread waits on Ankur, else Open thread; a quiet Stop that confirms in place), then the helper tasks, routines,
     /// wakes and the charter as inset cards.
     private func detail(_ agent: AgentRecord, now: Date) -> some View {
-        let standing = agent.presence.standing
-        let situation = AgentFacts.situation(agent, standing: standing, now: now)
+        let situation = AgentFacts.situation(agent, now: now)
         let parent = agent.parentAgentId.map { (id: $0, name: nameOf($0)) }
-        let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, standing: standing, counts: counts, tasks: tasks, nameOf: nameOf, now: now))
+        let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, counts: counts, tasks: tasks, nameOf: nameOf, now: now))
         let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
         return DetailSheet(title: "", hasFacts: !facts.isEmpty) {
             AgentHero(name: name, icon: agent.icon, tone: situation.tone, text: situation.text)
@@ -78,7 +77,7 @@ struct AgentSheet: View {
                 }
             }
         } rail: {
-            ActionRail(buttons: true, items: Self.rail(replying: standing != nil, stoppable: stoppable, stopping: stop.pending, openThread: openThread, toggleStop: { confirming = true }))
+            ActionRail(buttons: true, items: Self.rail(stoppable: stoppable, stopping: stop.pending, openThread: openThread, toggleStop: { confirming = true }))
             StopConfirm(stop: stop)
         } sections: {
             if !tasks.isEmpty {
@@ -95,8 +94,8 @@ struct AgentSheet: View {
     }
 
     /// The sheet's one rail: the primary action, then Stop while there is something to stop.
-    static func rail(replying: Bool, stoppable: Bool, stopping: Bool, openThread: @escaping () -> Void, toggleStop: @escaping () -> Void) -> [RailItem] {
-        var items: [RailItem] = [.action(title: replying ? "Reply" : "Open thread", symbol: nil, emphasis: true, run: openThread)]
+    static func rail(stoppable: Bool, stopping: Bool, openThread: @escaping () -> Void, toggleStop: @escaping () -> Void) -> [RailItem] {
+        var items: [RailItem] = [.action(title: "Open thread", symbol: nil, emphasis: true, run: openThread)]
         if stoppable || stopping {
             items.append(.action(title: stopping ? "Stopping…" : "Stop", symbol: nil, destructive: true) { if !stopping { toggleStop() } })
         }

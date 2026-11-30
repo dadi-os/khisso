@@ -17,7 +17,7 @@ extension Fixtures {
     private static let live: [Live] = [
         Live(id: "cse-300-specialist", icon: "scale", state: "working", activity: "Thinking"),
         Live(id: "cse-431-specialist", icon: "puzzle", state: "waiting", activity: "Waiting on a browser helper (piazza.com)"),
-        Live(id: "seas-research-manager", icon: "flask", state: "idle", standing: "needs_input"),
+        Live(id: "seas-research-manager", icon: "flask", state: "idle", unread: 1),
         Live(id: "cse-335-specialist", icon: "code", state: "working", activity: "Steering a browser helper"),
         Live(id: "finance-specialist", icon: "wallet", state: "idle", unread: 2),
         Live(id: "cse-380-specialist", icon: "database", state: "working", activity: "Reading gradescope.com"),
@@ -55,7 +55,7 @@ extension Fixtures {
         }
         let liveRecords = live.prefix(count).map { agent -> [String: Any] in
             let standing = agent.standing.map { ["status": $0, "seq": 10, "content": "Which afternoon do you want the prep on, Monday or Wednesday?", "at": ago(2)] as [String: Any] }
-            return record(agent.id, agent.icon, active: true, presence: presence(agent.state, activity: agent.activity, standing: standing, since: 3))
+            return record(agent.id, agent.icon, active: true, presence: presence(agent.state, activity: agent.activity, since: 3))
         }
         let rest = (live.dropFirst(count).map { ($0.id, $0.icon) } + resting).map { record($0.0, $0.1, active: true, presence: presence("idle")) }
         return liveRecords + rest + retired.map { record($0.0, $0.1, active: false, presence: presence("idle")) }

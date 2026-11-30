@@ -113,7 +113,6 @@ final class WatchRelay: NSObject {
                     icon: roster[thread.agentId]?.icon ?? "",
                     state: roster[thread.agentId]?.presence.state ?? .idle,
                     activity: roster[thread.agentId]?.presence.activity,
-                    attention: roster[thread.agentId]?.presence.standing.map { $0.kind == .blocked ? .blocked : .needsInput },
                     unread: thread.unread
                 )
             },

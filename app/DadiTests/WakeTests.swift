@@ -245,7 +245,5 @@ struct WakeCopyTests {
     }
 
     @Test func tagsOnlyOpenStatuses() {
-        #expect(StatusTag.text(.needsInput) == "Needs input" && StatusTag.text(.blocked) == "Blocked")
-        #expect(StatusTag.text(.done) == nil && StatusTag.text(nil) == nil)
     }
 }

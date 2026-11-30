@@ -18,8 +18,8 @@ final class DomainStores {
 
     /// - Parameter toaster: where Ghar's refused commands appear.
     init(services: Services, toaster: Toaster) {
-        threads = ThreadsStore(hath: services.hath)
-        agents = AgentsStore(hath: services.hath)
+        threads = ThreadsStore(hath: services.hath, seeded: true)
+        agents = AgentsStore(hath: services.hath, seeded: true)
         planner = PlannerStore(yaad: services.yaad)
         ghar = GharStore(ghar: services.ghar, toaster: toaster)
         chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard)

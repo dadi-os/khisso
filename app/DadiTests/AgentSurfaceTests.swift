@@ -19,7 +19,7 @@ struct AgentSurfaceTests {
     }
 
     private static func presence(_ state: AgentState, activity: String? = nil, waitingOn: [Presence.Target] = [], since: Date? = nil) -> Presence {
-        Presence(state: state, activity: activity, waitingOn: waitingOn, standing: nil, since: since)
+        Presence(state: state, activity: activity, waitingOn: waitingOn, since: since)
     }
 
     private static let agentB = Presence.Target(kind: .agent, task: nil, helper: nil, status: nil, host: nil, agentId: "b")
@@ -47,24 +47,20 @@ struct AgentSurfaceTests {
         var agent = try agent()
         let job = try #require(agent.running.job)
         let now = job.opened.at.addingTimeInterval(240)
-        #expect(AgentFacts.situation(agent, standing: nil, now: now) == AgentSituation(tone: .live, text: "Working · 4 min"))
+        #expect(AgentFacts.situation(agent, now: now) == AgentSituation(tone: .live, text: "Working · 4 min"))
         agent.presence = Self.presence(.working, activity: "Reading piazza.com")
-        #expect(AgentFacts.situation(agent, standing: nil, now: now).text == "Reading piazza.com · 4 min")
+        #expect(AgentFacts.situation(agent, now: now).text == "Reading piazza.com · 4 min")
         let overdue = job.opened.at.addingTimeInterval(540)
-        #expect(AgentFacts.situation(agent, standing: nil, now: overdue) == AgentSituation(tone: .late, text: "Answer 4m overdue"))
-        let asked = Standing(kind: .needsInput, seq: 9, content: "which date?", at: now)
-        #expect(AgentFacts.situation(agent, standing: asked, now: overdue) == AgentSituation(tone: .wait, text: "Needs your input"))
-        let blocked = Standing(kind: .blocked, seq: 9, content: "no login", at: now)
-        #expect(AgentFacts.situation(agent, standing: blocked, now: now).text == "Blocked")
+        #expect(AgentFacts.situation(agent, now: overdue) == AgentSituation(tone: .late, text: "Answer 4m overdue"))
         let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: job.opened.at, by: "ankur"))
         agent.running = .init(working: false, waitingOn: nil, job: stopped)
         agent.presence = Self.presence(.stopped, since: job.opened.at)
-        #expect(AgentFacts.situation(agent, standing: nil, now: now) == AgentSituation(tone: .late, text: "Stopped 4 min ago"))
+        #expect(AgentFacts.situation(agent, now: now) == AgentSituation(tone: .late, text: "Stopped 4 min ago"))
         agent.running = .quiet
         agent.presence = Self.presence(.waiting, activity: "Waiting on b", waitingOn: [Self.agentB], since: now)
-        #expect(AgentFacts.situation(agent, standing: nil, now: now).text == "Waiting")
+        #expect(AgentFacts.situation(agent, now: now).text == "Waiting")
         agent.presence = .quiet
-        #expect(AgentFacts.situation(agent, standing: nil, now: now) == AgentSituation(tone: .rest, text: "Idle"))
+        #expect(AgentFacts.situation(agent, now: now) == AgentSituation(tone: .rest, text: "Idle"))
     }
 
     @Test func listsOnlyTrueFacts() throws {
@@ -78,9 +74,6 @@ struct AgentSurfaceTests {
         let working = AgentFactsInput(agent: agent, counts: counts, nameOf: nameOf, now: now)
         #expect(labels(working) == ["Asked by", "Task", "Answer due", "So far", "Asked Bee", "Asked Sea", "Saved to memory", "Checks back", "Last active", "Created"])
         #expect(AgentFacts.facts(working).first { $0.label == "So far" }?.value == "7 tool calls · 1 message sent")
-        let standing = Standing(kind: .blocked, seq: 9, content: "no login\nfor the portal", at: now.addingTimeInterval(-660))
-        let blocked = AgentFacts.facts(AgentFactsInput(agent: agent, standing: standing, nameOf: nameOf, now: now))
-        #expect(blocked.first == AgentFact(label: "Stuck on", value: "no login for the portal", hint: "11 min ago", wrap: true, long: true))
         agent.running = .quiet
         agent.presence = Self.presence(.waiting, waitingOn: [Self.agentB, Self.terminal], since: now.addingTimeInterval(-120))
         let waiting = AgentFacts.facts(AgentFactsInput(agent: agent, nameOf: nameOf, now: now))
@@ -125,7 +118,7 @@ struct AgentSurfaceTests {
         #expect(entry(Self.presence(.working)).line == "Working")
         #expect(entry(Self.presence(.working), overdue: true).words == "a, Working, answer overdue")
         #expect(entry(Self.presence(.waiting, activity: "Waiting on a browser helper (piazza.com)")).line == "Waiting")
-        #expect(entry(.quiet).line == "Idle")
+        #expect(entry(.quiet).line.isEmpty, "an idle agent is in Now only for its unread replies, which its dot shows")
     }
 
     @Test func wordsRoutineCadenceAndNextRun() throws {

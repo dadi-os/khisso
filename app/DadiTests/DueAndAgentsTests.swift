@@ -25,21 +25,20 @@ import Testing
         #expect(try label("2026-11-05T12:00:00-05:00") == "Thu, Nov 5")
     }
 
-    private func entry(_ id: String, _ state: AgentState = .idle, standing: Standing.Kind? = nil, thread: ThreadSummary? = nil) -> AgentEntry {
-        let open = standing.map { Standing(kind: $0, seq: 1, content: "?", at: now) }
-        return AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], standing: open, since: nil), thought: nil, overdue: false, thread: thread)
+    private func entry(_ id: String, _ state: AgentState = .idle, thread: ThreadSummary? = nil) -> AgentEntry {
+        AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thought: nil, overdue: false, thread: thread)
     }
 
-    @Test func nowHoldsWhoWorksWaitsHasUnreadOrStandsOpenInThatOrder() throws {
+    @Test func nowHoldsWhoWorksWaitsOrHasUnreadInThatOrder() throws {
         let entries = [
             entry("idle-old", thread: try thread("idle-old", at: "2026-11-02T10:00:00-05:00")),
             entry("unread", thread: try thread("unread", at: "2026-11-09T09:00:00-05:00", unread: 1)),
             entry("waiting", .waiting), entry("working-b", .working), entry("working-a", .working),
-            entry("asks", standing: .needsInput), entry("stopped", .stopped),
+            entry("stopped", .stopped),
             entry("idle-new", thread: try thread("idle-new", at: "2026-11-09T14:00:00-05:00")), entry("idle-none"),
         ]
         let split = AgentGroups.split(entries, filter: .all, matching: "")
-        #expect(split.now.map(\.id) == ["asks", "working-a", "working-b", "waiting", "unread"])
+        #expect(split.now.map(\.id) == ["working-a", "working-b", "waiting", "unread"])
         #expect(split.rest.map(\.id) == ["idle-new", "idle-old", "idle-none", "stopped"])
     }
 
@@ -155,7 +154,7 @@ import Testing
     private func entry(_ id: String, _ state: AgentState, unread: Int = 0) throws -> AgentEntry {
         let body = #"{"agent_id":"\#(id)","agent_name":"\#(id)","last_message":"hi","last_at":"2026-11-09T14:00:00-05:00","from_user":false,"unread":\#(unread),"read_seq":null}"#
         let thread = try ServiceJSON.decoder.decode(ThreadSummary.self, from: Data(body.utf8))
-        return AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], standing: nil, since: nil), thought: nil, overdue: false, thread: thread)
+        return AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thought: nil, overdue: false, thread: thread)
     }
 
     @Test func eachFilterCountsExactlyTheAgentsItKeeps() throws {

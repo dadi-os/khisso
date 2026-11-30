@@ -15,11 +15,13 @@ struct GlassMenu<Content: View>: View {
         if let active {
             Menu(content: content) { HStack(spacing: Spacing.x1) { Image(systemName: symbol); Text(active) } }
                 .buttonStyle(.glassProminent)
+                .accessibilityIdentifier(title)
                 .accessibilityLabel(title)
                 .accessibilityValue(active)
         } else {
             Menu(content: content) { Label(title, systemImage: symbol).labelStyle(.iconOnly) }
                 .buttonStyle(.glass)
+                .accessibilityIdentifier(title)
         }
     }
 }

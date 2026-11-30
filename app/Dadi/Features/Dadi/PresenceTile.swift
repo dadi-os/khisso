@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// PresenceTile is one live agent on the Now grid: its glass AgentTile with the mark of its state (the lane mark on its shoulder
-/// while it works, a still ring while it waits), its unread count on the right shoulder, a standing mark on the
-/// left (Needs your input, Blocked), then its full name, never cut, wrapping as it must, and the one line of what it does.
+/// while it works, a still ring while it waits), then its full name, never cut, wrapping as it must, with a small sage dot
+/// before it while replies are unread, and the one line of what it does. No badges or counts on the tile.
 /// Custom because Apple has no agent presence mark; the glass, symbols and text styles are the system's.
 struct PresenceTile: View {
     let entry: AgentEntry
@@ -16,16 +16,17 @@ struct PresenceTile: View {
             AgentTile(icon: entry.icon, size: side, interactive: true)
                 .overlay { waitRing }
                 .overlay(alignment: .bottomTrailing) { if entry.presence.state == .working, !entry.overdue { WorkingMark(thinking: entry.isThinking).offset(x: Spacing.x2, y: Spacing.x2) } }
-                .overlay(alignment: .topTrailing) { if entry.unread > 0 { UnreadBadge(count: entry.unread).offset(x: 7, y: -7) } }
-                .overlay(alignment: .topLeading) { if let standing = entry.presence.standing { StandingBadge(kind: standing.kind, size: max(26, side * 0.32)).offset(x: -9, y: -9) } }
                     .frame(width: side, height: side * 1.08)
 
             if showsName {
                 VStack(spacing: 2) {
-                    Text(entry.name)
-                        .font(side > 90 ? .subheadline.weight(.semibold) : .footnote.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.x1) {
+                        if entry.unread > 0 { Circle().fill(Color.sage).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] } }
+                        Text(entry.name)
+                            .font(side > 90 ? .subheadline.weight(.semibold) : .footnote.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     line
                 }
             }
@@ -55,14 +56,10 @@ struct PresenceTile: View {
             case .waiting:
                 Text(words).minimumScaleFactor(0.85).foregroundStyle(Color.tideText)
             case .stopped, .idle:
-                if let standing = entry.presence.standing {
-                    Text(words).minimumScaleFactor(0.85).foregroundStyle(standing.kind == .blocked ? Color.lateInk : Color.tideText).fontWeight(.semibold)
-                } else {
-                    Text(words).minimumScaleFactor(0.85).foregroundStyle(.secondary)
-                }
+                Text(words).minimumScaleFactor(0.85).foregroundStyle(.secondary)
             }
         }
-        .font(.caption)
+        .font(side > 90 ? .subheadline : .footnote)
         .multilineTextAlignment(.center)
         .lineLimit(1)
     }

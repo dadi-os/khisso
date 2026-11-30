@@ -32,8 +32,13 @@ final class ThreadsStore {
     /// True once the threads have been read at least once.
     private(set) var loaded = false
 
-    init(hath: HathClient) {
+    /// A store over `hath`; `seeded` starts it from the threads Hath last listed on this phone, so the first paint is real.
+    init(hath: HathClient, seeded: Bool = false) {
         self.hath = hath
+        if seeded, let kept = HathClient.cachedThreads() {
+            threads = kept
+            loaded = true
+        }
     }
 
     /// What the agent list shows before it has rows.
