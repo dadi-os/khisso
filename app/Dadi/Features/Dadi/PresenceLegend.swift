@@ -12,8 +12,8 @@ struct PresenceLegend: View {
                     row(Presence(state: .working, activity: "Reading piazza.com", waitingOn: [], since: nil), title: "Working",
                         text: "Its run is taking a step. Three dots move on the tile's shoulder while it works, and the line says what it is doing.")
                     row(Presence(state: .waiting, activity: "Waiting on a browser helper", waitingOn: [], since: nil), title: "Waiting",
-                        text: "Its run paused on a helper or another agent: a still ring and the word Waiting. Hold the tile to see on whom. It wakes by itself.")
-                    row(.quiet, unread: 2, title: "Unread replies", text: "A sage dot before its name: it sent replies you have not read. It stays in Now until you read them.")
+                        text: "Its run paused on a helper or another agent: the word Waiting under its name. Its sheet says on whom. It wakes by itself.")
+                    row(.quiet, unread: 2, title: "Unread replies", text: "The line under its name says how many replies you have not read. It stays in Now until you read them.")
                 }
                 Section("In Agents") {
                     plain(icon: "clock", title: Text("Idle").font(.headline), text: "Nothing running and nothing unread. Every other agent is listed under Agents.")

@@ -37,9 +37,6 @@ private struct Row: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(thread.name).font(.footnote.weight(thread.unread > 0 ? .bold : .semibold)).lineLimit(2)
-                    if thread.state != .idle {
-                        StateDot(state: thread.state)
-                    }
                     if thread.unread > 0 {
                         Spacer(minLength: 2)
                         Text("\(thread.unread)")
