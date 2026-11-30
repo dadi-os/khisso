@@ -1,11 +1,20 @@
 import SwiftUI
 
 extension View {
-    /// A page whose title stays light as it scrolls: the large inline title at rest settles into the bar's small title with
-    /// the system's own transition, the bar draws no background band, and content dissolves under it through the soft
-    /// scroll-edge effect instead of being cut by a bar. All native toolbar API; pages adopt it one by one.
-    func pinnedTitle() -> some View {
-        toolbarTitleDisplayMode(.inlineLarge)
+    /// A page titled by a small bold `title` pinned at the top left of the bar, beside its trailing buttons, at rest and while
+    /// scrolling: no large title and no collapse. The bar draws no background band, and content dissolves under it through the
+    /// soft scroll-edge effect. All native toolbar API (the system title is removed and the title is the leading item); pages
+    /// adopt it one by one.
+    func pinnedLeadingTitle(_ title: String) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Text(title).font(.title2.weight(.bold)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .scrollEdgeEffectStyle(.soft, for: .top)
     }

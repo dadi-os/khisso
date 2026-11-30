@@ -317,7 +317,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Surfaces/Expandable.swift | the app's one disclosure, a DisclosureGroup labelled with a title, a secondary line and a trailing value | wakes, routines, charter, Someday, Checklist done |
 | Components/Surfaces/SkeletonBar.swift | one loading bar in the system placeholder fill | Planner skeletons |
 | Components/Surfaces/View+Frosted.swift | frostedBacking behind glass | Home, Thread, dock |
-| Components/Surfaces/View+PinnedTitle.swift | `pinnedTitle()`: the large inline title at rest settles into the bar's small title on scroll, with no bar background band and a soft top scroll edge | Agents (other pages when Ankur says) |
+| Components/Surfaces/View+PinnedTitle.swift | `pinnedLeadingTitle(_:)`: a small bold title pinned at the top left beside the bar's buttons, never large, with no bar background band and a soft top scroll edge | Agents (other pages when Ankur says) |
 | Components/Tasks/BrowserView.swift | the live H.264 browser picture | task sheet, thread pin |
 | Components/Tasks/BrowserWindow.swift | a browser in a window frame with its address | task sheet, thread pin |
 | Components/Tasks/H264.swift | H.264 NAL splitting for the browser stream | BrowserView |

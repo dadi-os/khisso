@@ -30,9 +30,9 @@ struct AgentsView: View {
     static let edge = Spacing.x5
     /// How far the Idle section (its header and its rows together) sits inside that edge on both sides.
     static let idleInset = Spacing.x2
-    /// The gap above the Idle header, set so the last tile's status line to Idle matches the title to the Now tiles' tops
-    /// (which the bar sets, about 24 pt with no inset of the grid's own).
-    static let sectionGap = Spacing.x5
+    /// The one gap between blocks: the bar's row to the Now tiles, and the last status line to the Idle header (each tile's
+    /// own 4 pt press padding makes both 20 pt to the ink).
+    static let sectionGap = Spacing.x4
 
     @State private var query = ""
     /// Whether the search field is open; held here so closing it stays closed while the page redraws.
@@ -65,6 +65,7 @@ struct AgentsView: View {
                 }
             }
             .padding(.horizontal, Self.edge)
+            .padding(.top, Self.sectionGap)
             .padding(.bottom, Spacing.x6)
         }
         .overlay { unavailable(split) }
@@ -74,8 +75,7 @@ struct AgentsView: View {
         .searchToolbarBehavior(.minimize)
         .onChange(of: searching) { _, open in if !open { searchFocused = false } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
-        .navigationTitle("Agents")
-        .pinnedTitle()
+        .pinnedLeadingTitle("Agents")
         .dadiAnimation(Motion.settle, value: entries.map(\.id))
         .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
             Button("Stop", role: .destructive) {
