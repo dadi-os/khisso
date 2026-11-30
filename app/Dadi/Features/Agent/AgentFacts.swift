@@ -117,18 +117,6 @@ enum AgentFacts {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// The routines and reminders as one fact: how many, and when the next routine runs.
-    static func routinesFact(_ list: Routines, now: Date) -> AgentFact? {
-        let routines = RoutineFormat.active(list.routines)
-        let parts = [
-            routines.isEmpty ? nil : "\(routines.count) \(routines.count == 1 ? "routine" : "routines")",
-            list.reminders.isEmpty ? nil : "\(list.reminders.count) \(list.reminders.count == 1 ? "reminder" : "reminders")",
-        ].compactMap { $0 }
-        guard !parts.isEmpty else { return nil }
-        let next = routines.min { $0.nextRunAt < $1.nextRunAt }
-        return AgentFact(label: "Routines", value: parts.joined(separator: " · "), hint: next.map { "next \(RoutineFormat.nextWords($0.nextRunAt, now: now))" })
-    }
-
     /// The agent's facts in the order the sheets keep. Nothing is listed because Hath returned it: no ids, no empty
     /// rows, a count only when the agent did that much.
     static func facts(_ input: AgentFactsInput) -> [AgentFact] {
@@ -171,7 +159,6 @@ enum AgentFacts {
         }
         if let parent = input.parent { facts.append(AgentFact(label: "Reports to", value: parent.name, agentId: parent.id)) }
         if let helpers = helperWords(input.tasks) { facts.append(AgentFact(label: "Helpers", value: helpers)) }
-        if let routines = input.routines, let fact = routinesFact(routines, now: now) { facts.append(fact) }
         facts.append(AgentFact(label: "Last active", value: AgentTime.relative(agent.updatedAt, now: now)))
         facts.append(AgentFact(label: "Created", value: agent.createdAt.formatted(.dateTime.day().month(.abbreviated).year()), hint: AgentTime.relative(agent.createdAt, now: now)))
         return facts

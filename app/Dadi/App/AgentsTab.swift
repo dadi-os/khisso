@@ -100,9 +100,10 @@ struct AgentsTab: View {
             if widthClass != .regular {
                 ToolbarItem(placement: .topBarTrailing) { filterMenu }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { openDetails(agentId) } label: { Label("Agent details", systemImage: "info") }
+            ToolbarItem(placement: .principal) {
+                ThreadHeader(agentId: agentId) { openDetails(agentId) }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
     }
 

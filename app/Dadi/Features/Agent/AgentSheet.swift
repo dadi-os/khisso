@@ -65,8 +65,8 @@ struct AgentSheet: View {
         let parent = agent.parentAgentId.map { (id: $0, name: nameOf($0)) }
         let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, standing: standing, counts: counts, tasks: tasks, nameOf: nameOf, now: now))
         let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
-        return DetailSheet(title: name, hasFacts: !facts.isEmpty) {
-            SituationLine(tone: situation.tone, text: situation.text)
+        return DetailSheet(title: "", hasFacts: !facts.isEmpty) {
+            AgentHero(name: name, icon: agent.icon, tone: situation.tone, text: situation.text)
         } facts: {
             ForEach(facts) { fact in
                 FactRow(label: fact.label, hint: fact.hint, late: fact.tone == .late, wrap: fact.wrap, long: fact.long) {
@@ -78,7 +78,7 @@ struct AgentSheet: View {
                 }
             }
         } rail: {
-            ActionRail(items: Self.rail(replying: standing != nil, stoppable: stoppable, stopping: stop.pending, openThread: openThread, toggleStop: { confirming = true }))
+            ActionRail(buttons: true, items: Self.rail(replying: standing != nil, stoppable: stoppable, stopping: stop.pending, openThread: openThread, toggleStop: { confirming = true }))
             StopConfirm(stop: stop)
         } sections: {
             if !tasks.isEmpty {

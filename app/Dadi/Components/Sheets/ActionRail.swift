@@ -19,9 +19,39 @@ enum RailItem: Identifiable {
 /// emphasised one semibold), and a yes/no question as one row of two bordered buttons where the chosen one is filled and
 /// tapping it again clears the answer.
 struct ActionRail: View {
+    /// Lays plain actions out as one row of glass buttons (the emphasised one filled in sage, a destructive one in red), as
+    /// Home's accessory sheets do, for a sheet whose actions are one or two taps it is opened for.
+    var buttons = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     let items: [RailItem]
 
     var body: some View {
+        if buttons, !items.contains(where: { if case .choice = $0 { true } else { false } }) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.x2)) : AnyLayout(HStackLayout(spacing: Spacing.x2))
+            layout {
+                ForEach(items) { item in
+                    if case .action(let title, let symbol, let emphasis, let destructive, let run) = item {
+                        let label = Group { if let symbol { Label(title, systemImage: symbol) } else { Text(title) } }
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity)
+                        if emphasis {
+                            Button(action: run) { label }.buttonStyle(.glassProminent).tint(.sageDeep)
+                        } else {
+                            Button(role: destructive ? .destructive : nil, action: run) { label.foregroundStyle(destructive ? Color.lateInk : .ink) }.buttonStyle(.glass)
+                        }
+                    }
+                }
+            }
+            .controlSize(.large)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        } else {
+            rows
+        }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
         ForEach(items) { item in
             switch item {
             case .choice(let first, let second, let selection, let choose):

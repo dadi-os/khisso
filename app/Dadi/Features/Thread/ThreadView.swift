@@ -1,11 +1,10 @@
 import SwiftUI
 
 /// One agent's thread: its history by day, live replies from Hath's events,
-/// thaali's activity pill above the dock while the agent works or waits, a
+/// the status pill above the dock while the agent works, waits or is stopped, a
 /// caret beside it that returns to the newest message once the thread is
 /// scrolled up. Replies are written in the thread's own composer at the foot of its page, which slides in and out with the page and rides the keyboard. Agent text runs the full
-/// width as rendered markdown and scrolls up under the system navigation bar, whose title is the agent and whose subtitle says
-/// what it is doing;
+/// width as rendered markdown and scrolls up under the system navigation bar, whose title is the agent's tile over its name (tap for its sheet);
 /// Ankur's words are sage bubbles. Holding a message lifts it with Copy,
 /// Reply with quote, Share and, for the agent's, its activity. A quote waits above the dock and goes out as a
 /// blockquote ahead of the reply. The agent's live browser and terminal are
@@ -118,6 +117,7 @@ struct ThreadView: View {
             .animation(loaded ? Motion.settle : nil, value: messages)
         }
         .defaultScrollAnchor(.bottom)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .accessibilityIdentifier("thread-messages")
         .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
@@ -144,7 +144,11 @@ struct ThreadView: View {
                             .glassEffectID("caret", in: glass)
                             .accessibilityLabel("Scroll to newest message")
                         }
-                        ActivityPill(state: presence.state, glass: glass)
+                        Button(action: details) {
+                            ActivityPill(line: activity, glass: glass)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the agent's details")
                     }
                 }
                 .animation(.spring(response: 0.42, dampingFraction: 0.82), value: awayFromBottom)
@@ -177,7 +181,6 @@ struct ThreadView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .navigationTitle(name)
-        .navigationSubtitle(stateLine)
         .navigationBarTitleDisplayMode(.inline)
         .attachPickers(files: drafting.files, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), camera: camera, alerting: true)
         .boxLinks()
@@ -198,15 +201,10 @@ struct ThreadView: View {
         }
     }
 
-    /// What the agent is doing, under its name in the bar, as Hath words it ("Reading piazza.com", "Waiting on a browser
-    /// helper"); Answer overdue or Stopped; empty at rest.
-    private var stateLine: String {
-        if agents.running(of: agentId).overdue(at: .now) { return "Answer overdue" }
-        switch presence.state {
-        case .working, .waiting: return presence.activity ?? presence.state.label
-        case .stopped: return "Stopped"
-        case .idle: return ""
-        }
+    /// The one status line above the composer: what Hath says the agent is doing, its live thought, Waiting, Stopped or Answer
+    /// overdue; nil at rest. The bar carries only the agent's name, so nothing is said twice.
+    private var activity: ActivityLine? {
+        ActivityLine.of(presence, thought: agents.thought(of: agentId), overdue: agents.running(of: agentId).overdue(at: .now))
     }
 
     /// Whether the field is on screen: while it has the keyboard, or always in a pane.

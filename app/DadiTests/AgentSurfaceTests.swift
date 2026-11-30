@@ -113,6 +113,17 @@ struct AgentSurfaceTests {
         #expect(ActivityLabel.text(.idle) == nil && ActivityLabel.text(.stopped) == nil)
     }
 
+    @Test func theStatusPillSaysOneLine() {
+        func presence(_ state: AgentState, _ activity: String?) -> Presence { Presence(state: state, activity: activity, waitingOn: [], standing: nil, since: nil) }
+        #expect(ActivityLine.of(presence(.working, "Reading gradescope.com"), thought: nil, overdue: false) == ActivityLine(kind: .working, text: "Reading gradescope.com"))
+        #expect(ActivityLine.of(presence(.working, "Thinking"), thought: nil, overdue: false) == ActivityLine(kind: .thinking, text: "Thinking"))
+        #expect(ActivityLine.of(presence(.working, "Reading piazza.com"), thought: "Checking the quiz date\nthen the lab", overdue: false) == ActivityLine(kind: .thinking, text: "Checking the quiz date"))
+        #expect(ActivityLine.of(presence(.waiting, "Waiting on a browser helper (piazza.com)"), thought: nil, overdue: false) == ActivityLine(kind: .waiting, text: "Waiting"))
+        #expect(ActivityLine.of(presence(.stopped, nil), thought: nil, overdue: false)?.text == "Stopped")
+        #expect(ActivityLine.of(presence(.working, nil), thought: nil, overdue: true)?.kind == .overdue)
+        #expect(ActivityLine.of(.quiet, thought: nil, overdue: false) == nil)
+    }
+
     @Test func tilesSayWhatPresenceAndThoughtSay() throws {
         func entry(_ presence: Presence, thought: String? = nil, overdue: Bool = false) -> AgentEntry {
             AgentEntry(id: "a", name: "a", icon: "clock", presence: presence, thought: thought, overdue: overdue, thread: nil)
@@ -136,8 +147,6 @@ struct AgentSurfaceTests {
         let routine = routines.routines[0]
         #expect(RoutineFormat.runs(routine, now: routine.nextRunAt.addingTimeInterval(-2 * 86_400)).hasPrefix("Next Mon ") && RoutineFormat.runs(routine, now: routine.nextRunAt).hasSuffix("last ran 1 wk ago") == false)
         #expect(RoutineFormat.runs(routine, now: routine.nextRunAt.addingTimeInterval(-86_400 * 8)).contains(","))
-        #expect(AgentFacts.routinesFact(routines, now: routine.nextRunAt.addingTimeInterval(-3600))?.value == "1 routine · 1 reminder")
-        #expect(AgentFacts.routinesFact(Routines(routines: [], reminders: []), now: .now) == nil)
     }
 
     @MainActor @Test func hidesTheRoutinesCardWhenNothingCanBeCancelled() {

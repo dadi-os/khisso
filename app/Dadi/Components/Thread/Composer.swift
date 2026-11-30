@@ -141,28 +141,36 @@ struct Composer: View {
 
     // MARK: Thread
 
+    /// The lab's glass composer: the plus its own glass circle beside a growing glass field, in one container so the shapes meld
+    /// as they move; the send button is a sage disc inside the field's end.
     private var bar: some View {
-        HStack(spacing: Spacing.x1) {
-            AttachMenu(choose: { choose?($0) }) {
-                Image(systemName: "plus")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(.inkMuted)
-                    .frame(width: 36, height: 36)
-                    .background(.ink.opacity(0.06), in: .circle)
-                    .contentShape(.circle)
-            }
-            field
-                .padding(.horizontal, Spacing.x1)
-                .frame(minHeight: 44)
-            if showsSend {
-                sendControl
+        GlassEffectContainer(spacing: Spacing.x2) {
+            HStack(alignment: .bottom, spacing: Spacing.x2) {
+                AttachMenu(choose: { choose?($0) }) {
+                    Image(systemName: "plus")
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(.ink)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.circle)
+                }
+                .glassEffect(.regular.interactive(), in: .circle)
+                .glassEffectID("plus", in: glass)
+                HStack(alignment: .bottom, spacing: Spacing.x1) {
+                    field
+                        .padding(.leading, Spacing.x3)
+                        .padding(.vertical, Spacing.x3)
+                    if showsSend {
+                        sendControl
+                            .padding(.bottom, Spacing.x1)
+                    }
+                }
+                .padding(.trailing, Spacing.x1)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .frostedBacking(.rect(cornerRadius: 22, style: .continuous))
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
+                .glassEffectID("field", in: glass)
             }
         }
-        .padding(.horizontal, Spacing.x1)
-        .padding(.vertical, Spacing.x1)
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .frostedBacking(.rect(cornerRadius: 24, style: .continuous))
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
         .animation(Motion.snap, value: showsSend)
         .onChange(of: focusing, initial: true) { _, now in focused = now }
         .onChange(of: focused) { _, has in if has { focusGained?() } else { focusLost?() } }

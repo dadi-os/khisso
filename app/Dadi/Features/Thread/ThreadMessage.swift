@@ -64,9 +64,9 @@ struct ThreadMessage: View {
                                 .tint(.bone)
                         }
                     }
-                    .padding(.horizontal, Spacing.x3)
-                    .padding(.vertical, Spacing.x2)
-                    .background(.sageDeep, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+                    .padding(.horizontal, Spacing.x4)
+                    .padding(.vertical, Spacing.x2 + Spacing.x1 / 2)
+                    .background(Color.sageDeep.gradient, in: .rect(cornerRadius: Radius.panel, style: .continuous))
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.panel, style: .continuous))
                     .contextMenu { actions }
                 }
