@@ -53,7 +53,8 @@ struct AgentsTab: View {
                 selection.wrappedValue = path.last
             }) {
                 list
-                    .navigationDestination(for: String.self) { thread($0) }
+                    .fieldGround()
+                    .navigationDestination(for: String.self) { thread($0).fieldGround() }
             }
         }
     }

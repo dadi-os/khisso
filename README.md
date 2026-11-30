@@ -216,7 +216,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | --- | --- | --- | --- | --- |
 | Light and dark | Colour tokens are asset-catalog colour sets with dark variants; no in-app override | Assets.xcassets (Bone, Ink, Sage, Tide, Late, Slab families); Design/Motion.swift | - | - |
 | Tokens and type | Named colours (bone, ink, sage, tide, late, danger, slab), Noto Sans Gujarati for the wordmark with ink-centring; a 4 pt Spacing scale (x1 to x8) and Radius for every gap and corner | Design/Font+Dadi.swift; Design/Spacing.swift; Design/Radius.swift; Fonts/NotoSansGujarati.ttf | - | - |
-| Motion | Motion.settle (0.55 s), snap (0.32 s), pop, breath; FieldBloom ambient background | Design/Motion.swift; Design/FieldBloom.swift; Design/Reveal.swift | - | - |
+| Motion | Motion.settle (0.55 s), snap (0.32 s), pop, breath; FieldBloom, Thaali's nine drifting pools, behind every page | Design/Motion.swift; Design/FieldBloom.swift; Design/Reveal.swift | - | - |
 | Reduce Motion | Read only in Design/Motion.swift (`@ReducedMotion`, `.dadiAnimation`, `.ambient`); skeleton, FieldBloom, reveal and router mark hold still; an architecture rule keeps it there | Design/Motion.swift | - | - |
 | Dynamic Type | Every font is a text style (`.system(size:)` lives only in Design); frame-bound text uses Font.fitted; dense surfaces clamp at accessibility2; TitleFit measures at the reader's size | Design/Font+Dadi.swift; Features/Planner/TitleFit.swift | - | - |
 | Reduce Transparency | Handled by the system bars, menus, sheets and glass | - | - | - |
@@ -317,7 +317,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Thread/Viewfinder.swift | the camera preview layer | CameraPanel |
 | Components/Toast/Toasts.swift | Toast, Toaster, ToastStack: glass banners over the top of the page, as system banners drop in (iOS has no in-app toast with an action); one Toaster for the app, shown by the newest surface that calls `.toasts`; a toast may carry one action such as Retry or Undo | Home, Ghar sheets |
 | Design/AgentTint.swift | Thaali's agent hue (FNV-1a of the name into eight OKLCH hues) and the tile's wash and ink in light and dark | AgentTile |
-| Design/FieldBloom.swift | the ambient field every screen sits on | all pages |
+| Design/FieldBloom.swift | the ground under every page (Thaali 78e7db5): flat bone or the dark base with nine faint sage, cool and warm pools drifting out of step, transforms only at 20 fps, still under Reduce Motion; `fieldGround()` puts it behind a navigation page | every tab's page and the thread; Join, Connecting |
 | Design/Font+Dadi.swift | the type scale as text styles, Font.fitted, wordmark and ink centring | all pages |
 | Design/Motion.swift | Motion, ReducedMotion, dadiAnimation and ambient | all pages |
 | Design/Radius.swift | the even corner radii | all pages |

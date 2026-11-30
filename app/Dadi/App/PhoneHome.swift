@@ -80,24 +80,28 @@ struct PhoneHome: View {
             Tab("Planner", systemImage: "calendar", value: HomeView.Tab.planner) {
                 NavigationStack {
                     PlannerPage(store: plannerStore, route: $planner, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:))
+                        .fieldGround()
                         .toolbar { talkItem }
                 }
             }
             Tab("Ghar", systemImage: "house", value: HomeView.Tab.ghar) {
                 NavigationStack {
                     GharPage(store: ghar, filter: $gharFilter)
+                        .fieldGround()
                         .toolbar { talkItem }
                 }
             }
             Tab("Chaavi", systemImage: "key.horizontal", value: HomeView.Tab.chaavi) {
                 NavigationStack {
                     ChaaviPage(store: chaavi, creating: $creatingItem)
+                        .fieldGround()
                         .toolbar { talkItem }
                 }
             }
             Tab("System", systemImage: "server.rack", value: HomeView.Tab.system) {
                 NavigationStack {
                     SystemPage(store: system, focus: $systemFocus, nameOf: threads.name(of:), online: online)
+                        .fieldGround()
                         .toolbar { talkItem }
                 }
             }
