@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One light's sheet in the shared sheet anatomy: its name over whether it is on, its switch, a tall brightness
-/// pill, warmth and color sliders, preset swatches, then its tags and model as fact rows and a rail to rename it.
+/// brightness slab, warmth and color sliders, preset swatches, then its tags and model as fact rows and a rail to rename it.
 struct LightSheet: View {
     let store: GharStore
     let deviceId: String
@@ -37,13 +37,14 @@ struct LightSheet: View {
         } controls: {
             VStack(alignment: .leading, spacing: SheetLayout.gap) {
                 if device.has("level") {
-                    BrightnessPill(device: device) { store.setLevel($0, [device]) }
-                        .frame(maxWidth: .infinity)
+                    BrightnessSlab(devices: [device], height: 112, showsStatus: false) { store.setOn($0, [device]) } commit: { store.setLevel($0, [device]) }
                 }
                 if modes.contains("color_temp") { warmthSlider(device) }
                 if modes.contains("hue_sat") { colorSlider(device) }
                 if !presets.isEmpty { presetRow(presets, device) }
             }
+            .disabled(!device.online)
+            .opacity(device.online ? 1 : 0.5)
         } facts: {
             FactRow(label: "Tags") { tagsMenu(device) }
             if let model = device.productName { FactRow(label: "Model", value: model) }
@@ -105,14 +106,15 @@ struct LightSheet: View {
     }
 
     private func presetRow(_ presets: [LightPreset], _ device: GharDevice) -> some View {
-        HStack(spacing: Spacing.x3) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: Spacing.x2)], alignment: .leading, spacing: Spacing.x2) {
             ForEach(presets) { preset in
                 let current = preset.matches(device)
                 Button { store.apply(preset, to: device) } label: {
                     Circle()
                         .fill(Color(red: preset.swatch.red, green: preset.swatch.green, blue: preset.swatch.blue))
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                         .overlay(Circle().strokeBorder(current ? Color.sageDeep : .rule, lineWidth: current ? 2 : 1))
+                        .padding(2)
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
@@ -120,9 +122,8 @@ struct LightSheet: View {
                 .accessibilityLabel(preset.name)
                 .accessibilityAddTraits(current ? .isSelected : [])
             }
-            Spacer(minLength: 0)
         }
-        .animation(Motion.snap, value: device.state)
+        .dadiAnimation(Motion.snap, value: device.state)
     }
 
     /// What the light's header says: whether it is on and how bright, off, or out of reach.
@@ -153,60 +154,6 @@ struct LightSheet: View {
     /// The white on the warmth slider at `fraction`, warm on the left.
     private static func kelvin(_ fraction: Double) -> Double {
         GharLayout.warmthRange.lowerBound + fraction * (GharLayout.warmthRange.upperBound - GharLayout.warmthRange.lowerBound)
-    }
-}
-
-/// A tall Control Center–style pill that fills from the bottom in the light's
-/// color as you drag it. It follows the finger and sends the level when let
-/// go, which also switches the light on.
-private struct BrightnessPill: View {
-    let device: GharDevice
-    let commit: (Int) -> Void
-
-    @State private var dragging: Double?
-
-    var body: some View {
-        let on = device.isOn == true
-        let light = GharLayout.color(device)
-        let level = dragging ?? (on ? device.number("brightness") ?? 100 : 0)
-        let lit = on || dragging != nil
-        let shape = RoundedRectangle(cornerRadius: 40, style: .continuous)
-        GeometryReader { proxy in
-            ZStack(alignment: .bottom) {
-                Rectangle().fill(Color.rule)
-                Rectangle()
-                    .fill(light.color)
-                    .frame(height: proxy.size.height * level / 100)
-                VStack(spacing: Spacing.x1) {
-                    Image(systemName: lit ? "sun.max" : "sun.min")
-                        .font(.title2.weight(.semibold))
-                    Text(lit ? "\(Int(level))%" : "Off")
-                        .font(.title3.weight(.bold))
-                        .contentTransition(.numericText())
-                }
-                .foregroundStyle(lit && level >= 22 ? GharInk.deep(light) : Color.ink)
-                .padding(.bottom, Spacing.x4)
-            }
-            .clipShape(shape)
-            .contentShape(shape)
-            .animation(dragging == nil ? Motion.settle : nil, value: level)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { drag in dragging = min(100, max(1, (1 - drag.location.y / proxy.size.height) * 100)) }
-                    .onEnded { _ in
-                        if let dragging { commit(Int(dragging.rounded())) }
-                        dragging = nil
-                    }
-            )
-        }
-        .frame(width: 128, height: 276)
-        .sensoryFeedback(.pick, trigger: Int(level / 10))
-        .accessibilityElement()
-        .accessibilityLabel("Brightness")
-        .accessibilityValue(on ? "\(Int(level)) percent" : "Off")
-        .accessibilityAdjustableAction { direction in
-            commit(Int(min(100, max(1, level + (direction == .increment ? 10 : -10)))))
-        }
     }
 }
 

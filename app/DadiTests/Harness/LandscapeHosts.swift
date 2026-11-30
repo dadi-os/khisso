@@ -41,7 +41,7 @@ private struct GharLandscapeScene: View {
     @State private var filter = GharPage.Filter.everywhere
 
     var body: some View {
-        GharLandscape(store: store, filter: $filter, focused: $focused, openTag: { _ in }, newTag: {}, addLights: { _ in })
+        GharLandscape(store: store, filter: $filter, focused: $focused, openTag: { _ in }, addLights: { _ in })
             .safeAreaPadding(.bottom, LandscapeHostBar.height)
             .task {
                 try? await Task.sleep(for: .seconds(3))

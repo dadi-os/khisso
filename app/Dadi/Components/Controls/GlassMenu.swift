@@ -2,7 +2,7 @@ import SwiftUI
 
 /// GlassMenu is the one control that stands for a choice, in place of a row of chips: a glass button with a symbol that
 /// opens a system Menu. While a choice narrows the page it turns prominent and names the choice, as Mail's filter does,
-/// so the page needs no other row to say so.
+/// so the page needs no other row to say so. The label is a plain stack so a navigation bar, which draws a Label icon-only, still shows the name.
 struct GlassMenu<Content: View>: View {
     /// What the menu is for, read by VoiceOver.
     let title: String
@@ -13,7 +13,7 @@ struct GlassMenu<Content: View>: View {
 
     var body: some View {
         if let active {
-            Menu(content: content) { Label(active, systemImage: symbol).labelStyle(.titleAndIcon) }
+            Menu(content: content) { HStack(spacing: Spacing.x1) { Image(systemName: symbol); Text(active) } }
                 .buttonStyle(.glassProminent)
                 .accessibilityLabel(title)
                 .accessibilityValue(active)

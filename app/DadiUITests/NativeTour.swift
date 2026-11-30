@@ -130,7 +130,7 @@ final class NativeTour: XCTestCase {
         shot("planner\(suffix)")
         tab("Ghar")
         shot("ghar\(suffix)")
-        openMenu("Scenes and tags", shot: "ghar-menu\(suffix)")
+        openMenu("Show", shot: "ghar-menu\(suffix)")
         tab("Chaavi")
         shot("chaavi\(suffix)")
         openMenu("Vault", shot: "chaavi-menu\(suffix)")

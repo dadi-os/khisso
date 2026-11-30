@@ -40,8 +40,8 @@ struct PhoneHome: View {
     @Environment(PlannerStore.self) private var plannerStore
     @Environment(FilesStore.self) private var fileStore
     @Environment(GharStore.self) private var ghar
-    /// What the Ghar page is narrowed to, set from its tag buttons or its filter menu.
-    @State private var gharFilter = GharPage.Filter.everywhere
+    /// What the Ghar page is narrowed to, set from its glass menu and remembered between launches.
+    @AppStorage("ghar.scope") private var gharFilter = GharPage.Filter.everywhere
     @Environment(ChaaviStore.self) private var chaavi
     /// True while Chaavi's new item sheet is up.
     @State private var creatingItem = false

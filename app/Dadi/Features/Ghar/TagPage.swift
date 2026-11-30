@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// One tag: a brightness slab for every light carrying it with its switch,
-/// those lights and the other tags among them, pushed from Ghar under its own navigation bar. The bar's "…" menu renames
+/// One tag: a brightness slab for every light carrying it with its switch, those lights as pebbles and one glass menu for the
+/// other tags among them, pushed from Ghar under its own navigation bar on the field. The bar's "…" menu renames
 /// the tag, adds lights to it, or deletes it, which only takes the tag off its lights; they stay.
 struct TagPage: View {
     let store: GharStore
     let tagId: String
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicType
     @State private var focused: GharDevice?
     @State private var filling = false
     @State private var renaming = false
@@ -20,68 +21,33 @@ struct TagPage: View {
         let tag = store.tag(tagId)
         let devices = store.devices(tagged: tagId)
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Spacing.x5) {
                 if !devices.isEmpty {
-                    TagSlab(devices: devices) { on in
+                    BrightnessSlab(devices: devices) { on in
                         store.setOn(on, devices)
                     } commit: { level in
                         store.setLevel(level, devices)
                     }
-                    .padding(.top, Spacing.x3)
-                    Text("Drag up or down to set every light in this tag at once.")
-                        .font(.caption)
-                        .foregroundStyle(.inkMuted)
-                        .padding(.horizontal, Spacing.x1)
-                        .padding(.top, Spacing.x2)
                 }
-                heading("Lights")
-                    .padding(.top, Spacing.x5)
+                let split = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.x2))
+                split {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
+                        Text("Lights").font(.title3.weight(.bold))
+                        Text("\(devices.count)").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if !dynamicType.isAccessibilitySize { Spacer(minLength: 0) }
+                    alsoTagged(devices)
+                }
                 if devices.isEmpty {
-                    Text("No lights carry this tag.")
-                        .font(.subheadline)
-                        .foregroundStyle(.inkMuted)
+                    ContentUnavailableView("No lights carry this tag", systemImage: "tag", description: Text("Add lights from the menu."))
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Spacing.x3), GridItem(.flexible(), spacing: Spacing.x3)], spacing: Spacing.x3) {
-                    ForEach(devices) { device in
-                        LightTile(device: device, height: 116)
-                            .onTapGesture {
-                                guard device.online, device.has("on_off") else {
-                                    focused = device
-                                    return
-                                }
-                                switched += 1
-                                store.toggle(device)
-                            }
-                            .onLongPressGesture(minimumDuration: 0.35) {
-                                switched += 1
-                                focused = device
-                            }
-                    }
-                }
-                .animation(Motion.settle, value: devices.map(\.id))
-                if !devices.isEmpty {
-                    heading("Also tagged")
-                        .padding(.top, Spacing.x6)
-                    ScrollView(.horizontal) {
-                        HStack(spacing: Spacing.x2) {
-                            ForEach(GharLayout.tags(devices).filter { $0.id != tagId }) { set in
-                                tagChip(set)
-                            }
-                            Button { making = true } label: {
-                                Chip(title: "New tag", dashed: true, height: 38)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.horizontal, Spacing.x5)
-                        .padding(.vertical, 2)
-                    }
-                    .scrollIndicators(.hidden)
-                    .padding(.horizontal, -Spacing.x5)
-                }
+                GharPebbles(store: store, devices: devices, tag: tag, open: { focused = $0 }, addLights: { _ in filling = true })
             }
             .padding(.horizontal, Spacing.x5)
+            .padding(.top, Spacing.x2)
             .padding(.bottom, Spacing.x7)
         }
+        .fieldGround()
         .navigationTitle(tag?.name ?? "")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -139,39 +105,28 @@ struct TagPage: View {
         }
     }
 
-    private func heading(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(.footnote.weight(.semibold))
-            .tracking(1.2)
-            .foregroundStyle(.inkMuted)
-            .padding(.bottom, Spacing.x2)
-    }
-
-    /// Another tag among these lights: its name and how many of them carry
-    /// it. Tapping it switches those lights, and its mark glows in their
-    /// light while any is on.
-    private func tagChip(_ set: GharTagSet) -> some View {
-        let summary = GharLayout.summary(set.devices)
-        return Button {
-            switched += 1
-            store.setOn(summary.on == 0, set.devices)
-        } label: {
-            HStack(spacing: Spacing.x2) {
-                Image(systemName: "tag")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(summary.color.map { AnyShapeStyle($0.color) } ?? AnyShapeStyle(Color.sageDeep))
-                Text("\(set.name) · \(set.devices.count)")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.sageDeep)
+    /// The other tags among these lights as one glass menu: choosing one switches the lights that carry it here. Nothing shows
+    /// when these lights carry no other tag.
+    @ViewBuilder private func alsoTagged(_ devices: [GharDevice]) -> some View {
+        let others = GharLayout.tags(devices).filter { $0.id != tagId }
+        Menu {
+            ForEach(others) { set in
+                let summary = GharLayout.summary(set.devices)
+                Button {
+                    switched += 1
+                    store.setOn(summary.on == 0, set.devices)
+                } label: {
+                    Text(set.name)
+                    Text("\(GharLayout.status(summary)) here")
+                }
             }
-            .padding(.horizontal, Spacing.x3)
-            .frame(height: 38)
-            .background(Color.bone, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1))
-            .animation(Motion.snap, value: summary.on)
+            if !others.isEmpty { Divider() }
+            Button("New tag", systemImage: "plus") { making = true }
+        } label: {
+            Label("Also tagged", systemImage: "tag")
         }
-        .buttonStyle(.plain)
-        .accessibilityValue(GharLayout.status(summary))
-        .accessibilityHint("Switches the lights that carry this tag here")
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
     }
 }

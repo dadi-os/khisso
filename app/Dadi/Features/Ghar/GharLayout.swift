@@ -231,6 +231,12 @@ enum GharLayout {
         return device.productName ?? "Ready"
     }
 
+    /// The one short line under a pebble: "60%", "On", "Off", "Offline", or a sensor's reading.
+    static func level(_ device: GharDevice) -> String {
+        guard device.online, device.isOn == true, device.has("level"), let level = device.number("brightness") else { return status(device) }
+        return "\(Int(level.rounded()))%"
+    }
+
     /// A symbol for each kind of device.
     static func symbol(_ kind: String, on: Bool) -> String {
         switch kind {

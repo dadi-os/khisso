@@ -86,10 +86,6 @@ enum Scenes {
             Scene(name: "somedayOffline", view: AnyView(someday(services, online: false)), wait: 8),
             Scene(name: "somedayStruck", view: AnyView(someday(services, action: .tick)), wait: 5),
             Scene(name: "plannerSomedayDark", view: AnyView(DarkHost { ClockHost(hour: 13) { ScenarioHost(scenario: "normal") { PlannerSheetHost(services: services, checklist: true, pick: .someday) } } }), wait: 8),
-            Scene(name: "ghar", view: AnyView(ShellHost(services: services, page: .ghar))),
-            Scene(name: "gharTag", view: AnyView(ShellHost(services: services, page: .ghar)), wait: 6, steps: [Step(tap: "Ankur's bed lights", shot: "gharTagChosen", wait: 2)]),
-            Scene(name: "tag", view: AnyView(GharHost(store: GharStore(ghar: services.ghar, toaster: Toaster())) { TagPage(store: $0, tagId: "t1") })),
-            Scene(name: "lightSheet", view: AnyView(GharHost(store: GharStore(ghar: services.ghar, toaster: Toaster())) { LightSheet(store: $0, deviceId: "d1").background(Color.boneRaised) })),
             Scene(name: "chaavi", view: AnyView(ShellHost(services: services, page: .chaavi))),
             Scene(name: "newLogin", view: AnyView(ChaaviHost(store: ChaaviStore(chaavi: services.chaavi)) { NewItemSheet(store: $0) })),
             Scene(name: "system", view: AnyView(ShellHost(services: services, page: .system))),
@@ -134,6 +130,6 @@ enum Scenes {
                 SkeletonRows(count: 3)
                 ContentUnavailableView("No devices yet", systemImage: "lightbulb", description: Text("Add devices from the Ghar page on your Mac or the box."))
             }.padding(20).frame(maxHeight: .infinity, alignment: .top).padding(.top, 80).background(Color.bone))),
-        ] + agents(services) + landscape(services) + planner(services)
+        ] + agents(services) + landscape(services) + planner(services) + ghar(services)
     }
 }

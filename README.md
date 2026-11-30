@@ -164,12 +164,12 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
-| Overview | What is on at a glance, All off and Evening as bordered buttons, tags as capsule buttons, the chosen group with a system Toggle, a brightness Slider and its tiles; tap tile toggles, hold opens the light sheet, tap a tag name opens the tag page | Features/Ghar/GharPage.swift; LightTile.swift; LevelBar.swift; GharLayout.swift | Ghar GET /devices, SSE /changes, POST /devices/:id/command | skeleton; No devices yet; error label |
-| Light sheet | On or off, brightness pill, warmth and color sliders, preset swatches, tags menu (New tag), rename | Features/Ghar/LightSheet.swift | Ghar POST /devices/:id/command, PATCH /devices/:id | command put back with a toast on refusal |
-| Tags (no rooms) | Devices carry any number of tags and show under each; the tag page has a group brightness drag, rename, add lights, delete (devices stay). There is no room concept | Features/Ghar/TagPage.swift; GharStore.swift | Ghar POST /tags, /tags/:id/devices, PATCH /tags/:id, DELETE /tags/:id | toast per failed change |
-| Scenes | All off and Evening (every light at one brightness in warm white); also from the bar's menu | Stores/GharStore.swift; GharMenu.swift | Ghar POST /devices/:id/command | toast |
-| Landscape | A switchboard: what is on with All off and Evening across the top, the tags as chips with their on and total counts, the chosen group's name, brightness and switch on one line, and the devices as four columns of tiles (tap switches, hold opens the light). The light's inspector docks on the trailing edge instead of a sheet; holding a tag chip lifts its menu | Features/Ghar/GharLandscape.swift; GharPage.swift | Ghar GET /devices, SSE /changes, POST /devices/:id/command | as Overview and Light sheet |
-| Ghar menu | The bar's menu: All off, Evening, then Everywhere and every tag with what is on, the shown one checked | Features/Ghar/GharMenu.swift | Ghar | - |
+| Overview | Each light is a glass pebble in its real colour with its brightness as the ring, its name and one short line under it; tap switches it (an unreachable or non-switching one opens its sheet), hold lifts it into the system context menu (Light settings, Turn on or off, Brightness 100/75/50/25, Tags). All off and Evening are two glass buttons at the top. The chosen scope (Everywhere or a tag) has a header with its on count, a glass power button and a brightness slider that sets every light shown; a tag's name opens the tag page, and a tag's grid ends with an Add pebble. The page reads Ghar again on every change | Features/Ghar/GharPage.swift; GharPebbles.swift; LightPebble.swift; GharScopeHeader.swift; LevelBar.swift; GharLayout.swift; Components/Controls/GlassPebble.swift | Ghar GET /devices, SSE /changes, POST /devices/:id/command | placeholder pebbles; No devices yet; Ghar is not answering with Try again (GharPhase.swift); error line over devices already shown; unreachable pebble dashed |
+| Light sheet | On or off, a glass brightness slab, warmth and color sliders, preset swatches, tags menu (New tag), rename | Features/Ghar/LightSheet.swift; BrightnessSlab.swift | Ghar POST /devices/:id/command, PATCH /devices/:id | command put back with a toast on refusal |
+| Tags (no rooms) | Devices carry any number of tags and show under each; the tag page has a glass brightness slab with a power button, its lights as pebbles, one glass menu for the other tags among them (switches those lights, New tag), and a bar menu to rename, add lights or delete (devices stay; delete keeps its one confirmation because a tag's membership is tedious to rebuild). There is no room concept | Features/Ghar/TagPage.swift; BrightnessSlab.swift; GharStore.swift | Ghar POST /tags, /tags/:id/devices, PATCH /tags/:id, DELETE /tags/:id | toast per failed change |
+| Scenes | All off and Evening (every light at one brightness in warm white): two glass buttons on the page, and in the bar's menu | Stores/GharStore.swift; GharScopeHeader.swift (GharScenes); GharMenu.swift | Ghar POST /devices/:id/command | toast |
+| Landscape | A switchboard on one row: the scope's header with its power button, the brightness slider and the two scenes, then the pebbles as wide as the room allows. The bar's glass menu chooses the scope as in portrait (the chip row is gone). The light's inspector docks on the trailing edge instead of a sheet, its pebble marked, and the row folds to header and scenes (symbols only) over the slider | Features/Ghar/GharLandscape.swift; GharPage.swift | Ghar GET /devices, SSE /changes, POST /devices/:id/command | as Overview and Light sheet |
+| Ghar menu | One glass button in the bar that chooses what Ghar shows: All off, Evening, then Everywhere and every tag with what is on, the shown one checked, and New tag; it names the tag while one is chosen. The chosen scope is remembered between launches | Features/Ghar/GharMenu.swift; Components/Controls/GlassMenu.swift; App/PhoneHome.swift (ghar.scope) | Ghar | - |
 
 ### System
 
@@ -252,7 +252,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 - Offline reads: no on-disk cache; a relaunch offline shows Connecting, and only an already-loaded session shows stale data.
 - iPad and Mac: iPhone only (TARGETED_DEVICE_FAMILY 1, Mac designed-for-iPhone off).
 - Message history paging and in-thread search: GET /messages is read whole, no limit (Features/Thread/ThreadView.swift load).
-- Ghar rooms: tags only; no scenes beyond All off and Evening; no automation editing.
+- Ghar rooms: tags only; no scenes beyond All off and Evening; no automation editing. Ghar pebbles have no drag-to-set-brightness (the scope slider and the sheet slab set it).
 - A file browser over Nas: box:// links, Inbox uploads and the viewer only.
 - Forcing dark or light in the app: it follows the system.
 
@@ -276,7 +276,8 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Agent/WakeFormat.swift | how wakes, outcomes and tool results are worded | Agent sheet, task sheet |
 | Components/Controls/Breadcrumb.swift | Breadcrumb and BreadcrumbStep: a box:// folder's path from Home, the middle folded into an ellipsis menu when narrow, `Breadcrumb.collapse` (kept: QuickLook has no folder path) | file viewer folder listing |
 | Components/Controls/CheckCircle.swift | the round checkbox as Reminders draws it: circle to checkmark.circle.fill with the symbol replace | Checklist, Someday |
-| Components/Controls/Chip.swift | one chip, solid or dashed | Agents, Ghar tags, Chaavi |
+| Components/Controls/GlassPebble.swift | a round glass control holding a symbol, tinted by what it stands for, with a ring (brightness progress, or dashed when out of reach); custom because Apple has no round tinted control with a progress ring | Ghar light pebbles |
+| Components/Controls/PebbleRing.swift | what circles a GlassPebble: none, a progress arc over a faint track, or a dashed ring | Ghar |
 | Components/Controls/GlassMenu.swift | one glass button that opens a system Menu in place of a chip row; prominent and named while its choice narrows the page | pages with a filter or scope |
 | Components/Controls/Hairline.swift | the one hairline divider | every list |
 | Components/Controls/TabReselect.swift | tab re-tap detection and reset rules | Home |
@@ -322,6 +323,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Thread/Viewfinder.swift | the camera preview layer | CameraPanel |
 | Components/Toast/Toasts.swift | Toast, Toaster, ToastStack: glass banners over the top of the page, as system banners drop in (iOS has no in-app toast with an action); one Toaster for the app, shown by the newest surface that calls `.toasts`; a toast may carry one action such as Retry or Undo | Home, Ghar sheets |
 | Design/AgentTint.swift | Thaali's agent hue (FNV-1a of the name into eight OKLCH hues) and the tile's wash and ink in light and dark | AgentTile |
+| Design/Glass+Dadi.swift | the glass treatment coloured by what a thing stands for (`dadiHued`: tint at a strength, interactive) | light pebbles |
 | Design/FieldBloom.swift | the ground under every page (Thaali 78e7db5): flat bone or the dark base with nine faint sage, cool and warm pools drifting out of step, transforms only at 20 fps, still under Reduce Motion; `fieldGround()` puts it behind a navigation page | every tab's page and the thread; Join, Connecting |
 | Design/Font+Dadi.swift | the type scale as text styles, Font.fitted, wordmark and ink centring | all pages |
 | Design/Motion.swift | Motion, ReducedMotion, dadiAnimation and ambient | all pages |

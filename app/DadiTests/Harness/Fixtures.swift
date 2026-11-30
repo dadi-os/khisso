@@ -80,7 +80,8 @@ enum Fixtures {
         case ("yaad.dadi", "PUT", "/planner/tasks/done"): return plannerMode == "writefail" ? nil : ["task_id": body["task_id"] ?? "", "done": body["done"] ?? false]
         case ("yaad.dadi", "PUT", "/planner/plans/attended"): return plannerMode == "writefail" ? nil : ["plan_id": body["plan_id"] ?? "", "attended": body["attended"] ?? NSNull()]
         case ("yaad.dadi", "GET", "/counts"): return ["total": 320, "kinds": ["person": 72, "memory": 124, "place": 57, "plan": 64, "task": 63]]
-        case ("ghar.dadi", "GET", "/devices"): return ["devices": devices]
+        case ("ghar.dadi", "POST", let p) where p.hasSuffix("/command"): return gharMode == "refuse" ? nil : [String: Any]()
+        case ("ghar.dadi", "GET", "/devices"): return gharMode == "fail" ? nil : ["devices": devices]
         case ("chaavi.dadi", "GET", "/v1/items"): return ["items": vaultItems]
         case ("chaavi.dadi", "GET", "/v1/folders"): return ["folders": [["id": "f1", "name": "School"], ["id": "f2", "name": "Development"], ["id": "f3", "name": "Development/fliks-gg/infra"]]]
         case ("chaavi.dadi", "POST", "/v1/generate"): return ["password": "kx7-Wqp4-Rm2t-Vh9a-Lp3e"]
@@ -336,8 +337,30 @@ enum Fixtures {
     static let desk = ("t3", "Ankur's desk lights")
     static let lamps = ("t4", "All lamps")
 
+    /// How Ghar answers: `ok` (five lamps), `colors` (lit, coloured, dim and unreachable lights), `empty`, `fail` or `hang`.
+    static var gharMode: String { (try? String(contentsOfFile: "\(shotsDir)/../ghar.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "ok" }
+
+    static func colorLight(_ id: String, _ name: String, tags: [(String, String)], hue: Double, saturation: Double, level: Double, online: Bool = true) -> [String: Any] {
+        var device = light(id, name, tags: tags, on: true, level: level, mireds: 370)
+        device["capabilities"] = [["capability": "on_off", "config": [String: Any]()], ["capability": "level", "config": [String: Any]()], ["capability": "color", "config": ["modes": ["color_temp", "hue_sat"]]]]
+        device["state"] = ["on": ["value": true], "brightness": ["value": level], "hue": ["value": hue], "saturation": ["value": saturation], "color_mode": ["value": "hue_sat"]]
+        device["online"] = online
+        return device
+    }
+
     static var devices: [[String: Any]] {
-        [
+        if gharMode == "empty" { return [] }
+        if gharMode == "colors" {
+            return [
+                light("d1", "Bedside lamp", tags: [bed, bedroom, lamps], on: true, level: 80, mireds: 370),
+                colorLight("d2", "Light strip", tags: [bed, bedroom], hue: 170, saturation: 220, level: 55),
+                colorLight("d3", "Reading light", tags: [bedroom], hue: 20, saturation: 200, level: 8),
+                colorLight("d4", "Desk lamp", tags: [desk, lamps], hue: 0, saturation: 0, level: 100),
+                colorLight("d5", "Hallway", tags: [], hue: 120, saturation: 200, level: 40, online: false),
+                light("d6", "Pendant", tags: [], on: false, level: 0, mireds: 370),
+            ]
+        }
+        return [
             light("d1", "Bedside lamp", tags: [bed, bedroom, lamps], on: true, level: 60, mireds: 370),
             light("d2", "Ceiling", tags: [bedroom], on: true, level: 35, mireds: 330),
             light("d3", "Light strip", tags: [bed, bedroom], on: false, level: 0, mireds: 370),
