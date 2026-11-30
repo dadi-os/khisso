@@ -55,7 +55,7 @@ struct AgentsView: View {
                     .listRowBackground(Color.clear)
             }
             if !split.now.isEmpty || (query.isEmpty && !entries.isEmpty) {
-                Section {} header: { now(split.now) }
+                Section { now(split.now) }
             }
             if !split.rest.isEmpty {
                 Section { ForEach(split.rest) { row($0) } } header: { listHeader(split.rest.count) }
@@ -72,11 +72,11 @@ struct AgentsView: View {
         .searchable(text: $query, isPresented: $searching, prompt: "Search agents")
         .searchFocused($searchFocused)
         .searchToolbarBehavior(.minimize)
-        .onChange(of: searching) { _, open in if !open { searchFocused = false; query = "" } }
+        .onChange(of: searching) { _, open in if !open { searchFocused = false } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .navigationTitle("Agents")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .dadiAnimation(Motion.settle, value: split.rest.map(\.id))
+        .dadiAnimation(Motion.settle, value: entries.map(\.id))
         .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
             Button("Stop", role: .destructive) {
                 if let id = stopping?.id { Task { _ = try? await agents.stop(agentId: id) } }
@@ -89,8 +89,8 @@ struct AgentsView: View {
         .sensoryFeedback(.caution, trigger: stopping?.id)
     }
 
-    /// The Now grid as its section's header (a header is not a selectable row, so each tile is its own touch target and
-    /// hold), or the quiet tile when nobody is live.
+    /// The Now grid as one list row whose tiles are each their own tap and hold (no Button, which would make the whole row one
+    /// target; a section header cannot host context menus), or the quiet tile when nobody is live.
     @ViewBuilder
     private func now(_ tiles: [AgentEntry]) -> some View {
         Group {

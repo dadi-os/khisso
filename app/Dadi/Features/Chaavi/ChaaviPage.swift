@@ -75,7 +75,7 @@ struct ChaaviPage: View {
         .searchable(text: $query, isPresented: $searching, prompt: "Search Chaavi")
         .searchFocused($searchFocused)
         .searchToolbarBehavior(.minimize)
-        .onChange(of: searching) { _, open in if !open { searchFocused = false; query = "" } }
+        .onChange(of: searching) { _, open in if !open { searchFocused = false } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .searchSuggestions {
             ForEach(query.isEmpty ? store.typesHeld : [], id: \.self) { type in

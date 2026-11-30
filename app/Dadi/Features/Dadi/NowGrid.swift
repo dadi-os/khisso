@@ -22,16 +22,17 @@ struct NowGrid: View {
         // working mark's capsule under its tile; the tiles never touch, so a container would merge nothing.
         PresenceGridLayout(columns: plan.columns) {
                 ForEach(tiles) { tile in
-                    Button { open(tile.id) } label: {
-                        PresenceTile(entry: tile, side: plan.side)
-                            .background(selected == tile.id ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
-                            .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-                            .contextMenu {
-                                AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
-                            } preview: { PresencePeek(entry: tile) }
-                    }
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity)
+                    PresenceTile(entry: tile, side: plan.side)
+                        .background(selected == tile.id ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
+                        .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
+                        .onTapGesture { open(tile.id) }
+                        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
+                        .contextMenu {
+                            AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
+                        } preview: { PresencePeek(entry: tile) }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { open(tile.id) }
+                        .frame(maxWidth: .infinity)
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                         .accessibilityIdentifier("agent-tile")
                 }
