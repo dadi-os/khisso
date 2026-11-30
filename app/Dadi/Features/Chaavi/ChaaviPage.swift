@@ -12,6 +12,10 @@ struct ChaaviPage: View {
     @Binding var creating: Bool
 
     @State private var query = ""
+    /// Whether the search field is open; tied to its focus so the close button really closes it.
+    @State private var searching = false
+    /// Whether the search field has the keyboard.
+    @FocusState private var searchFocused: Bool
     @State private var opened: ChaaviItem?
     /// The item whose sheet opens with its password revealed, from the hold menu.
     @State private var revealing: String?
@@ -68,8 +72,11 @@ struct ChaaviPage: View {
         }
         .navigationTitle("Chaavi")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .searchable(text: $query, prompt: "Search Chaavi")
+        .searchable(text: $query, isPresented: $searching, prompt: "Search Chaavi")
+        .searchFocused($searchFocused)
         .searchToolbarBehavior(.minimize)
+        .onChange(of: searching) { _, open in if !open { searchFocused = false; query = "" } }
+        .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .searchSuggestions {
             ForEach(query.isEmpty ? store.typesHeld : [], id: \.self) { type in
                 Button { query = ""; withAnimation(Motion.settle) { (store.kind, store.scope) = (.type(type), nil) } } label: {
@@ -87,6 +94,7 @@ struct ChaaviPage: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { creating = true } label: { Label("New login or note", systemImage: "plus") }
             }
+            DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
         }
         .task(id: store.changes) { await store.load() }
     }

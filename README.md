@@ -242,6 +242,20 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | khisso-tools | check.sh, check-ios.sh, tests.sh, tests-unit.sh, tests-device.sh, shots.sh, shots-ui.sh, deploy.sh, lib.sh (one heavy job at a time); tests-sim.sh, sim-shots.sh and sim-live.sh run on the iOS simulator | planner-ui-2026-11-15/khisso-tools/ | - | - |
 | CI | go vet and test, xcframework, DadiTunnel compile, DadiTests in the Simulator (unit suites, the Architecture rules and the harness smoke scenes), unsigned device build with the watch app; DadiUITests and the full scene shoot do not run in CI | .github/workflows/ci.yml | - | - |
 
+### Phone bench (one-off checks on the real phone)
+
+`planner-ui-2026-11-15/khisso-tools/bench.sh build` builds the app and the UI tests for the tethered iPhone once (and after each code change); `bench.sh <script> <outdir>` runs a script through `DadiUITests/Bench.testScript` without rebuilding (about 25 to 40 s with a launch) and exports each `shot` as `<outdir>/<name>.png`. The script reaches the test as `TEST_RUNNER_BENCH_SCRIPT`; one command per line (or `;`), `#` comments:
+
+- `launch [args…]`: (re)launch the app with launch arguments
+- `tab <label>`: tap a tab bar item
+- `tap <identifier or label>`, `hold <identifier or label> [seconds]`
+- `swipe up|down|left|right [element]`, `pinch <element> [scale]`, `scrollto <element>`
+- `type <text>`: into the field that has the keyboard
+- `wait <element> [seconds]`, `exists <element>`, `absent <element>`
+- `back`: the navigation bar's back button; `sleep <seconds>`; `shot <name>`
+
+It is read-only by default: a tap or hold on a switch, a slider, a light or a label naming a write (send, delete, stop, pause, mark read, all off, evening, save, lock now…) is refused; `allowWrite <command>` lifts that only when `BENCH_ALLOW_WRITE=1` is set with Ankur's approval. The phone talks to the real box (there is no read-only transport on a device), and opening a thread marks it read. Full-device captures: `xcrun devicectl device capture screenshot --device <udid> --destination <file>`.
+
 ## Not supported (by design or yet)
 
 - Takeover of an agent's browser or terminal: not supported (watch only; no input path). Pause, Resume, Stop task and messaging the agent are the controls (Components/Tasks/TaskSheet.swift).
