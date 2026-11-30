@@ -15,7 +15,7 @@ struct RetiredAgents: View {
             List(retired) { agent in
                 Button { dismiss(); open(agent.id) } label: {
                     HStack(spacing: Spacing.x3) {
-                        AgentTile(name: agent.name, icon: agent.icon, size: 34).opacity(0.7)
+                        AgentTile(icon: agent.icon, size: 34).opacity(0.7)
                         Text(agent.name).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }

@@ -13,7 +13,7 @@ struct PresenceTile: View {
 
     var body: some View {
         VStack(spacing: Spacing.x3) {
-            AgentTile(name: entry.name, icon: entry.icon, size: side, glass: true)
+            AgentTile(icon: entry.icon, size: side, interactive: true)
                 .overlay { waitRing }
                 .overlay(alignment: .bottomTrailing) { if entry.presence.state == .working, !entry.overdue { WorkingMark(thinking: entry.isThinking).offset(x: Spacing.x2, y: Spacing.x2) } }
                 .overlay(alignment: .topTrailing) { if entry.unread > 0 { UnreadBadge(count: entry.unread).offset(x: 7, y: -7) } }

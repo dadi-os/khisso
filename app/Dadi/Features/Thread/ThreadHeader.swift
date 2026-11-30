@@ -15,7 +15,7 @@ struct ThreadHeader: View {
         let name = threads.name(of: agentId)
         Button(action: open) {
             VStack(spacing: Spacing.x1) {
-                AgentTile(name: name, icon: agents.icon(of: agentId), size: 32)
+                AgentTile(icon: agents.icon(of: agentId), size: 32)
                 HStack(spacing: Spacing.x1) {
                     Text(name).font(.caption.weight(.semibold)).lineLimit(1)
                     Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.secondary)

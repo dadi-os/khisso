@@ -11,7 +11,7 @@ struct AgentHero: View {
 
     var body: some View {
         HStack(spacing: Spacing.x4) {
-            AgentTile(name: name, icon: icon, size: 64)
+            AgentTile(icon: icon, size: 64)
             VStack(alignment: .leading, spacing: Spacing.x1) {
                 Text(name).font(.title3.weight(.semibold)).foregroundStyle(.ink)
                 SituationLine(tone: tone, text: text)

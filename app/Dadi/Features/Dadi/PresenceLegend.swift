@@ -50,7 +50,7 @@ struct PresenceLegend: View {
 
     private func plain(icon: String, title: some View, text: String) -> some View {
         HStack(alignment: .top, spacing: Spacing.x4) {
-            AgentTile(name: "example-agent", icon: icon, size: 42).frame(width: 64)
+            AgentTile(icon: icon, size: 42).frame(width: 64)
             VStack(alignment: .leading, spacing: 3) {
                 title
                 Text(text).font(.subheadline).foregroundStyle(.secondary)

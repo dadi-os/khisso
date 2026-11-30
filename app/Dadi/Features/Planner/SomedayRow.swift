@@ -39,7 +39,7 @@ struct SomedayRow: View {
                         .multilineTextAlignment(.leading)
                     if let line = asked ?? (meta.isEmpty ? nil : meta) {
                         HStack(spacing: Spacing.x1) {
-                            if asked == nil, let keeper { AgentTile(name: keeper.name, icon: keeper.icon, size: 16) }
+                            if asked == nil, let keeper { AgentTile(icon: keeper.icon, size: 16) }
                             Text(line)
                                 .font(.caption)
                                 .foregroundStyle(asked == nil ? Color.inkMuted : .sageText)

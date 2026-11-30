@@ -263,7 +263,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | File | What it is for | Used by |
 | --- | --- | --- |
 | Components/Agent/AgentIconCatalogue.swift | the one table from Hath's 73 icon keys to SF Symbols, checked against the catalogue by PresenceTests | AgentTile |
-| Components/Agent/AgentTile.swift | an agent's avatar as Thaali draws it: a rounded square (29 percent corners) in the name's hue with its chosen icon in a fixed frame; flat or glass | watch Agents; the Agents grid and list |
+| Components/Agent/AgentTile.swift | an agent's avatar: one glass orb for every agent (system Liquid Glass with Thaali's body gradient, specular, caustic and rims, 36 percent corners), only the chosen icon varies, in a fixed frame half the side; interactive where it is the control | Agents grid and list, thread header, agent sheet, Planner keepers, watch Agents |
 | Components/Agent/LaneMark.swift | Thaali's lane mark ported from LaneChip: three sage-deep dots at 22 by 12 pt, the comet orbit while working and the flow while thinking with the 460 ms glide between them, still pose under Reduce Motion; on a tile's shoulder and beside a status line's text | Agents grid |
 | Components/Agent/WorkingMark.swift | the working mark on a tile: the lane mark in a small glass capsule on its shoulder (the lab's rim light is retired) | Agents grid |
 | Components/Agent/StandingBadge.swift | the Needs your input / Blocked badge on a tile's shoulder, and the words of a standing | Agents grid |
@@ -322,7 +322,6 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Thread/HeldPhotos.swift | what was taken in several-photo mode, with Done | CameraPanel |
 | Components/Thread/Viewfinder.swift | the camera preview layer | CameraPanel |
 | Components/Toast/Toasts.swift | Toast, Toaster, ToastStack: glass banners over the top of the page, as system banners drop in (iOS has no in-app toast with an action); one Toaster for the app, shown by the newest surface that calls `.toasts`; a toast may carry one action such as Retry or Undo | Home, Ghar sheets |
-| Design/AgentTint.swift | Thaali's agent hue (FNV-1a of the name into eight OKLCH hues) and the tile's wash and ink in light and dark | AgentTile |
 | Design/Glass+Dadi.swift | the glass treatment coloured by what a thing stands for (`dadiHued`: tint at a strength, interactive) | light pebbles |
 | Design/FieldBloom.swift | the ground under every page (Thaali 78e7db5): flat bone or the dark base with nine faint sage, cool and warm pools drifting out of step, transforms only at 20 fps, still under Reduce Motion; `fieldGround()` puts it behind a navigation page | every tab's page and the thread; Join, Connecting |
 | Design/Font+Dadi.swift | the type scale as text styles, Font.fitted, wordmark and ink centring | all pages |

@@ -78,7 +78,6 @@ targets:
       - Dadi/Types/Presence.swift
       - Dadi/Types/Standing.swift
       - Dadi/Types/AgentThought.swift
-      - Dadi/Design/AgentTint.swift
       - Dadi/Components/Agent/AgentTile.swift
       - Dadi/Components/Agent/AgentIconCatalogue.swift
       - Dadi/Components/Agent/StateDot.swift

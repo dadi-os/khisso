@@ -10,7 +10,7 @@ struct KeeperName: View {
 
     var body: some View {
         HStack(spacing: Spacing.x2) {
-            AgentTile(name: actions.name(of: agent), icon: agents.icon(of: agent), size: 22)
+            AgentTile(icon: agents.icon(of: agent), size: 22)
             Text(actions.name(of: agent))
         }
     }

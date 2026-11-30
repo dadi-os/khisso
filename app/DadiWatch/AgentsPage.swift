@@ -33,7 +33,7 @@ private struct Row: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            AgentTile(name: thread.name, icon: thread.icon, size: 26)
+            AgentTile(icon: thread.icon, size: 26)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(thread.name).font(.footnote.weight(thread.unread > 0 ? .bold : .semibold)).lineLimit(2)

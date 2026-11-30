@@ -9,7 +9,7 @@ struct AgentRow: View {
     var body: some View {
         NavigationLink(value: entry.id) {
             HStack(alignment: entry.thread == nil ? .center : .top, spacing: Spacing.x3) {
-                AgentTile(name: entry.name, icon: entry.icon, size: 42)
+                AgentTile(icon: entry.icon, size: 42)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(entry.name).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)

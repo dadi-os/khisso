@@ -8,7 +8,7 @@ struct PresencePeek: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
             HStack(spacing: Spacing.x3) {
-                AgentTile(name: entry.name, icon: entry.icon, size: 44)
+                AgentTile(icon: entry.icon, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.name).font(.headline).fixedSize(horizontal: false, vertical: true)
                     Text(state).font(.subheadline).foregroundStyle(entry.presence.state == .working ? Color.sageText : entry.presence.state == .waiting ? Color.tideText : .secondary)

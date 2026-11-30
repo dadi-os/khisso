@@ -16,8 +16,9 @@ struct NowGrid: View {
 
     var body: some View {
         let plan = PresenceGridLayout.plan(count: tiles.count, width: width, large: typeSize.isAccessibilitySize)
-        GlassEffectContainer(spacing: 0) {
-            PresenceGridLayout(columns: plan.columns) {
+        // No GlassEffectContainer: inside one the system draws every glass shape above the tiles' other marks, which hid the
+        // working mark's capsule under its tile; the tiles never touch, so a container would merge nothing.
+        PresenceGridLayout(columns: plan.columns) {
                 ForEach(tiles) { tile in
                     Button { open(tile.id) } label: {
                         PresenceTile(entry: tile, side: plan.side)
@@ -31,7 +32,6 @@ struct NowGrid: View {
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                         .accessibilityIdentifier("agent-tile")
                 }
-            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .dadiAnimation(Motion.reflow, value: "\(tiles.map(\.id))\(plan.columns)")
