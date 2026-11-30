@@ -111,9 +111,11 @@ struct PhoneHome: View {
                 }
             }
         }
-        // Threads too: the newest button's scroll (ThreadScroller) re-reads the end on every frame, so the dock collapsing or
-        // expanding mid-scroll only moves where it lands.
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // A thread opens at its newest message and is read by scrolling up into its history, so there the dock tucks away on
+        // the way up and comes back on the way down to the newest message and the composer; the tab roots read downwards. The
+        // newest button's scroll (ThreadScroller) re-reads the end on every frame, so the dock moving mid-scroll only moves
+        // where it lands.
+        .tabBarMinimizeBehavior(page.isThread ? .onScrollUp : .onScrollDown)
         .tabViewBottomAccessory(isEnabled: !wide) {
             DockAccessory(router: router, active: threads.routing, online: online, thread: openThread, stage: dockStage)
                 .denseDynamicType()
