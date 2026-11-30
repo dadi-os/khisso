@@ -26,7 +26,8 @@ extension AttachSource {
     }
 }
 
-/// The plus's menu: the system menu of sources hanging from the plus. A menu does not take first responder, so the field
+/// The plus's menu: the system menu of sources hanging from the plus. Plain style with a circular hit shape, so the glass circle
+/// it sits in (and its interactive press) is the only visual; the menu's default pressed highlight drew a second shape inside it. A menu does not take first responder, so the field
 /// keeps the keyboard and the composer stays where it is while it is open.
 struct AttachMenu<Plus: View>: View {
     /// Called with the source the person chose.
@@ -39,9 +40,11 @@ struct AttachMenu<Plus: View>: View {
                 Button { choose(source) } label: { Label(source.title, systemImage: source.symbol) }
             }
         } label: {
-            label
+            label.contentShape(.circle)
         }
+        .buttonStyle(.plain)
+        .contentShape(.circle)
         .menuOrder(.fixed)
-        .accessibilityLabel("Add a photo or file")
+        .accessibilityLabel("Add")
     }
 }
