@@ -29,6 +29,8 @@ struct AgentsView: View {
     /// The one left edge of the page: the list's margin, which the Idle header and the rows' avatars sit on with no inset of
     /// their own, the width of the system's large-title margin on this phone (20 pt).
     static let edge = Spacing.x5
+    /// How far the Idle section (its header and its rows together) sits inside that edge on both sides.
+    static let idleInset = Spacing.x2
 
     @State private var query = ""
     /// Whether the search field is open; held here so closing it stays closed while the page redraws.
@@ -104,11 +106,11 @@ struct AgentsView: View {
     /// "Idle" with how many are listed under it, the count in the same text style.
     private func listHeader(_ count: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-            Text("Idle").font(.title2.weight(.bold)).foregroundStyle(Color.ink)
+            Text("Idle").font(.title2.weight(.bold)).foregroundStyle(.primary)
             Text("\(count)").font(.title2.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit()
         }
         .textCase(nil)
-        .listRowInsets(EdgeInsets(top: Spacing.x4, leading: 0, bottom: Spacing.x2, trailing: 0))
+        .listRowInsets(EdgeInsets(top: Spacing.x4, leading: Self.idleInset, bottom: Spacing.x2, trailing: Self.idleInset))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -150,7 +152,7 @@ struct AgentsView: View {
         AgentRow(entry: entry)
             .listRowBackground(Color.clear)
             .listRowSeparatorTint(Color.primary.opacity(0.08))
-            .listRowInsets(EdgeInsets(top: Spacing.x2, leading: 0, bottom: Spacing.x2, trailing: 0))
+            .listRowInsets(EdgeInsets(top: Spacing.x2, leading: Self.idleInset, bottom: Spacing.x2, trailing: Self.idleInset))
             .swipeActions(edge: .trailing) {
                 Button { details(entry.id) } label: { Label("Details", systemImage: "info.circle") }
                     .tint(.gray)
