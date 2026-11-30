@@ -14,6 +14,8 @@ struct ThreadFloat: View {
     let toNewest: () -> Void
 
     @Namespace private var glass
+    /// The button's diameter: the chip's height, so the two stay level at every text size.
+    @ScaledMetric(relativeTo: .subheadline) private var side = ActivityChip.height
 
     var body: some View {
         GlassEffectContainer(spacing: Spacing.x2) {
@@ -35,9 +37,9 @@ struct ThreadFloat: View {
     private var newest: some View {
         Button(action: toNewest) {
             Image(systemName: "chevron.down")
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(.sageText)
-                .frame(width: 36, height: 36)
+                .frame(width: side, height: side)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)

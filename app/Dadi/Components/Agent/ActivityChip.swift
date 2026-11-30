@@ -13,6 +13,9 @@ struct ActivityChip: View {
     let state: AgentState
 
     @ScaledMetric(relativeTo: .footnote) private var scale = 1.0
+    /// The chip's height, which the thread's scroll-to-newest button shares so the two sit level; it grows with the text size.
+    static let height: CGFloat = 44
+    @ScaledMetric(relativeTo: .subheadline) private var height = ActivityChip.height
 
     /// The word for `state`, or nil when the chip is not shown: `working` while the loop runs, `waiting` while it watches.
     static func label(_ state: AgentState) -> String? {
@@ -38,13 +41,12 @@ struct ActivityChip: View {
 
     private func chip(_ label: String) -> some View {
         let working = state == .working
-        let leading: CGFloat = working ? 10 : 14
-        let trailing: CGFloat = 14
-        let vertical: CGFloat = 6
+        let leading: CGFloat = working ? 14 : 18
+        let trailing: CGFloat = 18
         return HStack(spacing: Spacing.x2) {
             if working { ProcessingMark(scale: scale) }
             Text(label)
-                .font(.footnote.weight(.medium))
+                .font(.subheadline.weight(.medium))
                 .tracking(0.4)
                 .foregroundStyle(working ? Color.sageText : .inkMuted)
                 .id(label)
@@ -53,7 +55,7 @@ struct ActivityChip: View {
         .animation(Motion.fast, value: label)
         .padding(.leading, leading)
         .padding(.trailing, trailing)
-        .padding(.vertical, vertical)
+        .frame(height: height)
         .overlay(Capsule().strokeBorder(working ? Color.sageLine.opacity(0.6) : Color.inkFaint.opacity(0.28), lineWidth: 1))
         .glassEffect(.regular.tint(Color.bone.opacity(0.6)), in: .capsule)
         .glassEffectID("activity-chip", in: glass ?? own)
