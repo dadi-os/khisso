@@ -27,7 +27,10 @@ struct ItemDetail: View {
     private var sheet: some View {
         let items = rail
         return DetailSheet(title: item.name, hasFacts: login != nil, hasRail: !items.isEmpty, hasSections: problem != nil) {
-            SituationLine(tone: .rest, text: [ChaaviItem.kindName(item.type), item.host, folderPath.map { "in \($0.split(separator: FolderTree.separator).joined(separator: " › "))" }].compactMap { $0 }.joined(separator: " · "))
+            HStack(spacing: Spacing.x3) {
+                ChaaviTypeTile(type: item.type, size: 44)
+                SituationLine(tone: .rest, text: [ChaaviItem.kindName(item.type), item.host, folderPath.map { "in \($0.split(separator: FolderTree.separator).joined(separator: " › "))" }].compactMap { $0 }.joined(separator: " · "))
+            }
         } facts: {
             if let username = login?.username { FactRow(label: "Username", value: username) }
             if login?.hasPassword == true {

@@ -9,12 +9,21 @@ struct ChaaviMenu: View {
 
     @State private var locked = 0
 
+    /// The symbol a kind shows: the vault's, a star, or its type's from the one table.
+    static func symbol(_ kind: ChaaviStore.Kind) -> String {
+        switch kind {
+        case .all: ChaaviTypeIcon.vault
+        case .favorites: "star"
+        case .type(let type): ChaaviTypeIcon.symbol(type)
+        }
+    }
+
     var body: some View {
         Menu {
             Section("Kinds") {
-                ForEach(ChaaviStore.Kind.allCases.filter { $0 == .all || store.count($0) > 0 }, id: \.self) { kind in
+                ForEach([ChaaviStore.Kind.all, .favorites] + store.typesHeld.map(ChaaviStore.Kind.type), id: \.self) { kind in
                     Toggle(isOn: Binding { store.kind == kind && (kind != .all || store.scope == nil) } set: { _ in choose(kind, nil) }) {
-                        Label(kind.rawValue, systemImage: kind.symbol)
+                        Label(kind.title, systemImage: Self.symbol(kind))
                         Text("\(store.count(kind))")
                     }
                 }

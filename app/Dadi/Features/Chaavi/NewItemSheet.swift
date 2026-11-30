@@ -42,7 +42,7 @@ struct NewItemSheet: View {
             Form {
                 Section {
                     Picker("Kind", selection: $kind.animation(Motion.snap)) {
-                        ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(Kind.allCases, id: \.self) { Label($0.rawValue, systemImage: ChaaviTypeIcon.symbol($0 == .login ? "login" : "note")).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)

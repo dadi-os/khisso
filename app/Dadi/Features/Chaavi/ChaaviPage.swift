@@ -72,6 +72,13 @@ struct ChaaviPage: View {
         .navigationTitle(title)
         .toolbarTitleMenu { pathMenu }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Chaavi")
+        .searchSuggestions {
+            ForEach(store.typesHeld, id: \.self) { type in
+                Button { query = ""; withAnimation(Motion.settle) { (store.kind, store.scope) = (.type(type), nil) } } label: {
+                    Label(ChaaviItem.kindPlural(type), systemImage: ChaaviTypeIcon.symbol(type))
+                }
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 ChaaviMenu(store: store) { kind, scope in
@@ -119,7 +126,7 @@ struct ChaaviPage: View {
             Section {
                 ForEach(shown) { item in
                     Button { opened = item } label: {
-                        ItemRow(item: item, icons: store.icons, copy: { copyPassword(item) })
+                        ItemRow(item: item, copy: { copyPassword(item) })
                     }
                     .listRowBackground(landscape && opened?.id == item.id ? Color(.systemGray5) : nil)
                     .swipeActions(edge: .leading) {
@@ -137,7 +144,7 @@ struct ChaaviPage: View {
         }
         .listStyle(.insetGrouped)
         .overlay {
-            PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), rows: 7, emptyTitle: emptyTitle, emptyDetail: emptyDetail, emptySymbol: query.isEmpty ? "key.horizontal" : "magnifyingglass")
+            PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), rows: 7, emptyTitle: emptyTitle, emptyDetail: emptyDetail, emptySymbol: query.isEmpty ? ChaaviTypeIcon.vault : "magnifyingglass")
         }
         .animation(Motion.settle, value: shown)
         .animation(Motion.settle, value: store.kind)
@@ -145,7 +152,7 @@ struct ChaaviPage: View {
 
     /// The bar's title: the kind the menu narrowed to, else the open folder, else Chaavi.
     private var title: String {
-        if store.kind != .all { return store.kind.rawValue }
+        if store.kind != .all { return store.kind.title }
         return store.scope.flatMap { $0.split(separator: FolderTree.separator).last.map(String.init) } ?? "Chaavi"
     }
 
@@ -153,7 +160,7 @@ struct ChaaviPage: View {
     @ViewBuilder
     private var pathMenu: some View {
         if store.kind != .all {
-            Button("Show all", systemImage: "key.horizontal") { withAnimation(Motion.settle) { store.kind = .all } }
+            Button("Show all", systemImage: ChaaviTypeIcon.vault) { withAnimation(Motion.settle) { store.kind = .all } }
         }
         if let scope = store.scope {
             ForEach(FolderTree.ancestors(of: scope), id: \.path) { folder in
@@ -161,13 +168,13 @@ struct ChaaviPage: View {
                     withAnimation(Motion.settle) { store.scope = folder.path }
                 }
             }
-            Button("Chaavi", systemImage: "key.horizontal") { withAnimation(Motion.settle) { store.scope = nil } }
+            Button("Chaavi", systemImage: ChaaviTypeIcon.vault) { withAnimation(Motion.settle) { store.scope = nil } }
         }
     }
 
     private var emptyTitle: String {
         if !query.isEmpty { return "No matches" }
-        return store.kind == .all ? "The vault is empty" : "No \(store.kind.rawValue.lowercased())"
+        return store.kind == .all ? "The vault is empty" : "No \(store.kind.title.lowercased())"
     }
 
     private var emptyDetail: String {

@@ -7,21 +7,18 @@ import Foundation
 @MainActor
 @Observable
 final class ChaaviStore {
-    /// What the list is narrowed to.
-    enum Kind: String, CaseIterable, Hashable {
-        case all = "All items"
-        case favorites = "Favorites"
-        case logins = "Logins"
-        case notes = "Secure notes"
-        case other = "Cards and more"
+    /// What the list is narrowed to: everything, the favorites, or one of Chaavi's item types.
+    enum Kind: Hashable {
+        case all
+        case favorites
+        case type(String)
 
-        var symbol: String {
+        /// The kind as the bar and the menu name it: "All items", "Favorites", "Bank accounts".
+        var title: String {
             switch self {
-            case .all: "tray.full"
-            case .favorites: "star"
-            case .logins: "person.badge.key"
-            case .notes: "note.text"
-            case .other: "creditcard"
+            case .all: "All items"
+            case .favorites: "Favorites"
+            case .type(let type): ChaaviItem.kindPlural(type)
             }
         }
 
@@ -30,16 +27,33 @@ final class ChaaviStore {
             switch self {
             case .all: true
             case .favorites: item.favorite
-            case .logins: item.type == "login"
-            case .notes: item.type == "note"
-            case .other: item.type != "login" && item.type != "note"
+            case .type(let type): item.type == type
+            }
+        }
+
+        /// The kind as stored between launches.
+        var stored: String {
+            switch self {
+            case .all: "all"
+            case .favorites: "favorites"
+            case .type(let type): "type:\(type)"
+            }
+        }
+
+        /// The kind `stored` names; everything when it names none.
+        init(stored: String?) {
+            switch stored {
+            case "favorites": self = .favorites
+            case .some(let value) where value.hasPrefix("type:") && ChaaviItem.types.contains(String(value.dropFirst(5))): self = .type(String(value.dropFirst(5)))
+            default: self = .all
             }
         }
     }
 
     private let chaavi: ChaaviClient
     let vault = VaultLock()
-    let icons: SiteIcons
+    /// Where the open folder and the kind are kept between launches; nil keeps nothing (the harness and tests).
+    private let remember: UserDefaults?
 
     /// Moves each time Chaavi announces a change and each time its stream (re)connects.
     private(set) var changes = 0
@@ -48,12 +62,18 @@ final class ChaaviStore {
     private(set) var loaded = false
     var error: String?
     /// The folder being browsed; nil at the top.
-    var scope: String?
-    var kind = Kind.all
+    var scope: String? { didSet { remember?.set(scope, forKey: Self.scopeKey) } }
+    var kind = Kind.all { didSet { remember?.set(kind.stored, forKey: Self.kindKey) } }
 
-    init(chaavi: ChaaviClient) {
+    private static let scopeKey = "chaavi.scope"
+    private static let kindKey = "chaavi.kind"
+
+    /// A store over `chaavi`; with `remember` it reopens the folder and kind the page was last left on.
+    init(chaavi: ChaaviClient, remember: UserDefaults? = nil) {
         self.chaavi = chaavi
-        icons = SiteIcons(chaavi: chaavi)
+        self.remember = remember
+        scope = remember?.string(forKey: Self.scopeKey)
+        kind = Kind(stored: remember?.string(forKey: Self.kindKey))
     }
 
     /// Reads every item and folder.
@@ -63,6 +83,7 @@ final class ChaaviStore {
             async let nextFolders = chaavi.folders()
             (items, folders) = try await (nextItems, nextFolders)
             error = nil
+            if let scope, !folders.contains(where: { FolderTree.isWithin($0.name, scope) }) { self.scope = nil }
         } catch is CancellationError {
             return
         } catch {
@@ -74,6 +95,11 @@ final class ChaaviStore {
     /// How many items are of `kind`.
     func count(_ kind: Kind) -> Int {
         items.filter(kind.holds).count
+    }
+
+    /// The item types the vault holds, in the order Chaavi's folder pane lists them.
+    var typesHeld: [String] {
+        ChaaviItem.types.filter { type in items.contains { $0.type == type } }
     }
 
     /// Saves a new item and reads the vault again.

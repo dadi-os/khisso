@@ -22,7 +22,7 @@ final class DomainStores {
         agents = AgentsStore(hath: services.hath)
         planner = PlannerStore(yaad: services.yaad)
         ghar = GharStore(ghar: services.ghar, toaster: toaster)
-        chaavi = ChaaviStore(chaavi: services.chaavi)
+        chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard)
         system = SystemStore(nas: services.nas)
         files = FilesStore(nas: services.nas)
         self.toaster = toaster

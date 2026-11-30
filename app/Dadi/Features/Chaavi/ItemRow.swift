@@ -2,16 +2,15 @@ import LocalAuthentication
 import SwiftUI
 import UIKit
 
-/// One vault item as a list row, as Passwords lists them: its site's icon (a star when it is a favorite), name and
+/// One vault item as a list row, as Passwords lists them: its type's tile (a star when it is a favorite), name and
 /// username, and a copy button for logins with a password.
 struct ItemRow: View {
     let item: ChaaviItem
-    let icons: SiteIcons
     let copy: () -> Void
 
     var body: some View {
         HStack(spacing: Spacing.x3) {
-            SiteTile(item: item, icons: icons)
+            ChaaviTypeTile(type: item.type)
                 .overlay(alignment: .topTrailing) {
                     if item.favorite {
                         Image(systemName: "star.fill").font(.caption2).foregroundStyle(.clay).offset(x: 4, y: -4)
@@ -19,7 +18,7 @@ struct ItemRow: View {
                 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).foregroundStyle(Color.primary).lineLimit(1)
-                Text(item.login?.username ?? ChaaviItem.kindName(item.type))
+                Text(item.login?.username ?? item.host ?? ChaaviItem.kindName(item.type))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

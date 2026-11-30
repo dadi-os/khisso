@@ -374,8 +374,23 @@ enum Fixtures {
          "login": type == "login" ? ["username": user ?? NSNull(), "uris": uri.map { [["uri": $0]] } ?? [], "has_password": true, "has_totp": totp] as [String: Any] : NSNull()]
     }
 
-    static var vaultItems: [[String: Any]] {
+    /// One item of every type Chaavi stores, so a picture shows every type icon.
+    static var vaultItemsOfEveryType: [[String: Any]] {
         [
+            vault("t1", "GitHub", user: "ankurdesai", uri: "github.com", totp: true, fav: true),
+            vault("t2", "Wi-Fi at home", user: nil, uri: nil, type: "note"),
+            vault("t3", "Visa ending 4242", user: nil, uri: nil, folder: "f1", type: "card"),
+            vault("t4", "Ankur Desai", user: nil, uri: nil, type: "identity"),
+            vault("t5", "Dadi box", user: nil, uri: nil, folder: "f2", type: "sshKey"),
+            vault("t6", "Checking", user: nil, uri: nil, type: "bankAccount"),
+            vault("t7", "Michigan license", user: nil, uri: nil, type: "driversLicense"),
+            vault("t8", "Passport", user: nil, uri: nil, type: "passport"),
+        ]
+    }
+
+    static var vaultItems: [[String: Any]] {
+        if (try? String(contentsOfFile: "\(shotsDir)/../vault.txt", encoding: .utf8))?.hasPrefix("types") == true { return vaultItemsOfEveryType }
+        return [
             vault("i1", "LinkedIn", user: "ankur@example.com", uri: "linkedin.com", totp: true, fav: true),
             vault("i2", "MSU NetID", user: "desaia11", uri: "msu.edu", folder: "f1"),
             vault("i3", "GitHub", user: "ankurdesai", uri: "github.com", totp: true, folder: "f2"),

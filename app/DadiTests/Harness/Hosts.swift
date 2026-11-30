@@ -295,6 +295,26 @@ struct DarkHost<Content: View>: View {
     var body: some View { content().preferredColorScheme(.dark) }
 }
 
+/// The Chaavi page over a vault holding one item of every type Chaavi stores.
+struct ChaaviTypesHost: View {
+    let services: Services
+    @State private var ready = false
+    private let token = "types-\(UUID().uuidString)"
+    var body: some View {
+        Group {
+            if ready { ShellHost(services: services, page: .chaavi) } else { Color.clear }
+        }
+        .task {
+            try? token.write(toFile: "\(shotsDir)/../vault.txt", atomically: true, encoding: .utf8)
+            ready = true
+        }
+        .onDisappear {
+            let path = "\(shotsDir)/../vault.txt"
+            if (try? String(contentsOfFile: path, encoding: .utf8)) == token { try? "".write(toFile: path, atomically: true, encoding: .utf8) }
+        }
+    }
+}
+
 /// A loaded Ghar store around a Ghar view.
 struct GharHost<Content: View>: View {
     @State var store: GharStore

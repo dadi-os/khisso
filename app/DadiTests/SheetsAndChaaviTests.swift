@@ -3,69 +3,33 @@ import Testing
 import UIKit
 @testable import Khisso
 
-private func login(_ uris: [String], type: String = "login") -> ChaaviItem {
-    ChaaviItem(id: "1", name: "n", favorite: false, folderId: nil, type: type, login: .init(username: nil, uris: uris.map { .init(uri: $0) }, hasPassword: true, hasTotp: false))
-}
+/// Chaavi's eight item types (`ItemType::ALL` in chaavi/src/dadi/schemas.rs) each have a name and one symbol that exists in iOS.
+struct ChaaviTypeIconTests {
+    /// Chaavi's list, copied so a type added there fails here until it is mapped.
+    private let chaaviTypes = ["login", "note", "card", "identity", "sshKey", "bankAccount", "driversLicense", "passport"]
 
-/// The domain Chaavi's icon proxy is asked about comes from the first login website only.
-struct SiteDomainTests {
-    @Test func takesTheHostOfTheFirstWebsiteWithoutSchemeWwwOrPort() {
-        #expect(login(["https://www.GitHub.com/login", "other.example"]).siteDomain == "github.com")
-        #expect(login(["dash.cloudflare.example:8443/x"]).siteDomain == "dash.cloudflare.example")
-        #expect(login(["apple.com"]).siteDomain == "apple.com")
-    }
-
-    @Test func isNilWithoutAWebsiteOrADomainName() {
-        #expect(login([]).siteDomain == nil)
-        #expect(login(["https://x.com"], type: "note").siteDomain == nil)
-        #expect(login(["androidapp://com.example.app"]).siteDomain == nil)
-        #expect(login(["192.168.1.5"]).siteDomain == nil)
-        #expect(login(["localhost"]).siteDomain == nil)
-        #expect(login([""]).siteDomain == nil)
-    }
-
-    @Test func iconsAreAskedOfChaaviItself() {
-        #expect(ChaaviClient.iconPath("github.com") == "/icons/github.com/icon.png")
-        #expect(ChaaviClient.vaultURL.host() == "chaavi.dadi")
-    }
-}
-
-/// Icons are fetched once per domain; the proxy's generic image and a failure both mean no icon.
-@MainActor
-struct SiteIconsTests {
-    private final class Asked: @unchecked Sendable {
-        private let lock = NSLock()
-        private var list: [String] = []
-        func add(_ domain: String) { lock.withLock { list.append(domain) } }
-        var all: [String] { lock.withLock { list } }
-    }
-
-    @Test func servesTheIconAndAsksOncePerDomain() async {
-        let asked = Asked()
-        let icons = SiteIcons { domain in
-            asked.add(domain)
-            return Data(domain == ChaaviClient.noIconDomain ? "generic".utf8 : "octocat".utf8)
+    @Test func everyChaaviTypeIsListedAndMapped() {
+        #expect(Set(ChaaviItem.types) == Set(chaaviTypes))
+        #expect(ChaaviItem.types.count == chaaviTypes.count)
+        for type in chaaviTypes {
+            #expect(ChaaviTypeIcon.symbols[type] != nil, "\(type) has no symbol")
         }
-        #expect(await icons.icon(for: "github.com") == Data("octocat".utf8))
-        #expect(await icons.icon(for: "github.com") == Data("octocat".utf8))
-        #expect(asked.all.filter { $0 == "github.com" }.count == 1)
     }
 
-    @Test func theGenericImageIsNoIcon() async {
-        let icons = SiteIcons { _ in Data("generic".utf8) }
-        #expect(await icons.icon(for: "unknown.example") == nil)
-    }
-
-    @Test func aFailedReadIsNoIconAndIsAskedAgain() async {
-        struct Down: Error {}
-        let asked = Asked()
-        let icons = SiteIcons { domain in
-            asked.add(domain)
-            throw Down()
+    @Test func everySymbolExistsInIOS() {
+        for (type, symbol) in ChaaviTypeIcon.symbols {
+            #expect(UIImage(systemName: symbol) != nil, "\(type): \(symbol) is not an SF Symbol")
         }
-        #expect(await icons.icon(for: "github.com") == nil)
-        #expect(await icons.icon(for: "github.com") == nil)
-        #expect(asked.all.filter { $0 == "github.com" }.count == 2)
+        #expect(UIImage(systemName: ChaaviTypeIcon.vault) != nil)
+        #expect(UIImage(systemName: ChaaviTypeIcon.unknown) != nil)
+    }
+
+    @Test func everyTypeHasItsOwnSymbolAndReadsByName() {
+        #expect(Set(ChaaviTypeIcon.symbols.values).count == chaaviTypes.count)
+        for type in chaaviTypes {
+            #expect(ChaaviItem.kindName(type) != "Item")
+            #expect(ChaaviItem.kindPlural(type) != "Items")
+        }
     }
 }
 

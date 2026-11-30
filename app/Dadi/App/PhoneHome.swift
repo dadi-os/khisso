@@ -95,7 +95,7 @@ struct PhoneHome: View {
                         .toolbar { talkItem }
                 }
             }
-            Tab("Chaavi", systemImage: "key.horizontal", value: HomeView.Tab.chaavi) {
+            Tab("Chaavi", systemImage: ChaaviTypeIcon.vault, value: HomeView.Tab.chaavi) {
                 NavigationStack {
                     ChaaviPage(store: chaavi, creating: $creatingItem)
                         .fieldGround()
