@@ -30,6 +30,9 @@ struct ThreadView: View {
     /// already has its messages, resolved past the rows that were realized and left the thread blank until it was touched.
     /// `defaultScrollAnchor(.bottom)` opens the thread at its newest message.
     @State private var position = ScrollPosition()
+    /// How far the thread's end is below the visible bottom and the visible height; the list's opacity, dipped during a long jump.
+    @State private var belowBottom: CGFloat = 0, viewHeight: CGFloat = 0, listOpacity: Double = 1
+    @ReducedMotion private var reduceMotion
     /// True while the end of the thread is off screen.
     @State private var awayFromBottom = false
     /// The message a tapped reply quote led to, shown briefly so the eye finds it.
@@ -108,6 +111,7 @@ struct ThreadView: View {
                     }
             }
             .scrollTargetLayout()
+            .opacity(listOpacity)
             .padding(.horizontal, Spacing.x4)
             .padding(.top, Spacing.x3)
             .frame(maxWidth: 760)
@@ -116,6 +120,12 @@ struct ThreadView: View {
             .animation(Motion.snap, value: matches)
         }
         .defaultScrollAnchor(.bottom)
+        .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+            let visibleBottom = geometry.contentOffset.y + geometry.containerSize.height - geometry.contentInsets.bottom
+            return [max(0, geometry.contentSize.height - visibleBottom), geometry.containerSize.height]
+        } action: { _, values in
+            (belowBottom, viewHeight) = (values[0], values[1])
+        }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectStyle(.soft, for: .bottom)
         .accessibilityIdentifier("thread-messages")
@@ -127,7 +137,7 @@ struct ThreadView: View {
         }
         .overlay(alignment: .bottom) {
             ThreadFloat(state: presence.state, showsNewest: awayFromBottom && !searching) {
-                withAnimation(.smooth(duration: 0.35)) { position.scrollTo(edge: .bottom) }
+                scrollToNewest()
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -265,5 +275,24 @@ struct ThreadView: View {
         found = seq
         guard let seq else { return }
         withAnimation(Motion.settle) { position.scrollTo(id: seq, anchor: .center) }
+    }
+
+    /// Brings the newest message into view so the motion always reads as a scroll. Within two screens it is one real ease-out
+    /// scroll. Farther away, rows between have only estimated heights, and animating across them yanks the page, so the
+    /// list dips out for a moment, jumps (no animation) to a screen above the end, comes back, and the same short scroll
+    /// settles on the newest message. Setting the position stops any momentum first. Reduce Motion: a plain jump.
+    private func scrollToNewest() {
+        var plain = Transaction(); plain.disablesAnimations = true
+        if reduceMotion { return withTransaction(plain) { position.scrollTo(edge: .bottom) } }
+        if belowBottom <= viewHeight * 2 || messages.count < 6 { return withAnimation(.easeOut(duration: 0.4)) { position.scrollTo(edge: .bottom) } }
+        let landing = messages[messages.count - 4].seq
+        Task {
+            withAnimation(.easeOut(duration: 0.12)) { listOpacity = 0 }
+            try? await Task.sleep(for: .milliseconds(120))
+            withTransaction(plain) { position.scrollTo(id: landing, anchor: .top) }
+            try? await Task.sleep(for: .milliseconds(30))
+            withAnimation(.easeOut(duration: 0.14)) { listOpacity = 1 }
+            withAnimation(.easeOut(duration: 0.4)) { position.scrollTo(edge: .bottom) }
+        }
     }
 }
