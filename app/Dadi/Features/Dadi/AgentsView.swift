@@ -4,7 +4,7 @@ import SwiftUI
 /// glass tiles (Now), then every other active agent in a system list under "Agents" with its last message when it has one.
 /// The page is one plain scroll (not a List: a List cell gives all its content one context menu, so tiles could not each be
 /// held). A tile or a row opens the agent's thread: beside the list where there is room, pushed where there is not (a thread
-/// not read ahead is read before it opens); holding a tile or a row lifts its peek card with its menu (Open Thread, Agent Details,
+/// not read ahead is read before it opens); holding a tile or a row lifts that cell on a card with its menu (Open Thread, Agent Details,
 /// Mark as Read, Stop), which replaced the List-only swipe. The title shares the bar with the search button (no filter: Ankur wants Now and Idle always); Talk to Dadi is the
 /// tab bar's accessory, not this page.
 struct AgentsView: View {
@@ -39,6 +39,8 @@ struct AgentsView: View {
     @State private var searching = false
     /// Whether the search field has the keyboard; tied to `searching` both ways so the close button really closes it.
     @FocusState private var searchFocused: Bool
+    /// A row's width, which its lifted copy keeps so the hold lifts the row in place.
+    @State private var rowWidth: CGFloat = 360
     /// The agent whose Stop is being asked about.
     @State private var stopping: AgentEntry?
     @Environment(AgentsStore.self) private var agents
@@ -138,7 +140,7 @@ struct AgentsView: View {
         }
     }
 
-    /// One idle agent: a tap opens its thread, a hold lifts its peek card with its menu; a hairline under it as Thaali's rail rows.
+    /// One idle agent: a tap opens its thread, a hold lifts the row itself on a card with its menu; a hairline under it as Thaali's rail rows.
     private func row(_ entry: AgentEntry, last: Bool) -> some View {
         Button { selection = entry.id } label: {
             AgentRow(entry: entry)
@@ -147,11 +149,14 @@ struct AgentsView: View {
                 .background(selection == entry.id && widthClass == .regular ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
                 .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HeldCellStyle())
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
         .contextMenu {
             AgentHoldMenu(entry: entry, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
-        } preview: { AgentPeekCard(entry: entry) }
+        } preview: {
+            AgentRow(entry: entry).padding(.vertical, Spacing.x2).padding(.horizontal, Self.idleInset).frame(width: rowWidth).liftedCard()
+        }
             .overlay(alignment: .bottom) {
                 if !last { Hairline().padding(.leading, Self.idleInset + 40 + Spacing.x3).padding(.trailing, Self.idleInset) }
             }

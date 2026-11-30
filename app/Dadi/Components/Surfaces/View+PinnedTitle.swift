@@ -11,7 +11,12 @@ extension View {
             .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Text(title).font(.title2.weight(.bold)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+                    Text(title)
+                        .font(.title.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .accessibilityAddTraits(.isHeader)
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
