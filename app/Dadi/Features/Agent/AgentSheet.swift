@@ -88,6 +88,7 @@ struct AgentSheet: View {
             WakeTimeline(agentId: agentId, nameOf: nameOf, selectAgent: selectAgent, refresh: .init(connections: connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
             CharterRow(agent: agent)
         }
+        .withoutDone()
         .stopDialog($confirming) { Task { await stopAgent() } }
         .sensoryFeedback(.caution, trigger: stop.pending)
         .boxLinks()

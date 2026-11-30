@@ -29,6 +29,9 @@ struct DetailSheet<Situation: View, Accessory: View, Controls: View, Facts: View
     @ViewBuilder let rail: () -> Rail
     @ViewBuilder let sections: () -> Sections
     @ViewBuilder let screen: () -> Screen
+    /// Whether the bar offers Done; a sheet without it (and without a title) has no bar and is dismissed by its grabber,
+    /// a swipe down or the VoiceOver escape.
+    private var done = true
 
     @Environment(\.dismiss) private var dismiss
     /// Docked in a landscape pane there is nothing to dismiss, so there is no Done.
@@ -76,13 +79,22 @@ struct DetailSheet<Situation: View, Accessory: View, Controls: View, Facts: View
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if presented {
+                if presented && done {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
                 }
             }
+            .toolbar(done || !title.isEmpty ? .automatic : .hidden, for: .navigationBar)
+            .contentMargins(.top, done || !title.isEmpty ? 0 : SheetLayout.inset, for: .scrollContent)
         }
+    }
+
+    /// This sheet with no Done and, untitled, no bar: its content starts under the grabber with the sheet's inset.
+    func withoutDone() -> Self {
+        var sheet = self
+        sheet.done = false
+        return sheet
     }
 }
 
