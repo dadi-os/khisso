@@ -31,6 +31,8 @@ struct ThreadView: View {
     /// `defaultScrollAnchor(.bottom)` opens the thread at its newest message.
     @State private var position = ScrollPosition()
     @ReducedMotion private var reduceMotion
+    /// The message list's opacity, dipped for the instant jump to the newest message.
+    @State private var listOpacity: Double = 1
     /// True while the end of the thread is off screen.
     @State private var awayFromBottom = false
     /// The message a tapped reply quote led to, shown briefly so the eye finds it.
@@ -109,6 +111,7 @@ struct ThreadView: View {
                     }
             }
             .scrollTargetLayout()
+            .opacity(listOpacity)
             .padding(.horizontal, Spacing.x4)
             .padding(.top, Spacing.x3)
             .frame(maxWidth: 760)
@@ -268,9 +271,16 @@ struct ThreadView: View {
         withAnimation(Motion.settle) { position.scrollTo(id: seq, anchor: .center) }
     }
 
-    /// Brings the newest message into view as the thread did at 523ef1c: the bottom edge with `Motion.settle`;
-    /// Reduce Motion jumps.
+    /// Brings the newest message into view with an instant jump, the list dipping out and back in around it; Reduce Motion
+    /// jumps plainly. Never an animated scroll: animating over the lazy stack's rows that are not built yet interpolates
+    /// between estimated offsets, so rows built and measured mid-flight move up and down across each other before it lands.
     private func scrollToNewest() {
-        withAnimation(reduceMotion ? nil : Motion.settle) { position.scrollTo(edge: .bottom) }
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        guard !reduceMotion else { return withTransaction(plain) { position.scrollTo(edge: .bottom) } }
+        withAnimation(.easeOut(duration: 0.1)) { listOpacity = 0 } completion: {
+            withTransaction(plain) { position.scrollTo(edge: .bottom) }
+            withAnimation(.easeIn(duration: 0.14)) { listOpacity = 1 }
+        }
     }
 }
