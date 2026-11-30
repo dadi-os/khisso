@@ -15,7 +15,7 @@ struct PresenceTile: View {
         VStack(spacing: Spacing.x3) {
             AgentTile(icon: entry.icon, size: side, interactive: true)
                 .overlay { waitRing }
-                .overlay(alignment: .bottomTrailing) { if entry.presence.state == .working, !entry.overdue { WorkingMark(thinking: entry.isThinking).offset(x: Spacing.x2, y: Spacing.x2) } }
+                .overlay(alignment: .bottomTrailing) { if entry.presence.state == .working { WorkingMark(thinking: entry.isThinking).offset(x: Spacing.x2, y: Spacing.x2) } }
                     .frame(width: side, height: side * 1.08)
 
             if showsName {
@@ -49,14 +49,12 @@ struct PresenceTile: View {
     @ViewBuilder private var line: some View {
         Group {
             switch entry.presence.state {
-            case .working where !entry.overdue:
-                Text(words).minimumScaleFactor(0.85).foregroundStyle(Color.sageText)
             case .working:
-                Text(words).minimumScaleFactor(0.85).foregroundStyle(Color.lateInk).fontWeight(.semibold)
+                Text(words).foregroundStyle(Color.sageText)
             case .waiting:
-                Text(words).minimumScaleFactor(0.85).foregroundStyle(Color.tideText)
+                Text(words).foregroundStyle(Color.tideText)
             case .stopped, .idle:
-                Text(words).minimumScaleFactor(0.85).foregroundStyle(.secondary)
+                Text(words).foregroundStyle(.secondary)
             }
         }
         .font(side > 90 ? .subheadline : .footnote)

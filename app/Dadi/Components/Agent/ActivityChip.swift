@@ -3,7 +3,7 @@ import SwiftUI
 /// ActivityChip is the thread's one status, drawn as thaali's `ActivityChip` draws it: a soft glass pill above the composer.
 /// While the agent's loop runs it shows `ProcessingMark`'s three flowing dots and the word `working` in sage; while the agent
 /// watches something it is a still, quieter pill that says only `waiting`. It never names a tool, a thought or a target, and
-/// Stopped and Answer overdue are not its states (the agent's sheet says them). It rises in with the slow ease and leaves
+/// Stopped is not one of its states (the agent's sheet says it). It rises in with the slow ease and leaves
 /// lower; the word cross-fades when it changes. Custom because Apple has no status pill; the glass is the system's.
 struct ActivityChip: View {
     /// The glass namespace the thread's scroll-to-newest button shares, so it can grow out of the chip.

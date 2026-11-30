@@ -85,7 +85,7 @@ struct AgentFactsInput {
 
 /// The agent sheet's copy: its situation line and the facts block, each fact only when it is true.
 enum AgentFacts {
-    /// The agent's situation, the most pressing first: it was stopped, its answer is overdue, it works, it waits, or it
+    /// The agent's situation, the most pressing first: it was stopped, it works, it waits, or it
     /// is idle. A message's status (needs input, blocked) is not a situation: Dadi has no "needs you" layer.
     static func situation(_ agent: AgentRecord, now: Date) -> AgentSituation {
         let brief = AgentBrief.of(agent, now: now)
@@ -93,7 +93,6 @@ enum AgentFacts {
         if brief.tone == .stopped, let stopped = job?.stopped {
             return AgentSituation(tone: .late, text: "Stopped \(AgentTime.relative(stopped.at, now: now))")
         }
-        if let answerBy = brief.answerBy, answerBy.overdue { return AgentSituation(tone: .late, text: answerBy.label) }
         switch brief.tone {
         case .working:
             let word = agent.presence.activity ?? "Working"
@@ -124,9 +123,6 @@ enum AgentFacts {
         if let job, let ask = brief.ask {
             facts.append(AgentFact(label: ask.routine ? "Started by" : "Asked by", value: ask.routine ? "Its own routine" : job.requester.map(input.nameOf) ?? "You", hint: AgentTime.relative(job.opened.at, now: now)))
             facts.append(AgentFact(label: ask.routine ? "Procedure" : "Task", value: oneLine(ask.text), wrap: true))
-        }
-        if let answerBy = brief.answerBy, let due = job?.answerBy {
-            facts.append(AgentFact(label: answerBy.overdue ? "Answer was due" : "Answer due", value: AgentTime.relative(due, now: now), hint: AgentTime.clockWithDay(due, now: now), tone: answerBy.overdue ? .late : .normal))
         }
         if brief.tone == .working, let counts = input.counts, counts.toolCalls > 0 || counts.messagesSent > 0 {
             facts.append(AgentFact(label: "So far", value: WakeFormat.counts(counts)))

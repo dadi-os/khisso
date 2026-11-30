@@ -1,7 +1,7 @@
 import Foundation
 
 /// AgentEntry is one active agent as the Agents page shows it: who it is, what Hath says it is doing (and thinking), the
-/// answer-overdue fact of its job ledger, and its thread with Ankur when there is one. It is a snapshot the page builds from
+/// and its thread with Ankur when there is one. It is a snapshot the page builds from
 /// the stores on each read; the page never keeps one.
 struct AgentEntry: Identifiable, Equatable {
     let id: String
@@ -11,8 +11,6 @@ struct AgentEntry: Identifiable, Equatable {
     let presence: Presence
     /// The newest thought of the working agent.
     let thought: String?
-    /// Whether the job's answer time passed with nothing sent.
-    let overdue: Bool
     /// The agent's thread with Ankur; nil when they have never spoken.
     let thread: ThreadSummary?
 
@@ -41,7 +39,7 @@ struct AgentEntry: Identifiable, Equatable {
     var line: String {
         switch presence.state {
         case .working:
-            return overdue ? "Answer overdue" : (thought ?? presence.activity ?? presence.state.label)
+            return thought ?? presence.activity ?? presence.state.label
         case .waiting:
             return presence.state.label
         case .stopped, .idle:
@@ -52,8 +50,8 @@ struct AgentEntry: Identifiable, Equatable {
 
     /// Everything the tile's marks say, for VoiceOver: the name, the state, the line and whether replies are unread.
     var words: String {
-        var parts = [name, presence.state.words(overdue: overdue)]
-        if presence.state == .working || presence.state == .waiting, line != presence.state.label, !overdue { parts.append(line) }
+        var parts = [name, presence.state.words]
+        if presence.state == .working || presence.state == .waiting, line != presence.state.label { parts.append(line) }
         if unread > 0 { parts.append("unread replies") }
         return parts.joined(separator: ", ")
     }
@@ -66,7 +64,7 @@ struct AgentEntry: Identifiable, Equatable {
         threads.threads.map { thread in
             let record = agents.agents[thread.agentId]
             return AgentEntry(id: thread.agentId, name: thread.agentName, icon: record?.icon ?? "", presence: record?.presence ?? .quiet,
-                              thought: agents.thought(of: thread.agentId), overdue: record?.running.overdue(at: .now) ?? false, thread: thread)
+                              thought: agents.thought(of: thread.agentId), thread: thread)
         }
     }
 }

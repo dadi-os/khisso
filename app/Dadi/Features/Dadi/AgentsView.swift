@@ -31,6 +31,9 @@ struct AgentsView: View {
     static let edge = Spacing.x5
     /// How far the Idle section (its header and its rows together) sits inside that edge on both sides.
     static let idleInset = Spacing.x2
+    /// The gap above the Idle header, set so the last tile's status line to Idle matches the title to the Now tiles' tops
+    /// (which the bar sets, about 24 pt with no inset of the grid's own).
+    static let sectionGap = Spacing.x5
 
     @State private var query = ""
     /// Whether the search field is open; held here so closing it stays closed while the page redraws.
@@ -64,6 +67,7 @@ struct AgentsView: View {
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListHeaderHeight, 0)
         .contentMargins(.top, 0, for: .scrollContent)
+        .listSectionSpacing(0)
         .contentMargins(.horizontal, Self.edge, for: .scrollContent)
         .overlay { unavailable(split) }
         .refreshable { await reload() }
@@ -99,7 +103,7 @@ struct AgentsView: View {
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: Spacing.x3, leading: 0, bottom: Spacing.x4, trailing: 0))
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         .selectionDisabled()
     }
 
@@ -110,7 +114,7 @@ struct AgentsView: View {
             Text("\(count)").font(.title2.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit()
         }
         .textCase(nil)
-        .listRowInsets(EdgeInsets(top: Spacing.x4, leading: Self.idleInset, bottom: Spacing.x2, trailing: Self.idleInset))
+        .listRowInsets(EdgeInsets(top: Self.sectionGap, leading: Self.idleInset, bottom: Spacing.x2, trailing: Self.idleInset))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
