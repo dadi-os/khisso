@@ -75,7 +75,7 @@ struct AgentsView: View {
         .onChange(of: searching) { _, open in if !open { searchFocused = false } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .navigationTitle("Agents")
-        .toolbarTitleDisplayMode(.inlineLarge)
+        .pinnedTitle()
         .dadiAnimation(Motion.settle, value: entries.map(\.id))
         .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
             Button("Stop", role: .destructive) {
