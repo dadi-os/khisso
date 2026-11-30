@@ -98,7 +98,8 @@ struct ThreadView: View {
                                     .transition(.opacity)
                             }
                         }
-                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: message.fromUser ? .bottomTrailing : .bottomLeading)), removal: .opacity))
+                        // No insertion transition: rows a scroll realises in the lazy stack would play it and ghost over the rows on screen.
+                        .transition(.identity)
                 }
                 Color.clear
                     .frame(height: Spacing.x1)
@@ -126,7 +127,7 @@ struct ThreadView: View {
         }
         .overlay(alignment: .bottom) {
             ThreadFloat(state: presence.state, showsNewest: awayFromBottom && !searching) {
-                withAnimation(Motion.settle) { position.scrollTo(edge: .bottom) }
+                withAnimation(.smooth(duration: 0.35)) { position.scrollTo(edge: .bottom) }
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
