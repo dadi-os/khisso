@@ -180,7 +180,9 @@ struct Composer: View {
     /// start and the growing surface uncovers it from the plus's corner, so the
     /// live preview never resizes mid-animation.
     private var surface: some View {
-        let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
+        // A true circle while it is the plus (the menu morphs out of and back into this glass shape); the rounded panel only
+        // while it is the camera.
+        let shape = attach == .camera ? AnyShape(RoundedRectangle(cornerRadius: 36, style: .continuous)) : AnyShape(Circle())
         return ZStack {
             switch attach {
             case .camera:

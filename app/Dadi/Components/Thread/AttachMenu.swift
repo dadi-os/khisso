@@ -44,6 +44,7 @@ struct AttachMenu<Plus: View>: View {
         }
         .buttonStyle(.plain)
         .contentShape(.circle)
+        .menuIndicator(.hidden)
         .menuOrder(.fixed)
         .accessibilityLabel("Add")
     }
