@@ -81,7 +81,7 @@ struct ThreadMessage: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, 56)
         } else {
-            VStack(alignment: .leading, spacing: opening.map { if case .line(let gap) = $0 { gap } else { Spacing.x2 } } ?? 0) {
+            VStack(alignment: .leading, spacing: opening.map { if case .line(let gap) = $0 { gap } else { ThreadSpacing.gap } } ?? 0) {
                 if let opening { head(opening) }
                 Group {
                     if searched { Text(ThreadMessage.marked(Self.searchable(message.content), query, current)).font(.body).foregroundStyle(.ink) }

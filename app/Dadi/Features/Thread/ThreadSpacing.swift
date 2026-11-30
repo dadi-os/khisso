@@ -9,11 +9,14 @@ enum ThreadSpacing {
     static let gap: CGFloat = Spacing.x5
     /// The gap in a burst of agent one-liners.
     static let burst: CGFloat = Spacing.x3
+    /// The space under the newest message, inside the scroll content so scrolling to the end lands with it: a little more
+    /// than the gap, so the last line clears the composer or the dock (the thread adds the chip's height while it shows).
+    static let end: CGFloat = Spacing.x7
     /// The longest line of the separator.
     static let lineLength: CGFloat = 320
 
-    /// How an agent message opens: its time alone (after Ankur's bubble or a day's mark), or its time on the fading line,
-    /// with the gap below it that it has above.
+    /// How an agent message opens: its time alone (after Ankur's bubble, a day's mark or at the thread's start), or its time on
+    /// the fading line; either way the row has the same gap below it as above, as every opener does.
     enum Opening: Equatable {
         case time
         case line(gap: CGFloat)

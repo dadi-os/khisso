@@ -111,7 +111,7 @@ struct ThreadView: View {
                             .transition(.identity)
                     }
                     Color.clear
-                        .frame(height: Spacing.x1)
+                        .frame(height: ThreadSpacing.end + (ActivityChip.label(presence.state) != nil ? ActivityChip.height + Spacing.x2 : 0))
                 }
                     .background { scroller.probe() }
                 .padding(.horizontal, Spacing.x4)
