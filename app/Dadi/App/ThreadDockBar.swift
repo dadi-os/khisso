@@ -22,8 +22,7 @@ struct ThreadDockBar: View {
                     .truncationMode(.tail)
                 Spacer(minLength: Spacing.x2)
             }
-            .padding(.leading, Spacing.x3)
-            .padding(.trailing, Spacing.x4)
+            .padding(.horizontal, Spacing.x4)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(.capsule)
         }
