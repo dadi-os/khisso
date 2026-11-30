@@ -8,7 +8,7 @@ import SwiftUI
 struct ThreadFloat: View {
     /// What Hath says the agent is doing, for the chip.
     let state: AgentState
-    /// True while the newest message is off screen and the search is closed, which brings the button.
+    /// True while the newest message is more than a screen away and the search is closed, which brings the button.
     let showsNewest: Bool
     /// Scrolls to the newest message.
     let toNewest: () -> Void

@@ -48,6 +48,7 @@ targets:
       path: Dadi/Info.plist
       properties:
         CFBundleDisplayName: dadi
+        CADisableMinimumFrameDurationOnPhone: true
         UIAppFonts: [NotoSansGujarati.ttf]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

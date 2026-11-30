@@ -26,15 +26,19 @@ struct ThreadView: View {
     @State private var loadError: String?
     @State private var quoted = 0
     @State private var received = 0
-    /// Only for scrolling on demand. It starts unset: a position set to the bottom before the first layout, on a thread that
-    /// already has its messages, resolved past the rows that were realized and left the thread blank until it was touched.
+    /// Scrolls to a message on demand (a quote, a search match, the first unread). A reader rather than a bound
+    /// `ScrollPosition`: with a bound position the scroll view writes the top row's id back on every row it passes, which
+    /// re-evaluated the whole thread and its visible rows many times a second while it scrolled.
     /// `defaultScrollAnchor(.bottom)` opens the thread at its newest message.
-    @State private var position = ScrollPosition()
+    @State private var proxy: ScrollViewProxy?
     @ReducedMotion private var reduceMotion
-    /// The message list's opacity, dipped for the instant jump to the newest message.
-    @State private var listOpacity: Double = 1
-    /// True while the end of the thread is off screen.
-    @State private var awayFromBottom = false
+    /// Carries the list to its newest message as a finger would, frame by frame (see ThreadScroller for why not `scrollTo`).
+    @State private var scroller = ThreadScroller()
+    /// True while the newest message is more than a screen away, which brings the scroll-to-newest button.
+    @State private var farFromBottom = false
+    /// True once the thread has had a moment to lay out and anchor at its end; until then the button stays away, since the
+    /// first layout passes read as far from the end.
+    @State private var settled = false
     /// The message a tapped reply quote led to, shown briefly so the eye finds it.
     @State private var highlighted: Int?
     /// The camera the composer's plus opens, prepared ahead.
@@ -78,59 +82,62 @@ struct ThreadView: View {
     private func wash(_ seq: Int) -> Double { highlighted == seq ? 0.3 : 0 }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Spacing.x5) {
-                if let loadError {
-                    ProblemLabel(loadError, font: .callout)
-                }
-                if loaded && messages.isEmpty && loadError == nil {
-                    empty
-                }
-                ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
-                    if index == 0 || !Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) {
-                        DayMark(date: message.createdAt)
+        ScrollViewReader { reader in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Spacing.x5) {
+                    if let loadError {
+                        ProblemLabel(loadError, font: .callout)
                     }
-                    ThreadMessage(message: message, query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
-                        .id(message.seq)
-                        .background {
-                            if wash(message.seq) > 0 {
-                                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                                    .fill(Color.sage.opacity(wash(message.seq)))
-                                    .padding(.horizontal, -Spacing.x1)
-                                    .padding(.vertical, -Spacing.x1)
-                                    .transition(.opacity)
-                            }
+                    if loaded && messages.isEmpty && loadError == nil {
+                        empty
+                    }
+                    ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                        if index == 0 || !Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) {
+                            DayMark(date: message.createdAt)
                         }
-                        // No insertion transition: rows a scroll realises in the lazy stack would play it and ghost over the rows on screen.
-                        .transition(.identity)
-                }
-                Color.clear
-                    .frame(height: Spacing.x1)
-                    .onScrollVisibilityChange(threshold: 0.01) { visible in
-                        awayFromBottom = !visible
+                        ThreadMessage(message: message, query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
+                            .id(message.seq)
+                            .background {
+                                if wash(message.seq) > 0 {
+                                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                                        .fill(Color.sage.opacity(wash(message.seq)))
+                                        .padding(.horizontal, -Spacing.x1)
+                                        .padding(.vertical, -Spacing.x1)
+                                        .transition(.opacity)
+                                }
+                            }
+                            // No insertion transition: rows a scroll realises in the lazy stack would play it and ghost over the rows on screen.
+                            .transition(.identity)
                     }
+                    Color.clear
+                        .frame(height: Spacing.x1)
+                }
+                    .background { scroller.probe() }
+                .padding(.horizontal, Spacing.x4)
+                .padding(.top, Spacing.x3)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+                .animation(loaded ? Motion.settle : nil, value: messages)
+                .animation(Motion.snap, value: matches)
             }
-            .scrollTargetLayout()
-            .opacity(listOpacity)
-            .padding(.horizontal, Spacing.x4)
-            .padding(.top, Spacing.x3)
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
-            .animation(loaded ? Motion.settle : nil, value: messages)
-            .animation(Motion.snap, value: matches)
+            .defaultScrollAnchor(.bottom)
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
+            .accessibilityIdentifier("thread-messages")
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                ThreadView.isFar(geometry, wasFar: farFromBottom)
+            } action: { _, far in
+                farFromBottom = far
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onAppear { proxy = reader }
         }
-        .defaultScrollAnchor(.bottom)
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .scrollEdgeEffectStyle(.soft, for: .bottom)
-        .accessibilityIdentifier("thread-messages")
-        .scrollPosition($position)
-        .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(draft.focusing ? TapGesture().onEnded { draft.focusing = false } : nil)
         .safeAreaInset(edge: .top, spacing: 0) {
             HostPin(agentId: agentId, owner: name)
         }
         .overlay(alignment: .bottom) {
-            ThreadFloat(state: presence.state, showsNewest: awayFromBottom && !searching) {
+            ThreadFloat(state: presence.state, showsNewest: settled && farFromBottom && !searching) {
                 scrollToNewest()
             }
         }
@@ -159,6 +166,10 @@ struct ThreadView: View {
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)
         .task(id: connections) { await load() }
+        .task {
+            do { try await Task.sleep(for: .seconds(0.8)) } catch { return }
+            settled = true
+        }
         .onChange(of: threads.live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
             if insert(message), !message.fromUser { received += 1 }
@@ -229,7 +240,7 @@ struct ThreadView: View {
         let opening = quote.hasSuffix("\u{2026}") ? String(quote.dropLast()) : quote
         guard let original = messages.last(where: { $0.seq < seq && plainText($0.content).hasPrefix(opening) }) else { return }
         withAnimation(Motion.settle) {
-            position.scrollTo(id: original.seq, anchor: .center)
+            proxy?.scrollTo(original.seq, anchor: .center)
             highlighted = original.seq
         }
         Task {
@@ -261,26 +272,26 @@ struct ThreadView: View {
 
     /// Scrolls to the first message that was unread when the thread opened.
     private func jumpToUnread(_ seq: Int) {
-        withAnimation(Motion.settle) { position.scrollTo(id: seq, anchor: .top) }
+        withAnimation(Motion.settle) { proxy?.scrollTo(seq, anchor: .top) }
     }
 
     /// Scrolls the search to `seq` and makes it the current match; nothing when there is none.
     private func jump(to seq: Int?) {
         found = seq
         guard let seq else { return }
-        withAnimation(Motion.settle) { position.scrollTo(id: seq, anchor: .center) }
+        withAnimation(Motion.settle) { proxy?.scrollTo(seq, anchor: .center) }
     }
 
-    /// Brings the newest message into view with an instant jump, the list dipping out and back in around it; Reduce Motion
-    /// jumps plainly. Never an animated scroll: animating over the lazy stack's rows that are not built yet interpolates
-    /// between estimated offsets, so rows built and measured mid-flight move up and down across each other before it lands.
+    /// Whether the end of the thread is more than one visible height below what is shown; once far, it stays far until it is
+    /// within 0.9 of a screen, so the button does not flicker at the line.
+    static func isFar(_ geometry: ScrollGeometry, wasFar: Bool) -> Bool {
+        let distance = geometry.contentSize.height + geometry.contentInsets.bottom - (geometry.contentOffset.y + geometry.containerSize.height)
+        return distance > geometry.containerSize.height * (wasFar ? 0.9 : 1)
+    }
+
+    /// Scrolls to the newest message: a real ease-out scroll that first ends any momentum, moved frame by frame like a fling so
+    /// the rows it builds on the way never animate across each other; Reduce Motion goes there at once.
     private func scrollToNewest() {
-        var plain = Transaction()
-        plain.disablesAnimations = true
-        guard !reduceMotion else { return withTransaction(plain) { position.scrollTo(edge: .bottom) } }
-        withAnimation(.easeOut(duration: 0.1)) { listOpacity = 0 } completion: {
-            withTransaction(plain) { position.scrollTo(edge: .bottom) }
-            withAnimation(.easeIn(duration: 0.14)) { listOpacity = 1 }
-        }
+        scroller.toBottom(animated: !reduceMotion)
     }
 }
