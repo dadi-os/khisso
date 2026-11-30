@@ -36,6 +36,8 @@ struct Composer: View {
     let send: () -> Void
 
     @Namespace private var glass
+    /// The dock bar's height while this composer is drawn over the bar, nil otherwise.
+    @Environment(\.composerDock) private var dock
     @FocusState private var focused: Bool
     @State private var plus = Plus.closed
     @State private var camera = CameraModel()
@@ -70,7 +72,7 @@ struct Composer: View {
     private var ready: Bool { Self.canSend(text: text, files: files.count, sending: busy) }
 
     /// The button is out while there is something to send or a send is in flight.
-    private var showsSend: Bool { ready || busy }
+    private var showsSend: Bool { dock == nil && (ready || busy) }
 
     var body: some View {
         switch form {
@@ -93,7 +95,7 @@ struct Composer: View {
     // The router's field as the bar draws it: the dadi mark leading, the words to its right.
     private var leadingField: some View { HStack(spacing: Spacing.x2) { if form == .router { DadiMark(active: busy) }; field } }
     // The plus is always there in a thread; Talk to Dadi's fades in as its composer opens from the bar.
-    private var plusShown: Bool { form == .thread || focusing }
+    private var plusShown: Bool { dock == nil && (form == .thread || focusing) }
 
     private func sendButton(diameter: CGFloat, arrow: Font) -> some View {
         Button(action: submit) {
@@ -222,10 +224,11 @@ struct Composer: View {
                     .padding(.leading, Spacing.x3)
                     .padding(.trailing, Spacing.x4)
                     .padding(.vertical, Spacing.x3)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 23, style: .continuous))
+                    .frame(minHeight: dock)
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: dock.map { $0 / 2 } ?? 23, style: .continuous))
                     .glassEffectID("field", in: glass)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 23, style: .continuous)
+                        RoundedRectangle(cornerRadius: dock.map { $0 / 2 } ?? 23, style: .continuous)
                             .strokeBorder(Color.sageLine.opacity(0.42), lineWidth: 1)
                     }
                     .frame(maxWidth: plus == .closed ? .infinity : 0)
