@@ -210,7 +210,7 @@ final class Connection {
                 misses = 0
                 unansweredSince = nil
                 awaitingFirstAnswerAfterForeground = false
-                state = .online
+                if state != .online { state = .online }
             } catch is CancellationError {
                 return
             } catch {

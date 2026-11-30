@@ -37,17 +37,16 @@ import Testing
             entry("stopped", .stopped),
             entry("idle-new", thread: try thread("idle-new", at: "2026-11-09T14:00:00-05:00")), entry("idle-none"),
         ]
-        let split = AgentGroups.split(entries, filter: .all, matching: "")
+        let split = AgentGroups.split(entries, matching: "")
         #expect(split.now.map(\.id) == ["working-a", "working-b", "waiting", "unread"])
         #expect(split.rest.map(\.id) == ["idle-new", "idle-old", "idle-none", "stopped"])
     }
 
     @Test func theSearchAndTheFilterNarrowBothHalves() throws {
         let entries = [entry("alpha", .working), entry("alpine"), entry("beta", .working), entry("gamma", .stopped)]
-        #expect(AgentGroups.split(entries, filter: .all, matching: " ALP ").now.map(\.id) == ["alpha"])
-        #expect(AgentGroups.split(entries, filter: .all, matching: " ALP ").rest.map(\.id) == ["alpine"])
-        #expect(AgentGroups.split(entries, filter: .stopped, matching: "").rest.map(\.id) == ["gamma"])
-        #expect(AgentGroups.split(entries, filter: .working, matching: "zzz") == AgentGroups.Split(now: [], rest: []))
+        #expect(AgentGroups.split(entries, matching: " ALP ").now.map(\.id) == ["alpha"])
+        #expect(AgentGroups.split(entries, matching: " ALP ").rest.map(\.id) == ["alpine"])
+        #expect(AgentGroups.split(entries, matching: "zzz") == AgentGroups.Split(now: [], rest: []))
     }
 
     @Test func showsTheTimeTodayThenTheDay() throws {
@@ -143,28 +142,11 @@ import Testing
     }
 }
 
-/// A re-tap of the Agents tab goes back to the list, and the filter menu's choices are true counts of the list.
+/// A re-tap of the Agents tab goes back to the list.
 @Suite struct AgentsNavigationTests {
     @MainActor @Test func aReselectGoesBackToTheListTheSameWayTheBackButtonDoes() {
         let reset = TabReselect.reset(tab: .dadi, page: .thread("career"), inSubState: false)
         #expect(reset == .agentsList)
         #expect(TabReselect.root(for: .thread("career")) == .dadi)
-    }
-
-    private func entry(_ id: String, _ state: AgentState, unread: Int = 0) throws -> AgentEntry {
-        let body = #"{"agent_id":"\#(id)","agent_name":"\#(id)","last_message":"hi","last_at":"2026-11-09T14:00:00-05:00","from_user":false,"unread":\#(unread),"read_seq":null}"#
-        let thread = try ServiceJSON.decoder.decode(ThreadSummary.self, from: Data(body.utf8))
-        return AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thread: thread)
-    }
-
-    @Test func eachFilterCountsExactlyTheAgentsItKeeps() throws {
-        let entries = [try entry("a", .working, unread: 2), try entry("b", .waiting), try entry("c", .idle), try entry("d", .idle, unread: 1), try entry("e", .stopped)]
-        #expect(AgentGroups.Filter.all.count(in: entries) == 5)
-        #expect(AgentGroups.Filter.unread.count(in: entries) == 2)
-        #expect(AgentGroups.Filter.working.count(in: entries) == 1)
-        #expect(AgentGroups.Filter.waiting.count(in: entries) == 1)
-        #expect(AgentGroups.Filter.idle.count(in: entries) == 2)
-        #expect(AgentGroups.Filter.stopped.count(in: entries) == 1)
-        #expect(entries.filter { AgentGroups.Filter.unread.keeps($0) }.map(\.id) == ["a", "d"])
     }
 }

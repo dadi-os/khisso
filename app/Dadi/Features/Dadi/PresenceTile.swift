@@ -31,7 +31,6 @@ struct PresenceTile: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(entry.words)
     }

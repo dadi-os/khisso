@@ -175,7 +175,6 @@ final class NativeTour: XCTestCase {
     private func walk(suffix: String) {
         tab("Agents")
         shot("agents\(suffix)")
-        openMenu("Filter agents", shot: "agents-filter\(suffix)")
         need(agentRow, "an agent row")
         agentRow.tap()
         need(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Message ' AND elementType != %d", XCUIElement.ElementType.button.rawValue)).firstMatch, "the thread's composer")

@@ -3,13 +3,12 @@ import SwiftUI
 /// The Agents tab: where the width is regular (the Pro Max turned to landscape) a system split view with the list in the
 /// sidebar and the open thread as the detail; elsewhere a navigation stack where selecting an agent pushes its thread, with
 /// the system's back button and edge swipe. The selection follows `dadiPage`, so a re-tap of
-/// the tab, the filter menu's unread rows and a toast all open threads the same way. A thread whose messages are held (the
+/// the tab and a toast open threads the same way. A thread whose messages are held (the
 /// newest are read ahead) opens at once, laid out from its first frame; any other is read first.
 struct AgentsTab: View {
     @Binding var page: HomeView.Page
     /// What the Agents tab shows: the list or a thread, kept while another tab is open.
     @Binding var dadiPage: HomeView.Page
-    @Binding var filter: AgentGroups.Filter
     /// Each thread's draft, which the thread's composer writes into.
     let drafts: ThreadDrafts
     /// True when the tab bar's accessory is off (landscape): Talk to Dadi is a toolbar button.
@@ -70,7 +69,7 @@ struct AgentsTab: View {
 
     /// The agents, with Talk to Dadi in the bar while the accessory is off.
     private var list: some View {
-        AgentsView(entries: AgentEntry.all(agents: agents, threads: threads), filter: $filter, error: threads.error, loading: !threads.loaded, reload: { await threads.load() }, selection: selection, details: openDetails, markRead: { agentId in
+        AgentsView(entries: AgentEntry.all(agents: agents, threads: threads), error: threads.error, loading: !threads.loaded, reload: { await threads.load() }, selection: selection, details: openDetails, markRead: { agentId in
             Task { await threads.markAllRead(agentId: agentId) }
         }, legend: { legend = true })
         .task(id: threads.threads.prefix(ThreadsStore.warmThreads).map(\.agentId)) { await threads.warmHistories() }
@@ -78,7 +77,6 @@ struct AgentsTab: View {
             if wide {
                 ToolbarItem(placement: .topBarLeading) { talkButton }
             }
-            ToolbarItem(placement: .topBarTrailing) { filterMenu }
             DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
         }
     }
@@ -98,15 +96,6 @@ struct AgentsTab: View {
         } set: { agentId in
             show(agentId.map(HomeView.Page.thread) ?? .dadi)
         }
-    }
-
-    private var filterMenu: some View {
-        AgentsFilterMenu(filter: filter) { agentId in
-            show(.thread(agentId))
-        } choose: { next in
-            withAnimation(Motion.snap) { filter = next }
-            show(.dadi)
-        } legend: { legend = true }
     }
 
     private var talkButton: some View {

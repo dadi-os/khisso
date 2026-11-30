@@ -21,8 +21,6 @@ struct PhoneHome: View {
 
     /// What the Agents tab shows: the list or a thread, kept while another tab is open.
     @State private var dadiPage: HomeView.Page = .dadi
-    /// What the filter menu narrowed the agent list to.
-    @State private var agentsFilter = AgentGroups.Filter.all
     /// The agent whose sheet is up.
     @State private var agentSheet: String?
     /// The router dock: the draft, the composer over the page and the last send.
@@ -76,7 +74,7 @@ struct PhoneHome: View {
     private var dock: some View {
         TabView(selection: tabSelection) {
             Tab(value: HomeView.Tab.dadi) {
-                AgentsTab(page: $page, dadiPage: $dadiPage, filter: $agentsFilter, drafts: drafts, wide: wide, online: online, show: show(_:), openDetails: { agentSheet = $0 }, talk: { router.compose() })
+                AgentsTab(page: $page, dadiPage: $dadiPage, drafts: drafts, wide: wide, online: online, show: show(_:), openDetails: { agentSheet = $0 }, talk: { router.compose() })
             } label: {
                 Label("Agents", image: page.tab == .dadi ? "AgentMarkFill" : "AgentMark")
             }

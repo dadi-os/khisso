@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// PresenceLegend says what every mark on the Agents page means, each beside the mark itself, drawn by the same views the grid
-/// uses. It opens from the filter menu and from a tile's hold menu, as a sheet.
+/// uses. It opens from a tile's hold menu, as a sheet.
 struct PresenceLegend: View {
     @Environment(\.dismiss) private var dismiss
 

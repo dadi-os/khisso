@@ -4,13 +4,11 @@ import SwiftUI
 /// glass tiles (Now), then every other active agent in a system list under "Agents" with its last message when it has one.
 /// A tile or a row opens the agent's thread: beside the list where there is room, pushed where there is not (a thread not read
 /// ahead is read before it opens). Swipe left on a row opens the agent's details, and holding a tile
-/// (Mark read is there too) or a row opens the system context menu. The title shares the bar with the filter and search buttons; Talk to Dadi is the
+/// (Mark read is there too) or a row opens the system context menu. The title shares the bar with the search button (no filter: Ankur wants Now and Idle always); Talk to Dadi is the
 /// tab bar's accessory, not this page.
 struct AgentsView: View {
     /// Every active agent, as the stores read them.
     let entries: [AgentEntry]
-    /// What the filter menu narrowed the page to.
-    @Binding var filter: AgentGroups.Filter
     /// Why the threads could not be read, if they could not.
     let error: String?
     /// True until the first answer on a phone that has never listed its agents (a kept list paints at once instead).
@@ -46,7 +44,7 @@ struct AgentsView: View {
     /// Regular beside a split view's detail, where the list keeps the open thread selected; compact rows push.
     @Environment(\.horizontalSizeClass) private var widthClass
 
-    private var split: AgentGroups.Split { AgentGroups.split(entries, filter: filter, matching: query) }
+    private var split: AgentGroups.Split { AgentGroups.split(entries, matching: query) }
 
     var body: some View {
         let split = split
@@ -56,8 +54,8 @@ struct AgentsView: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
-            if !split.now.isEmpty || (filter == .all && query.isEmpty && !entries.isEmpty) {
-                Section { now(split.now) }
+            if !split.now.isEmpty || (query.isEmpty && !entries.isEmpty) {
+                Section {} header: { now(split.now) }
             }
             if !split.rest.isEmpty {
                 Section { ForEach(split.rest) { row($0) } } header: { listHeader(split.rest.count) }
@@ -91,7 +89,8 @@ struct AgentsView: View {
         .sensoryFeedback(.caution, trigger: stopping?.id)
     }
 
-    /// The Now grid as one list row, or the quiet tile when nobody is live.
+    /// The Now grid as its section's header (a header is not a selectable row, so each tile is its own touch target and
+    /// hold), or the quiet tile when nobody is live.
     @ViewBuilder
     private func now(_ tiles: [AgentEntry]) -> some View {
         Group {
@@ -104,6 +103,7 @@ struct AgentsView: View {
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+        .textCase(nil)
         .selectionDisabled()
     }
 
@@ -141,14 +141,6 @@ struct AgentsView: View {
             }
         } else if split.now.isEmpty, split.rest.isEmpty, !query.isEmpty {
             ContentUnavailableView.search(text: query)
-        } else if split.now.isEmpty, split.rest.isEmpty {
-            ContentUnavailableView {
-                Label("No \(filter.rawValue.lowercased()) agents", systemImage: "line.3.horizontal.decrease.circle")
-            } description: {
-                Text("No agent is \(filter.rawValue.lowercased()) right now.")
-            } actions: {
-                Button("Show all") { filter = .all }
-            }
         }
     }
 

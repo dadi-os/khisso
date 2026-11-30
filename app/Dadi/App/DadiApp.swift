@@ -7,6 +7,8 @@ import SwiftUI
 struct DadiApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var connection: Connection
+    /// The time the reconnecting states measure from; it ticks each second only while the connection is interrupted.
+    @State private var clock = Date.now
     @State private var relay: WatchRelay
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var wordmark
@@ -32,8 +34,8 @@ struct DadiApp: App {
     /// Home as the connection allows: the full-screen connecting view until the first connection, then Home, which stays on screen
     /// under the quiet reconnecting state while the node comes back.
     private func shell(_ connection: Connection) -> some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let elapsed = connection.interruptedAt.map { context.date.timeIntervalSince($0) } ?? 0
+        Group {
+            let elapsed = connection.interruptedAt.map { clock.timeIntervalSince($0) } ?? 0
             let presentation = ReconnectPresentation.of(connection.state, everOnline: connection.everOnline, elapsed: elapsed)
             if presentation == .splash {
                 ConnectingView(connection: connection, wordmark: wordmark)
@@ -44,6 +46,14 @@ struct DadiApp: App {
                     .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .home)) }
                     .reconnecting(presentation, retry: connection.retry)
                     .transition(.opacity)
+            }
+        }
+        .task(id: connection.interruptedAt) {
+            // The reconnecting states step by seconds since the connection dropped, so the clock ticks only while it is down;
+            // a TimelineView here redrew Home and every page once a second all the time.
+            while connection.interruptedAt != nil {
+                clock = .now
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
         }
     }

@@ -31,6 +31,7 @@ struct NowGrid: View {
                             } preview: { PresencePeek(entry: tile) }
                     }
                     .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                         .accessibilityIdentifier("agent-tile")
                 }

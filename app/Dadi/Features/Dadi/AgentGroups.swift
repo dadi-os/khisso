@@ -1,6 +1,6 @@
 import Foundation
 
-/// How the Agents page sorts its agents: the filter the menu narrows them with, the split into Now and the list, and how a
+/// How the Agents page sorts its agents: the split into Now and the list (narrowed only by search), and how a
 /// conversation's time reads.
 enum AgentGroups {
     /// What the page keeps of the agents: Now (working, waiting or unread) and the rest of the active agents.
@@ -9,50 +9,12 @@ enum AgentGroups {
         let rest: [AgentEntry]
     }
 
-    /// How the filter menu narrows the page: by unread replies or by what the agent is doing.
-    enum Filter: String, CaseIterable, Identifiable {
-        case all = "All"
-        case working = "Working"
-        case waiting = "Waiting"
-        case unread = "Unread"
-        case idle = "Idle"
-        case stopped = "Stopped"
 
-        var id: String { rawValue }
-
-        /// The menu's symbol for the choice.
-        var symbol: String {
-            switch self {
-            case .all: "square.grid.2x2"
-            case .working: "ellipsis.bubble"
-            case .waiting: "circle.dotted"
-            case .unread: "envelope.badge"
-            case .idle: "moon.zzz"
-            case .stopped: "stop.circle"
-            }
-        }
-
-        /// Whether the filter keeps `entry`.
-        func keeps(_ entry: AgentEntry) -> Bool {
-            switch self {
-            case .all: true
-            case .unread: entry.unread > 0
-            case .working: entry.presence.state == .working
-            case .waiting: entry.presence.state == .waiting
-            case .idle: entry.presence.state == .idle
-            case .stopped: entry.presence.state == .stopped
-            }
-        }
-
-        /// How many of `entries` the filter keeps, whatever the search says.
-        func count(in entries: [AgentEntry]) -> Int { entries.filter(keeps).count }
-    }
-
-    /// `entries` the filter and the search (a name holding `query`) keep, split into Now, ordered by rank then name, and the rest,
+    /// `entries` the search (a name holding `query`) keeps, split into Now, ordered by rank then name, and the rest,
     /// the agents with a thread newest first, then those with none by name.
-    static func split(_ entries: [AgentEntry], filter: Filter, matching query: String) -> Split {
+    static func split(_ entries: [AgentEntry], matching query: String) -> Split {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let kept = entries.filter { filter.keeps($0) && (needle.isEmpty || $0.name.lowercased().contains(needle)) }
+        let kept = entries.filter { (needle.isEmpty || $0.name.lowercased().contains(needle)) }
         let now = kept.filter(\.isNow).sorted { ($0.rank, $0.name) < ($1.rank, $1.name) }
         let rest = kept.filter { !$0.isNow }.sorted { a, b in
             switch (a.thread, b.thread) {
