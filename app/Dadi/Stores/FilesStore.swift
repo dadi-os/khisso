@@ -1,6 +1,6 @@
 import Foundation
 
-/// The files in the dadi home, through Nas: what a link points at, its contents, and the uploads that put an attachment
+/// The files in the dadi home, through Nas: what a link points at, its contents, and the uploads that put a file
 /// into the month's Inbox.
 @MainActor
 @Observable

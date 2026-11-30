@@ -27,7 +27,7 @@ struct ThreadFoot: View {
 
     /// Whether the draft holds something that needs the composer on screen with the keyboard down: a quote, staged files, a
     /// failed send or the camera.
-    private var pending: Bool { draft.quote != nil || !draft.files.isEmpty || draft.sendError != nil || draft.attaching != nil }
+    private var pending: Bool { draft.quote != nil || !draft.files.isEmpty || draft.sendError != nil || draft.adding != nil }
 
     /// Whether the foot shows anything at all; when it does not it takes no height, so the list sits on the dock.
     private var shown: Bool { !composing || draft.focusing || pending }
@@ -48,7 +48,7 @@ struct ThreadFoot: View {
                 FileStrip(files: drafting.files)
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
             }
-            if draft.attaching == .camera {
+            if draft.adding == .camera {
                 viewfinder
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
@@ -64,7 +64,7 @@ struct ThreadFoot: View {
         }
         .animation(.smooth(duration: 0.3), value: draft.focusing)
         .animation(Motion.settle, value: draft.files)
-        .animation(Motion.settle, value: draft.attaching)
+        .animation(Motion.settle, value: draft.adding)
         .animation(Motion.snap, value: draft.quote)
         .animation(Motion.snap, value: draft.sendError)
         .padding(.horizontal, Spacing.x4)
@@ -94,12 +94,12 @@ struct ThreadFoot: View {
     }
 
     private var composer: some View {
-        Composer(form: .thread, text: drafting.text, files: drafting.files, placeholder: "Message \(name)\u{2026}", busy: draft.sending, focusing: draft.focusing, focusLost: { draft.focusing = false }, focusGained: { draft.focusing = true }, choose: { draft.attaching = $0 }) { draft.send(threads: threads, files: fileStore, to: agentId) }
+        Composer(form: .thread, text: drafting.text, files: drafting.files, placeholder: "Message \(name)\u{2026}", busy: draft.sending, focusing: draft.focusing, focusLost: { draft.focusing = false }, focusGained: { draft.focusing = true }, choose: { draft.adding = $0 }) { draft.send(threads: threads, files: fileStore, to: agentId) }
     }
 
     /// The viewfinder the plus opens, in the thread's own surface.
     private var viewfinder: some View {
-        CameraPanel(camera: camera, count: draft.files.count, dismissing: false, add: { draft.files.append($0) }, batch: drafting.shots, report: { draft.photoProblem = $0 }, close: { draft.attaching = nil })
+        CameraPanel(camera: camera, count: draft.files.count, dismissing: false, add: { draft.files.append($0) }, batch: drafting.shots, report: { draft.photoProblem = $0 }, close: { draft.adding = nil })
             .frame(height: CameraPanel.height)
             .background(.black)
             .clipShape(.rect(cornerRadius: 30, style: .continuous))

@@ -136,31 +136,31 @@ struct ThreadDraftCameraTests {
 
     @Test func closingTheViewfinderAttachesWhatWasTaken() {
         let draft = ThreadDraft()
-        draft.attaching = .camera
+        draft.adding = .camera
         draft.shots.toggle()
         _ = draft.shots.take(photo())
         _ = draft.shots.take(photo())
         #expect(draft.files.isEmpty)
-        draft.attaching = nil
+        draft.adding = nil
         #expect(draft.files.count == 2)
         #expect(draft.shots.held.isEmpty)
     }
 
     @Test func switchingToTheLibraryClosesTheViewfinderAndKeepsThePictures() {
         let draft = ThreadDraft()
-        draft.attaching = .camera
+        draft.adding = .camera
         draft.shots.toggle()
         _ = draft.shots.take(photo())
-        draft.attaching = .library
+        draft.adding = .library
         #expect(draft.files.count == 1)
     }
 
     @Test func openingTheViewfinderDropsNothing() {
         let draft = ThreadDraft()
-        draft.attaching = .camera
+        draft.adding = .camera
         draft.shots.toggle()
         _ = draft.shots.take(photo())
-        draft.attaching = .camera
+        draft.adding = .camera
         #expect(draft.files.isEmpty && draft.shots.held.count == 1)
     }
 }

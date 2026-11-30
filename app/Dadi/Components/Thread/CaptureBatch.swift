@@ -15,7 +15,7 @@ struct CaptureBatch<Shot> {
         mode = mode == .single ? .multi : .single
     }
 
-    /// Takes `shot`. Returns the pictures to attach now, which closes the viewfinder, or nil to stay open.
+    /// Takes `shot`. Returns the pictures to add now, which closes the viewfinder, or nil to stay open.
     mutating func take(_ shot: Shot) -> [Shot]? {
         held.append(shot)
         return mode == .single ? finish() : nil

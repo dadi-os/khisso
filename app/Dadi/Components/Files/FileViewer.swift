@@ -1,154 +1,77 @@
-import MarkdownView
 import QuickLook
 import SwiftUI
-import UniformTypeIdentifiers
 
-extension View {
-    /// Makes the `box://` links below open in a `FileViewer` sheet.
-    func boxLinks() -> some View {
-        modifier(BoxLinks())
-    }
-}
-
-private struct BoxLinks: ViewModifier {
-    @State private var opened: BoxLink?
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.openURL, OpenURLAction { url in
-                guard let link = BoxLink(href: url.absoluteString) else { return .systemAction }
-                opened = link
-                return .handled
-            })
-            .sheet(item: $opened) { FileViewer(link: $0) }
-    }
-}
-
-/// Whether a linked file is still on the box, asked of Nas once a minute per path.
-@MainActor
-enum BoxFiles {
-    private static var checks: [String: (at: Date, gone: Bool)] = [:]
-    private static let fresh: TimeInterval = 60
-
-    /// Whether `error` from Nas's stat says the path no longer exists.
-    nonisolated static func isGone(_ error: Error) -> Bool {
-        (error as? ServiceError)?.status == 404
-    }
-
-    /// True only when Nas answers that `path` is gone. Any other failure leaves the link as it is: the file may still be
-    /// there, and the viewer shows the failure when it is opened.
-    static func gone(_ path: String, files: FilesStore) async -> Bool {
-        if let check = checks[path], Date.now.timeIntervalSince(check.at) < fresh { return check.gone }
-        do {
-            _ = try await files.stat(path)
-            checks[path] = (.now, false)
-            return false
-        } catch where isGone(error) {
-            checks[path] = (.now, true)
-            return true
-        } catch {
-            return false
-        }
-    }
-}
-
-/// A `box://` link in a message: the file's icon before its name, in a capsule. A press opens it in the file viewer; holding
-/// offers Open and Copy link. When Nas says the file is gone, the name is struck through and marked removed.
-struct FileChip<Words: View>: View {
-    let link: BoxLink
-    @ViewBuilder let label: Words
-
-    @Environment(\.openURL) private var openURL
-    @Environment(FilesStore.self) private var files: FilesStore?
-    @State private var gone = false
-
-    private var symbol: String {
-        if link.folder { return "folder" }
-        let type = UTType(filenameExtension: URL(filePath: link.path).pathExtension)
-        if type?.conforms(to: .image) == true { return "photo" }
-        return type?.conforms(to: .pdf) == true ? "doc.richtext" : "doc"
-    }
-
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: Spacing.x1) {
-                Image(systemName: symbol).font(.footnote).foregroundStyle(.sageDeep)
-                label.strikethrough(gone).opacity(gone ? 0.7 : 1)
-                if gone {
-                    Text("File removed").font(.caption).foregroundStyle(.inkMuted)
-                }
-            }
-            .padding(.horizontal, Spacing.x2)
-            .padding(.vertical, Spacing.x1)
-            .background(.boneRaised, in: .capsule)
-            .overlay(Capsule().strokeBorder(.rule))
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
-        .contextMenu {
-            Button(action: open) { Label("Open", systemImage: "arrow.up.forward.app") }
-            Button { UIPasteboard.general.string = link.href } label: { Label("Copy link", systemImage: "link") }
-        }
-        .task(id: link.path) {
-            guard let files else { return }
-            gone = await BoxFiles.gone(link.path, files: files)
-        }
-        .accessibilityLabel(gone ? "\(link.name), removed" : link.name)
-        .accessibilityHint(link.folder ? "Opens the folder" : "Opens the file")
-    }
-
-    private func open() {
-        guard let url = URL(string: link.href) else { return }
-        openURL(url)
-    }
-}
-
-/// Draws a Markdown link to the box as a `FileChip`.
-struct BoxLinkRenderer: MarkdownLinkRenderer {
-    func makeBody(configuration: MarkdownLinkRendererConfiguration) -> some View {
-        BoxLinkView(configuration: configuration)
-    }
-}
-
-/// A box link's chip; a target that is not a box path is its text.
-private struct BoxLinkView: View {
-    let configuration: MarkdownLinkRendererConfiguration
-
-    var body: some View {
-        if let link = BoxLink(href: configuration.url.absoluteString) {
-            FileChip(link: link) { configuration.label }
-        } else {
-            configuration.label
-        }
-    }
-}
-
-/// A file or folder on the box in a sheet: a file opens in QuickLook (PDF, images, text, office documents and more) with
-/// Share for the file itself, a folder lists what is in it and opens each entry in turn. A removed file says so.
+/// A file or folder on the box in a sheet: a file opens in QuickLook (PDF, images, text, office documents and more), a
+/// folder lists what is in it under its path from Home and opens each entry in turn. Each screen's menu shares the file and
+/// copies its link or path; a removed path says so. In pick mode, the composer's Link from box, it starts in this month's
+/// Inbox (the home when there is none yet), each row has a selection circle, a file row selects rather than opens, and
+/// Insert hands back what was picked, in the order it was picked.
 struct FileViewer: View {
     let link: BoxLink
+    /// Pick mode: called with the picked files and folders when Insert is pressed.
+    var pick: (([BoxLink]) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(FilesStore.self) private var files
     @State private var path: [BoxLink] = []
+    @State private var picked: [BoxLink] = []
+    /// Where pick mode starts, once Nas has said whether this month's Inbox exists.
+    @State private var start: BoxLink?
+
+    /// This month's Inbox when it exists, otherwise the home: where a person last put a file is where he looks first.
+    static func pickStart(files: FilesStore) async -> BoxLink {
+        let inbox = BoxLink.inboxFolder(.now)
+        guard (try? await files.stat(inbox)) != nil else { return BoxLink(path: BoxLink.home, folder: true) }
+        return BoxLink(path: inbox, folder: true)
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
-            FileScreen(link: link, open: { path.append($0) })
-                .navigationDestination(for: BoxLink.self) { next in FileScreen(link: next, open: { path.append($0) }) }
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { dismiss() } label: { Image(systemName: "xmark") }
-                            .accessibilityLabel("Close")
+            Group {
+                if pick == nil {
+                    screen(link)
+                } else if let start {
+                    screen(start)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(.bone)
+                }
+            }
+            .navigationDestination(for: BoxLink.self) { next in screen(next) }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel(pick == nil ? "Close" : "Cancel")
+                }
+            }
+        }
+        .task {
+            guard pick != nil, start == nil else { return }
+            start = await Self.pickStart(files: files)
+        }
+    }
+
+    private func screen(_ shown: BoxLink) -> some View {
+        FileScreen(link: shown, picked: pick == nil ? nil : $picked, open: { path.append($0) })
+            .toolbar {
+                if let pick {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Insert") {
+                            pick(picked)
+                            dismiss()
+                        }
+                        .disabled(picked.isEmpty)
+                        .accessibilityValue(picked.isEmpty ? "" : "\(picked.count) picked")
                     }
                 }
-        }
+            }
     }
 }
 
 private struct FileScreen: View {
     let link: BoxLink
-    /// Shows another folder of the box on top of this one.
+    /// Pick mode's selection; nil when the viewer is only showing.
+    let picked: Binding<[BoxLink]>?
+    /// Shows another file or folder of the box on top of this one.
     let open: (BoxLink) -> Void
 
     @Environment(FilesStore.self) private var files
@@ -172,7 +95,7 @@ private struct FileScreen: View {
                 ContentUnavailableView {
                     Label { Text(link.name).strikethrough() } icon: { Image(systemName: "questionmark.folder") }
                 } description: {
-                    Text("File removed")
+                    Text(link.folder ? "Folder removed" : "File removed")
                 }
             case .failed(let message):
                 ContentUnavailableView {
@@ -185,12 +108,12 @@ private struct FileScreen: View {
             case .file(let url):
                 QuickLookPreview(url: url).ignoresSafeArea(edges: .bottom)
             case .folder(let entries):
-                if entries.isEmpty {
-                    ContentUnavailableView("Empty folder", systemImage: "folder")
-                } else {
-                    VStack(spacing: 0) {
-                        Breadcrumb(steps: steps, label: "Folder path")
-                            .padding(.horizontal, Spacing.x4)
+                VStack(spacing: 0) {
+                    Breadcrumb(steps: steps, label: "Folder path")
+                        .padding(.horizontal, Spacing.x4)
+                    if entries.isEmpty {
+                        ContentUnavailableView("Empty folder", systemImage: "folder").frame(maxHeight: .infinity)
+                    } else {
                         List(entries) { entry in row(entry) }.scrollContentBackground(.hidden)
                     }
                 }
@@ -200,8 +123,17 @@ private struct FileScreen: View {
         .navigationTitle(link.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if case .file(let url) = content {
-                ToolbarItem(placement: .topBarTrailing) { ShareLink(item: url) }
+            if picked == nil {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if case .file(let url) = content {
+                        ShareLink(item: url)
+                    }
+                    Menu {
+                        BoxLinkCopies(link: link)
+                    } label: {
+                        Label("More", systemImage: "ellipsis")
+                    }
+                }
             }
         }
         .task { await load() }
@@ -218,18 +150,53 @@ private struct FileScreen: View {
 
     @ViewBuilder
     private func row(_ entry: NasFileEntry) -> some View {
-        let label = HStack {
-            Image(systemName: entry.kind == .folder ? "folder" : "doc").foregroundStyle(.sageDeep)
-            Text(entry.name).foregroundStyle(.ink).lineLimit(1)
-            Spacer()
-            if entry.kind == .file {
-                Text(ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file)).font(.caption).foregroundStyle(.inkMuted)
+        let target = BoxLink(path: entry.path, folder: entry.kind == .folder)
+        HStack(spacing: Spacing.x3) {
+            if let picked, entry.kind != .symlink {
+                let chosen = picked.wrappedValue.contains(target)
+                Button { toggle(target, in: picked) } label: {
+                    Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(chosen ? Color.sageDeep : Color.inkMuted)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(entry.name)
+                .accessibilityValue(chosen ? "Picked" : "Not picked")
+            }
+            Button {
+                if let picked, entry.kind == .file { toggle(target, in: picked) } else { open(target) }
+            } label: {
+                HStack {
+                    Image(systemName: FileSymbol.of(entry)).foregroundStyle(.sageDeep).frame(minWidth: 24)
+                    Text(entry.name).foregroundStyle(.ink).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    if entry.kind == .file {
+                        Text(ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file)).font(.caption).foregroundStyle(.inkMuted)
+                    } else if entry.kind == .folder {
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.inkMuted)
+                    }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+            .disabled(entry.kind == .symlink)
+        }
+        .opacity(entry.kind == .symlink ? 0.5 : 1)
+        .contextMenu {
+            if entry.kind != .symlink {
+                Button { open(target) } label: { Label("Open", systemImage: "arrow.up.forward.app") }
+                BoxLinkCopies(link: target)
             }
         }
-        if entry.kind == .symlink {
-            label.opacity(0.5)
+    }
+
+    private func toggle(_ target: BoxLink, in picked: Binding<[BoxLink]>) {
+        if let index = picked.wrappedValue.firstIndex(of: target) {
+            picked.wrappedValue.remove(at: index)
         } else {
-            NavigationLink(value: BoxLink(path: entry.path, folder: entry.kind == .folder)) { label }
+            picked.wrappedValue.append(target)
         }
     }
 

@@ -6,7 +6,7 @@ import UIKit
 /// `.router` is Talk to Dadi's: two shapes of one liquid glass. Once there is something to send, the button flows out of
 /// the field's end on one spring and the field draws in to make room, and it flows back in when the field empties; the
 /// glass only melds while the shapes move. Its plus grows into the viewfinder in place, and it picks its own photos and
-/// files (`attachPickers` on it). Sending puts the keyboard away a beat after the bubble.
+/// files (`addPickers` on it). Sending puts the keyboard away a beat after the bubble.
 ///
 /// `.thread` is a thread's: the same floating composer without the dadi mark, whose plus hands the chosen source to
 /// `choose` so the thread presents it above the bar. Its field rides the keyboard, and sending lowers both at once.
@@ -31,17 +31,18 @@ struct Composer: View {
     /// Called when the field takes the keyboard by a tap on it, so its owner knows it is wanted.
     var focusGained: (() -> Void)?
     /// Thread form: called with the source the plus chose. The router form handles its sources itself.
-    var choose: ((AttachSource) -> Void)?
+    var choose: ((AddSource) -> Void)?
     /// Sends the message.
     let send: () -> Void
 
     @Namespace private var glass
     @FocusState private var focused: Bool
-    @State private var attach = Attach.closed
+    @State private var plus = Plus.closed
     @State private var camera = CameraModel()
     @State private var batch = CaptureBatch<DraftFile>()
     @State private var libraryOpen = false
     @State private var filesOpen = false
+    @State private var boxOpen = false
     @State private var problem: String?
     @State private var opened = 0
     @State private var dismissing = false
@@ -49,7 +50,7 @@ struct Composer: View {
     @State private var width: CGFloat = 0
 
     /// What the router's plus is showing: itself, with its menu of sources, or the camera.
-    private enum Attach: Equatable {
+    private enum Plus: Equatable {
         case closed, camera
     }
 
@@ -167,7 +168,7 @@ struct Composer: View {
         .animation(Motion.snap, value: problem)
         .sensoryFeedback(.arrive, trigger: opened)
         .frame(maxWidth: 680)
-        .attachPickers(files: $files, problem: $problem, library: $libraryOpen, documents: $filesOpen, camera: camera)
+        .addPickers(files: $files, text: $text, problem: $problem, library: $libraryOpen, documents: $filesOpen, box: $boxOpen, camera: camera)
         .onDisappear { batch.release(into: &files) }
         .onChange(of: focusing, initial: true) { _, now in focused = now }
     }
@@ -182,9 +183,9 @@ struct Composer: View {
     private var surface: some View {
         // A true circle while it is the plus (the menu morphs out of and back into this glass shape); the rounded panel only
         // while it is the camera.
-        let shape = attach == .camera ? AnyShape(RoundedRectangle(cornerRadius: 36, style: .continuous)) : AnyShape(Circle())
+        let shape = plus == .camera ? AnyShape(RoundedRectangle(cornerRadius: 36, style: .continuous)) : AnyShape(Circle())
         return ZStack {
-            switch attach {
+            switch plus {
             case .camera:
                 CameraPanel(camera: camera, count: files.count, dismissing: dismissing, add: { files.append($0) }, batch: $batch, report: { problem = $0 }, close: closeCamera)
                     .frame(width: max(width, 46), height: CameraPanel.height)
@@ -194,7 +195,7 @@ struct Composer: View {
                         removal: .opacity.animation(.easeIn(duration: 0.2).delay(0.12))
                     ))
             case .closed:
-                AttachMenu(choose: { source in if form == .router { chooseSource(source) } else { choose?(source) } }) {
+                AddMenu(choose: { source in if form == .router { chooseSource(source) } else { choose?(source) } }) {
                     Image(systemName: "plus")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.sageDeep)
@@ -204,10 +205,10 @@ struct Composer: View {
                 .transition(.opacity)
             }
         }
-        .frame(maxWidth: attach == .closed ? (plusShown ? 46 : 0) : .infinity)
-        .frame(height: attach == .camera ? CameraPanel.height : 46)
-        .opacity(plusShown || attach == .camera ? 1 : 0)
-        .background(Color.black.opacity(attach == .camera ? 1 : 0), in: shape)
+        .frame(maxWidth: plus == .closed ? (plusShown ? 46 : 0) : .infinity)
+        .frame(height: plus == .camera ? CameraPanel.height : 46)
+        .opacity(plusShown || plus == .camera ? 1 : 0)
+        .background(Color.black.opacity(plus == .camera ? 1 : 0), in: shape)
         .clipShape(shape)
         .glassEffect(.regular.interactive(), in: shape)
         .glassEffectID("plus", in: glass)
@@ -215,7 +216,7 @@ struct Composer: View {
 
     private var fieldRow: some View {
         GlassEffectContainer(spacing: merge) {
-            HStack(alignment: .bottom, spacing: attach == .closed && plusShown ? gap : 0) {
+            HStack(alignment: .bottom, spacing: plus == .closed && plusShown ? gap : 0) {
                 surface
                 leadingField
                     .padding(.leading, Spacing.x3)
@@ -227,34 +228,35 @@ struct Composer: View {
                         RoundedRectangle(cornerRadius: 23, style: .continuous)
                             .strokeBorder(Color.sageLine.opacity(0.42), lineWidth: 1)
                     }
-                    .frame(maxWidth: attach == .closed ? .infinity : 0)
+                    .frame(maxWidth: plus == .closed ? .infinity : 0)
                     .clipped()
-                    .opacity(attach == .closed ? 1 : 0)
-                    .allowsHitTesting(attach == .closed)
-                    .accessibilityHidden(attach != .closed)
-                if attach == .closed, showsSend {
+                    .opacity(plus == .closed ? 1 : 0)
+                    .allowsHitTesting(plus == .closed)
+                    .accessibilityHidden(plus != .closed)
+                if plus == .closed, showsSend {
                     sendControl
                 }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .animation(.spring(response: 0.4, dampingFraction: 0.88), value: attach)
+        .animation(.spring(response: 0.4, dampingFraction: 0.88), value: plus)
         .animation(.spring(response: 0.42, dampingFraction: 0.86), value: focusing)
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: showsSend)
     }
 
-    private func chooseSource(_ source: AttachSource) {
+    private func chooseSource(_ source: AddSource) {
         switch source {
         case .camera: openCamera()
         case .library: libraryOpen = true
         case .files: filesOpen = true
+        case .box: boxOpen = true
         }
     }
 
     /// Grows the plus into the viewfinder, leaving the keyboard where it is.
     private func openCamera() {
         problem = nil
-        attach = .camera
+        plus = .camera
         opened += 1
     }
 
@@ -263,9 +265,9 @@ struct Composer: View {
     /// camera as it leaves.
     private func closeCamera() {
         batch.release(into: &files)
-        guard attach == .camera, !dismissing else { return }
+        guard plus == .camera, !dismissing else { return }
         dismissing = true
-        attach = .closed
+        plus = .closed
         Task {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             dismissing = false

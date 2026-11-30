@@ -22,12 +22,12 @@ final class ThreadDraft {
     private(set) var sent = 0
     /// The file source being opened, which the thread presents. Whatever closes the viewfinder, the pictures it
     /// already took in several-photo mode join `files`.
-    var attaching: AttachSource? {
+    var adding: AddSource? {
         didSet {
-            if attaching != .camera { shots.release(into: &files) }
+            if adding != .camera { shots.release(into: &files) }
         }
     }
-    /// Pictures the open viewfinder has taken and not yet attached.
+    /// Pictures the open viewfinder has taken and not yet added.
     var shots = CaptureBatch<DraftFile>()
     /// Why the last photo or file was not added.
     var photoProblem: String?

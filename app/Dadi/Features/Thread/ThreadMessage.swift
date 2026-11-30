@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One message in a thread, as thaali's sidebar draws it: Ankur's words in a soft sage bubble, with the files and quote they
-/// carry, or the agent's text running the full width as markdown; each with its time under it and, on the agent's newest
+/// One message in a thread, as thaali's sidebar draws it: Ankur's words in a soft sage bubble, opening with the box links
+/// and the quote they carry, or the agent's text running the full width as markdown; each with its time under it and, on the agent's newest
 /// message, what it leaves open. Holding either lifts it in place with its actions in the system context menu.
 struct ThreadMessage: View {
     let message: DurableMessage
@@ -48,11 +48,15 @@ struct ThreadMessage: View {
             let parts = ReplyQuote(message.content)
             let opening = BoxLink.leading(in: parts.body)
             VStack(alignment: .trailing, spacing: Spacing.x1) {
-                ForEach(Array(opening.links.enumerated()), id: \.offset) { _, link in
-                    FileChip(link: link) { Text(link.name).font(.footnote.weight(.medium)).foregroundStyle(.ink).lineLimit(1) }
-                }
-                if parts.quote != nil || !opening.rest.isEmpty {
+                if !opening.links.isEmpty || parts.quote != nil || !opening.rest.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.x2) {
+                        if !opening.links.isEmpty {
+                            VStack(alignment: .leading, spacing: Spacing.x1) {
+                                ForEach(Array(opening.links.enumerated()), id: \.offset) { _, link in
+                                    FileLink(link: link, ink: .sageText) { Text(link.name).font(.body) }
+                                }
+                            }
+                        }
                         if let quote = parts.quote {
                             ReplyQuoteBlock(text: quote, onBubble: true) { reveal(quote) }
                         }

@@ -3,19 +3,22 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension View {
-    /// Presents the photo library and the document picker for a message's `files` and reports a failed add through `problem`.
+    /// Presents the photo library and the document picker for a message's `files`, and the box in pick mode, whose links
+    /// go ahead of `text`; reports a failed add through `problem`.
     /// The sources are presented from here, so the owner puts this above anything that goes away when the keyboard does.
     /// `camera` is prepared ahead. With `alerting`, a problem is shown as an alert, for a screen with no line of its own for it.
-    func attachPickers(files: Binding<[DraftFile]>, problem: Binding<String?>, library: Binding<Bool>, documents: Binding<Bool>, camera: CameraModel, alerting: Bool = false) -> some View {
-        modifier(AttachPickers(files: files, problem: problem, library: library, documents: documents, camera: camera, alerting: alerting))
+    func addPickers(files: Binding<[DraftFile]>, text: Binding<String>, problem: Binding<String?>, library: Binding<Bool>, documents: Binding<Bool>, box: Binding<Bool>, camera: CameraModel, alerting: Bool = false) -> some View {
+        modifier(AddPickers(files: files, text: text, problem: problem, library: library, documents: documents, box: box, camera: camera, alerting: alerting))
     }
 }
 
-private struct AttachPickers: ViewModifier {
+private struct AddPickers: ViewModifier {
     @Binding var files: [DraftFile]
+    @Binding var text: String
     @Binding var problem: String?
     @Binding var library: Bool
     @Binding var documents: Bool
+    @Binding var box: Bool
     let camera: CameraModel
     /// True when a refused photo or file is reported in an alert rather than inline.
     let alerting: Bool
@@ -35,6 +38,9 @@ private struct AttachPickers: ViewModifier {
                 case .success(let urls): addDocuments(urls)
                 case .failure(let error): problem = error.localizedDescription
                 }
+            }
+            .sheet(isPresented: $box) {
+                FileViewer(link: BoxLink(path: BoxLink.home, folder: true)) { links in text = BoxLink.prepending(links, to: text) }
             }
             .task { await camera.prepare() }
             .alert("Not added", isPresented: Binding { alerting && problem != nil } set: { if !$0 { problem = nil } }) {

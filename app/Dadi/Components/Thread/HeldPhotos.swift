@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// What was taken in several-photo mode as a strip of thumbnails, with Done to attach them.
+/// What was taken in several-photo mode as a strip of thumbnails, with Done to add them.
 struct HeldPhotos: View {
     let photos: [DraftFile]
-    /// Attaches the photos and closes the viewfinder.
+    /// Adds the photos and closes the viewfinder.
     let finish: () -> Void
 
     var body: some View {
@@ -29,7 +29,7 @@ struct HeldPhotos: View {
         }
         .buttonStyle(.glassProminent)
         .tint(.sageDeep)
-        .accessibilityLabel("Attach \(photos.count) photos")
+        .accessibilityLabel("Add \(photos.count) photos")
     }
     .transition(.opacity.combined(with: .offset(y: 6)))
     }

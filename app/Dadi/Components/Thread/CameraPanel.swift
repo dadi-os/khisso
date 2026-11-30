@@ -21,8 +21,8 @@ struct CameraPanel: View {
     let dismissing: Bool
     /// Adds a photo to the message.
     let add: (DraftFile) -> Void
-    /// What has been taken and not yet attached. The composer owns it, so closing the viewfinder by any route
-    /// attaches it.
+    /// What has been taken and not yet added. The composer owns it, so closing the viewfinder by any route
+    /// adds it.
     @Binding var batch: CaptureBatch<DraftFile>
     /// Says why a photo taken just before the viewfinder closed was not added.
     let report: (String) -> Void
@@ -276,7 +276,7 @@ struct CameraPanel: View {
         }
     }
 
-    /// Closes; the composer attaches whatever was taken.
+    /// Closes; the composer adds whatever was taken.
     private func finish() {
         close()
     }

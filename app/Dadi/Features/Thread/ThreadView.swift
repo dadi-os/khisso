@@ -68,8 +68,8 @@ struct ThreadView: View {
     private var drafting: Bindable<ThreadDraft> { Bindable(draft) }
 
     /// Whether the thread is presenting `source`, which dismissing its picker clears.
-    private func presenting(_ source: AttachSource) -> Binding<Bool> {
-        Binding { draft.attaching == source } set: { if !$0, draft.attaching == source { draft.attaching = nil } }
+    private func presenting(_ source: AddSource) -> Binding<Bool> {
+        Binding { draft.adding == source } set: { if !$0, draft.adding == source { draft.adding = nil } }
     }
 
     /// How strongly a message is washed: the quote just jumped to (a search's matches are washed in the text instead).
@@ -149,9 +149,9 @@ struct ThreadView: View {
         .onChange(of: searching) { _, now in
             if now { searchFocused = true } else { (query, matches, found) = ("", [], nil); searchFocused = false }
         }
-        .attachPickers(files: drafting.files, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), camera: camera, alerting: true)
+        .addPickers(files: drafting.files, text: drafting.text, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), box: presenting(.box), camera: camera, alerting: true)
         .boxLinks()
-        .onDisappear { if draft.attaching == .camera { draft.attaching = nil } }
+        .onDisappear { if draft.adding == .camera { draft.adding = nil } }
         .sensoryFeedback(.touch, trigger: draft.sent)
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)

@@ -50,10 +50,10 @@ struct CaptureBatchTests {
 }
 
 /// The plus offers each source once, with its own words.
-struct AttachMenuTests {
+struct AddMenuTests {
     @Test func listsCameraPhotosThenFilesWithDistinctTitles() {
-        #expect(AttachSource.options == [.camera, .library, .files])
-        #expect(Set(AttachSource.options.map(\.title)).count == AttachSource.options.count)
+        #expect(AddSource.options == [.camera, .library, .files, .box])
+        #expect(Set(AddSource.options.map(\.title)).count == AddSource.options.count)
     }
 }
 

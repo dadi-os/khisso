@@ -43,6 +43,14 @@ struct BoxLink: Hashable, Identifiable {
         self.init(path: joined.isEmpty ? "/" : joined, folder: decoded.hasSuffix("/"))
     }
 
+    /// `text` with a line per link ahead of it, the way a message opens with its files, so the links draw as the
+    /// message's link lines.
+    static func prepending(_ links: [BoxLink], to text: String) -> String {
+        guard !links.isEmpty else { return text }
+        let block = links.map(\.markdown).joined(separator: "\n")
+        return text.isEmpty ? block + "\n" : block + "\n" + text
+    }
+
     /// The folders from the box home (or the root, for a path outside it) down to `path` itself, outermost first.
     static func trail(of path: String) -> [BoxLink] {
         let inHome = path == home || path.hasPrefix(home + "/")
