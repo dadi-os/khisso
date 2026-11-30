@@ -87,8 +87,9 @@ struct RouterDockBar: View {
     }
 }
 
-/// The composer over the page: the page dims and the field sits above the keyboard. It stays mounted while closed, so
-/// closing resigns the field and the composer glides down with the keyboard as it fades, with no view removed mid-motion.
+/// The composer over the page, which takes over from the Talk to Dadi bar in place: the bar steps aside as the same capsule
+/// (the dadi mark leading, the words to its right) appears where it was, rides up with the keyboard and narrows while the
+/// plus fades in on its left. It stays mounted while closed, so closing reverses the same motion with nothing removed.
 /// A second send waits while the router is active.
 struct RouterCompose: View {
     @Bindable var dock: RouterDock
@@ -113,6 +114,7 @@ struct RouterCompose: View {
             .padding(.horizontal, Spacing.x4)
             .padding(.bottom, Spacing.x2)
             .opacity(dock.composing ? 1 : 0)
+            .animation(nil, value: dock.composing)
             .allowsHitTesting(dock.composing)
             .accessibilityHidden(!dock.composing)
         }

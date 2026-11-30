@@ -89,6 +89,9 @@ struct Composer: View {
             .onSubmit(submit)
     }
 
+    // The router's field as the bar draws it: the dadi mark leading, the words to its right.
+    private var routerField: some View { HStack(spacing: Spacing.x2) { DadiMark(active: busy); field } }
+
     private func sendButton(diameter: CGFloat, arrow: Font) -> some View {
         Button(action: submit) {
             ZStack {
@@ -226,8 +229,9 @@ struct Composer: View {
                 .transition(.opacity)
             }
         }
-        .frame(maxWidth: attach == .closed ? 46 : .infinity)
+        .frame(maxWidth: attach == .closed ? (focusing ? 46 : 0) : .infinity)
         .frame(height: attach == .camera ? CameraPanel.height : 46)
+        .opacity(focusing || attach == .camera ? 1 : 0)
         .background(Color.black.opacity(attach == .camera ? 1 : 0), in: shape)
         .clipShape(shape)
         .glassEffect(.regular.interactive(), in: shape)
@@ -236,10 +240,11 @@ struct Composer: View {
 
     private var fieldRow: some View {
         GlassEffectContainer(spacing: merge) {
-            HStack(alignment: .bottom, spacing: attach == .closed ? gap : 0) {
+            HStack(alignment: .bottom, spacing: attach == .closed && focusing ? gap : 0) {
                 surface
-                field
-                    .padding(.horizontal, Spacing.x4)
+                routerField
+                    .padding(.leading, Spacing.x3)
+                    .padding(.trailing, Spacing.x4)
                     .padding(.vertical, Spacing.x3)
                     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 23, style: .continuous))
                     .glassEffectID("field", in: glass)
@@ -259,6 +264,7 @@ struct Composer: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(.spring(response: 0.4, dampingFraction: 0.88), value: attach)
+        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: focusing)
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: showsSend)
     }
 
