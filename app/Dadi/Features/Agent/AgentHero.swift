@@ -1,22 +1,28 @@
 import SwiftUI
 
-/// The agent sheet's opening row, as Contacts opens a card: the agent's tile beside its name over its one situation line, so the sheet
-/// says who and how it stands before anything else. Custom because no system view pairs an avatar with a status line.
+/// The agent sheet's header, as Thaali's popover pins it: the agent's tile, its name and Open thread, centred and compact. No
+/// situation line under the name: what the agent is doing is the facts' (Now, Thinking, Waiting on).
 struct AgentHero: View {
     let name: String
     /// The agent's catalogue icon.
     let icon: String
-    let tone: SituationTone
-    let text: String
+    /// Closes the sheet and opens the agent's thread.
+    let openThread: () -> Void
 
     var body: some View {
-        HStack(spacing: Spacing.x4) {
-            AgentTile(icon: icon, size: 64)
-            VStack(alignment: .leading, spacing: Spacing.x1) {
-                Text(name).font(.title3.weight(.semibold)).foregroundStyle(.ink)
-                SituationLine(tone: tone, text: text)
-            }
+        VStack(spacing: Spacing.x2) {
+            AgentTile(icon: icon, size: 40)
+                .accessibilityHidden(true)
+            Text(name)
+                .font(.headline)
+                .foregroundStyle(.ink)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Button("Open thread", action: openThread)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .tint(.sageDeep)
         }
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity)
     }
 }

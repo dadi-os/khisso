@@ -56,16 +56,15 @@ struct AgentSheet: View {
         .task(id: system.changes) { await loadHost() }
     }
 
-    /// The shared detail anatomy: the name over its situation line, the true facts, one action rail (Reply when the
-    /// thread waits on Ankur, else Open thread; a quiet Stop that confirms in place), then the helper tasks, routines,
+    /// The shared detail anatomy: the header (tile, name, Open thread, centred), the true facts, Stop while there is something
+    /// to stop (it confirms in place), then the helper tasks, routines,
     /// wakes and the charter as inset cards.
     private func detail(_ agent: AgentRecord, now: Date) -> some View {
-        let situation = AgentFacts.situation(agent, now: now)
         let parent = agent.parentAgentId.map { (id: $0, name: nameOf($0)) }
         let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, counts: counts, tasks: tasks, nameOf: nameOf, now: now))
         let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
-        return DetailSheet(title: "", hasFacts: !facts.isEmpty) {
-            AgentHero(name: name, icon: agent.icon, tone: situation.tone, text: situation.text)
+        return DetailSheet(title: "", hasFacts: !facts.isEmpty, hasRail: stoppable || stop.pending) {
+            AgentHero(name: name, icon: agent.icon, openThread: openThread)
         } facts: {
             ForEach(facts) { fact in
                 FactRow(label: fact.label, hint: fact.hint, late: fact.tone == .late, wrap: fact.wrap, long: fact.long) {
@@ -77,26 +76,26 @@ struct AgentSheet: View {
                 }
             }
         } rail: {
-            ActionRail(buttons: true, items: Self.rail(stoppable: stoppable, stopping: stop.pending, openThread: openThread, toggleStop: { confirming = true }))
+            ActionRail(buttons: true, items: Self.rail(stoppable: stoppable, stopping: stop.pending, toggleStop: { confirming = true }))
             StopConfirm(stop: stop)
         } sections: {
-            if !tasks.isEmpty {
+            if !HelperTasks.shown(tasks).isEmpty {
                 HelperTasks(owner: name, tasks: tasks) { await loadHost() }
             }
             if let hostError { problem("Couldn't read the agent's tasks: \(hostError)") }
             RoutinesSection(feed: feed, cancelRoutine: cancelRoutine, cancelReminder: cancelReminder, message: openThread, now: now)
-            WakeTimeline(agentId: agentId, nameOf: nameOf, selectAgent: selectAgent, refresh: .init(connections: connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
+            WakeTimeline(agentId: agentId, nameOf: nameOf, selectAgent: selectAgent, refresh: .init(connections: connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines, now: now)
             CharterRow(agent: agent)
         }
-        .withoutDone()
+        .popover()
         .stopDialog($confirming) { Task { await stopAgent() } }
         .sensoryFeedback(.caution, trigger: stop.pending)
         .boxLinks()
     }
 
-    /// The sheet's one rail: the primary action, then Stop while there is something to stop.
-    static func rail(stoppable: Bool, stopping: Bool, openThread: @escaping () -> Void, toggleStop: @escaping () -> Void) -> [RailItem] {
-        var items: [RailItem] = [.action(title: "Open thread", symbol: nil, emphasis: true, run: openThread)]
+    /// The sheet's rail: Stop while there is something to stop (Open thread is the header's).
+    static func rail(stoppable: Bool, stopping: Bool, toggleStop: @escaping () -> Void) -> [RailItem] {
+        var items: [RailItem] = []
         if stoppable || stopping {
             items.append(.action(title: stopping ? "Stopping…" : "Stop", symbol: nil, destructive: true) { if !stopping { toggleStop() } })
         }

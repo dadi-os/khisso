@@ -87,11 +87,13 @@ struct DetailSheet<Situation: View, Accessory: View, Controls: View, Facts: View
             }
             .toolbar(done || !title.isEmpty ? .automatic : .hidden, for: .navigationBar)
             .contentMargins(.top, done || !title.isEmpty ? 0 : SheetLayout.inset, for: .scrollContent)
+            .modifier(PopoverGround(on: !done))
         }
     }
 
-    /// This sheet with no Done and, untitled, no bar: its content starts under the grabber with the sheet's inset.
-    func withoutDone() -> Self {
+    /// This sheet as a popover: no Done and, untitled, no bar (its content starts under the grabber with the sheet's inset),
+    /// on the app's own field rather than the grouped list's bright grey and white, so opening it does not brighten the screen.
+    func popover() -> Self {
         var sheet = self
         sheet.done = false
         return sheet
@@ -116,5 +118,14 @@ extension DetailSheet where Screen == EmptyView {
     /// A sheet with an accessory and controls and no live screen.
     init(title: String, hasFacts: Bool = true, hasRail: Bool = true, hasSections: Bool = true, problem: String? = nil, @ViewBuilder situation: @escaping () -> Situation, @ViewBuilder accessory: @escaping () -> Accessory, @ViewBuilder controls: @escaping () -> Controls, @ViewBuilder facts: @escaping () -> Facts, @ViewBuilder rail: @escaping () -> Rail, @ViewBuilder sections: @escaping () -> Sections) {
         self.init(title: title, hasFacts: hasFacts, hasRail: hasRail, hasSections: hasSections, problem: problem, situation: situation, accessory: accessory, controls: controls, facts: facts, rail: rail, sections: sections) { EmptyView() }
+    }
+}
+
+/// The field behind a popover's list in place of the grouped background.
+private struct PopoverGround: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.fieldGround() } else { content }
     }
 }

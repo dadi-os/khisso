@@ -50,13 +50,11 @@ struct RoutinesSection: View {
                             RoutineRow(title: routine.title, detail: routine.procedure, cadence: RoutineFormat.cadence(routine), when: RoutineFormat.runs(routine, now: now), warning: "It will not run again.", confirm: "Cancel routine") {
                                 try await cancelRoutine(routine.id)
                             }
-                            .transition(.opacity)
                         }
                         ForEach(routines.reminders) { reminder in
                             RoutineRow(title: reminder.note, detail: nil, cadence: "Check back", when: RoutineFormat.reminderWhen(reminder), warning: "The agent will not be woken for it.", confirm: "Cancel reminder") {
                                 try await cancelReminder(reminder.id)
                             }
-                            .transition(.opacity)
                         }
                         Button(action: message) {
                             Text("To change or add one, message the agent.").font(.caption).foregroundStyle(.sageDeep)
@@ -64,7 +62,6 @@ struct RoutinesSection: View {
                         .buttonStyle(.plain)
                         .frame(minHeight: 32)
                     }
-                    .animation(Motion.settle, value: routines)
                 }
             }
         }

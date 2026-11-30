@@ -14,6 +14,8 @@ struct WakeTimeline: View {
     let refresh: Refresh
     /// The agent's routines and reminders, to name the wake one fired.
     let routines: Routines?
+    /// The time the rows' durations are measured to (the sheet's clock; the timeline keeps none of its own).
+    let now: Date
 
     /// What makes the timeline read again.
     struct Refresh: Hashable {
@@ -64,12 +66,11 @@ struct WakeTimeline: View {
             if wakes.isEmpty {
                 ContentUnavailableView("No wakes yet", systemImage: "clock", description: Text("Its activity shows here once it wakes.")).padding(.vertical, Spacing.x3)
             } else {
-                TimelineView(.periodic(from: .now, by: 15)) { context in
                     VStack(alignment: .leading, spacing: Spacing.x1) {
                         ForEach(wakes) { wake in
                             WakeRow(
                                 wake: wake, open: openId == wake.id, detail: details[wake.id], detailError: detailErrors[wake.id],
-                                routines: routines, nameOf: nameOf, now: context.date,
+                                routines: routines, nameOf: nameOf, now: now,
                                 toggle: { chosen = .some(openId == wake.id ? nil : wake.id) }, selectAgent: selectAgent,
                                 retry: { Task { await loadDetails([wake.id]) } }
                             )
@@ -82,7 +83,6 @@ struct WakeTimeline: View {
                             .disabled(loadingMore)
                         }
                     }
-                }
             }
         } else if let error {
             ErrorCard(service: "Hath", status: nil, message: "Could not read the wakes: \(error)") { Task { await loadFirst() } }

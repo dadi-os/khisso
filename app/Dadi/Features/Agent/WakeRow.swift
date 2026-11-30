@@ -73,12 +73,12 @@ struct WakeRow: View {
                 ProblemLabel("Could not read this wake: \(detailError)")
                 Button("Try again", action: retry).font(.footnote.weight(.semibold)).foregroundStyle(.sageDeep)
             }
+        } else if let detail {
+            // No arrival animation: inside the sheet's list a skeleton cross-fading into entries of another height moved the
+            // rows below up and down across each other, as animated rows did in the thread.
+            loaded(detail)
         } else {
-            Arrive(ready: detail != nil) {
-                WakeSkeleton()
-            } content: {
-                if let detail { loaded(detail) }
-            }
+            WakeSkeleton()
         }
     }
 

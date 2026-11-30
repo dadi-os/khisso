@@ -120,6 +120,9 @@ enum AgentFacts {
         let brief = AgentBrief.of(agent, now: now)
         let job = agent.running.job
         var facts: [AgentFact] = []
+        if brief.tone == .working, let activity = agent.presence.activity {
+            facts.append(AgentFact(label: "Now", value: activity, wrap: true))
+        }
         if let job, let ask = brief.ask {
             facts.append(AgentFact(label: ask.routine ? "Started by" : "Asked by", value: ask.routine ? "Its own routine" : job.requester.map(input.nameOf) ?? "You", hint: AgentTime.relative(job.opened.at, now: now)))
             facts.append(AgentFact(label: ask.routine ? "Procedure" : "Task", value: oneLine(ask.text), wrap: true))
@@ -147,7 +150,6 @@ enum AgentFacts {
             facts.append(AgentFact(label: "Checks back", value: AgentTime.relative(check, now: now), hint: AgentTime.clockWithDay(check, now: now)))
         }
         if let parent = input.parent { facts.append(AgentFact(label: "Reports to", value: parent.name, agentId: parent.id)) }
-        if let helpers = helperWords(input.tasks) { facts.append(AgentFact(label: "Helpers", value: helpers)) }
         facts.append(AgentFact(label: "Last active", value: AgentTime.relative(agent.updatedAt, now: now)))
         facts.append(AgentFact(label: "Created", value: agent.createdAt.formatted(.dateTime.day().month(.abbreviated).year()), hint: AgentTime.relative(agent.createdAt, now: now)))
         return facts
