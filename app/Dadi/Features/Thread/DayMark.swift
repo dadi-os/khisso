@@ -9,7 +9,6 @@ struct DayMark: View {
             .font(.caption2.weight(.medium))
             .foregroundStyle(.inkFaint)
             .frame(maxWidth: .infinity)
-            .padding(.top, Spacing.x2)
     }
 
     private var label: String {

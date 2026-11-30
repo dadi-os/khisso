@@ -85,7 +85,7 @@ struct ThreadView: View {
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Spacing.x5) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     if let loadError {
                         ProblemLabel(loadError, font: .callout)
                     }
@@ -93,10 +93,9 @@ struct ThreadView: View {
                         empty
                     }
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
-                        if index == 0 || !Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) {
-                            DayMark(date: message.createdAt)
-                        }
-                        ThreadMessage(message: message, query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
+                        let previous = index > 0 && Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) ? messages[index - 1] : nil
+                        if previous == nil { DayMark(date: message.createdAt).padding(.top, index == 0 ? 0 : ThreadSpacing.gap) }
+                        ThreadMessage(message: message, opening: ThreadSpacing.opening(of: message, after: previous), query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
                             .id(message.seq)
                             .background {
                                 if wash(message.seq) > 0 {
@@ -107,6 +106,7 @@ struct ThreadView: View {
                                         .transition(.opacity)
                                 }
                             }
+                            .padding(.top, ThreadSpacing.above(message, after: previous))
                             // No insertion transition: rows a scroll realises in the lazy stack would play it and ghost over the rows on screen.
                             .transition(.identity)
                     }

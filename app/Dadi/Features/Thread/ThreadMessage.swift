@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// One message in a thread, as thaali's sidebar draws it: Ankur's words in a soft sage bubble, opening with the box links
-/// and the quote they carry, or the agent's text running the full width as markdown; each with its time under it and, on the agent's newest
-/// message, what it leaves open. Holding either lifts it in place with its actions in the system context menu.
+/// One message in a thread: Ankur's words in a soft sage bubble, opening with the box links and the quote they carry, with
+/// its time under it; or the agent's text running the full width as markdown, opened by its time (on a fading line, midway
+/// from the agent message before it: ThreadSpacing). No names: it is a 1:1 chat. Holding either lifts it in place with its
+/// actions in the system context menu.
 struct ThreadMessage: View {
     let message: DurableMessage
+    /// How an agent message opens (its time, alone or on the separator line); nil for Ankur's bubbles.
+    var opening: ThreadSpacing.Opening?
     /// The thread search's words while it is open, empty otherwise; matches are washed in the text.
     var query = ""
     /// Whether this message holds the search's current match, which is washed more strongly.
@@ -78,14 +81,14 @@ struct ThreadMessage: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, 56)
         } else {
-            VStack(alignment: .leading, spacing: Spacing.x1) {
+            VStack(alignment: .leading, spacing: opening.map { if case .line(let gap) = $0 { gap } else { Spacing.x2 } } ?? 0) {
+                if let opening { head(opening) }
                 Group {
                     if searched { Text(ThreadMessage.marked(Self.searchable(message.content), query, current)).font(.body).foregroundStyle(.ink) }
                     else { AgentMarkdown(source: message.content, selectable: false) }
                 }
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     .contextMenu { actions } preview: { preview }
-                time(message)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -114,7 +117,21 @@ struct ThreadMessage: View {
         return out
     }
 
-    /// A message's time under it, as thaali marks each message; the day is the separator's.
+    /// What opens an agent message: its time, and after another agent message a 1 pt line fading out to the right of it.
+    private func head(_ opening: ThreadSpacing.Opening) -> some View {
+        HStack(spacing: Spacing.x2) {
+            time(message).fixedSize()
+            if case .line = opening {
+                LinearGradient(colors: [.threadLine, .threadLine.opacity(0)], startPoint: .leading, endPoint: UnitPoint(x: 0.85, y: 0.5))
+                    .frame(maxWidth: ThreadSpacing.lineLength)
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A message's time, under Ankur's bubble and opening the agent's message; the day is the day mark's.
     private func time(_ message: DurableMessage) -> some View {
         Text(message.createdAt, format: .dateTime.hour().minute())
             .font(.caption)
