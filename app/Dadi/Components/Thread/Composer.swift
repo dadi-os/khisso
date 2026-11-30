@@ -8,7 +8,7 @@ import UIKit
 /// glass only melds while the shapes move. Its plus grows into the viewfinder in place, and it picks its own photos and
 /// files (`attachPickers` on it). Sending puts the keyboard away a beat after the bubble.
 ///
-/// `.thread` is a thread's: a compact bar on glass at the foot of its page, whose plus hands the chosen source to
+/// `.thread` is a thread's: the same floating composer without the dadi mark, whose plus hands the chosen source to
 /// `choose` so the thread presents it above the bar. Its field rides the keyboard, and sending lowers both at once.
 struct Composer: View {
     /// Which composer this is.
@@ -90,7 +90,9 @@ struct Composer: View {
     }
 
     // The router's field as the bar draws it: the dadi mark leading, the words to its right.
-    private var routerField: some View { HStack(spacing: Spacing.x2) { DadiMark(active: busy); field } }
+    private var leadingField: some View { HStack(spacing: Spacing.x2) { if form == .router { DadiMark(active: busy) }; field } }
+    // The plus is always there in a thread; Talk to Dadi's fades in as its composer opens from the bar.
+    private var plusShown: Bool { form == .thread || focusing }
 
     private func sendButton(diameter: CGFloat, arrow: Font) -> some View {
         Button(action: submit) {
@@ -104,26 +106,18 @@ struct Composer: View {
                 }
             }
             .frame(width: diameter, height: diameter)
-            .background { if form == .thread { Circle().fill(Color.sageDeep) } }
             .contentShape(.circle)
         }
         .buttonStyle(.plain)
     }
 
     private var sendControl: some View {
-        Group {
-            switch form {
-            case .router:
-                sendButton(diameter: 46, arrow: .body.weight(.bold))
-                    .glassEffect(.regular.tint(.sageDeep).interactive(), in: .circle)
-                    .glassEffectID("send", in: glass)
-            case .thread:
-                sendButton(diameter: 34, arrow: .subheadline.weight(.bold))
-            }
-        }
-        .disabled(!ready)
-        .keyboardShortcut(.return, modifiers: .command)
-        .accessibilityLabel("Send")
+        sendButton(diameter: 46, arrow: .body.weight(.bold))
+            .glassEffect(.regular.tint(.sageDeep).interactive(), in: .circle)
+            .glassEffectID("send", in: glass)
+            .disabled(!ready)
+            .keyboardShortcut(.return, modifiers: .command)
+            .accessibilityLabel("Send")
     }
 
     /// Sends, then lowers the keyboard: the router's a beat behind the bubble, the thread's with the bar.
@@ -144,34 +138,12 @@ struct Composer: View {
 
     // MARK: Thread
 
-    /// Thaali's composer: one glass bar holding the plus (a menu of sources), the growing field and, once there is something to
-    /// send, the sage send disc. Round while it is one line, a rounded rectangle when it grows.
+    /// The thread's composer is Talk to Dadi's floating composer without the mark: the same split glass plus, field capsule and
+    /// send circle; its plus hands the chosen source to the thread, and focus changes go back to the thread.
     private var bar: some View {
-        HStack(alignment: .bottom, spacing: Spacing.x1) {
-            AttachMenu(choose: { choose?($0) }) {
-                Image(systemName: "plus")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.sageDeep)
-                    .frame(width: 32, height: 32)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.circle)
-            }
-            field.frame(minHeight: 44)
-            if showsSend {
-                sendControl
-                    .padding(.bottom, Spacing.x1)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-            }
-        }
-        .padding(.horizontal, Spacing.x1)
-        .padding(.trailing, showsSend ? 0 : Spacing.x3)
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .frostedBacking(.rect(cornerRadius: 24, style: .continuous))
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
-        .animation(Motion.snap, value: showsSend)
-        .onChange(of: focusing, initial: true) { _, now in focused = now }
-        .onChange(of: focused) { _, has in if has { focusGained?() } else { focusLost?() } }
+        fieldRow
+            .onChange(of: focusing, initial: true) { _, now in focused = now }
+            .onChange(of: focused) { _, has in if has { focusGained?() } else { focusLost?() } }
     }
 
     // MARK: Router
@@ -220,7 +192,7 @@ struct Composer: View {
                         removal: .opacity.animation(.easeIn(duration: 0.2).delay(0.12))
                     ))
             case .closed:
-                AttachMenu(choose: chooseSource) {
+                AttachMenu(choose: { source in if form == .router { chooseSource(source) } else { choose?(source) } }) {
                     Image(systemName: "plus")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.sageDeep)
@@ -230,9 +202,9 @@ struct Composer: View {
                 .transition(.opacity)
             }
         }
-        .frame(maxWidth: attach == .closed ? (focusing ? 46 : 0) : .infinity)
+        .frame(maxWidth: attach == .closed ? (plusShown ? 46 : 0) : .infinity)
         .frame(height: attach == .camera ? CameraPanel.height : 46)
-        .opacity(focusing || attach == .camera ? 1 : 0)
+        .opacity(plusShown || attach == .camera ? 1 : 0)
         .background(Color.black.opacity(attach == .camera ? 1 : 0), in: shape)
         .clipShape(shape)
         .glassEffect(.regular.interactive(), in: shape)
@@ -241,9 +213,9 @@ struct Composer: View {
 
     private var fieldRow: some View {
         GlassEffectContainer(spacing: merge) {
-            HStack(alignment: .bottom, spacing: attach == .closed && focusing ? gap : 0) {
+            HStack(alignment: .bottom, spacing: attach == .closed && plusShown ? gap : 0) {
                 surface
-                routerField
+                leadingField
                     .padding(.leading, Spacing.x3)
                     .padding(.trailing, Spacing.x4)
                     .padding(.vertical, Spacing.x3)
