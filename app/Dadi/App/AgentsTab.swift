@@ -15,6 +15,8 @@ struct AgentsTab: View {
     let wide: Bool
     /// False while dadi is out of reach.
     let online: Bool
+    /// Talk to Dadi's lane, whose capsule sits at the foot of the agents list (not of a thread).
+    let router: RouterDock
     /// Opens a page in its own tab.
     let show: (HomeView.Page) -> Void
     /// Opens the sheet of an agent.
@@ -61,6 +63,7 @@ struct AgentsTab: View {
             }) {
                 list
                     .fieldGround()
+                    .talkToDadiBar(router, active: threads.routing, online: online, shown: !wide)
                     .navigationDestination(for: String.self) { thread($0).fieldGround() }
             }
         }

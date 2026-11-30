@@ -74,7 +74,7 @@ struct PhoneHome: View {
     private var dock: some View {
         TabView(selection: tabSelection) {
             Tab(value: HomeView.Tab.dadi) {
-                AgentsTab(page: $page, dadiPage: $dadiPage, drafts: drafts, wide: wide, online: online, show: show(_:), openDetails: { agentSheet = $0 }, talk: { router.compose() })
+                AgentsTab(page: $page, dadiPage: $dadiPage, drafts: drafts, wide: wide, online: online, router: router, show: show(_:), openDetails: { agentSheet = $0 }, talk: { router.compose() })
             } label: {
                 Label("Agents", image: page.tab == .dadi ? "AgentMarkFill" : "AgentMark")
             }
@@ -84,6 +84,7 @@ struct PhoneHome: View {
                     PlannerPage(store: plannerStore, route: $planner, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:))
                         .fieldGround()
                         .toolbar { talkItem }
+                        .talkToDadiBar(router, active: threads.routing, online: online, shown: !wide)
                 }
             }
             Tab("Ghar", systemImage: "house", value: HomeView.Tab.ghar) {
@@ -91,6 +92,7 @@ struct PhoneHome: View {
                     GharPage(store: ghar, filter: $gharFilter)
                         .fieldGround()
                         .toolbar { talkItem }
+                        .talkToDadiBar(router, active: threads.routing, online: online, shown: !wide)
                 }
             }
             Tab("Chaavi", systemImage: ChaaviTypeIcon.vault, value: HomeView.Tab.chaavi) {
@@ -98,6 +100,7 @@ struct PhoneHome: View {
                     ChaaviPage(store: chaavi, creating: $creatingItem)
                         .fieldGround()
                         .toolbar { talkItem }
+                        .talkToDadiBar(router, active: threads.routing, online: online, shown: !wide)
                 }
             }
             Tab("System", systemImage: "server.rack", value: HomeView.Tab.system) {
@@ -105,14 +108,11 @@ struct PhoneHome: View {
                     SystemPage(store: system, focus: $systemFocus, nameOf: threads.name(of:), online: online)
                         .fieldGround()
                         .toolbar { talkItem }
+                        .talkToDadiBar(router, active: threads.routing, online: online, shown: !wide)
                 }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: !wide && !router.composing) {
-            DockAccessory(router: router, active: threads.routing, online: online)
-                .denseDynamicType()
-        }
         .tint(.sageDeep)
         .environment(reselect)
         .background { TabReselectProbe(reselected: reselected) }
