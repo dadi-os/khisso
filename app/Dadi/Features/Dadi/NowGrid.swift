@@ -28,11 +28,11 @@ struct NowGrid: View {
                             .background(selected == tile.id ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
                             .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
                     }
-                    .buttonStyle(PressableCell())
+                    .buttonStyle(.plain)
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
                     .contextMenu {
                         AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
-                    }
+                    } preview: { AgentPeekCard(entry: tile) }
                     .frame(maxWidth: .infinity)
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                         .accessibilityIdentifier("agent-tile")

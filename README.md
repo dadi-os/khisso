@@ -282,7 +282,6 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Chaavi/ChaaviTypeIcon.swift | ChaaviTypeIcon, the one table from Chaavi item type to SF Symbol, and ChaaviTypeTile, its fixed-frame sage tile | Chaavi rows, detail, filter, tab |
 | Components/Agent/LaneMark.swift | Thaali's lane mark ported from LaneChip: three sage-deep dots at 22 by 12 pt, the comet orbit while working and the flow while thinking with the 460 ms glide between them, still pose under Reduce Motion; on a tile's shoulder and beside a status line's text | Agents grid |
 | Components/Agent/WorkingMark.swift | the working mark on a tile: the lane mark in a small glass capsule on its shoulder (the lab's rim light is retired) | Agents grid |
-| Components/Controls/PressableCell.swift | the press of a Now tile or an Agents row: one target for the whole cell, settles to 96 percent and brightens a touch with a soft tick, springs back; the system menu lifts the same cell | Agents |
 | Components/Controls/PresenceGridLayout.swift | the Now grid's Layout: columns and tile size by count, last row centred, tiles glide on change | Agents grid |
 | Components/Brand/DadiMark.swift | the Talk to Dadi mark (the da in a ring; the arc turns while routing) | dock bar, landscape bar button, thread bar |
 | Components/Agent/ActivityChip.swift | ActivityChip, the status above the composer | Thread |
