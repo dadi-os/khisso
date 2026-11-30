@@ -135,7 +135,6 @@ struct ThreadView: View {
         }
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { bar }
         .searchable(text: $query, isPresented: $searching, prompt: "Search this thread")
         .searchFocused($searchFocused)

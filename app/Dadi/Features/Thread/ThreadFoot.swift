@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The foot of a thread, which the thread owns now that the tab bar steps aside inside it (as Messages does): only what a
-/// send needs (the chip and the scroll-to-newest button float above it as an overlay, ThreadFloat, so they never change this
+/// The foot of a thread, above the dock (which stays on screen in a thread; its bar says "Message <agent>…" and a tap focuses
+/// the draft): only while composing, or while a quote, staged files, a failed send or the camera wait, or while searching,
+/// it holds what a send needs (the chip and the scroll-to-newest button float above it as an overlay, ThreadFloat, so they never change this
 /// bar's height): what a send waits on (a problem, the quote, staged files, the
 /// viewfinder), then the floating composer riding the keyboard; while the thread's search is open its place holds the
 /// match count and the older and newer buttons. It is the scroll view's bottom bar, so the system's soft edge fades the
@@ -24,6 +25,13 @@ struct ThreadFoot: View {
 
     private var drafting: Bindable<ThreadDraft> { Bindable(draft) }
 
+    /// Whether the draft holds something that needs the composer on screen with the keyboard down: a quote, staged files, a
+    /// failed send or the camera.
+    private var pending: Bool { draft.quote != nil || !draft.files.isEmpty || draft.sendError != nil || draft.attaching != nil }
+
+    /// Whether the foot shows anything at all; when it does not it takes no height, so the list sits on the dock.
+    private var shown: Bool { !composing || draft.focusing || pending }
+
     var body: some View {
         VStack(spacing: Spacing.x2) {
             if let message = draft.sendError {
@@ -45,20 +53,22 @@ struct ThreadFoot: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
             if composing {
-                composer
-                    .transition(.opacity)
+                if draft.focusing || pending {
+                    composer
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
             } else {
                 searchBar
                     .transition(.opacity)
             }
         }
+        .animation(.smooth(duration: 0.3), value: draft.focusing)
         .animation(Motion.settle, value: draft.files)
         .animation(Motion.settle, value: draft.attaching)
         .animation(Motion.snap, value: draft.quote)
         .animation(Motion.snap, value: draft.sendError)
         .padding(.horizontal, Spacing.x4)
-        .padding(.top, Spacing.x2)
-        .padding(.bottom, Spacing.x2)
+        .padding(.vertical, shown ? Spacing.x2 : 0)
     }
 
     /// While the search is open: how many messages hold the words and which one is shown, and the older and newer buttons.

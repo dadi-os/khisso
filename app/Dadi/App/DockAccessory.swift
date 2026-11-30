@@ -1,16 +1,29 @@
 import SwiftUI
 
-/// What the tab bar's bottom accessory holds: Talk to Dadi's bar on every page but an open thread, which hides the tab bar and
-/// keeps its own composer at its foot. The system places it above the tab bar and beside the single icon when the bar
-/// minimizes, and animates the move itself.
+/// What the tab bar's bottom accessory holds. The dock (tab bar and accessory) is always there, on every screen, threads
+/// included, so it never pops in or out; only its content changes with the context, cross-fading in 0.3 s: on a tab root it is
+/// Talk to Dadi's bar (a tap opens the router composer over the page), in a thread it is that thread's bar, "Message <agent>…"
+/// or the start of its draft (a tap opens the thread's floating composer over the keyboard, as Talk to Dadi's does).
 struct DockAccessory: View {
     let router: RouterDock
     /// True while any router run is in flight.
     let active: Bool
     /// False while dadi is out of reach.
     let online: Bool
+    /// The open thread's agent, its name and its draft; nil on a tab root.
+    let thread: (id: String, name: String, draft: ThreadDraft)?
 
     var body: some View {
-        RouterDockBar(dock: router, active: active, online: online)
+        ZStack {
+            if let thread {
+                ThreadDockBar(name: thread.name, draft: thread.draft, online: online)
+                    .id(thread.id)
+                    .transition(.opacity)
+            } else {
+                RouterDockBar(dock: router, active: active, online: online)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: thread?.id)
     }
 }

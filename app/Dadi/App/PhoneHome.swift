@@ -109,8 +109,8 @@ struct PhoneHome: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: !wide && !page.isThread && !router.composing) {
-            DockAccessory(router: router, active: threads.routing, online: online)
+        .tabViewBottomAccessory(isEnabled: !wide) {
+            DockAccessory(router: router, active: threads.routing, online: online, thread: openThread)
                 .denseDynamicType()
         }
         .tint(.sageDeep)
@@ -186,6 +186,12 @@ struct PhoneHome: View {
     }
 
     /// Opens `next`, in its own tab; a thread whose messages are not held yet is read first, so it never slides in empty.
+    /// The open thread as the dock shows it: its agent, name and draft; nil on a tab root.
+    private var openThread: (id: String, name: String, draft: ThreadDraft)? {
+        guard case .thread(let agentId) = page else { return nil }
+        return (agentId, threads.name(of: agentId), drafts.draft(for: agentId))
+    }
+
     private func show(_ next: HomeView.Page) {
         if case .thread(let agentId) = next, threads.history[agentId] == nil { Task { await threads.preloadThread(agentId: agentId); withAnimation(Motion.settle) { (dadiPage, page) = (next, next) } }; return }
         withAnimation(Motion.settle) {

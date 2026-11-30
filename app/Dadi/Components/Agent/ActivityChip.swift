@@ -6,9 +6,6 @@ import SwiftUI
 /// Stopped is not one of its states (the agent's sheet says it). It rises in with the slow ease and leaves
 /// lower; the word cross-fades when it changes. Custom because Apple has no status pill; the glass is the system's.
 struct ActivityChip: View {
-    /// The glass namespace the thread's scroll-to-newest button shares, so it can grow out of the chip.
-    var glass: Namespace.ID?
-    @Namespace private var own
     /// What Hath says the agent is doing.
     let state: AgentState
 
@@ -58,7 +55,6 @@ struct ActivityChip: View {
         .frame(height: height)
         .overlay(Capsule().strokeBorder(working ? Color.sageLine.opacity(0.6) : Color.inkFaint.opacity(0.28), lineWidth: 1))
         .glassEffect(.regular.tint(Color.bone.opacity(0.6)), in: .capsule)
-        .glassEffectID("activity-chip", in: glass ?? own)
         .shadow(color: .black.opacity(working ? 0.08 : 0.04), radius: working ? 8 : 2, y: working ? 3 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
