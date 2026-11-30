@@ -295,22 +295,44 @@ struct DarkHost<Content: View>: View {
     var body: some View { content().preferredColorScheme(.dark) }
 }
 
+/// The Chaavi page over a vault answering as `mode` says (see `Fixtures.vaultMode`), with Face ID stubbed to succeed so a scene
+/// can show the unlocked gate and copy states; stub values stand in for secrets, never a real one.
+struct ChaaviModeHost: View {
+    let services: Services
+    let mode: String
+    var unlocked = false
+    @State private var store: ChaaviStore?
+
+    var body: some View {
+        Group {
+            if let store { NavigationStack { ChaaviPage(store: store, creating: .constant(false)).fieldGround() } }
+        }
+        .onDisappear {
+            if Fixtures.vaultMode == mode { try? "ok".write(toFile: "\(shotsDir)/../vault.txt", atomically: true, encoding: .utf8) }
+        }
+        .task {
+            try? mode.write(toFile: "\(shotsDir)/../vault.txt", atomically: true, encoding: .utf8)
+            let made = ChaaviStore(chaavi: services.chaavi, vault: VaultLock(confirm: {}))
+            if unlocked { try? await made.vault.unlock() }
+            store = made
+        }
+    }
+}
+
 /// The Chaavi page over a vault holding one item of every type Chaavi stores.
 struct ChaaviTypesHost: View {
     let services: Services
     @State private var ready = false
-    private let token = "types-\(UUID().uuidString)"
     var body: some View {
         Group {
             if ready { ShellHost(services: services, page: .chaavi) } else { Color.clear }
         }
         .task {
-            try? token.write(toFile: "\(shotsDir)/../vault.txt", atomically: true, encoding: .utf8)
+            try? "types".write(toFile: "\(shotsDir)/../vault.txt", atomically: true, encoding: .utf8)
             ready = true
         }
         .onDisappear {
-            let path = "\(shotsDir)/../vault.txt"
-            if (try? String(contentsOfFile: path, encoding: .utf8)) == token { try? "".write(toFile: path, atomically: true, encoding: .utf8) }
+            try? "ok".write(toFile: "\(shotsDir)/../vault.txt", atomically: true, encoding: .utf8)
         }
     }
 }
@@ -474,19 +496,24 @@ struct ChaaviScopedHost: View {
     }
 }
 
-/// An item's sheet with its folder path above it.
+/// An item's sheet with its folder path above it, over a vault whose Face ID is stubbed; `revealed` opens it with the password
+/// shown (a stub value) and `unlocked` holds the vault open first.
 struct ChaaviItemHost: View {
     let services: Services
+    var itemId = "i4"
+    var unlocked = false
+    var revealed = false
     @State private var store: ChaaviStore?
     var body: some View {
         Group {
-            if let store, let item = store.items.first(where: { $0.id == "i4" }) {
-                ItemDetail(item: item, store: store, vault: store.vault, copy: { _, _ in })
+            if let store, let item = store.items.first(where: { $0.id == itemId }) {
+                ItemDetail(item: item, store: store, vault: store.vault, copy: { _, _ in }, reveals: revealed)
             }
         }
         .task {
-            let made = ChaaviStore(chaavi: services.chaavi)
+            let made = ChaaviStore(chaavi: services.chaavi, vault: VaultLock(confirm: {}))
             await made.load()
+            if unlocked { try? await made.vault.unlock() }
             store = made
         }
     }

@@ -51,12 +51,6 @@ struct BreadcrumbTests {
         #expect(Breadcrumb.collapse(2, fits: 0) == (2, 0))
     }
 
-    @Test func aFoldersAncestorsAreTheFoldersAboveItNearestFirst() {
-        #expect(FolderTree.ancestors(of: "A/B/C").map(\.path) == ["A/B", "A"])
-        #expect(FolderTree.ancestors(of: "A/B/C").map(\.name) == ["B", "A"])
-        #expect(FolderTree.ancestors(of: "A").isEmpty)
-    }
-
     @Test func aBoxPathTrailsFromHome() {
         #expect(BoxLink.trail(of: "/var/home/dadi/Inbox/2026-11").map(\.path) == ["/var/home/dadi", "/var/home/dadi/Inbox", "/var/home/dadi/Inbox/2026-11"])
         #expect(BoxLink.trail(of: "/var/home/dadi").map(\.path) == ["/var/home/dadi"])

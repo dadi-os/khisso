@@ -16,6 +16,57 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
         let hasTotp: Bool
     }
 
+    /// The non-secret fields of a card, bank account, identity, license, passport or SSH key as listed, and which of its
+    /// secrets it holds. Chaavi lists the type's fields under the type's name; a secret is only ever a `has...` flag.
+    struct Detail: Decodable, Sendable, Hashable {
+        private enum Scalar: Decodable {
+            case text(String)
+            case flag(Bool)
+            case other
+
+            init(from decoder: Decoder) throws {
+                let value = try decoder.singleValueContainer()
+                if let text = try? value.decode(String.self) {
+                    self = .text(text)
+                } else if let flag = try? value.decode(Bool.self) {
+                    self = .flag(flag)
+                } else {
+                    self = .other
+                }
+            }
+        }
+
+        private let texts: [String: String]
+        private let flags: Set<String>
+
+        init(from decoder: Decoder) throws {
+            let raw = try decoder.singleValueContainer().decode([String: Scalar].self)
+            var texts: [String: String] = [:]
+            var flags: Set<String> = []
+            for (key, value) in raw {
+                switch value {
+                case .text(let text) where !text.isEmpty: texts[key] = text
+                case .flag(true): flags.insert(key)
+                default: break
+                }
+            }
+            self.texts = texts
+            self.flags = flags
+        }
+
+        /// A detail with these values, for tests and previews.
+        init(texts: [String: String] = [:], flags: Set<String> = []) {
+            self.texts = texts
+            self.flags = flags
+        }
+
+        /// The non-empty text field `key`, e.g. "brand".
+        func text(_ key: String) -> String? { texts[key] }
+
+        /// Whether the vault holds the secret `field` ("number" reads `hasNumber`).
+        func has(_ field: String) -> Bool { flags.contains("has" + field.prefix(1).uppercased() + field.dropFirst()) }
+    }
+
     let id: String
     let name: String
     let favorite: Bool
@@ -24,6 +75,45 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
     /// login, note, card, identity, sshKey, bankAccount, driversLicense or passport.
     let type: String
     let login: Login?
+    /// The type's own fields when it is not a login or a note.
+    let detail: Detail?
+    /// Whether the item carries notes (which is what a secure note is).
+    let hasNotes: Bool
+    /// When the item was last changed.
+    let revisionDate: Date?
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(_ name: String) { stringValue = name }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    init(id: String, name: String, favorite: Bool = false, folderId: String? = nil, type: String = "login", login: Login? = nil, detail: Detail? = nil, hasNotes: Bool = false, revisionDate: Date? = nil) {
+        self.id = id
+        self.name = name
+        self.favorite = favorite
+        self.folderId = folderId
+        self.type = type
+        self.login = login
+        self.detail = detail
+        self.hasNotes = hasNotes
+        self.revisionDate = revisionDate
+    }
+
+    init(from decoder: Decoder) throws {
+        let item = try decoder.container(keyedBy: Key.self)
+        id = try item.decode(String.self, forKey: Key("id"))
+        name = try item.decode(String.self, forKey: Key("name"))
+        favorite = try item.decode(Bool.self, forKey: Key("favorite"))
+        folderId = try item.decodeIfPresent(String.self, forKey: Key("folderId"))
+        type = try item.decode(String.self, forKey: Key("type"))
+        login = try item.decodeIfPresent(Login.self, forKey: Key("login"))
+        detail = type == "login" ? nil : try item.decodeIfPresent(Detail.self, forKey: Key(type))
+        hasNotes = try item.decodeIfPresent(Bool.self, forKey: Key("hasNotes")) ?? false
+        revisionDate = try item.decodeIfPresent(Date.self, forKey: Key("revisionDate"))
+    }
 
     /// Every type Chaavi stores (`ItemType::ALL`), in the order Thaali's folder pane lists them.
     static let types = ["login", "card", "bankAccount", "identity", "note", "sshKey", "driversLicense", "passport"]
@@ -63,6 +153,49 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
         guard let raw = login?.uris.first?.uri else { return nil }
         let withScheme = raw.contains("://") ? raw : "https://\(raw)"
         return URL(string: withScheme)?.host()
+    }
+}
+
+extension ChaaviItem {
+    /// The one metadata line a list row shows under the name, never a secret and never the type's name (the icon says that):
+    /// a login's username, else its site; a card's brand and expiry; a bank account's bank and kind; an identity's email or
+    /// phone; an SSH key's fingerprint; a license's or passport's state or country and expiry. Whatever the vault does not
+    /// carry for the type (a note carries nothing) falls back to when the item was last updated.
+    func summary(now: Date = .now) -> String? {
+        let detail = detail
+        let line: String?
+        switch type {
+        case "login":
+            line = login?.username ?? host
+        case "card":
+            let expiry = [detail?.text("expMonth"), detail?.text("expYear").map { String($0.suffix(2)) }].compactMap { $0 }.joined(separator: "/")
+            line = Self.joined([detail?.text("brand"), expiry.isEmpty ? nil : expiry])
+        case "bankAccount":
+            line = Self.joined([detail?.text("bankName"), detail?.text("accountType")])
+        case "identity":
+            line = detail?.text("email") ?? detail?.text("phone")
+        case "sshKey":
+            line = detail?.text("keyFingerprint")
+        case "driversLicense":
+            line = Self.joined([detail?.text("issuingState"), detail?.text("expirationDate").map { "expires \($0)" }])
+        case "passport":
+            line = Self.joined([detail?.text("issuingCountry"), detail?.text("expirationDate").map { "expires \($0)" }])
+        default:
+            line = nil
+        }
+        return line ?? updated(now: now).map { "Updated \($0)" }
+    }
+
+    /// When the item was last changed as a short date: "Nov 2", with the year when it is not this one.
+    func updated(now: Date = .now) -> String? {
+        guard let revisionDate else { return nil }
+        let sameYear = Calendar.current.isDate(revisionDate, equalTo: now, toGranularity: .year)
+        return revisionDate.formatted(sameYear ? .dateTime.month(.abbreviated).day() : .dateTime.month(.abbreviated).day().year())
+    }
+
+    private static func joined(_ parts: [String?]) -> String? {
+        let kept = parts.compactMap { $0 }
+        return kept.isEmpty ? nil : kept.joined(separator: " \u{B7} ")
     }
 }
 

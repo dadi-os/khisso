@@ -44,12 +44,4 @@ enum FolderTree {
         let paths = Dictionary(uniqueKeysWithValues: folders.map { ($0.id, $0.name) })
         return items.filter { item in item.folderId.flatMap { paths[$0] }.map { isWithin($0, scope) } ?? false }
     }
-
-    /// The folders above `scope`, nearest first, each with its full path: what the title's menu offers to go back up to.
-    static func ancestors(of scope: String) -> [(name: String, path: String)] {
-        let parts = scope.split(separator: separator).map(String.init)
-        return parts.indices.dropLast().reversed().map { index in
-            (name: parts[index], path: parts[...index].joined(separator: String(separator)))
-        }
-    }
 }

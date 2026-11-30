@@ -51,7 +51,7 @@ final class ChaaviStore {
     }
 
     private let chaavi: ChaaviClient
-    let vault = VaultLock()
+    let vault: VaultLock
     /// Where the open folder and the kind are kept between launches; nil keeps nothing (the harness and tests).
     private let remember: UserDefaults?
 
@@ -69,8 +69,9 @@ final class ChaaviStore {
     private static let kindKey = "chaavi.kind"
 
     /// A store over `chaavi`; with `remember` it reopens the folder and kind the page was last left on.
-    init(chaavi: ChaaviClient, remember: UserDefaults? = nil) {
+    init(chaavi: ChaaviClient, remember: UserDefaults? = nil, vault: VaultLock = VaultLock()) {
         self.chaavi = chaavi
+        self.vault = vault
         self.remember = remember
         scope = remember?.string(forKey: Self.scopeKey)
         kind = Kind(stored: remember?.string(forKey: Self.kindKey))
@@ -127,6 +128,21 @@ final class ChaaviStore {
 
     /// The secret `field` of an item, which the caller has unlocked the vault for.
     func reveal(_ field: String, of itemId: String) async throws -> String { try await chaavi.reveal(field, of: itemId) }
+
+    /// The value of `field` of `item` for the clipboard: a secret asks for Face ID first (once in five minutes), a plain field
+    /// does not.
+    func value(of field: ChaaviCopyField, in item: ChaaviItem) async throws -> String {
+        switch field.source {
+        case .text(let value):
+            return value
+        case .reveal(let name):
+            try await vault.unlock()
+            return try await chaavi.reveal(name, of: item.id)
+        case .code:
+            try await vault.unlock()
+            return try await chaavi.totp(of: item.id).code
+        }
+    }
 
     /// An item's current one-time code.
     func totp(of itemId: String) async throws -> ChaaviTotp { try await chaavi.totp(of: itemId) }

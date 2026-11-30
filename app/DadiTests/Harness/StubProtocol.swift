@@ -55,6 +55,7 @@ final class StubProtocol: URLProtocol {
                 return
             }
         }
+        if host == "chaavi.dadi", Fixtures.vaultMode == "hang", path == "/v1/items" { return }
         if host == "ghar.dadi", Fixtures.gharMode == "hang", path == "/devices" { return }
         if host == "yaad.dadi", Fixtures.plannerMode == "hang", path.hasPrefix("/planner") { return }
         let body: Any? = streaming ? nil : Fixtures.response(host: host, method: request.httpMethod ?? "GET", path: path, body: request.httpMethod == "GET" ? queryItems(url) : bodyData())

@@ -1,14 +1,11 @@
-import LocalAuthentication
 import SwiftUI
 import UIKit
 
-/// Chaavi: the vault's logins and notes, browsed by folder or searched across
-/// the whole vault, favorites first, narrowed by kind from the bar's menu.
-/// Nothing secret is fetched until it is asked for: copying or revealing a
-/// password or code asks for Face ID or Touch ID, which then holds for five
-/// minutes. Copies stay on this device and clear after 90 seconds. Swipe a
-/// row right to copy its password, left to delete it (after asking); hold it
-/// for its menu. The bar's plus makes a new login or note.
+/// Chaavi: the vault's items on the field's ground, browsed by folder or searched across the whole vault, favorites first,
+/// narrowed by kind or folder from one glass menu in the bar. Nothing secret is fetched until it is asked for: copying or
+/// revealing a secret asks for Face ID or Touch ID, which then holds for five minutes (the gate beside the list's title shows
+/// it and locks again in one tap). Copies stay on this device and clear after 90 seconds. A row opens its sheet; holding it
+/// opens a menu with the same smart copy, reveal, site, star and delete. The bar's plus makes a new login or note.
 struct ChaaviPage: View {
     let store: ChaaviStore
     /// True while the new item sheet is up; the bar's plus sets it.
@@ -16,19 +13,20 @@ struct ChaaviPage: View {
 
     @State private var query = ""
     @State private var opened: ChaaviItem?
+    /// The item whose sheet opens with its password revealed, from the hold menu.
+    @State private var revealing: String?
     @State private var deleting: ChaaviItem?
     @State private var copied: String?
     @State private var copies = 0
-    @Environment(\.openURL) private var openURL
+    @State private var problem: String?
     @Environment(\.landscape) private var landscape
 
     var body: some View {
         HStack(spacing: 0) {
-            list
+            ChaaviList(store: store, query: query, opened: $opened, creating: $creating, deleting: $deleting, problem: problem, perform: perform, reveal: { revealing = $0.id; opened = $0 }, unlock: unlock)
             if landscape, let item = opened {
                 Divider()
-                ItemDetail(item: item, store: store, vault: store.vault, copy: copy)
-                    .frame(width: 360)
+                detail(item).frame(width: 360)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
@@ -48,8 +46,7 @@ struct ChaaviPage: View {
         .sensoryFeedback(.done, trigger: copies)
         .refreshable { await store.load() }
         .sheet(item: Binding(get: { landscape ? nil : opened }, set: { opened = $0 })) { item in
-            ItemDetail(item: item, store: store, vault: store.vault, copy: copy)
-                .presentationDetents([.medium, .large])
+            detail(item).presentationDetents([.large])
         }
         .sheet(isPresented: $creating) {
             NewItemSheet(store: store)
@@ -69,11 +66,12 @@ struct ChaaviPage: View {
         } message: { _ in
             Text("It goes from Chaavi on every device, and from the agents it is shared with.")
         }
-        .navigationTitle(title)
-        .toolbarTitleMenu { pathMenu }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Chaavi")
+        .navigationTitle("Chaavi")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .searchable(text: $query, prompt: "Search Chaavi")
+        .searchToolbarBehavior(.minimize)
         .searchSuggestions {
-            ForEach(store.typesHeld, id: \.self) { type in
+            ForEach(query.isEmpty ? store.typesHeld : [], id: \.self) { type in
                 Button { query = ""; withAnimation(Motion.settle) { (store.kind, store.scope) = (.type(type), nil) } } label: {
                     Label(ChaaviItem.kindPlural(type), systemImage: ChaaviTypeIcon.symbol(type))
                 }
@@ -93,145 +91,30 @@ struct ChaaviPage: View {
         .task(id: store.changes) { await store.load() }
     }
 
-    /// The folders and items as an inset grouped list, as Passwords lists a group: folder rows that open the folder, then the
-    /// items, favorites first. Swipe right copies a password, swipe left deletes after asking, holding opens the menu.
-    private var list: some View {
-        List {
-            if let error = store.error {
-                ProblemLabel(error)
-            }
-            if query.isEmpty && store.kind == .all {
-                let folders = FolderTree.children(of: store.scope, folders: store.folders, items: store.items)
-                if !folders.isEmpty {
-                    Section {
-                        ForEach(folders) { folder in
-                            Button { withAnimation(Motion.settle) { store.scope = folder.path } } label: {
-                                LabeledContent {
-                                    HStack(spacing: Spacing.x2) {
-                                        Text("\(folder.count)").monospacedDigit()
-                                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                                    }
-                                } label: {
-                                    Label {
-                                        Text(folder.name).foregroundStyle(Color.primary)
-                                    } icon: {
-                                        Image(systemName: "folder")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Section {
-                ForEach(shown) { item in
-                    Button { opened = item } label: {
-                        ItemRow(item: item, copy: { copyPassword(item) })
-                    }
-                    .listRowBackground(landscape && opened?.id == item.id ? Color(.systemGray5) : nil)
-                    .swipeActions(edge: .leading) {
-                        if item.login?.hasPassword == true {
-                            Button { copyPassword(item) } label: { Label("Copy password", systemImage: "key.fill") }
-                                .tint(.sageDeep)
-                        }
-                    }
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }
-                    }
-                    .contextMenu { menu(item) }
-                }
+    private func detail(_ item: ChaaviItem) -> some View {
+        ItemDetail(item: item, store: store, vault: store.vault, copy: copy, reveals: revealing == item.id)
+    }
+
+    /// Copies one value of an item for the hold menu: Face ID first for a secret, then a note that it is on the clipboard.
+    private func perform(_ item: ChaaviItem, _ field: ChaaviCopyField) {
+        Task {
+            do {
+                copy(try await store.value(of: field, in: item), "\(field.title) copied")
+                problem = nil
+            } catch {
+                problem = error.localizedDescription
             }
         }
-        .listStyle(.insetGrouped)
-        .overlay {
-            PhasePlaceholder(phase: LoadPhase(loaded: store.loaded, error: store.error, isEmpty: shown.isEmpty), rows: 7, emptyTitle: emptyTitle, emptyDetail: emptyDetail, emptySymbol: query.isEmpty ? ChaaviTypeIcon.vault : "magnifyingglass")
-        }
-        .animation(Motion.settle, value: shown)
-        .animation(Motion.settle, value: store.kind)
     }
 
-    /// The bar's title: the kind the menu narrowed to, else the open folder, else Chaavi.
-    private var title: String {
-        if store.kind != .all { return store.kind.title }
-        return store.scope.flatMap { $0.split(separator: FolderTree.separator).last.map(String.init) } ?? "Chaavi"
-    }
-
-    /// The title's menu, as Files shows a folder's path: each folder above the open one, and the whole vault.
-    @ViewBuilder
-    private var pathMenu: some View {
-        if store.kind != .all {
-            Button("Show all", systemImage: ChaaviTypeIcon.vault) { withAnimation(Motion.settle) { store.kind = .all } }
-        }
-        if let scope = store.scope {
-            ForEach(FolderTree.ancestors(of: scope), id: \.path) { folder in
-                Button(folder.name, systemImage: "folder") {
-                    withAnimation(Motion.settle) { store.scope = folder.path }
-                }
-            }
-            Button("Chaavi", systemImage: ChaaviTypeIcon.vault) { withAnimation(Motion.settle) { store.scope = nil } }
-        }
-    }
-
-    private var emptyTitle: String {
-        if !query.isEmpty { return "No matches" }
-        return store.kind == .all ? "The vault is empty" : "No \(store.kind.title.lowercased())"
-    }
-
-    private var emptyDetail: String {
-        if !query.isEmpty { return "Nothing in Chaavi matches \u{201C}\(query)\u{201D}." }
-        return "Tap the plus to add a login or a note."
-    }
-
-    /// Items matching the search across the vault, or the browsed folder's
-    /// items of the chosen kind, favorites first, then by name.
-    private var shown: [ChaaviItem] {
-        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let base = needle.isEmpty
-            ? (store.kind == .all ? FolderTree.items(in: store.scope, folders: store.folders, items: store.items) : store.items.filter(store.kind.holds))
-            : store.items
-        return base
-            .filter { item in
-                needle.isEmpty || item.name.lowercased().contains(needle)
-                    || (item.login?.username?.lowercased().contains(needle) ?? false)
-                    || (item.host?.lowercased().contains(needle) ?? false)
-            }
-            .sorted { ($0.favorite ? 0 : 1, $0.name.lowercased()) < ($1.favorite ? 0 : 1, $1.name.lowercased()) }
-    }
-
-    /// An item's long-press menu.
-    @ViewBuilder
-    private func menu(_ item: ChaaviItem) -> some View {
-        if let username = item.login?.username {
-            Button { copy(username, "Username copied") } label: { Label("Copy username", systemImage: "person") }
-        }
-        if item.login?.hasPassword == true {
-            Button { copyPassword(item) } label: { Label("Copy password", systemImage: "key") }
-        }
-        if let host = item.host, let url = URL(string: "https://\(host)") {
-            Button { openURL(url) } label: { Label("Open \(host)", systemImage: "safari") }
-        }
-        Button {
-            Task {
-                do {
-                    try await store.setFavorite(!item.favorite, item)
-                } catch {
-                    store.error = error.localizedDescription
-                }
-            }
-        } label: {
-            Label(item.favorite ? "Remove from favorites" : "Add to favorites", systemImage: item.favorite ? "star.slash" : "star")
-        }
-        Divider()
-        Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }
-    }
-
-    private func copyPassword(_ item: ChaaviItem) {
+    /// Asks Face ID now, from the gate.
+    private func unlock() {
         Task {
             do {
                 try await store.vault.unlock()
-                copy(try await store.reveal("password", of: item.id), "Password copied")
+                problem = nil
             } catch {
-                store.error = error.localizedDescription
+                problem = error.localizedDescription
             }
         }
     }

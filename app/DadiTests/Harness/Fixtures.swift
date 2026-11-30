@@ -82,7 +82,9 @@ enum Fixtures {
         case ("yaad.dadi", "GET", "/counts"): return ["total": 320, "kinds": ["person": 72, "memory": 124, "place": 57, "plan": 64, "task": 63]]
         case ("ghar.dadi", "POST", let p) where p.hasSuffix("/command"): return gharMode == "refuse" ? nil : [String: Any]()
         case ("ghar.dadi", "GET", "/devices"): return gharMode == "fail" ? nil : ["devices": devices]
-        case ("chaavi.dadi", "GET", "/v1/items"): return ["items": vaultItems]
+        case ("chaavi.dadi", "GET", "/v1/items"): return vaultMode == "fail" ? nil : ["items": vaultItems]
+        case ("chaavi.dadi", "POST", let p) where p.hasSuffix("/reveal"): return ["value": "stub-secret-not-real"]
+        case ("chaavi.dadi", "POST", let p) where p.hasSuffix("/totp"): return ["code": "482913", "period": 30, "remaining": 22]
         case ("chaavi.dadi", "GET", "/v1/folders"): return ["folders": [["id": "f1", "name": "School"], ["id": "f2", "name": "Development"], ["id": "f3", "name": "Development/fliks-gg/infra"]]]
         case ("chaavi.dadi", "POST", "/v1/generate"): return ["password": "kx7-Wqp4-Rm2t-Vh9a-Lp3e"]
         case ("nas.dadi", "GET", "/fs/stat"):
@@ -369,34 +371,46 @@ enum Fixtures {
         ]
     }
 
-    static func vault(_ id: String, _ name: String, user: String?, uri: String?, totp: Bool = false, fav: Bool = false, folder: String? = nil, type: String = "login") -> [String: Any] {
-        ["id": id, "name": name, "favorite": fav, "folder_id": folder ?? NSNull(), "type": type,
-         "login": type == "login" ? ["username": user ?? NSNull(), "uris": uri.map { [["uri": $0]] } ?? [], "has_password": true, "has_totp": totp] as [String: Any] : NSNull()]
+    static func vault(_ id: String, _ name: String, user: String?, uri: String?, totp: Bool = false, fav: Bool = false, folder: String? = nil, type: String = "login", detail: [String: Any]? = nil, notes: Bool = false, updatedDaysAgo: Double = 20, password: Bool = true) -> [String: Any] {
+        var item: [String: Any] = ["id": id, "name": name, "favorite": fav, "folder_id": folder ?? NSNull(), "type": type, "has_notes": notes, "revision_date": ago(updatedDaysAgo * 1440),
+         "login": type == "login" ? ["username": user ?? NSNull(), "uris": uri.map { [["uri": $0]] } ?? [], "has_password": password, "has_totp": totp] as [String: Any] : NSNull()]
+        if type != "login", let detail { item[type] = detail }
+        return item
     }
+
+    /// How Chaavi answers: `ok`, `types` (one item of every type), `empty`, `fail` or `hang`, set through vault.txt by `ChaaviModeHost`.
+    static var vaultMode: String { (try? String(contentsOfFile: "\(shotsDir)/../vault.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "ok" }
 
     /// One item of every type Chaavi stores, so a picture shows every type icon.
     static var vaultItemsOfEveryType: [[String: Any]] {
         [
             vault("t1", "GitHub", user: "ankurdesai", uri: "github.com", totp: true, fav: true),
             vault("t2", "Wi-Fi at home", user: nil, uri: nil, type: "note"),
-            vault("t3", "Visa ending 4242", user: nil, uri: nil, folder: "f1", type: "card"),
-            vault("t4", "Ankur Desai", user: nil, uri: nil, type: "identity"),
-            vault("t5", "Dadi box", user: nil, uri: nil, folder: "f2", type: "sshKey"),
-            vault("t6", "Checking", user: nil, uri: nil, type: "bankAccount"),
-            vault("t7", "Michigan license", user: nil, uri: nil, type: "driversLicense"),
-            vault("t8", "Passport", user: nil, uri: nil, type: "passport"),
+            vault("t3", "Visa ending 4242", user: nil, uri: nil, folder: "f1", type: "card", detail: ["brand": "Visa", "exp_month": "08", "exp_year": "2028", "has_number": true, "has_code": true]),
+            vault("t4", "Ankur Desai", user: nil, uri: nil, type: "identity", detail: ["email": "ankur@example.com", "has_ssn": true]),
+            vault("t5", "Dadi box", user: nil, uri: nil, folder: "f2", type: "sshKey", detail: ["key_fingerprint": "SHA256:Qm9nZnVzRml4dHVyZUZpbmdlcnByaW50", "has_private_key": true]),
+            vault("t6", "Checking", user: nil, uri: nil, type: "bankAccount", detail: ["bank_name": "Capital One", "account_type": "Checking", "has_account_number": true, "has_pin": true]),
+            vault("t7", "Michigan license", user: nil, uri: nil, type: "driversLicense", detail: ["issuing_state": "MI", "expiration_date": "2029-03-14", "has_license_number": true]),
+            vault("t8", "Passport", user: nil, uri: nil, type: "passport", detail: ["issuing_country": "USA", "expiration_date": "2033-06-01", "has_passport_number": true]),
         ]
     }
 
     static var vaultItems: [[String: Any]] {
-        if (try? String(contentsOfFile: "\(shotsDir)/../vault.txt", encoding: .utf8))?.hasPrefix("types") == true { return vaultItemsOfEveryType }
+        switch vaultMode {
+        case "types": return vaultItemsOfEveryType
+        case "empty": return []
+        default: break
+        }
         return [
-            vault("i1", "LinkedIn", user: "ankur@example.com", uri: "linkedin.com", totp: true, fav: true),
-            vault("i2", "MSU NetID", user: "desaia11", uri: "msu.edu", folder: "f1"),
-            vault("i3", "GitHub", user: "ankurdesai", uri: "github.com", totp: true, folder: "f2"),
-            vault("i4", "Anthropic", user: "ankur@example.com", uri: "console.anthropic.com", folder: "f3"),
-            vault("i5", "Trello", user: "ankur@example.com", uri: "trello.com"),
-            vault("i6", "Wi-Fi at home", user: nil, uri: nil, type: "note"),
+            vault("i1", "LinkedIn", user: nil, uri: "linkedin.com", totp: true, fav: true, updatedDaysAgo: 54),
+            vault("i2", "MSU NetID", user: "desaia11", uri: "msu.edu", folder: "f1", updatedDaysAgo: 47),
+            vault("i3", "GitHub", user: nil, uri: "github.com", totp: true, folder: "f2", updatedDaysAgo: 47),
+            vault("i4", "Anthropic", user: "ankur@example.com", uri: "console.anthropic.com", folder: "f3", updatedDaysAgo: 9),
+            vault("i5", "Trello", user: nil, uri: "trello.com", updatedDaysAgo: 47),
+            vault("i6", "Wi-Fi at home", user: nil, uri: nil, type: "note", notes: true, updatedDaysAgo: 49),
+            vault("i7", "Apple Card", user: nil, uri: nil, type: "card", detail: ["brand": "Mastercard", "exp_month": "11", "exp_year": "2029", "has_number": true, "has_code": true]),
+            vault("i8", "Capital One 360", user: nil, uri: nil, type: "bankAccount", detail: ["bank_name": "Capital One", "account_type": "Savings", "has_account_number": true]),
+            vault("i9", "Vercel", user: nil, uri: "vercel.com", updatedDaysAgo: 47),
         ]
     }
 

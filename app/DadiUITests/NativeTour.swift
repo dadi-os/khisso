@@ -110,6 +110,68 @@ final class NativeTour: XCTestCase {
         shot("land-agents-thread")
     }
 
+    /// The row of the vault item named `name`, in the app's main window.
+    private func vaultRow(_ name: String) -> XCUIElement {
+        app.windows.firstMatch.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    /// The Chaavi page on real data, read-only (`TEST=NativeTour/testChaavi sim-live.sh`): the list and its gate, the Vault menu,
+    /// search, an item with a password and a code (its smart copy opens a menu; nothing is chosen, so no secret is fetched), an
+    /// item with one secret, then the row's hold menu. A copy, a reveal or an unlock would be a request, and the run must show none.
+    func testChaavi() {
+        launch()
+        tab("Chaavi")
+        shot("chaavi-live")
+        openMenu("Vault", shot: "chaavi-vault-menu")
+        let single = vaultRow("Apple")
+        need(single, "a row with one secret")
+        press(single)
+        settle(3)
+        shot("chaavi-sheet-single")
+        app.swipeDown(velocity: .fast)
+        settle(1.5)
+        let search = app.buttons["Search"].firstMatch
+        need(search, "the search button")
+        press(search)
+        settle(1)
+        app.typeText("Reddit")
+        settle(1.5)
+        shot("chaavi-search")
+        let several = vaultRow("Reddit")
+        need(several, "a row with a password and a code")
+        press(several)
+        settle(3)
+        shot("chaavi-sheet-several")
+        let copy = app.buttons["Copy"].firstMatch
+        need(copy, "the smart copy control")
+        press(copy)
+        settle(1)
+        shot("chaavi-copy-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        settle(1)
+        app.swipeDown(velocity: .fast)
+        settle(1.5)
+        // Context menus last: once one has been shown UIKit keeps its window.
+        need(vaultRow("Reddit"), "the row to hold")
+        vaultRow("Reddit").press(forDuration: 1.0)
+        settle(1)
+        shot("chaavi-hold")
+        XCTAssertTrue(app.buttons["Copy password"].waitForExistence(timeout: 3), "holding an item offered no copy action")
+    }
+
+    func testChaaviLandscape() {
+        launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(3)
+        tab("Chaavi")
+        shot("chaavi-land")
+        let row = vaultRow("Apple")
+        need(row, "a row")
+        press(row)
+        settle(3)
+        shot("chaavi-land-detail")
+    }
+
     private func walk(suffix: String) {
         tab("Agents")
         shot("agents\(suffix)")
