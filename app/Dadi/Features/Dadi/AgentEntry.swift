@@ -9,8 +9,6 @@ struct AgentEntry: Identifiable, Equatable {
     /// The agent's catalogue key; empty until the roster has been read.
     let icon: String
     let presence: Presence
-    /// The newest thought of the working agent.
-    let thought: String?
     /// The agent's thread with Ankur; nil when they have never spoken.
     let thread: ThreadSummary?
 
@@ -20,9 +18,9 @@ struct AgentEntry: Identifiable, Equatable {
     /// Whether the agent belongs in Now: it works or waits, or has replies Ankur has not read.
     var isNow: Bool { presence.state == .working || presence.state == .waiting || unread > 0 }
 
-    /// Whether a working agent is thinking (a live thought, or Hath's activity is Thinking or not yet known) rather than working
-    /// through a tool; it picks the lane mark's motion.
-    var isThinking: Bool { thought != nil || presence.activity == nil || presence.activity == "Thinking" }
+    /// Whether a working agent is thinking (Hath's activity is Thinking, or not yet known) rather than working through a
+    /// tool; it picks the lane mark's motion.
+    var isThinking: Bool { presence.activity == nil || presence.activity == "Thinking" }
 
     /// Now's order: working, then waiting, then the rest with unread replies.
     var rank: Int {
@@ -33,13 +31,13 @@ struct AgentEntry: Identifiable, Equatable {
         }
     }
 
-    /// The tile's one line under the name: what the working agent thinks, else what Hath says is in flight, else the state's
+    /// The tile's one line under the name: what Hath says is in flight (its activity), else the state's
     /// word; Waiting for the waiting agent (its target is in the hold menu's peek); Stopped; "N unread" for an idle agent, which
     /// is in Now only for its unread replies. A working or waiting agent's state wins over its unread count.
     var line: String {
         switch presence.state {
         case .working:
-            return thought ?? presence.activity ?? presence.state.label
+            return presence.activity ?? presence.state.label
         case .waiting:
             return presence.state.label
         case .stopped, .idle:
@@ -64,7 +62,7 @@ struct AgentEntry: Identifiable, Equatable {
         threads.threads.map { thread in
             let record = agents.agents[thread.agentId]
             return AgentEntry(id: thread.agentId, name: thread.agentName, icon: record?.icon ?? "", presence: record?.presence ?? .quiet,
-                              thought: agents.thought(of: thread.agentId), thread: thread)
+                              thread: thread)
         }
     }
 }

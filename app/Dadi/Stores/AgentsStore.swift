@@ -7,7 +7,7 @@ struct WakeFailure: Identifiable, Equatable {
 }
 
 /// The agents as Hath lists them, and what each is doing: the roster with its `presence` moved by `agent_presence` between
-/// reads, each working agent's newest thought, the live counts of the wakes in flight, and everything an agent's sheet
+/// reads, the live counts of the wakes in flight, and everything an agent's sheet
 /// reads (its wakes, logs and routines) or does (stop it, halt a session, cancel a routine or reminder).
 @MainActor
 @Observable
@@ -16,8 +16,6 @@ final class AgentsStore {
 
     /// Every agent as Hath last listed it, its `presence` moved by `agent_presence` between reads.
     private(set) var agents: [String: AgentRecord] = [:]
-    /// Each working agent's newest thought, kept while its presence stays `working` on the same step.
-    private(set) var thoughts: [String: AgentThought] = [:]
     /// What each running wake has done so far, from `wake_activity`.
     private(set) var liveCounts: [String: WakeCounts] = [:]
     /// Per agent, bumped on each wake event, so an open agent sheet reads its wakes again.
@@ -49,10 +47,6 @@ final class AgentsStore {
     /// The icon `agentId` chose; the catalogue's unknown mark for an agent not listed yet.
     func icon(of agentId: String) -> String { agents[agentId]?.icon ?? "" }
 
-    /// What `agentId` is thinking now, nil unless it works.
-    func thought(of agentId: String) -> String? {
-        agents[agentId]?.presence.state == .working ? thoughts[agentId]?.text : nil
-    }
 
     /// What the wake running now on `agentId` has done so far.
     func counts(of agentId: String) -> WakeCounts? { liveCounts[agentId] }
@@ -62,7 +56,6 @@ final class AgentsStore {
         let listed = try await hath.agents()
         agents = Dictionary(uniqueKeysWithValues: listed.map { ($0.id, $0) })
         liveCounts = liveCounts.filter { agents[$0.key]?.presence.state == .working }
-        thoughts = thoughts.filter { agents[$0.key]?.presence.state == .working }
     }
 
     /// Reads the roster again, saying why it could not be read.
@@ -126,13 +119,8 @@ final class AgentsStore {
             scheduleChanges += 1
         case .agentPresence(let agentId, let presence):
             guard var agent = agents[agentId] else { return await refresh() }
-            // A new state or a new step in flight (its activity) ends the thought of the step before.
-            if presence.state != agent.presence.state || presence.activity != agent.presence.activity { thoughts[agentId] = nil }
             agent.presence = presence
             agents[agentId] = agent
-        case .agentThought(let thought):
-            if let held = thoughts[thought.agentId], held.wakeId == thought.wakeId, held.step > thought.step { return }
-            thoughts[thought.agentId] = thought
         case .threadRead, .routerStarted, .routerFinished, .routerFailed, .unhandled:
             break
         }

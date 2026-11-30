@@ -26,7 +26,7 @@ import Testing
     }
 
     private func entry(_ id: String, _ state: AgentState = .idle, thread: ThreadSummary? = nil) -> AgentEntry {
-        AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thought: nil, overdue: false, thread: thread)
+        AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thread: thread)
     }
 
     @Test func nowHoldsWhoWorksWaitsOrHasUnreadInThatOrder() throws {
@@ -154,7 +154,7 @@ import Testing
     private func entry(_ id: String, _ state: AgentState, unread: Int = 0) throws -> AgentEntry {
         let body = #"{"agent_id":"\#(id)","agent_name":"\#(id)","last_message":"hi","last_at":"2026-11-09T14:00:00-05:00","from_user":false,"unread":\#(unread),"read_seq":null}"#
         let thread = try ServiceJSON.decoder.decode(ThreadSummary.self, from: Data(body.utf8))
-        return AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thought: nil, overdue: false, thread: thread)
+        return AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thread: thread)
     }
 
     @Test func eachFilterCountsExactlyTheAgentsItKeeps() throws {

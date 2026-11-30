@@ -1,13 +1,12 @@
 import SwiftUI
 @testable import Khisso
 
-/// The Agents tab inside Home over a roster with a chosen number of agents live in Now, as the phone shows it. `thoughts` are
-/// applied to working agents as Hath's `agent_thought` events would be, after the roster has loaded; `reflowTo`, when set,
+/// The Agents tab inside Home over a roster with a chosen number of agents live in Now, as the phone shows it.
+/// `reflowTo`, when set,
 /// changes the roster to that many live agents a moment after the first shot, so the grid's spring can be photographed.
 struct AgentsShellHost: View {
     let services: Services
     @State var page: HomeView.Page = .dadi
-    var thoughts: [String: String] = [:]
     var reflowTo: Int?
 
     var body: some View {
@@ -16,9 +15,6 @@ struct AgentsShellHost: View {
                 .task { await stores.threads.load() }
                 .task {
                     try? await Task.sleep(for: .seconds(2.5))
-                    for (agentId, text) in thoughts {
-                        await stores.agents.apply(.agentThought(AgentThought(agentId: agentId, wakeId: "w", step: 1, text: text, at: .now)))
-                    }
                 }
                 .task {
                     guard let reflowTo else { return }
@@ -44,12 +40,12 @@ struct AgentsSheetHost<Content: View>: View {
 }
 
 extension Scenes {
-    /// The Agents screen at every tier of the grid, empty, dark, at an accessibility text size, in landscape, with thoughts, the
+    /// The Agents screen at every tier of the grid, empty, dark, at an accessibility text size, in landscape, the
     /// legend and the retired agents, and the two-frame scenes that prove the rim and the reflow move.
     @MainActor
     static func agents(_ services: Services) -> [Scene] {
-        func page(_ name: String, roster: String, dark: Bool = false, type: DynamicTypeSize? = nil, thoughts: [String: String] = [:], reflowTo: Int? = nil, still: Bool = false, wait: TimeInterval = 7, steps: [Step] = []) -> Scene {
-            let host = ScenarioHost(scenario: "normal", roster: roster) { AgentsShellHost(services: services, thoughts: thoughts, reflowTo: reflowTo).dynamicTypeSize(type ?? .large).environment(\.holdsStill, still) }
+        func page(_ name: String, roster: String, dark: Bool = false, type: DynamicTypeSize? = nil, reflowTo: Int? = nil, still: Bool = false, wait: TimeInterval = 7, steps: [Step] = []) -> Scene {
+            let host = ScenarioHost(scenario: "normal", roster: roster) { AgentsShellHost(services: services, reflowTo: reflowTo).dynamicTypeSize(type ?? .large).environment(\.holdsStill, still) }
             return Scene(name: name, view: dark ? AnyView(DarkHost { host }) : AnyView(host), wait: wait, steps: steps)
         }
         func land(_ name: String, roster: String, dark: Bool = false, type: DynamicTypeSize? = nil) -> Scene {
@@ -69,7 +65,6 @@ extension Scenes {
             page("agentsStill", roster: "6", still: true, steps: frames.map { Step(tap: "", shot: $0.shot.replacingOccurrences(of: "agentsMotion", with: "agentsStill"), wait: $0.wait) }),
             page("agentsTier6Dark", roster: "6", dark: true), page("agentsTier12Dark", roster: "12", dark: true), page("agentsQuietDark", roster: "quiet", dark: true),
             page("agentsTier6Type", roster: "6", type: .accessibility2), page("agentsTier6TypeDark", roster: "6", dark: true, type: .accessibility2),
-            page("agentsTier4Thoughts", roster: "4", thoughts: ["cse-300-specialist": "Checking whether the Graph Algorithms quiz moved to Thursday, then the syllabus", "cse-335-specialist": "Reading the diff"]),
             page("agentsReflow", roster: "6", reflowTo: 9, wait: 4.8, steps: reflow),
             sheet("agentsLegend") { PresenceLegend() }, sheet("agentsLegendDark", dark: true) { PresenceLegend() },
             land("landscapeAgentsNow", roster: "6"), land("landscapeAgentsNowDark", roster: "6", dark: true), land("landscapeAgentsNowType", roster: "6", type: .accessibility2),

@@ -30,7 +30,7 @@ struct PresenceLegend: View {
 
     private func row(_ presence: Presence, unread: Int = 0, title: String, text: String) -> some View {
         let thread = unread == 0 ? nil : ThreadSummary(agentId: "example", agentName: "example", lastMessage: "", lastAt: .now, fromUser: false, unread: unread, readSeq: nil)
-        let entry = AgentEntry(id: "example", name: "example-agent", icon: "sparkles", presence: presence, thought: nil, thread: thread)
+        let entry = AgentEntry(id: "example", name: "example-agent", icon: "sparkles", presence: presence, thread: thread)
         return HStack(alignment: .center, spacing: Spacing.x4) {
             PresenceTile(entry: entry, side: 40, showsName: false).frame(width: 64)
             VStack(alignment: .leading, spacing: 3) {

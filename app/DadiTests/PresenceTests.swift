@@ -43,7 +43,7 @@ struct PresenceTests {
         #expect(idle == .quiet)
     }
 
-    @Test func readsPresenceAndThoughtEventsFromTheStream() async throws {
+    @Test func readsPresenceEventsAndIgnoresThoughts() async throws {
         let lines = AsyncStream<String> { continuation in
             continuation.yield(#"data: {"type":"agent_presence","agent_id":"a","presence":{"state":"working","activity":"Thinking","waiting_on":[],"standing":null,"since":"2026-11-29T18:00:02.114Z"},"at":"2026-11-29T18:00:02.200Z"}"#)
             continuation.yield(#"data: {"type":"agent_thought","agent_id":"a","wake_id":"w1","step":2,"text":"…the quiz is Thursday","at":"2026-11-29T18:00:03.000Z"}"#)
@@ -54,8 +54,7 @@ struct PresenceTests {
         for try await event in HathClient.events(from: lines) { got.append(event) }
         guard case .agentPresence("a", let presence) = got[0] else { Issue.record("not a presence: \(got[0])"); return }
         #expect(presence.state == .working && presence.activity == "Thinking")
-        guard case .agentThought(let thought) = got[1] else { Issue.record("not a thought: \(got[1])"); return }
-        #expect(thought.wakeId == "w1" && thought.step == 2 && thought.text == "…the quiz is Thursday")
+        #expect(got[1] == .unhandled(type: "agent_thought"), "Khisso shows activity, never the model's reasoning")
         #expect(got[2] == .unhandled(type: "agent_spawned"))
     }
 
@@ -72,21 +71,14 @@ struct PresenceTests {
         Presence(state: state, activity: activity, waitingOn: [], since: .now)
     }
 
-    @Test func presenceEventsMoveTheRosterAndEndThoughts() async throws {
+    @Test func presenceEventsMoveTheRoster() async throws {
         let agents = try await store()
         #expect(agents.icon(of: "cse-431-specialist") == "graduation-cap")
         #expect(agents.presence(of: "efficiency-specialist").state == .waiting)
         await agents.apply(.agentPresence(agentId: "efficiency-specialist", presence: Self.presence(.working, "Thinking")))
         #expect(agents.presence(of: "efficiency-specialist").state == .working)
-        await agents.apply(.agentThought(AgentThought(agentId: "efficiency-specialist", wakeId: "w", step: 1, text: "first", at: .now)))
-        #expect(agents.thought(of: "efficiency-specialist") == "first")
-        await agents.apply(.agentThought(AgentThought(agentId: "efficiency-specialist", wakeId: "w", step: 0, text: "late", at: .now)))
-        #expect(agents.thought(of: "efficiency-specialist") == "first")
-        await agents.apply(.agentPresence(agentId: "efficiency-specialist", presence: Self.presence(.working, "Reading cse.msu.edu")))
-        #expect(agents.thought(of: "efficiency-specialist") == nil)
-        await agents.apply(.agentThought(AgentThought(agentId: "efficiency-specialist", wakeId: "w", step: 2, text: "second", at: .now)))
         await agents.apply(.agentPresence(agentId: "efficiency-specialist", presence: .quiet))
-        #expect(agents.thought(of: "efficiency-specialist") == nil && agents.presence(of: "efficiency-specialist") == .quiet)
+        #expect(agents.presence(of: "efficiency-specialist") == .quiet)
     }
 
     @Test func wakeEventsLeaveTheStateToPresence() async throws {

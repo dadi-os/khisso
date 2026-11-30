@@ -36,11 +36,6 @@ struct AgentSurfaceTests {
         let opened = try #require(agent.running.job).opened.at
         let brief = AgentBrief.of(agent, now: opened.addingTimeInterval(240))
         #expect(brief.tone == .working && brief.ask?.who == "You")
-        #expect(brief.answerBy == .init(overdue: false, label: "Answer due in 1m"))
-        let late = AgentBrief.of(agent, now: opened.addingTimeInterval(540))
-        #expect(late.answerBy == .init(overdue: true, label: "Answer 4m overdue"))
-        #expect(agent.running.overdue(at: opened.addingTimeInterval(540)))
-        #expect(!agent.running.overdue(at: opened))
     }
 
     @Test func choosesTheSituationByPriority() throws {
@@ -50,8 +45,6 @@ struct AgentSurfaceTests {
         #expect(AgentFacts.situation(agent, now: now) == AgentSituation(tone: .live, text: "Working · 4 min"))
         agent.presence = Self.presence(.working, activity: "Reading piazza.com")
         #expect(AgentFacts.situation(agent, now: now).text == "Reading piazza.com · 4 min")
-        let overdue = job.opened.at.addingTimeInterval(540)
-        #expect(AgentFacts.situation(agent, now: overdue) == AgentSituation(tone: .late, text: "Answer 4m overdue"))
         let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: job.opened.at, by: "ankur"))
         agent.running = .init(working: false, waitingOn: nil, job: stopped)
         agent.presence = Self.presence(.stopped, since: job.opened.at)
@@ -100,8 +93,7 @@ struct AgentSurfaceTests {
         let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: job.opened.at, by: "ankur"))
         agent.running = .init(working: false, waitingOn: nil, job: stopped)
         agent.presence = Self.presence(.stopped, since: job.opened.at)
-        #expect(AgentBrief.of(agent, now: .now).tone == .stopped && AgentBrief.of(agent, now: .now).answerBy == nil)
-        #expect(!agent.running.overdue(at: .now))
+        #expect(AgentBrief.of(agent, now: .now).tone == .stopped)
     }
 
     @Test func theActivityChipSaysOnlyWorkingOrWaiting() {
@@ -109,14 +101,12 @@ struct AgentSurfaceTests {
         #expect(ActivityChip.label(.idle) == nil && ActivityChip.label(.stopped) == nil)
     }
 
-    @Test func tilesSayWhatPresenceAndThoughtSay() throws {
-        func entry(_ presence: Presence, thought: String? = nil, overdue: Bool = false) -> AgentEntry {
-            AgentEntry(id: "a", name: "a", icon: "clock", presence: presence, thought: thought, overdue: overdue, thread: nil)
+    @Test func tilesSayWhatPresenceSays() throws {
+        func entry(_ presence: Presence) -> AgentEntry {
+            AgentEntry(id: "a", name: "a", icon: "clock", presence: presence, thread: nil)
         }
         #expect(entry(Self.presence(.working, activity: "Reading piazza.com")).line == "Reading piazza.com")
-        #expect(entry(Self.presence(.working, activity: "Reading piazza.com"), thought: "Checking the syllabus").line == "Checking the syllabus")
         #expect(entry(Self.presence(.working)).line == "Working")
-        #expect(entry(Self.presence(.working), overdue: true).words == "a, Working, answer overdue")
         #expect(entry(Self.presence(.waiting, activity: "Waiting on a browser helper (piazza.com)")).line == "Waiting")
         #expect(entry(.quiet).line.isEmpty, "an idle agent is in Now only for its unread replies, which its dot shows")
     }

@@ -202,8 +202,6 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case threadRead(agentId: String, readSeq: Int, unread: Int)
     /// Hath recomputed what an agent is doing; sent only when it changed, at most once a second per agent.
     case agentPresence(agentId: String, presence: Presence)
-    /// A working agent's newest summarized thinking in the step in flight.
-    case agentThought(AgentThought)
     case unhandled(type: String)
 
     private enum Keys: String, CodingKey {
@@ -260,14 +258,6 @@ enum HathEvent: Decodable, Sendable, Equatable {
             )
         case "agent_presence":
             self = .agentPresence(agentId: try c.decode(String.self, forKey: .agentId), presence: try c.decode(Presence.self, forKey: .presence))
-        case "agent_thought":
-            self = .agentThought(AgentThought(
-                agentId: try c.decode(String.self, forKey: .agentId),
-                wakeId: try c.decode(String.self, forKey: .wakeId),
-                step: try c.decode(Int.self, forKey: .step),
-                text: try c.decode(String.self, forKey: .text),
-                at: try c.decode(Date.self, forKey: .at)
-            ))
         default:
             self = .unhandled(type: type)
         }
