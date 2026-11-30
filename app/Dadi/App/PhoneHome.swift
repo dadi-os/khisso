@@ -25,6 +25,8 @@ struct PhoneHome: View {
     @State private var agentSheet: String?
     /// The router dock: the draft, the composer over the page and the last send.
     @State private var router = RouterDock()
+    /// The dock bar's frame and whether a composer is out of it, shared by the bar and both composers.
+    @State private var dockStage = DockStage()
     /// Each thread's draft, which its composer writes.
     @State private var drafts: ThreadDrafts
     /// The dock's re-select of the tab already open.
@@ -68,6 +70,7 @@ struct PhoneHome: View {
             .sensoryFeedback(.done, trigger: router.handedOff)
             .onChange(of: planner.view) { _, view in UserDefaults.standard.set(view.rawValue, forKey: Self.plannerViewKey) }
             .homeToasts(toaster, routerSending: router.sending, openAgent: { agentSheet = $0 })
+            .environment(dockStage)
     }
 
     /// The five pages in the system tab bar.
@@ -112,7 +115,7 @@ struct PhoneHome: View {
         // moving the bottom the scroll was aiming at (at 523ef1c the thread hid the tab bar, so nothing moved under it).
         .tabBarMinimizeBehavior(page.isThread ? .never : .onScrollDown)
         .tabViewBottomAccessory(isEnabled: !wide) {
-            DockAccessory(router: router, active: threads.routing, online: online, thread: openThread)
+            DockAccessory(router: router, active: threads.routing, online: online, thread: openThread, stage: dockStage)
                 .denseDynamicType()
         }
         .tint(.sageDeep)

@@ -87,10 +87,10 @@ struct RouterDockBar: View {
     }
 }
 
-/// The composer over the page, which takes over from the Talk to Dadi bar in place: the bar steps aside as the same capsule
-/// (the dadi mark leading, the words to its right) appears where it was, rides up with the keyboard and narrows while the
-/// plus fades in on its left. It stays mounted while closed, so closing reverses the same motion with nothing removed.
-/// A second send waits while the router is active.
+/// The composer over the page, which moves out of the Talk to Dadi bar (ComposerHost, the mechanism the thread's composer
+/// shares): the same capsule (the dadi mark leading, the words to its right) leaves the bar, rides up with the keyboard and
+/// narrows while the plus fades in on its left; closing carries it back down onto the bar. A second send waits while the
+/// router is active.
 struct RouterCompose: View {
     @Bindable var dock: RouterDock
     let active: Bool
@@ -100,24 +100,22 @@ struct RouterCompose: View {
         ZStack(alignment: .bottom) {
             Color.black.opacity(dock.composing ? 0.18 : 0)
                 .ignoresSafeArea()
+                .animation(.easeOut(duration: 0.25), value: dock.composing)
                 .allowsHitTesting(dock.composing)
                 .onTapGesture { dock.composing = false }
-            VStack(alignment: .leading, spacing: Spacing.x2) {
-                Composer(form: .router, text: $dock.draft, files: $dock.files, placeholder: "Message Dadi…", busy: active, focusing: dock.composing, send: send)
-                if active {
-                    Text("Available when Dadi has finished routing")
-                        .font(.caption)
-                        .foregroundStyle(.inkMuted)
-                        .padding(.horizontal, Spacing.x1)
+            ComposerHost(open: dock.composing) {
+                VStack(alignment: .leading, spacing: Spacing.x2) {
+                    Composer(form: .router, text: $dock.draft, files: $dock.files, placeholder: "Talk to Dadi", busy: active, focusing: dock.composing, send: send)
+                    if active {
+                        Text("Available when Dadi has finished routing")
+                            .font(.caption)
+                            .foregroundStyle(.inkMuted)
+                            .padding(.horizontal, Spacing.x1)
+                    }
                 }
             }
             .padding(.horizontal, Spacing.x4)
             .padding(.bottom, Spacing.x2)
-            .opacity(dock.composing ? 1 : 0)
-            .animation(nil, value: dock.composing)
-            .allowsHitTesting(dock.composing)
-            .accessibilityHidden(!dock.composing)
         }
-        .animation(.easeOut(duration: 0.25), value: dock.composing)
     }
 }
