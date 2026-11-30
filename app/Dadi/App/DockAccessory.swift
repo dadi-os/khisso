@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// What the tab bar's bottom accessory holds: Talk to Dadi's bar. It stays enabled while a thread is open: the thread hides the
-/// tab bar, and the accessory goes and comes back with it in the same push and pop (never on its own a moment later), while the
-/// thread keeps its own composer at its foot. The system places it above the tab bar and beside the single icon when the bar
+/// What the tab bar's bottom accessory holds: Talk to Dadi's bar on every page but an open thread, which hides the tab bar and
+/// keeps its own composer at its foot. The system places it above the tab bar and beside the single icon when the bar
 /// minimizes, and animates the move itself.
 struct DockAccessory: View {
     let router: RouterDock
