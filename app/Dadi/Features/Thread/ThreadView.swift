@@ -118,6 +118,7 @@ struct ThreadView: View {
             .animation(loaded ? Motion.settle : nil, value: messages)
         }
         .defaultScrollAnchor(.bottom)
+        .accessibilityIdentifier("thread-messages")
         .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(draft.focusing ? TapGesture().onEnded { draft.focusing = false } : nil)
