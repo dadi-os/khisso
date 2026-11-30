@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Agents, as a Now grid over a list: the agents that are working, waiting, have unread replies or leave something open as
-/// glass tiles (Now), then every other active agent in a system list under "Agents" with its last message when it has one.
+/// Agents, as a list that pins its live agents above it: an agent that starts working, waits or has unread replies leaves its
+/// row and flies up into the Now grid of glass tiles, and flies back into its place in the list when it is idle again. The grid
+/// is only there while someone is live (no placeholder); with nobody live the page is the plain list, and the Idle header
+/// appears only to divide the list from a grid above it. Under Reduce Motion the move is a cross-fade.
 /// The page is one plain scroll (not a List: a List cell gives all its content one context menu, so tiles could not each be
 /// held). A tile or a row opens the agent's thread: beside the list where there is room, pushed where there is not (a thread
 /// not read ahead is read before it opens); holding a tile or a row lifts that live cell with its menu, the system's lift and platter (Open Thread, Agent Details,
@@ -42,6 +44,9 @@ struct AgentsView: View {
     /// The agent whose Stop is being asked about.
     @State private var stopping: AgentEntry?
     @Environment(AgentsStore.self) private var agents
+    /// Where a pinned agent's tile and its row are matched, so moving between the grid and the list is one flight.
+    @Namespace private var pins
+    @ReducedMotion private var reduceMotion
     /// Regular beside a split view's detail, where the list keeps the open thread selected; compact rows push.
     @Environment(\.horizontalSizeClass) private var widthClass
 
@@ -54,11 +59,12 @@ struct AgentsView: View {
                 if let error, !entries.isEmpty {
                     ProblemLabel(error).padding(.bottom, Spacing.x3)
                 }
-                if !split.now.isEmpty || (query.isEmpty && !entries.isEmpty) {
-                    now(split.now)
+                if !split.now.isEmpty {
+                    NowGrid(tiles: split.now, selected: widthClass == .regular ? selection : nil, pins: pins, moves: !reduceMotion, open: { selection = $0 }, details: details, markRead: markRead, legend: legend, stop: { stopping = $0 })
+                        .transition(.opacity)
                 }
                 if !split.rest.isEmpty {
-                    listHeader(split.rest.count)
+                    if !split.now.isEmpty { listHeader(split.rest.count).transition(.opacity) }
                     ForEach(Array(split.rest.enumerated()), id: \.element.id) { index, entry in
                         row(entry, last: index == split.rest.count - 1)
                     }
@@ -76,7 +82,7 @@ struct AgentsView: View {
         .onChange(of: searching) { _, open in if !open { searchFocused = false } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .pinnedLeadingTitle("Agents")
-        .dadiAnimation(Motion.settle, value: entries.map(\.id))
+        .animation(reduceMotion ? .easeInOut(duration: 0.25) : Motion.reflow, value: "\(entries.map(\.id))\(split.now.map(\.id))")
         .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
             Button("Stop", role: .destructive) {
                 if let id = stopping?.id { Task { _ = try? await agents.stop(agentId: id) } }
@@ -87,17 +93,6 @@ struct AgentsView: View {
             Text("Ends the run and its helper tasks.")
         }
         .sensoryFeedback(.caution, trigger: stopping?.id)
-    }
-
-    /// The Now grid, each tile its own tap and hold (a plain grid in the scroll, as Photos lays out its items: a List cell
-    /// gives all its content one context menu), or the quiet tile when nobody is live.
-    @ViewBuilder
-    private func now(_ tiles: [AgentEntry]) -> some View {
-        if tiles.isEmpty {
-            QuietEmblem()
-        } else {
-            NowGrid(tiles: tiles, selected: widthClass == .regular ? selection : nil, open: { selection = $0 }, details: details, markRead: markRead, legend: legend, stop: { stopping = $0 })
-        }
     }
 
     /// "Idle" with how many are listed under it, the count in the same text style.
@@ -158,5 +153,7 @@ struct AgentsView: View {
             .overlay(alignment: .bottom) {
                 if !last { Hairline().padding(.leading, Self.idleInset + 40 + Spacing.x3).padding(.trailing, Self.idleInset) }
             }
+            .matchedGeometryEffect(id: reduceMotion ? "row \(entry.id)" : entry.id, in: pins, properties: .position)
+            .transition(.opacity)
     }
 }

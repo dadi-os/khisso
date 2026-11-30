@@ -7,6 +7,10 @@ struct NowGrid: View {
     let tiles: [AgentEntry]
     /// The open thread's agent where the list stays beside it (the split view); nil elsewhere.
     let selected: String?
+    /// Where each tile is matched with the agent's row in the list, so pinning and unpinning fly between the two.
+    let pins: Namespace.ID
+    /// False under Reduce Motion: the tiles are not matched with the rows, so a pin is a cross-fade.
+    let moves: Bool
     let open: (String) -> Void
     let details: (String) -> Void
     let markRead: (String) -> Void
@@ -38,7 +42,8 @@ struct NowGrid: View {
                         AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
                     }
                     .frame(maxWidth: .infinity)
-                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                        .matchedGeometryEffect(id: moves ? tile.id : "tile \(tile.id)", in: pins, properties: .position)
+                        .transition(moves ? .scale(scale: 0.5).combined(with: .opacity) : .opacity)
                         .accessibilityIdentifier("agent-tile")
                 }
         }
