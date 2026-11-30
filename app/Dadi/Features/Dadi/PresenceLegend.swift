@@ -16,9 +16,7 @@ struct PresenceLegend: View {
                     row(.quiet, unread: 2, title: "Unread replies", text: "The line under its name says how many replies you have not read. It stays in Now until you read them.")
                 }
                 Section("In Agents") {
-                    plain(icon: "clock", title: Text("Idle").font(.headline), text: "Nothing running and nothing unread. Every other agent is listed under Agents.")
-                    plain(icon: "stop.circle", title: Label("Stopped", systemImage: "stop.fill").font(.headline).foregroundStyle(Color.lateInk),
-                          text: "You stopped its job. It is listed under Agents with this mark until it runs again.")
+                    plain(icon: "clock", title: Text("Idle").font(.headline), text: "Nothing running and nothing unread, stopped agents included. Every other agent is listed under Agents.")
                 }
             }
             .navigationTitle("What the Marks Mean")

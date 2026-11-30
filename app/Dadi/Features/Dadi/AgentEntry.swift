@@ -18,10 +18,6 @@ struct AgentEntry: Identifiable, Equatable {
     /// Whether the agent belongs in Now: it works or waits, or has replies Ankur has not read.
     var isNow: Bool { presence.state == .working || presence.state == .waiting || unread > 0 }
 
-    /// Whether a working agent is thinking (Hath's activity is Thinking, or not yet known) rather than working through a
-    /// tool; it picks the lane mark's motion.
-    var isThinking: Bool { presence.activity == nil || presence.activity == "Thinking" }
-
     /// Now's order: working, then waiting, then the rest with unread replies.
     var rank: Int {
         switch presence.state {
@@ -32,8 +28,8 @@ struct AgentEntry: Identifiable, Equatable {
     }
 
     /// The tile's one line under the name: what Hath says is in flight (its activity), else the state's
-    /// word; Waiting for the waiting agent (its target is in the hold menu's peek); Stopped; "N unread" for an idle agent, which
-    /// is in Now only for its unread replies. A working or waiting agent's state wins over its unread count.
+    /// word; Waiting for the waiting agent (its target is in the hold menu's peek); "N unread" for an idle agent, which
+    /// is in Now only for its unread replies. The page has three states, idle, working and waiting: a stopped agent reads as idle. A working or waiting agent's state wins over its unread count.
     var line: String {
         switch presence.state {
         case .working:
@@ -41,14 +37,13 @@ struct AgentEntry: Identifiable, Equatable {
         case .waiting:
             return presence.state.label
         case .stopped, .idle:
-            if presence.state == .stopped { return "Stopped" }
             return unread > 0 ? "\(unread) unread" : ""
         }
     }
 
     /// Everything the tile's marks say, for VoiceOver: the name, the state, the line and whether replies are unread.
     var words: String {
-        var parts = [name, presence.state.words]
+        var parts = [name, (presence.state == .stopped ? AgentState.idle : presence.state).words]
         if presence.state == .working || presence.state == .waiting, line != presence.state.label { parts.append(line) }
         if unread > 0 { parts.append("unread replies") }
         return parts.joined(separator: ", ")

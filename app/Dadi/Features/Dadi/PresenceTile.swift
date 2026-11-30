@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// PresenceTile is one live agent on the Now grid: its glass AgentTile (the lane mark on its shoulder while it works), then its
-/// full name, never cut, wrapping as it must, and the one line of what it does (its activity, Waiting, Stopped or "N unread").
+/// PresenceTile is one live agent on the Now grid: its glass AgentTile (the three flowing dots on its shoulder while it works), then its
+/// full name, never cut, wrapping as it must, and the one line of what it does (its activity, Working, Waiting or "N unread"; a stopped agent is idle here).
 /// No rings, dots, badges or counts: the line carries the state. Custom because Apple has no agent presence mark.
 struct PresenceTile: View {
     let entry: AgentEntry
@@ -13,7 +13,7 @@ struct PresenceTile: View {
     var body: some View {
         VStack(spacing: Spacing.x3) {
             AgentTile(icon: entry.icon, size: side)
-                .overlay(alignment: .bottomTrailing) { if entry.presence.state == .working { WorkingMark(thinking: entry.isThinking).offset(x: Spacing.x2, y: Spacing.x2) } }
+                .overlay(alignment: .bottomTrailing) { if entry.presence.state == .working { WorkingMark().offset(x: Spacing.x2, y: Spacing.x2) } }
                     .frame(width: side, height: side * 1.08)
 
             if showsName {

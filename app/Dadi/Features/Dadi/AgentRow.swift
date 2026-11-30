@@ -2,7 +2,7 @@ import SwiftUI
 
 /// AgentRow is an agent in the Agents list (not working, not waiting, nothing unread), drawn as Thaali's rail draws a
 /// conversation, straight on the field rather than on a white card: its glass orb, its full name wrapping as it must, when
-/// it last wrote and one line of that message (nothing when it has no thread with Ankur); a stopped agent says so. The page makes it a
+/// it last wrote and one line of that message (nothing when it has no thread with Ankur); a stopped agent looks idle. The page makes it a
 /// tap and a hold of its own.
 struct AgentRow: View {
     let entry: AgentEntry
@@ -17,9 +17,6 @@ struct AgentRow: View {
                         Spacer(minLength: Spacing.x2)
                         if let thread = entry.thread { Text(AgentGroups.when(thread.lastAt)).font(.subheadline).foregroundStyle(.secondary) }
                     }
-                    if entry.presence.state == .stopped {
-                        Label(stopped, systemImage: "stop.fill").font(.subheadline).foregroundStyle(Color.lateInk)
-                    }
                     if let thread = entry.thread {
                         Text((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -31,10 +28,7 @@ struct AgentRow: View {
         .accessibilityIdentifier("agent-card")
     }
 
-    private var stopped: String { entry.presence.since.map { "Stopped \(AgentTime.relative($0, now: .now))" } ?? "Stopped" }
-
     private var value: String {
-        [entry.thread.map { AgentGroups.when($0.lastAt) }, entry.presence.state == .stopped ? stopped : nil,
-         entry.thread.map { Agent.preview($0.lastMessage) }].compactMap { $0 }.joined(separator: ", ")
+        [entry.thread.map { AgentGroups.when($0.lastAt) }, entry.thread.map { Agent.preview($0.lastMessage) }].compactMap { $0 }.joined(separator: ", ")
     }
 }

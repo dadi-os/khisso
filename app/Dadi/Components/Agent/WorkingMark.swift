@@ -1,15 +1,11 @@
 import SwiftUI
 
-/// WorkingMark is the one view that says "this agent is working" on a tile: Thaali's lane mark (LaneMark) in a small material
-/// capsule on the tile's shoulder, drawn 1.4 times its own size so the three dots read as dots against the tile. The lab's rim light is retired.
+/// WorkingMark is the one view that says "this agent is working" on a tile: Thaali's three flowing dots (ProcessingMark, the
+/// same ellipsis as the thread's chip) in a small material capsule on the tile's shoulder, drawn 1.2 times their own size so
+/// they read as dots against the tile. It is the only motion: the agent thinking or running a tool looks the same.
 struct WorkingMark: View {
-    /// Whether the agent is thinking rather than working through a tool.
-    let thinking: Bool
-
     var body: some View {
-        LaneMark(thinking: thinking)
-            .scaleEffect(1.4)
-            .frame(width: LaneMark.size.width * 1.4, height: LaneMark.size.height * 1.4)
+        ProcessingMark(scale: 1.2)
             .padding(.horizontal, Spacing.x2)
             .padding(.vertical, Spacing.x1)
             .background(.thinMaterial, in: .capsule)
