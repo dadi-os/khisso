@@ -108,7 +108,9 @@ struct PhoneHome: View {
                 }
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // Never in a thread: the bar shrinking as its newest button scrolls down changed the thread's bottom inset mid-scroll,
+        // moving the bottom the scroll was aiming at (at 523ef1c the thread hid the tab bar, so nothing moved under it).
+        .tabBarMinimizeBehavior(page.isThread ? .never : .onScrollDown)
         .tabViewBottomAccessory(isEnabled: !wide) {
             DockAccessory(router: router, active: threads.routing, online: online, thread: openThread)
                 .denseDynamicType()

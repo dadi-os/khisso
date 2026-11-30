@@ -268,14 +268,9 @@ struct ThreadView: View {
         withAnimation(Motion.settle) { position.scrollTo(id: seq, anchor: .center) }
     }
 
-    /// Brings the newest message into view with one short native scroll (setting the position stops any momentum first);
+    /// Brings the newest message into view as the thread did at 523ef1c: the bottom edge with `Motion.settle`;
     /// Reduce Motion jumps.
     private func scrollToNewest() {
-        if reduceMotion {
-            var plain = Transaction(); plain.disablesAnimations = true
-            withTransaction(plain) { position.scrollTo(edge: .bottom) }
-        } else {
-            withAnimation(.easeOut(duration: 0.3)) { position.scrollTo(edge: .bottom) }
-        }
+        withAnimation(reduceMotion ? nil : Motion.settle) { position.scrollTo(edge: .bottom) }
     }
 }
