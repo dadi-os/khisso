@@ -4,8 +4,8 @@ import SwiftUI
 /// go back into it: one mechanism, so they behave alike.
 ///
 /// The composer stays mounted, laid out where it belongs (on the keyboard when it is up, so the keyboard carries it), and is
-/// shown only while `open`. Opening, it appears exactly over the bar (offset and scaled from its resting frame onto the bar's
-/// measured frame) while the bar's content fades; closing, it goes back onto the bar. The offset and scale run on the
+/// shown only while `open`. Opening, it appears exactly over the bar (offset from its resting frame onto the bar's
+/// measured frame, at the bar's width) while the bar's content fades; closing, it goes back onto the bar. The offset and scale run on the
 /// keyboard's own curve (`keyboard`), started with the keyboard, so the two motions sum to one and end together: no second
 /// motion after the keyboard stops. When it lands, the bar's content comes back under it and only then does the composer
 /// fade, so the handoff is between two capsules in the same place. With no bar (landscape), no measured frame or Reduce
@@ -35,7 +35,7 @@ struct ComposerHost<Content: View>: View {
         let bar = atBar ? toBar(from: rest) : nil
         content
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .scaleEffect(bar?.scale ?? CGSize(width: 1, height: 1))
+            .frame(width: bar?.width)
             .offset(bar?.offset ?? .zero)
             .opacity(shown ? 1 : 0)
             .allowsHitTesting(shown)
@@ -47,10 +47,12 @@ struct ComposerHost<Content: View>: View {
             .onDisappear { if shown { stage?.covering = false } }
     }
 
-    /// The offset and scale that put `place` exactly on the bar; nil when there is nothing to fly from.
-    private func toBar(from place: CGRect) -> (offset: CGSize, scale: CGSize)? {
+    /// The offset and width that put `place` on the bar (the full bar or, with the tab bar collapsed, the inline one beside
+    /// its tab button): laid out at the bar's width rather than scaled, so the words reflow instead of squeezing; nil when
+    /// there is nothing to fly from.
+    private func toBar(from place: CGRect) -> (offset: CGSize, width: CGFloat)? {
         guard !reduceMotion, let bar = stage?.bar, !bar.isEmpty, !place.isEmpty else { return nil }
-        return (CGSize(width: bar.midX - place.midX, height: bar.midY - place.midY), CGSize(width: bar.width / place.width, height: bar.height / place.height))
+        return (CGSize(width: bar.midX - place.midX, height: bar.midY - place.midY), bar.width)
     }
 
     private func present() {
