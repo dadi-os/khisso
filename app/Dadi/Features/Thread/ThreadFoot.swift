@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// The foot of a thread, which the thread owns now that the tab bar steps aside inside it (as Messages does): the activity
-/// chip centred over the composer with the scroll-to-newest button trailing on the same line, then what a send waits on (a
-/// problem, the quote, staged files, the viewfinder), then the composer riding the keyboard. It sits in one bottom safe-area
-/// inset, so messages fade out under it and never show through a gap.
+/// chip and the scroll-to-newest button centred over the composer (the button grows out of the chip's glass when the chip is
+/// there, and out of nothing when it is not), then what a send waits on (a problem, the quote, staged files, the
+/// viewfinder), then the floating composer riding the keyboard; while the thread's search is open its place holds the
+/// match count and the older and newer buttons. It is the scroll view's bottom bar, so the system's soft edge fades the
+/// messages under it.
 struct ThreadFoot: View {
     let agentId: String
     let name: String
@@ -12,14 +14,18 @@ struct ThreadFoot: View {
     let state: AgentState
     /// True while the newest message is off screen, which brings the scroll-to-newest button.
     let awayFromBottom: Bool
-    /// Why Stop failed, if it did.
-    let problem: String?
     /// The camera the plus opens, prepared ahead by the thread.
     let camera: CameraModel
     /// False while the thread's search owns the keyboard, which takes the composer's place.
     let composing: Bool
+    /// The search's matches and the index of the current one, while the search is open.
+    var search: (count: Int, index: Int?) = (0, nil)
+    /// Steps the search to an older (-1) or newer (+1) match.
+    var step: (Int) -> Void = { _ in }
     /// Scrolls to the newest message.
     let toNewest: () -> Void
+
+    @Namespace private var glass
 
     @Environment(ThreadsStore.self) private var threads
     @Environment(FilesStore.self) private var fileStore
@@ -28,16 +34,21 @@ struct ThreadFoot: View {
 
     var body: some View {
         VStack(spacing: Spacing.x2) {
-            if ActivityChip.label(state) != nil || awayFromBottom {
-                ZStack {
-                    ActivityChip(state: state)
-                    if awayFromBottom {
-                        newest.frame(maxWidth: .infinity, alignment: .trailing)
+            if ActivityChip.label(state) != nil || (awayFromBottom && composing) {
+                GlassEffectContainer(spacing: Spacing.x2) {
+                    HStack(spacing: Spacing.x2) {
+                        if ActivityChip.label(state) != nil { ActivityChip(glass: glass, state: state) }
+                        if awayFromBottom && composing {
+                            newest
+                                .glassEffectID("newest", in: glass)
+                                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .transition(.opacity)
             }
-            if let message = draft.sendError ?? problem {
+            if let message = draft.sendError {
                 ProblemLabel(message)
                     .transition(.opacity)
             }
@@ -58,6 +69,9 @@ struct ThreadFoot: View {
             if composing {
                 composer
                     .transition(.opacity)
+            } else {
+                searchBar
+                    .transition(.opacity)
             }
         }
         .animation(Motion.settle, value: ActivityChip.label(state))
@@ -69,11 +83,28 @@ struct ThreadFoot: View {
         .padding(.horizontal, Spacing.x4)
         .padding(.top, Spacing.x2)
         .padding(.bottom, Spacing.x2)
-        .background(alignment: .bottom) {
-            LinearGradient(stops: [.init(color: Color.bone.opacity(0), location: 0), .init(color: Color.bone, location: 0.3)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+    }
+
+    /// While the search is open: how many messages hold the words and which one is shown, and the older and newer buttons.
+    private var searchBar: some View {
+        HStack(spacing: Spacing.x3) {
+            Text(search.count == 0 ? "No matches" : "\((search.index ?? 0) + 1) of \(search.count)")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.inkMuted)
+                .monospacedDigit()
+            Spacer(minLength: 0)
+            Button { step(-1) } label: { Image(systemName: "chevron.up").frame(width: 36, height: 36) }
+                .accessibilityLabel("Older match")
+            Button { step(1) } label: { Image(systemName: "chevron.down").frame(width: 36, height: 36) }
+                .accessibilityLabel("Newer match")
         }
+        .font(.body.weight(.semibold))
+        .foregroundStyle(.sageText)
+        .disabled(search.count == 0)
+        .padding(.leading, Spacing.x4)
+        .padding(.trailing, Spacing.x1)
+        .frame(minHeight: 44)
+        .glassEffect(.regular.interactive(), in: .capsule)
     }
 
     /// The glass circle that returns to the newest message, beside the chip rather than over any text.

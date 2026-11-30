@@ -5,6 +5,10 @@ import SwiftUI
 /// message, what it leaves open. Holding either lifts it in place with its actions in the system context menu.
 struct ThreadMessage: View {
     let message: DurableMessage
+    /// The thread search's words while it is open, empty otherwise; matches are washed in the text.
+    var query = ""
+    /// Whether this message holds the search's current match, which is washed more strongly.
+    var current = false
     /// Scrolls to the message a tapped reply quote led to.
     let reveal: (String) -> Void
     /// Quotes this message in the composer.
@@ -53,7 +57,7 @@ struct ThreadMessage: View {
                             ReplyQuoteBlock(text: quote, onBubble: true) { reveal(quote) }
                         }
                         if !opening.rest.isEmpty {
-                            Text(InlineMarkdown.attributed(opening.rest))
+                            Text(ThreadMessage.marked(InlineMarkdown.attributed(opening.rest), query, current))
                                 .font(.body)
                                 .foregroundStyle(.ink)
                                 .tint(.sageText)
@@ -71,13 +75,39 @@ struct ThreadMessage: View {
             .padding(.leading, 56)
         } else {
             VStack(alignment: .leading, spacing: Spacing.x1) {
-                AgentMarkdown(source: message.content, selectable: false)
+                Group {
+                    if searched { Text(ThreadMessage.marked(Self.searchable(message.content), query, current)).font(.body).foregroundStyle(.ink) }
+                    else { AgentMarkdown(source: message.content, selectable: false) }
+                }
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     .contextMenu { actions } preview: { preview }
                 time(message)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Whether the open search finds its words in this message, which then draws its text with the matches washed.
+    private var searched: Bool {
+        !query.isEmpty && plainText(message.content).range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+
+    /// The agent's markdown as styled text that keeps its line breaks, for washing matches in (MarkdownView has no way to mark
+    /// a range): bold, italics, code and links stay; lists and tables read as their source lines while the search is open.
+    static func searchable(_ markdown: String) -> AttributedString {
+        (try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(markdown)
+    }
+
+    /// `text` with every occurrence of `query` washed in sage, more strongly in the current match.
+    static func marked(_ text: AttributedString, _ query: String, _ current: Bool) -> AttributedString {
+        guard !query.isEmpty else { return text }
+        var out = text
+        var from = out.startIndex
+        while from < out.endIndex, let found = out[from...].range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) {
+            out[found].backgroundColor = Color.sage.opacity(current ? 0.55 : 0.28)
+            from = found.upperBound
+        }
+        return out
     }
 
     /// A message's time under it, as thaali marks each message; the day is the separator's.

@@ -42,16 +42,12 @@ struct ThreadView: View {
     /// The messages that hold the query, oldest first, and the one the search last jumped to.
     @State private var matches: [Int] = []
     @State private var found: Int?
-    /// The first message that was unread when the thread opened, for the menu's jump; nil when there was none.
+    /// The first message that was unread when the thread opened, which the thread opens at; nil when there was none.
     @State private var firstUnread: Int?
     /// True once the unread point has been taken, which reading the thread must not move.
     @State private var unreadTaken = false
-    /// True while the stop confirmation is up.
-    @State private var confirmingStop = false
-    /// Counts stops asked for, for the haptic.
-    @State private var stops = 0
-    /// Why Stop failed, or the helper tasks it could not halt.
-    @State private var stopProblem: String?
+    /// Whether the search field has the keyboard; tied to `searching` so its close button really closes it.
+    @FocusState private var searchFocused: Bool
 
     init(agentId: String, draft: ThreadDraft, history: [DurableMessage]?, details: @escaping () -> Void) {
         self.agentId = agentId
@@ -75,10 +71,8 @@ struct ThreadView: View {
         Binding { draft.attaching == source } set: { if !$0, draft.attaching == source { draft.attaching = nil } }
     }
 
-    /// How strongly a message is washed: the quote or match just jumped to, or any message holding the search.
-    private func wash(_ seq: Int) -> Double {
-        highlighted == seq || found == seq ? 0.3 : matches.contains(seq) ? 0.14 : 0
-    }
+    /// How strongly a message is washed: the quote just jumped to (a search's matches are washed in the text instead).
+    private func wash(_ seq: Int) -> Double { highlighted == seq ? 0.3 : 0 }
 
     var body: some View {
         ScrollView {
@@ -93,7 +87,7 @@ struct ThreadView: View {
                     if index == 0 || !Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) {
                         DayMark(date: message.createdAt)
                     }
-                    ThreadMessage(message: message, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
+                    ThreadMessage(message: message, query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
                         .id(message.seq)
                         .background {
                             if wash(message.seq) > 0 {
@@ -130,8 +124,9 @@ struct ThreadView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HostPin(agentId: agentId, owner: name)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            ThreadFoot(agentId: agentId, name: name, draft: draft, state: presence.state, awayFromBottom: awayFromBottom, problem: stopProblem, camera: camera, composing: !searching) {
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            ThreadFoot(agentId: agentId, name: name, draft: draft, state: presence.state, awayFromBottom: awayFromBottom, camera: camera, composing: !searching,
+                       search: (matches.count, found.flatMap { matches.firstIndex(of: $0) }), step: { jump(to: ThreadSearch.step(from: found, in: matches, by: $0)) }) {
                 withAnimation(Motion.settle) { position.scrollTo(edge: .bottom) }
             }
         }
@@ -140,22 +135,22 @@ struct ThreadView: View {
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { bar }
         .searchable(text: $query, isPresented: $searching, prompt: "Search this thread")
+        .searchFocused($searchFocused)
+        .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .onSubmit(of: .search) { jump(to: ThreadSearch.next(after: found, in: matches)) }
         .onChange(of: query) { _, words in
             matches = ThreadSearch.matches(in: messages, for: words)
             jump(to: ThreadSearch.next(after: nil, in: matches))
         }
         .onChange(of: searching) { _, now in
-            if !now { (query, matches, found) = ("", [], nil) }
+            if now { searchFocused = true } else { (query, matches, found) = ("", [], nil); searchFocused = false }
         }
-        .stopDialog($confirmingStop) { Task { await stopAgent() } }
         .attachPickers(files: drafting.files, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), camera: camera, alerting: true)
         .boxLinks()
         .onDisappear { if draft.attaching == .camera { draft.attaching = nil } }
         .sensoryFeedback(.touch, trigger: draft.sent)
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)
-        .sensoryFeedback(.caution, trigger: stops)
         .task(id: connections) { await load() }
         .onChange(of: threads.live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
@@ -167,7 +162,7 @@ struct ThreadView: View {
         }
     }
 
-    /// The bar: the routing mark while Dadi routes, the menu, and the agent's orb and name.
+    /// The bar: the routing mark while Dadi routes, the search button, and the agent's orb and name, which opens its sheet.
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
         if threads.routing {
@@ -175,7 +170,8 @@ struct ThreadView: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         ToolbarItem(placement: .topBarTrailing) {
-            ThreadMenu(details: details, search: { searching = true }, firstUnread: firstUnread.map { seq in { jumpToUnread(seq) } }, stop: presence.state == .working ? { confirmingStop = true } : nil)
+            Button { searching = true } label: { Label("Search in thread", systemImage: "magnifyingglass") }
+                .accessibilityIdentifier("thread-search")
         }
         ToolbarItem(placement: .principal) {
             ThreadHeader(agentId: agentId, open: details)
@@ -248,6 +244,12 @@ struct ThreadView: View {
         unreadTaken = true
         guard let summary = threads.threads.first(where: { $0.agentId == agentId }), summary.unread > 0 else { return }
         firstUnread = ThreadSearch.firstUnread(in: messages, after: summary.readSeq ?? 0)
+        if let seq = firstUnread {
+            Task {
+                try? await Task.sleep(for: .milliseconds(250))
+                jumpToUnread(seq)
+            }
+        }
     }
 
     /// Scrolls to the first message that was unread when the thread opened.
@@ -260,18 +262,5 @@ struct ThreadView: View {
         found = seq
         guard let seq else { return }
         withAnimation(Motion.settle) { position.scrollTo(id: seq, anchor: .center) }
-    }
-
-    /// Stops the agent's run, and says which helper tasks Hath could not halt, or why it failed.
-    private func stopAgent() async {
-        stops += 1
-        stopProblem = nil
-        do {
-            let result = try await agents.stop(agentId: agentId)
-            let failed = result.haltFailed.map { "Could not halt \($0.task.replacingOccurrences(of: "task/", with: "")): \($0.error)" }
-            stopProblem = failed.isEmpty ? nil : failed.joined(separator: "\n")
-        } catch {
-            stopProblem = error.localizedDescription
-        }
     }
 }

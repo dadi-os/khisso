@@ -13,16 +13,16 @@ struct ThreadHeader: View {
 
     var body: some View {
         let name = threads.name(of: agentId)
-        let inset: CGFloat = 6
+        let inset: CGFloat = 7
         Button(action: open) {
             HStack(spacing: Spacing.x2) {
-                AgentTile(icon: agents.icon(of: agentId), size: 28)
-                Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
+                AgentTile(icon: agents.icon(of: agentId), size: 32)
+                Text(name).font(.body.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
             }
             .padding(.vertical, inset)
             .padding(.leading, inset)
-            .padding(.trailing, Spacing.x4)
-            .frame(maxWidth: 260)
+            .padding(.trailing, Spacing.x5)
+            .frame(maxWidth: 290)
             .frostedBacking(.capsule)
             .glassEffect(.regular.interactive(), in: .capsule)
         }

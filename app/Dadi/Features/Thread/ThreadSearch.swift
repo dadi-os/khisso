@@ -19,6 +19,13 @@ enum ThreadSearch {
 }
 
 extension ThreadSearch {
+    /// The match `delta` steps from `current` (negative is older), wrapping at either end; the newest when there is none.
+    static func step(from current: Int?, in matches: [Int], by delta: Int) -> Int? {
+        guard !matches.isEmpty else { return nil }
+        guard let current, let index = matches.firstIndex(of: current) else { return matches.last }
+        return matches[(index + delta % matches.count + matches.count) % matches.count]
+    }
+
     /// The seq of the first message from the agent after `readSeq`, which is where an unread run begins; nil when none.
     static func firstUnread(in messages: [DurableMessage], after readSeq: Int) -> Int? {
         messages.first { !$0.fromUser && $0.seq > readSeq }?.seq

@@ -72,7 +72,7 @@ final class Bench: XCTestCase {
             element(target).pinch(withScale: scale, velocity: scale > 1 ? 1 : -1)
         case "type":
             let field = [app.searchFields.firstMatch, app.textFields.firstMatch, app.textViews.firstMatch].first { $0.exists && $0.hasFocus }
-            try XCTUnwrap(field, "no field has the keyboard").typeText(argument)
+            if let field { field.typeText(argument) } else { app.typeText(argument) }
         case "wait":
             let (target, seconds) = split(argument, default: 10)
             XCTAssertTrue(element(target).waitForExistence(timeout: seconds), "\(target) did not appear")

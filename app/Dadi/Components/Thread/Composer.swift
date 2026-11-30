@@ -150,13 +150,14 @@ struct Composer: View {
         HStack(alignment: .bottom, spacing: Spacing.x1) {
             AttachMenu(choose: { choose?($0) }) {
                 Image(systemName: "plus")
-                    .font(.title3.weight(.regular))
-                    .foregroundStyle(.inkMuted)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.sageDeep)
+                    .frame(width: 32, height: 32)
+                    .glassEffect(.regular.interactive(), in: .circle)
                     .frame(width: 44, height: 44)
                     .contentShape(.circle)
             }
-            field
-                .padding(.vertical, Spacing.x3)
+            field.frame(minHeight: 44)
             if showsSend {
                 sendControl
                     .padding(.bottom, Spacing.x1)
