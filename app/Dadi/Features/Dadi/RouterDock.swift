@@ -49,6 +49,44 @@ final class RouterDock {
     }
 }
 
+/// The dock: a glass capsule above the tab bar that opens the composer. It says
+/// what the router is doing, whichever device started it: Talk to Dadi at rest, "Dadi is routing…" with the mark's arc
+/// turning while a run is in flight (until Hath's `router_finished`).
+struct RouterDockBar: View {
+    let dock: RouterDock
+    /// True while any router run is in flight, here or on another device.
+    let active: Bool
+    /// False while dadi is out of reach: the dock dims and cannot be opened.
+    let online: Bool
+    var body: some View {
+        Button { dock.compose() } label: {
+            HStack(spacing: Spacing.x2) {
+                DadiMark(active: active)
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(online ? (dock.draft.isEmpty ? Color.inkMuted : .ink) : .inkFaint)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 8)
+            }
+            .padding(.horizontal, Spacing.x3)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .disabled(!online)
+        .opacity(online ? 1 : 0.6)
+        .accessibilityLabel(title)
+        .accessibilityHint(online ? "Opens the message field" : "")
+    }
+
+    private var title: String {
+        if !online { return "dadi is offline" }
+        if active { return "Dadi is routing\u{2026}" }
+        return dock.draft.isEmpty ? "Talk to Dadi" : dock.draft
+    }
+}
+
 /// The composer over the page, which takes over from the Talk to Dadi bar in place: the bar steps aside as the same capsule
 /// (the dadi mark leading, the words to its right) appears where it was, rides up with the keyboard and narrows while the
 /// plus fades in on its left. It stays mounted while closed, so closing reverses the same motion with nothing removed.
