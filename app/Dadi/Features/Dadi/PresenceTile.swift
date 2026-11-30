@@ -13,7 +13,7 @@ struct PresenceTile: View {
 
     var body: some View {
         VStack(spacing: Spacing.x3) {
-            AgentTile(icon: entry.icon, size: side, interactive: true)
+            AgentTile(icon: entry.icon, size: side)
                 .overlay { waitRing }
                 .overlay(alignment: .bottomTrailing) { if entry.presence.state == .working { WorkingMark(thinking: entry.isThinking).offset(x: Spacing.x2, y: Spacing.x2) } }
                     .frame(width: side, height: side * 1.08)
