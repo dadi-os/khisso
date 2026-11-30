@@ -23,8 +23,12 @@ struct AgentMarkdown: View {
         }
     }
 
+    // Parsed once per row through MarkdownReader and drawn from that result: `MarkdownView(String)` parses the whole source in
+    // its body on every redraw, which made every row realised during a scroll parse two or more times on the main thread.
     private var markdown: some View {
-        MarkdownView(LinkFormat.normalize(MathDelimiters.normalize(source)))
+        MarkdownReader(LinkFormat.normalize(MathDelimiters.normalize(source))) { parsed in
+            MarkdownView(parsed)
+        }
             .markdownMathRenderingEnabled()
             .markdownFontGroup(AgentMarkdownFonts(compact: compact))
             .chatLinks()
