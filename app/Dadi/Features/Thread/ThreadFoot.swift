@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The foot of a thread, which the thread owns now that the tab bar steps aside inside it (as Messages does): the activity
-/// chip and the scroll-to-newest button centred over the composer (the button grows out of the chip's glass when the chip is
-/// there, and out of nothing when it is not), then what a send waits on (a problem, the quote, staged files, the
+/// The foot of a thread, which the thread owns now that the tab bar steps aside inside it (as Messages does): only what a
+/// send needs (the chip and the scroll-to-newest button float above it as an overlay, ThreadFloat, so they never change this
+/// bar's height): what a send waits on (a problem, the quote, staged files, the
 /// viewfinder), then the floating composer riding the keyboard; while the thread's search is open its place holds the
 /// match count and the older and newer buttons. It is the scroll view's bottom bar, so the system's soft edge fades the
 /// messages under it.
@@ -10,10 +10,6 @@ struct ThreadFoot: View {
     let agentId: String
     let name: String
     let draft: ThreadDraft
-    /// What Hath says the agent is doing, for the chip.
-    let state: AgentState
-    /// True while the newest message is off screen, which brings the scroll-to-newest button.
-    let awayFromBottom: Bool
     /// The camera the plus opens, prepared ahead by the thread.
     let camera: CameraModel
     /// False while the thread's search owns the keyboard, which takes the composer's place.
@@ -22,10 +18,6 @@ struct ThreadFoot: View {
     var search: (count: Int, index: Int?) = (0, nil)
     /// Steps the search to an older (-1) or newer (+1) match.
     var step: (Int) -> Void = { _ in }
-    /// Scrolls to the newest message.
-    let toNewest: () -> Void
-
-    @Namespace private var glass
 
     @Environment(ThreadsStore.self) private var threads
     @Environment(FilesStore.self) private var fileStore
@@ -34,20 +26,6 @@ struct ThreadFoot: View {
 
     var body: some View {
         VStack(spacing: Spacing.x2) {
-            if ActivityChip.label(state) != nil || (awayFromBottom && composing) {
-                GlassEffectContainer(spacing: Spacing.x2) {
-                    HStack(spacing: Spacing.x2) {
-                        if ActivityChip.label(state) != nil { ActivityChip(glass: glass, state: state) }
-                        if awayFromBottom && composing {
-                            newest
-                                .glassEffectID("newest", in: glass)
-                                .transition(.scale(scale: 0.4).combined(with: .opacity))
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .transition(.opacity)
-            }
             if let message = draft.sendError {
                 ProblemLabel(message)
                     .transition(.opacity)
@@ -74,8 +52,6 @@ struct ThreadFoot: View {
                     .transition(.opacity)
             }
         }
-        .animation(Motion.settle, value: ActivityChip.label(state))
-        .animation(Motion.snap, value: awayFromBottom)
         .animation(Motion.settle, value: draft.files)
         .animation(Motion.settle, value: draft.attaching)
         .animation(Motion.snap, value: draft.quote)
@@ -105,21 +81,6 @@ struct ThreadFoot: View {
         .padding(.trailing, Spacing.x1)
         .frame(minHeight: 44)
         .glassEffect(.regular.interactive(), in: .capsule)
-    }
-
-    /// The glass circle that returns to the newest message, beside the chip rather than over any text.
-    private var newest: some View {
-        Button(action: toNewest) {
-            Image(systemName: "chevron.down")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.sageText)
-                .frame(width: 36, height: 36)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .frostedBacking(.circle)
-        .glassEffect(.regular.tint(Color.bone.opacity(0.6)).interactive(), in: .circle)
-        .accessibilityLabel("Scroll to newest message")
     }
 
     private var composer: some View {

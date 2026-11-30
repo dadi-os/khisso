@@ -124,11 +124,14 @@ struct ThreadView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HostPin(agentId: agentId, owner: name)
         }
-        .safeAreaBar(edge: .bottom, spacing: 0) {
-            ThreadFoot(agentId: agentId, name: name, draft: draft, state: presence.state, awayFromBottom: awayFromBottom, camera: camera, composing: !searching,
-                       search: (matches.count, found.flatMap { matches.firstIndex(of: $0) }), step: { jump(to: ThreadSearch.step(from: found, in: matches, by: $0)) }) {
+        .overlay(alignment: .bottom) {
+            ThreadFloat(state: presence.state, showsNewest: awayFromBottom && !searching) {
                 withAnimation(Motion.settle) { position.scrollTo(edge: .bottom) }
             }
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            ThreadFoot(agentId: agentId, name: name, draft: draft, camera: camera, composing: !searching,
+                       search: (matches.count, found.flatMap { matches.firstIndex(of: $0) }), step: { jump(to: ThreadSearch.step(from: found, in: matches, by: $0)) })
         }
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
