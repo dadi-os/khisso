@@ -109,7 +109,7 @@ struct PhoneHome: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: !wide && !page.isThread && !router.composing) {
+        .tabViewBottomAccessory(isEnabled: !wide && !router.composing) {
             DockAccessory(router: router, active: threads.routing, online: online)
                 .denseDynamicType()
         }
