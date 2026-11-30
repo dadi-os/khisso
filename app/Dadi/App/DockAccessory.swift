@@ -29,6 +29,7 @@ struct DockAccessory: View {
         }
         .animation(.smooth(duration: 0.3), value: thread?.id)
         .opacity(stage.covering ? 0 : 1)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stage.bar = $0 }
         .onDisappear { stage.bar = nil }
     }

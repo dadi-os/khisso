@@ -3,12 +3,13 @@ import SwiftUI
 /// ComposerHost is how both composers (Talk to Dadi's over the page and a thread's at its foot) come out of the dock's bar and
 /// go back into it: one mechanism, so they behave alike.
 ///
-/// The composer stays mounted, laid out where it belongs (on the keyboard when it is up, so it rides the keyboard by layout,
-/// with the keyboard's own timing), and is shown only while `open`. Opening, it appears exactly on the bar (an offset from its
-/// resting place to the bar's measured frame) while the bar's content fades, and one spring takes the offset to nothing as the
-/// keyboard lifts it. Closing reverses it: the keyboard lowers it and the spring carries it back onto the bar; when it lands,
-/// the bar's content returns and the composer hides. With no bar (landscape), no measured frame or Reduce Motion it is a plain
-/// cross-fade.
+/// The composer stays mounted, laid out where it belongs (on the keyboard when it is up, so the keyboard carries it), and is
+/// shown only while `open`. Opening, it appears exactly over the bar (offset and scaled from its resting frame onto the bar's
+/// measured frame) while the bar's content fades; closing, it goes back onto the bar. The offset and scale run on the
+/// keyboard's own curve (`keyboard`), started with the keyboard, so the two motions sum to one and end together: no second
+/// motion after the keyboard stops. When it lands, the bar's content comes back under it and only then does the composer
+/// fade, so the handoff is between two capsules in the same place. With no bar (landscape), no measured frame or Reduce
+/// Motion it is a plain cross-fade.
 struct ComposerHost<Content: View>: View {
     /// Whether the composer is wanted.
     let open: Bool
@@ -19,19 +20,23 @@ struct ComposerHost<Content: View>: View {
     @State private var shown = false
     /// `open` as of now, which a finishing flight reads (the view value it captured may be stale).
     @State private var wanted = false
-    @State private var offset: CGSize = .zero
+    /// True while the composer is drawn over the bar rather than at its own place.
+    @State private var atBar = false
     /// Where the composer is laid out now, before its offset.
     @State private var frame: CGRect = .zero
     /// Where it was laid out when it opened, with the keyboard down: where the keyboard brings it back to.
     @State private var rest: CGRect = .zero
 
-    /// The flight between the bar and the composer.
-    private static var flight: Animation { .spring(response: 0.42, dampingFraction: 0.9) }
+    /// The keyboard's own animation curve (UIKit's curve 7 is this spring), which SwiftUI's keyboard avoidance also uses, so
+    /// the flight moves in step with the keyboard and stops when it stops.
+    static var keyboard: Animation { .interpolatingSpring(mass: 3, stiffness: 1000, damping: 500, initialVelocity: 0) }
 
     var body: some View {
+        let bar = atBar ? toBar(from: rest) : nil
         content
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .offset(offset)
+            .scaleEffect(bar?.scale ?? CGSize(width: 1, height: 1))
+            .offset(bar?.offset ?? .zero)
             .opacity(shown ? 1 : 0)
             .allowsHitTesting(shown)
             .accessibilityHidden(!shown)
@@ -42,35 +47,38 @@ struct ComposerHost<Content: View>: View {
             .onDisappear { if shown { stage?.covering = false } }
     }
 
-    /// The offset from `place` onto the bar; nil when there is nothing to fly from.
-    private func toBar(from place: CGRect) -> CGSize? {
+    /// The offset and scale that put `place` exactly on the bar; nil when there is nothing to fly from.
+    private func toBar(from place: CGRect) -> (offset: CGSize, scale: CGSize)? {
         guard !reduceMotion, let bar = stage?.bar, !bar.isEmpty, !place.isEmpty else { return nil }
-        return CGSize(width: bar.midX - place.midX, height: bar.midY - place.midY)
+        return (CGSize(width: bar.midX - place.midX, height: bar.midY - place.midY), CGSize(width: bar.width / place.width, height: bar.height / place.height))
     }
 
     private func present() {
-        guard !shown else { return withAnimation(Self.flight) { offset = .zero } }
+        guard !shown else { return withAnimation(Self.keyboard) { atBar = false } }
         rest = frame
-        guard let start = toBar(from: rest) else {
+        guard toBar(from: rest) != nil else {
             withAnimation(.easeOut(duration: 0.2)) { shown = true; stage?.covering = true }
             return
         }
         var still = Transaction()
         still.disablesAnimations = true
-        withTransaction(still) { offset = start; shown = true; stage?.covering = true }
-        withAnimation(Self.flight) { offset = .zero }
+        withTransaction(still) { atBar = true; shown = true; stage?.covering = true }
+        withAnimation(Self.keyboard) { atBar = false }
     }
 
     private func dismiss() {
         guard shown else { return }
-        guard let end = toBar(from: rest) else {
+        guard toBar(from: rest) != nil else {
             withAnimation(.easeOut(duration: 0.2)) { shown = false; stage?.covering = false }
             return
         }
-        withAnimation(Self.flight) { offset = end } completion: {
+        withAnimation(Self.keyboard) { atBar = true } completion: {
             guard !wanted else { return }
-            withAnimation(.easeOut(duration: 0.15)) { shown = false; stage?.covering = false } completion: {
-                if !wanted { offset = .zero }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { stage?.covering = false }
+            withAnimation(.easeOut(duration: 0.12)) { shown = false } completion: {
+                if !wanted { atBar = false }
             }
         }
     }
