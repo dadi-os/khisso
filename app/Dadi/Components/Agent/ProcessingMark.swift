@@ -4,22 +4,22 @@ import SwiftUI
 /// at the left, drifting right, then dipping and fading off the end to come
 /// back at the start. Reduced motion holds them still mid-flow.
 struct ProcessingMark: View {
-    /// How much larger than thaali's 22 × 12 mark to draw it.
+    /// How much larger than thaali's 25 × 14 mark to draw it.
     var scale: CGFloat = 1
     @ReducedMotion private var reduceMotion
 
-    static let size = CGSize(width: 22, height: 12)
-    static let dot: CGFloat = 3.5
+    static let size = CGSize(width: 25, height: 14)
+    static let dot: CGFloat = 4
     /// One pass of a dot across the mark, in milliseconds.
     static let flow: Double = 1500
 
-    /// Where dot `index` (of three) is `ms` into the flow: its center, scale
+    /// Where dot `index` (of three) is `ms` into the flow of a mark `box` wide and high: its center, scale
     /// and opacity.
-    static func pose(_ index: Int, ms: Double) -> (center: CGPoint, scale: CGFloat, opacity: Double) {
+    static func pose(_ index: Int, ms: Double, in box: CGSize = size) -> (center: CGPoint, scale: CGFloat, opacity: Double) {
         let p = (ms / flow + Double(index) / 3).truncatingRemainder(dividingBy: 1)
         let rise = sin(.pi * p)
         let drop = p > 0.72 ? pow((p - 0.72) / 0.28, 2) : 0
-        return (CGPoint(x: 2 + p * (size.width - 4), y: size.height / 2 + drop * 4), 0.55 + 0.45 * rise, rise)
+        return (CGPoint(x: 2 + p * (box.width - 4), y: box.height / 2 + drop * 4), 0.55 + 0.45 * rise, rise)
     }
 
     var body: some View {

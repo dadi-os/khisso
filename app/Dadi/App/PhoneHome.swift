@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The iPhone's Home: dadi's five pages in the system tab bar (liquid glass that shrinks while a page scrolls), each in its own
+/// The iPhone's Home: dadi's five pages in the system tab bar (liquid glass that shrinks while a page scrolls; an open thread hides it and owns its bottom), each in its own
 /// navigation stack with a real navigation bar, its title and its toolbar; Agents is a split view. Talk to Dadi is the tab
 /// bar's bottom accessory in portrait and a toolbar button in landscape, where a second bar would cost too much height.
 struct PhoneHome: View {
@@ -27,7 +27,7 @@ struct PhoneHome: View {
     @State private var agentSheet: String?
     /// The router dock: the draft, the composer over the page and the last send.
     @State private var router = RouterDock()
-    /// Each thread's draft, which the dock's accessory writes while its thread is open.
+    /// Each thread's draft, which its composer writes.
     @State private var drafts: ThreadDrafts
     /// The dock's re-select of the tab already open.
     @State private var reselect = TabReselect()
@@ -110,9 +110,9 @@ struct PhoneHome: View {
                 }
             }
         }
-        .tabBarMinimizeBehavior(page.isThread ? .onScrollUp : .onScrollDown)
-        .tabViewBottomAccessory(isEnabled: !wide) {
-            DockAccessory(presentation: DockPresentation.of(page: page), router: router, active: threads.routing, online: online, thread: threadAccessory)
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabViewBottomAccessory(isEnabled: !wide && !page.isThread) {
+            DockAccessory(router: router, active: threads.routing, online: online)
                 .denseDynamicType()
         }
         .tint(.sageDeep)
@@ -152,12 +152,6 @@ struct PhoneHome: View {
         case .systemOverview: systemFocus = nil
         case .none: break
         }
-    }
-
-    /// The open thread's composer for the dock's accessory, with its own draft.
-    private var threadAccessory: ThreadAccessory? {
-        guard case .thread(let agentId) = page else { return nil }
-        return ThreadAccessory(name: threads.name(of: agentId), draft: drafts.draft(for: agentId))
     }
 
     /// Hands the composer's words to the router and, once it has sent them, opens the thread it chose when the Agents list is

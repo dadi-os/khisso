@@ -39,12 +39,12 @@ struct ReplyQuote: Equatable {
     }
 }
 
-/// A reply's quote at the top of its bubble: the arrow, then the quoted words in two lines. Tapping it goes to the
-/// original message.
+/// A reply's quote at the top of its bubble, as thaali's `QuoteBlock`: the arrow, then the quoted words in two lines on a
+/// quiet card. Tapping it goes to the original message.
 struct ReplyQuoteBlock: View {
     let text: String
-    /// True on Ankur's sage bubble, where it reads in bone.
-    let onSage: Bool
+    /// True inside Ankur's bubble, where the card is a lighter inset.
+    let onBubble: Bool
     let open: () -> Void
 
     var body: some View {
@@ -58,11 +58,11 @@ struct ReplyQuoteBlock: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
-            .foregroundStyle(onSage ? Color.bone.opacity(0.85) : .inkMuted)
+            .foregroundStyle(Color.inkMuted)
             .padding(.horizontal, Spacing.x2)
             .padding(.vertical, Spacing.x2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background((onSage ? Color.bone : .sage).opacity(onSage ? 0.14 : 0.1), in: .rect(cornerRadius: Radius.chip, style: .continuous))
+            .background((onBubble ? Color.bone : .sage).opacity(onBubble ? 0.55 : 0.1), in: .rect(cornerRadius: Radius.chip, style: .continuous))
             .contentShape(.rect(cornerRadius: Radius.chip, style: .continuous))
         }
         .buttonStyle(.plain)

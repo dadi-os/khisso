@@ -436,24 +436,14 @@ struct LinksHost: View {
     }
 }
 
-/// The thread's activity pill in each of its states, one above the other.
+/// The thread's activity chip in each of its two states, one above the other.
 struct ActivityPillsHost: View {
-    @Namespace private var glass
     /// A larger text size for the accessibility scene.
     var size: DynamicTypeSize = .large
-    private let lines: [ActivityLine] = [
-        ActivityLine(kind: .working, text: "Reading gradescope.com"),
-        ActivityLine(kind: .thinking, text: "Thinking"),
-        ActivityLine(kind: .thinking, text: "Checking whether the quiz is due before the 1:40 PM lecture starts today"),
-        ActivityLine(kind: .waiting, text: "Waiting"),
-        ActivityLine(kind: .stopped, text: "Stopped"),
-        ActivityLine(kind: .overdue, text: "Answer overdue"),
-    ]
     var body: some View {
-        VStack(spacing: 20) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                HStack { Text("Aa").font(.callout.weight(.semibold)); ActivityPill(line: line, glass: glass) }
-            }
+        VStack(spacing: 28) {
+            ActivityChip(state: .working)
+            ActivityChip(state: .waiting)
         }
         .padding(.horizontal, 16)
         .dynamicTypeSize(size)

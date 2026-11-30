@@ -12,6 +12,10 @@ struct LaneMark: View {
     /// The poses the dots were in when the motion last changed, and when.
     @State private var glide: (from: [Pose], at: Double)?
 
+    /// The mark's own box and dot, which Agents tiles draw (the thread's flow is `ProcessingMark`).
+    static let size = CGSize(width: 22, height: 12)
+    static let dot: CGFloat = 3.5
+
     /// One dot: its centre, scale and opacity.
     typealias Pose = (center: CGPoint, scale: CGFloat, opacity: Double)
 
@@ -23,7 +27,7 @@ struct LaneMark: View {
 
     /// Where dot `index` is `ms` into the loop of `thinking`'s motion.
     static func pose(_ index: Int, ms: Double, thinking: Bool) -> Pose {
-        thinking ? ProcessingMark.pose(index, ms: ms) : comet(index, ms: ms)
+        thinking ? ProcessingMark.pose(index, ms: ms, in: size) : comet(index, ms: ms)
     }
 
     private func poses(thinking: Bool, now: Double) -> [Pose] {
@@ -45,13 +49,13 @@ struct LaneMark: View {
                         pose = (CGPoint(x: from.center.x + (pose.center.x - from.center.x) * t, y: from.center.y + (pose.center.y - from.center.y) * t),
                                 from.scale + (pose.scale - from.scale) * t, from.opacity + (pose.opacity - from.opacity) * eased)
                     }
-                    let r = ProcessingMark.dot / 2 * pose.scale
+                    let r = Self.dot / 2 * pose.scale
                     canvas.fill(Circle().path(in: CGRect(x: pose.center.x - r, y: pose.center.y - r, width: r * 2, height: r * 2)),
                                 with: .color(.sageDeep.opacity(pose.opacity)))
                 }
             }
         }
-        .frame(width: ProcessingMark.size.width, height: ProcessingMark.size.height)
+        .frame(width: Self.size.width, height: Self.size.height)
         .onChange(of: thinking) { old, _ in
             guard !reduceMotion else { return }
             let now = Date.now.timeIntervalSinceReferenceDate

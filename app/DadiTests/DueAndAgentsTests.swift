@@ -57,19 +57,8 @@ import Testing
     }
 }
 
-/// The dock's one composer: who it is for and what a thread's draft keeps.
-@Suite struct DockComposerTests {
-    @Test func theDadiBarShowsOnEveryRootPageIncludingAgents() {
-        for page in [HomeView.Page.dadi, .planner, .ghar, .chaavi, .system] {
-            #expect(DockPresentation.of(page: page) == .dadi)
-        }
-    }
-
-    @Test func anOpenThreadPutsItsOwnComposerInTheDockAccessory() {
-        #expect(DockPresentation.of(page: .thread("career")) == .thread("career"))
-        #expect(DockPresentation.of(page: .thread("health")) != .thread("career"))
-    }
-
+/// What a thread's draft keeps and when it sends.
+@Suite struct ThreadDraftTests {
     @Test func aDraftSendsWithWordsOrFilesAndNotWhileOneIsGoing() {
         #expect(!ThreadDraft.canSend(text: "  \n", files: 0, sending: false))
         #expect(ThreadDraft.canSend(text: "hi", files: 0, sending: false))
@@ -93,16 +82,12 @@ import Testing
     }
 }
 
-/// Someday opens over the Day view, and the thread's status pill stays large.
-@Suite struct SomedayAndPillTests {
+/// Someday opens over the Day view.
+@Suite struct SomedayModeTests {
     @Test func somedayIsNotAViewSoOpeningItLeavesTheViewsAlone() {
         #expect(PlannerMode.allCases == [.day, .month])
         #expect(PlannerMode(rawValue: "Week") == nil)
         #expect(!PlannerMode.allCases.map(\.rawValue).contains("Someday"))
-    }
-
-    @Test func theThreadStatusPillIsAModestStepAboveItsOriginal36() {
-        #expect((39...42).contains(ActivityPill.height))
     }
 }
 

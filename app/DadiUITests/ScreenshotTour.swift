@@ -45,6 +45,11 @@ final class ScreenshotTour: XCTestCase {
 
     private func settle(_ seconds: TimeInterval = 1.5) { Thread.sleep(forTimeInterval: seconds) }
 
+    /// The open thread's composer: its field, which takes the keyboard when tapped.
+    private var messageBar: XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Message ' AND elementType != %d", XCUIElement.ElementType.button.rawValue)).firstMatch
+    }
+
     private func tab(_ name: String) {
         let item = app.tabBars.buttons[name].firstMatch
         need(item, "tab \(name)")
@@ -90,13 +95,31 @@ final class ScreenshotTour: XCTestCase {
         let card = app.buttons["agent-card"].firstMatch
         need(card, "first agent card")
         card.tap()
-        need(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Message '")).firstMatch, "the thread's message bar")
+        need(messageBar, "the thread's composer")
         settle(10)
         shot("live-thread")
         XCTAssertGreaterThan(app.scrollViews["thread-messages"].staticTexts.count, 0, "the opened thread laid out no messages")
         app.scrollViews.firstMatch.swipeDown(velocity: .fast)
         settle(2)
         shot("live-thread-up")
+        let menu = app.buttons["thread-menu"].firstMatch
+        need(menu, "the thread's menu button")
+        menu.tap()
+        settle(1)
+        shot("live-thread-menu")
+        let search = app.buttons["Search in thread"].firstMatch
+        need(search, "Search in thread in the menu")
+        search.tap()
+        settle(1)
+        let field = app.searchFields.firstMatch
+        need(field, "the thread's search field")
+        if !field.hasFocus { field.tap() }
+        field.typeText("the")
+        settle(1.5)
+        shot("live-thread-search")
+        app.buttons["Close"].firstMatch.tap()
+        settle(1)
+        app.navigationBars.buttons.firstMatch.tap()
         tab("Agents")
         tab("Planner")
         settle(3)
@@ -168,7 +191,7 @@ final class ScreenshotTour: XCTestCase {
         settle(1)
         note("search-focus", "keyboard after tapping search: \(app.keyboards.firstMatch.exists)")
         shot("agents-search-tapped")
-        if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap() }
+        if app.buttons["Cancel"].firstMatch.exists { app.buttons["Close"].firstMatch.tap() }
         settle()
         let tile = app.windows.firstMatch.buttons["agent-tile"].firstMatch
         if tile.waitForExistence(timeout: 3) {
@@ -207,8 +230,8 @@ final class ScreenshotTour: XCTestCase {
         need(long, "the fliks agent card")
         long.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         for frame in 1...4 { shot("thread-open-\(frame)") }
-        let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Message '")).firstMatch
-        need(bar, "the thread's message bar")
+        let bar = messageBar
+        need(bar, "the thread's composer")
         settle(2)
         shot("thread-open-settled")
         let held = app.staticTexts.allElementsBoundByIndex.first { $0.label.count > 40 && $0.frame.minY > 250 && $0.frame.maxY < 600 && $0.isHittable }

@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// One agent's thread: its history by day, live replies from Hath's events,
-/// the status pill above the dock while the agent works, waits or is stopped, a
-/// caret beside it that returns to the newest message once the thread is
-/// scrolled up. Replies are written in the thread's own composer at the foot of its page, which slides in and out with the page and rides the keyboard. Agent text runs the full
-/// width as rendered markdown and scrolls up under the system navigation bar, whose title is the agent's tile over its name (tap for its sheet);
-/// Ankur's words are sage bubbles. Holding a message lifts it with Copy,
-/// Reply with quote, Share and, for the agent's, its activity. A quote waits above the dock and goes out as a
-/// blockquote ahead of the reply. The agent's live browser and terminal are
-/// pinned above the thread.
+/// One agent's thread, as thaali's sidebar draws it: its history by day, live replies from Hath's events, and the activity
+/// chip above the composer while the agent works or waits. The thread owns its bottom (the tab bar steps aside, as in
+/// Messages): the composer rides the keyboard at the foot with the scroll-to-newest button beside the chip. Agent text runs the
+/// full width as rendered markdown and scrolls up under the navigation bar, which holds the system's back button, the agent's
+/// orb and name (tap for its sheet) and one ellipsis menu (the sheet, search, first unread, Stop). Ankur's words are soft sage
+/// bubbles. Holding a message lifts it with Copy, Reply with quote, Share and, for the agent's, its activity. A quote waits
+/// above the composer and goes out as a blockquote ahead of the reply. The agent's live browser and terminal are pinned above
+/// the thread.
 struct ThreadView: View {
     let agentId: String
     /// The thread's draft, which its composer writes into.
@@ -17,9 +16,6 @@ struct ThreadView: View {
     let history: [DurableMessage]?
     /// Opens the agent's sheet, where its activity is.
     let details: () -> Void
-    /// True in portrait, where the dock's accessory is the closed composer and the field shows only while it has the keyboard;
-    /// false in a landscape pane, which has no dock, so the bar stays at the foot of the pane.
-    var docked = true
 
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
@@ -30,7 +26,6 @@ struct ThreadView: View {
     @State private var loadError: String?
     @State private var quoted = 0
     @State private var received = 0
-    @Namespace private var glass
     /// Only for scrolling on demand. It starts unset: a position set to the bottom before the first layout, on a thread that
     /// already has its messages, resolved past the rows that were realized and left the thread blank until it was touched.
     /// `defaultScrollAnchor(.bottom)` opens the thread at its newest message.
@@ -41,12 +36,27 @@ struct ThreadView: View {
     @State private var highlighted: Int?
     /// The camera the composer's plus opens, prepared ahead.
     @State private var camera = CameraModel()
+    /// True while the search field is up.
+    @State private var searching = false
+    @State private var query = ""
+    /// The messages that hold the query, oldest first, and the one the search last jumped to.
+    @State private var matches: [Int] = []
+    @State private var found: Int?
+    /// The first message that was unread when the thread opened, for the menu's jump; nil when there was none.
+    @State private var firstUnread: Int?
+    /// True once the unread point has been taken, which reading the thread must not move.
+    @State private var unreadTaken = false
+    /// True while the stop confirmation is up.
+    @State private var confirmingStop = false
+    /// Counts stops asked for, for the haptic.
+    @State private var stops = 0
+    /// Why Stop failed, or the helper tasks it could not halt.
+    @State private var stopProblem: String?
 
-    init(agentId: String, draft: ThreadDraft, history: [DurableMessage]?, docked: Bool = true, details: @escaping () -> Void) {
+    init(agentId: String, draft: ThreadDraft, history: [DurableMessage]?, details: @escaping () -> Void) {
         self.agentId = agentId
         self.draft = draft
         self.history = history
-        self.docked = docked
         self.details = details
         _messages = State(initialValue: history ?? [])
         _loaded = State(initialValue: history != nil)
@@ -67,44 +77,39 @@ struct ThreadView: View {
         Binding { draft.attaching == source } set: { if !$0, draft.attaching == source { draft.attaching = nil } }
     }
 
-    /// The viewfinder the plus opens, in the thread's own surface.
-    private var viewfinder: some View {
-        @Bindable var draft = draft
-        return CameraPanel(camera: camera, count: draft.files.count, dismissing: false, add: { draft.files.append($0) }, batch: $draft.shots, report: { draft.photoProblem = $0 }, close: { draft.attaching = nil })
-            .frame(height: CameraPanel.height)
-            .background(.black)
-            .clipShape(.rect(cornerRadius: 30, style: .continuous))
+    /// How strongly a message is washed: the quote or match just jumped to, or any message holding the search.
+    private func wash(_ seq: Int) -> Double {
+        highlighted == seq || found == seq ? 0.3 : matches.contains(seq) ? 0.14 : 0
     }
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: Spacing.x5) {
                 if let loadError {
                     ProblemLabel(loadError, font: .callout)
-                        .padding(.vertical, Spacing.x5)
                 }
                 if loaded && messages.isEmpty && loadError == nil {
                     empty
                 }
                 ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
-                    let previous = index > 0 ? messages[index - 1] : nil
-                    if previous.map({ !Calendar.current.isDate($0.createdAt, inSameDayAs: message.createdAt) }) ?? true {
+                    if index == 0 || !Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) {
                         DayMark(date: message.createdAt)
                     }
-                    ThreadMessage(message: message, opensGroup: previous.map { $0.fromUser != message.fromUser } ?? true, agentName: name, standing: standing, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
+                    ThreadMessage(message: message, standing: standing, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
                         .id(message.seq)
                         .background {
-                            if highlighted == message.seq {
+                            if wash(message.seq) > 0 {
                                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                                    .fill(Color.sage.opacity(0.2))
+                                    .fill(Color.sage.opacity(wash(message.seq)))
                                     .padding(.horizontal, -Spacing.x1)
+                                    .padding(.vertical, -Spacing.x1)
                                     .transition(.opacity)
                             }
                         }
                         .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: message.fromUser ? .bottomTrailing : .bottomLeading)), removal: .opacity))
                 }
                 Color.clear
-                    .frame(height: 24)
+                    .frame(height: Spacing.x1)
                     .onScrollVisibilityChange(threshold: 0.01) { visible in
                         awayFromBottom = !visible
                     }
@@ -115,9 +120,11 @@ struct ThreadView: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
             .animation(loaded ? Motion.settle : nil, value: messages)
+            .animation(Motion.snap, value: matches)
         }
         .defaultScrollAnchor(.bottom)
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .accessibilityIdentifier("thread-messages")
         .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
@@ -125,71 +132,32 @@ struct ThreadView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HostPin(agentId: agentId, owner: name)
         }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: Spacing.x3) {
-                GlassEffectContainer(spacing: Spacing.x1) {
-                    HStack(spacing: Spacing.x2) {
-                        if awayFromBottom {
-                            Button {
-                                withAnimation(Motion.settle) { position.scrollTo(edge: .bottom) }
-                            } label: {
-                                Image(systemName: "chevron.down")
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(.sageText)
-                                    .frame(width: ActivityPill.height, height: ActivityPill.height)
-                                    .contentShape(.circle)
-                            }
-                            .buttonStyle(.plain)
-                            .glassEffect(.regular.tint(Color.bone.opacity(0.6)).interactive(), in: .circle)
-                            .glassEffectID("caret", in: glass)
-                            .accessibilityLabel("Scroll to newest message")
-                        }
-                        Button(action: details) {
-                            ActivityPill(line: activity, glass: glass)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens the agent's details")
-                    }
-                }
-                .animation(.spring(response: 0.42, dampingFraction: 0.82), value: awayFromBottom)
-                if let sendError = draft.sendError {
-                    ProblemLabel(sendError)
-                        .transition(.opacity)
-                }
-                if let quote = draft.quote {
-                    QuoteCard(message: quote, author: quote.fromUser ? "You" : name) {
-                        withAnimation(Motion.snap) { draft.quote = nil }
-                    }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
-                if !draft.files.isEmpty {
-                    @Bindable var draft = draft
-                    FileStrip(files: $draft.files)
-                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
-                }
-                if draft.attaching == .camera {
-                    viewfinder
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ThreadFoot(agentId: agentId, name: name, draft: draft, state: presence.state, awayFromBottom: awayFromBottom, problem: stopProblem, camera: camera, composing: !searching) {
+                withAnimation(Motion.settle) { position.scrollTo(edge: .bottom) }
             }
-            .animation(Motion.snap, value: draft.focusing)
-            .animation(Motion.settle, value: draft.files)
-            .animation(Motion.settle, value: draft.attaching)
-            .padding(.horizontal, Spacing.x4)
-            .padding(.top, Spacing.x2)
-            .padding(.bottom, composing ? 0 : Spacing.x2)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbar { bar }
+        .searchable(text: $query, isPresented: $searching, prompt: "Search this thread")
+        .onSubmit(of: .search) { jump(to: ThreadSearch.next(after: found, in: matches)) }
+        .onChange(of: query) { _, words in
+            matches = ThreadSearch.matches(in: messages, for: words)
+            jump(to: ThreadSearch.next(after: nil, in: matches))
+        }
+        .onChange(of: searching) { _, now in
+            if !now { (query, matches, found) = ("", [], nil) }
+        }
+        .stopDialog($confirmingStop) { Task { await stopAgent() } }
         .attachPickers(files: drafting.files, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), camera: camera, alerting: true)
         .boxLinks()
         .onDisappear { if draft.attaching == .camera { draft.attaching = nil } }
-        .animation(Motion.snap, value: draft.quote)
-        .animation(Motion.snap, value: draft.sendError)
         .sensoryFeedback(.touch, trigger: draft.sent)
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)
+        .sensoryFeedback(.caution, trigger: stops)
         .task(id: connections) { await load() }
         .onChange(of: threads.live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
@@ -201,27 +169,20 @@ struct ThreadView: View {
         }
     }
 
-    /// The one status line above the composer: what Hath says the agent is doing, its live thought, Waiting, Stopped or Answer
-    /// overdue; nil at rest. The bar carries only the agent's name, so nothing is said twice.
-    private var activity: ActivityLine? {
-        ActivityLine.of(presence, thought: agents.thought(of: agentId), overdue: agents.running(of: agentId).overdue(at: .now))
-    }
-
-    /// Whether the field is on screen: while it has the keyboard, or always in a pane.
-    private var composing: Bool { draft.focusing || !docked }
-
-    /// The thread's composer, mounted for as long as the thread is: closing collapses it in the same motion as the keyboard
-    /// going down (whatever closed it: a tap on the thread, a swipe down, a send, a tab change, the drawer), so no frame lacks it
-    /// and nothing jumps. The plus's menu is drawn in place and leaves the keyboard up.
-    private var composer: some View {
-        Composer(form: .thread, text: drafting.text, files: drafting.files, placeholder: "Message \(name)\u{2026}", busy: draft.sending, focusing: draft.focusing, focusLost: { draft.focusing = false }, focusGained: { draft.focusing = true }, choose: { draft.attaching = $0 }) { draft.send(threads: threads, files: fileStore, to: agentId) }
-            .padding(.horizontal, Spacing.x4)
-            .padding(.bottom, Spacing.x2)
-            .frame(height: composing ? nil : 0, alignment: .top)
-            .opacity(composing ? 1 : 0)
-            .allowsHitTesting(composing)
-            .accessibilityHidden(!composing)
-            .animation(Motion.snap, value: composing)
+    /// The bar: the routing mark while Dadi routes, the menu, and the agent's orb and name.
+    @ToolbarContentBuilder
+    private var bar: some ToolbarContent {
+        if threads.routing {
+            ToolbarItem(placement: .topBarTrailing) { DadiMark(size: 26, active: true) }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            ThreadMenu(details: details, search: { searching = true }, firstUnread: firstUnread.map { seq in { jumpToUnread(seq) } }, stop: presence.state == .working ? { confirmingStop = true } : nil)
+        }
+        ToolbarItem(placement: .principal) {
+            ThreadHeader(agentId: agentId, open: details)
+        }
+        .sharedBackgroundVisibility(.hidden)
     }
 
     private var empty: some View {
@@ -242,6 +203,7 @@ struct ThreadView: View {
             quiet.disablesAnimations = !loaded
             withTransaction(quiet) { messages = shown }
             loadError = nil
+            takeUnread()
             if let newest = messages.last { Task { await threads.markRead(agentId: agentId, through: newest.seq) } }
         } catch is CancellationError {
             return
@@ -280,5 +242,38 @@ struct ThreadView: View {
         quoted += 1
         withAnimation(Motion.snap) { draft.reply(to: message) }
         draft.focusing = true
+    }
+
+    /// Notes the first unread message the first time the thread is read, before reading it marks everything read.
+    private func takeUnread() {
+        guard !unreadTaken else { return }
+        unreadTaken = true
+        guard let summary = threads.threads.first(where: { $0.agentId == agentId }), summary.unread > 0 else { return }
+        firstUnread = ThreadSearch.firstUnread(in: messages, after: summary.readSeq ?? 0)
+    }
+
+    /// Scrolls to the first message that was unread when the thread opened.
+    private func jumpToUnread(_ seq: Int) {
+        withAnimation(Motion.settle) { position.scrollTo(id: seq, anchor: .top) }
+    }
+
+    /// Scrolls the search to `seq` and makes it the current match; nothing when there is none.
+    private func jump(to seq: Int?) {
+        found = seq
+        guard let seq else { return }
+        withAnimation(Motion.settle) { position.scrollTo(id: seq, anchor: .center) }
+    }
+
+    /// Stops the agent's run, and says which helper tasks Hath could not halt, or why it failed.
+    private func stopAgent() async {
+        stops += 1
+        stopProblem = nil
+        do {
+            let result = try await agents.stop(agentId: agentId)
+            let failed = result.haltFailed.map { "Could not halt \($0.task.replacingOccurrences(of: "task/", with: "")): \($0.error)" }
+            stopProblem = failed.isEmpty ? nil : failed.joined(separator: "\n")
+        } catch {
+            stopProblem = error.localizedDescription
+        }
     }
 }

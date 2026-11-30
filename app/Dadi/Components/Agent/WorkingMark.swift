@@ -9,7 +9,7 @@ struct WorkingMark: View {
     var body: some View {
         LaneMark(thinking: thinking)
             .scaleEffect(1.4)
-            .frame(width: ProcessingMark.size.width * 1.4, height: ProcessingMark.size.height * 1.4)
+            .frame(width: LaneMark.size.width * 1.4, height: LaneMark.size.height * 1.4)
             .padding(.horizontal, Spacing.x2)
             .padding(.vertical, Spacing.x1)
             .background(.thinMaterial, in: .capsule)

@@ -109,19 +109,11 @@ struct AgentSurfaceTests {
         agent.presence = Self.presence(.stopped, since: job.opened.at)
         #expect(AgentBrief.of(agent, now: .now).tone == .stopped && AgentBrief.of(agent, now: .now).answerBy == nil)
         #expect(!agent.running.overdue(at: .now))
-        #expect(ActivityLabel.text(.waiting) == "waiting" && ActivityLabel.text(.working) == "working")
-        #expect(ActivityLabel.text(.idle) == nil && ActivityLabel.text(.stopped) == nil)
     }
 
-    @Test func theStatusPillSaysOneLine() {
-        func presence(_ state: AgentState, _ activity: String?) -> Presence { Presence(state: state, activity: activity, waitingOn: [], standing: nil, since: nil) }
-        #expect(ActivityLine.of(presence(.working, "Reading gradescope.com"), thought: nil, overdue: false) == ActivityLine(kind: .working, text: "Reading gradescope.com"))
-        #expect(ActivityLine.of(presence(.working, "Thinking"), thought: nil, overdue: false) == ActivityLine(kind: .thinking, text: "Thinking"))
-        #expect(ActivityLine.of(presence(.working, "Reading piazza.com"), thought: "Checking the quiz date\nthen the lab", overdue: false) == ActivityLine(kind: .thinking, text: "Checking the quiz date"))
-        #expect(ActivityLine.of(presence(.waiting, "Waiting on a browser helper (piazza.com)"), thought: nil, overdue: false) == ActivityLine(kind: .waiting, text: "Waiting"))
-        #expect(ActivityLine.of(presence(.stopped, nil), thought: nil, overdue: false)?.text == "Stopped")
-        #expect(ActivityLine.of(presence(.working, nil), thought: nil, overdue: true)?.kind == .overdue)
-        #expect(ActivityLine.of(.quiet, thought: nil, overdue: false) == nil)
+    @Test func theActivityChipSaysOnlyWorkingOrWaiting() {
+        #expect(ActivityChip.label(.working) == "working" && ActivityChip.label(.waiting) == "waiting")
+        #expect(ActivityChip.label(.idle) == nil && ActivityChip.label(.stopped) == nil)
     }
 
     @Test func tilesSayWhatPresenceAndThoughtSay() throws {

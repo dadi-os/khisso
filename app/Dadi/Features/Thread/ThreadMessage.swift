@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// One message in a thread: Ankur's words in a sage bubble, with the files and quote they carry, or the agent's text running
-/// the full width as markdown with its time and, on its newest message, what it leaves open. Holding either lifts it in
-/// place with its actions in the system context menu.
+/// One message in a thread, as thaali's sidebar draws it: Ankur's words in a soft sage bubble, with the files and quote they
+/// carry, or the agent's text running the full width as markdown; each with its time under it and, on the agent's newest
+/// message, what it leaves open. Holding either lifts it in place with its actions in the system context menu.
 struct ThreadMessage: View {
     let message: DurableMessage
-    /// True for the first message of a run from one side, which gets the room above and, for the agent, its name.
-    let opensGroup: Bool
-    let agentName: String
     /// What the agent's newest message leaves open, for the tag on that message.
     let standing: Standing?
     /// Scrolls to the message a tapped reply quote led to.
@@ -55,18 +52,18 @@ struct ThreadMessage: View {
                 if parts.quote != nil || !opening.rest.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.x2) {
                         if let quote = parts.quote {
-                            ReplyQuoteBlock(text: quote, onSage: true) { reveal(quote) }
+                            ReplyQuoteBlock(text: quote, onBubble: true) { reveal(quote) }
                         }
                         if !opening.rest.isEmpty {
                             Text(InlineMarkdown.attributed(opening.rest))
                                 .font(.body)
-                                .foregroundStyle(.bone)
-                                .tint(.bone)
+                                .foregroundStyle(.ink)
+                                .tint(.sageText)
                         }
                     }
                     .padding(.horizontal, Spacing.x4)
-                    .padding(.vertical, Spacing.x2 + Spacing.x1 / 2)
-                    .background(Color.sageDeep.gradient, in: .rect(cornerRadius: Radius.panel, style: .continuous))
+                    .padding(.vertical, Spacing.x3)
+                    .background(Color.sage.opacity(0.24), in: .rect(cornerRadius: Radius.panel, style: .continuous))
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.panel, style: .continuous))
                     .contextMenu { actions }
                 }
@@ -74,12 +71,8 @@ struct ThreadMessage: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, 56)
-            .padding(.top, opensGroup ? Spacing.x5 : Spacing.x3)
         } else {
-            VStack(alignment: .leading, spacing: Spacing.x2) {
-                if opensGroup {
-                    Text(agentName).font(.footnote.weight(.semibold)).foregroundStyle(.inkMuted)
-                }
+            VStack(alignment: .leading, spacing: Spacing.x1) {
                 AgentMarkdown(source: message.content, selectable: false)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     .contextMenu { actions } preview: { preview }
@@ -89,7 +82,6 @@ struct ThreadMessage: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, opensGroup ? Spacing.x6 : Spacing.x4)
         }
     }
 
@@ -102,11 +94,10 @@ struct ThreadMessage: View {
             .foregroundStyle(blocked ? Color.lateInk : Color.tideText)
     }
 
-    /// A message's time under it, as thaali marks each message, so one message
-    /// is easy to tell from the next.
+    /// A message's time under it, as thaali marks each message; the day is the separator's.
     private func time(_ message: DurableMessage) -> some View {
         Text(message.createdAt, format: .dateTime.hour().minute())
-            .font(.caption2)
-            .foregroundStyle(.inkFaint)
+            .font(.caption)
+            .foregroundStyle(.inkMuted)
     }
 }

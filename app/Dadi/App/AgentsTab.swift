@@ -12,8 +12,7 @@ struct AgentsTab: View {
     @Binding var filter: AgentGroups.Filter
     /// Each thread's draft, which the thread's composer writes into.
     let drafts: ThreadDrafts
-    /// True when the tab bar's accessory is off (landscape): the thread keeps its composer at its foot and Talk to Dadi is a
-    /// toolbar button.
+    /// True when the tab bar's accessory is off (landscape): Talk to Dadi is a toolbar button.
     let wide: Bool
     /// False while dadi is out of reach.
     let online: Bool
@@ -86,25 +85,12 @@ struct AgentsTab: View {
         }
     }
 
-    /// An agent's thread with its bar: the routing mark while Dadi routes, the filter menu (on its own page) and the agent's details.
+    /// An agent's thread, which brings its own bar (back, the agent, one menu) and hides the tab bar.
     private func thread(_ agentId: String) -> some View {
-        ThreadView(agentId: agentId, draft: drafts.draft(for: agentId), history: threads.history[agentId], docked: !wide) {
+        ThreadView(agentId: agentId, draft: drafts.draft(for: agentId), history: threads.history[agentId]) {
             openDetails(agentId)
         }
         .id(agentId)
-        .toolbar {
-            if threads.routing {
-                ToolbarItem(placement: .topBarTrailing) { DadiMark(size: 26, active: true) }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            }
-            if widthClass != .regular {
-                ToolbarItem(placement: .topBarTrailing) { filterMenu }
-            }
-            ToolbarItem(placement: .principal) {
-                ThreadHeader(agentId: agentId) { openDetails(agentId) }
-            }
-            .sharedBackgroundVisibility(.hidden)
-        }
     }
 
     /// The open thread's agent; choosing one opens it the way every other way in does.
