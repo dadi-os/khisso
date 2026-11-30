@@ -5,17 +5,25 @@ import Testing
 /// The job ledger, message status, routines and the events that move an agent's state.
 struct AgentSurfaceTests {
     private static let agentJSON = #"""
-    {"id":"a","name":"a","system_prompt":"","parent_agent_id":null,"active":true,
+    {"id":"a","name":"a","icon":"graduation-cap","system_prompt":"","parent_agent_id":null,"active":true,
      "running":{"working":true,"waiting_on":null,"job":{"job":7,"requester":null,
        "opened":{"seq":7,"at":"2026-11-16T09:00:00-05:00","content":"book it"},"answer_by":"2026-11-16T09:05:00-05:00",
        "asks":[{"to":"b","seq":8,"answered_seq":null},{"to":"c","seq":9,"answered_seq":10}],"helpers":["task/browser/1"],
        "stored":["Flight"],"told":[],"reminders":["2026-11-16T16:00:00-05:00"],"stopped":null}},
+     "presence":{"state":"working","activity":null,"waiting_on":[],"standing":null,"since":"2026-11-16T14:00:02.114Z"},
      "sessions":{"tasks":[]},"created_at":"2026-10-01T00:00:00.000Z","updated_at":"2026-11-16T08:00:00.000Z"}
     """#
 
     private func agent() throws -> AgentRecord {
         try ServiceJSON.decoder.decode(AgentRecord.self, from: Data(Self.agentJSON.utf8))
     }
+
+    private static func presence(_ state: AgentState, activity: String? = nil, waitingOn: [Presence.Target] = [], since: Date? = nil) -> Presence {
+        Presence(state: state, activity: activity, waitingOn: waitingOn, standing: nil, since: since)
+    }
+
+    private static let agentB = Presence.Target(kind: .agent, task: nil, helper: nil, status: nil, host: nil, agentId: "b")
+    private static let terminal = Presence.Target(kind: .helper, task: "task/terminal/2", helper: "terminal", status: "working", host: nil, agentId: nil)
 
     @Test func readsTheLedgerWithWholeSecondTimes() throws {
         let job = try #require(agent().running.job)
@@ -31,8 +39,8 @@ struct AgentSurfaceTests {
         #expect(brief.answerBy == .init(overdue: false, label: "Answer due in 1m"))
         let late = AgentBrief.of(agent, now: opened.addingTimeInterval(540))
         #expect(late.answerBy == .init(overdue: true, label: "Answer 4m overdue"))
-        #expect(agent.running.mark(at: opened.addingTimeInterval(540)) == .overdue)
-        #expect(agent.running.mark(at: opened) == nil)
+        #expect(agent.running.overdue(at: opened.addingTimeInterval(540)))
+        #expect(!agent.running.overdue(at: opened))
     }
 
     @Test func choosesTheSituationByPriority() throws {
@@ -40,6 +48,8 @@ struct AgentSurfaceTests {
         let job = try #require(agent.running.job)
         let now = job.opened.at.addingTimeInterval(240)
         #expect(AgentFacts.situation(agent, standing: nil, now: now) == AgentSituation(tone: .live, text: "Working · 4 min"))
+        agent.presence = Self.presence(.working, activity: "Reading piazza.com")
+        #expect(AgentFacts.situation(agent, standing: nil, now: now).text == "Reading piazza.com · 4 min")
         let overdue = job.opened.at.addingTimeInterval(540)
         #expect(AgentFacts.situation(agent, standing: nil, now: overdue) == AgentSituation(tone: .late, text: "Answer 4m overdue"))
         let asked = Standing(kind: .needsInput, seq: 9, content: "which date?", at: now)
@@ -48,10 +58,12 @@ struct AgentSurfaceTests {
         #expect(AgentFacts.situation(agent, standing: blocked, now: now).text == "Blocked")
         let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: job.opened.at, by: "ankur"))
         agent.running = .init(working: false, waitingOn: nil, job: stopped)
+        agent.presence = Self.presence(.stopped, since: job.opened.at)
         #expect(AgentFacts.situation(agent, standing: nil, now: now) == AgentSituation(tone: .late, text: "Stopped 4 min ago"))
-        agent.running = .init(working: false, waitingOn: .init(targets: ["b"], since: now, wakesBy: now), job: nil)
-        #expect(AgentFacts.situation(agent, standing: nil, now: now).text == "Waiting")
         agent.running = .quiet
+        agent.presence = Self.presence(.waiting, activity: "Waiting on b", waitingOn: [Self.agentB], since: now)
+        #expect(AgentFacts.situation(agent, standing: nil, now: now).text == "Waiting")
+        agent.presence = .quiet
         #expect(AgentFacts.situation(agent, standing: nil, now: now) == AgentSituation(tone: .rest, text: "Idle"))
     }
 
@@ -69,11 +81,12 @@ struct AgentSurfaceTests {
         let standing = Standing(kind: .blocked, seq: 9, content: "no login\nfor the portal", at: now.addingTimeInterval(-660))
         let blocked = AgentFacts.facts(AgentFactsInput(agent: agent, standing: standing, nameOf: nameOf, now: now))
         #expect(blocked.first == AgentFact(label: "Stuck on", value: "no login for the portal", hint: "11 min ago", wrap: true, long: true))
-        agent.running = .init(working: false, waitingOn: .init(targets: ["b", "task/terminal/2"], since: now.addingTimeInterval(-120), wakesBy: now), job: nil)
+        agent.running = .quiet
+        agent.presence = Self.presence(.waiting, waitingOn: [Self.agentB, Self.terminal], since: now.addingTimeInterval(-120))
         let waiting = AgentFacts.facts(AgentFactsInput(agent: agent, nameOf: nameOf, now: now))
         #expect(waiting.map(\.label) == ["Waiting on", "Last active", "Created"])
         #expect(waiting[0].value == "Bee, a terminal helper" && waiting[0].hint == "for 2 min")
-        agent.running = .quiet
+        agent.presence = .quiet
         #expect(labels(AgentFactsInput(agent: agent, nameOf: nameOf, now: now)) == ["Last active", "Created"])
     }
 
@@ -82,57 +95,31 @@ struct AgentSurfaceTests {
         let list = tasks.map { NasTask(task: $0.0, kind: $0.0.contains("browser") ? "browser" : "terminal", owner: "a", purpose: "p", status: $0.1, resource: nil, state: "", lastActivity: .now, activeUrl: nil) }
         #expect(AgentFacts.helperWords(list) == "1 working · 1 asking it · 2 resting")
         #expect(AgentFacts.helperWords([]) == nil)
-        #expect(AgentFacts.targetWords("task/terminal/3", tasks: list, nameOf: { $0 }) == "a terminal helper")
+        #expect(Self.terminal.words(nameOf: { $0 }) == "a terminal helper")
+        let browser = Presence.Target(kind: .helper, task: "task/browser/3f2a", helper: "browser", status: "working", host: "piazza.com", agentId: nil)
+        #expect(browser.words(nameOf: { $0 }) == "a browser helper (piazza.com)")
+        #expect(Self.agentB.words(nameOf: { $0 == "b" ? "Bee" : $0 }) == "Bee")
     }
 
-    @Test func statesAndStoppedJobs() throws {
+    @Test func statesComeFromPresence() throws {
         var agent = try agent()
         let job = try #require(agent.running.job)
         let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: job.opened.at, by: "ankur"))
         agent.running = .init(working: false, waitingOn: nil, job: stopped)
-        #expect(agent.running.state == .idle && agent.running.mark(at: .now) == .stopped)
+        agent.presence = Self.presence(.stopped, since: job.opened.at)
         #expect(AgentBrief.of(agent, now: .now).tone == .stopped && AgentBrief.of(agent, now: .now).answerBy == nil)
-        agent.running = .init(working: false, waitingOn: .init(targets: ["b", "task/browser/1"], since: .now, wakesBy: .now), job: nil)
-        #expect(agent.running.state == .waiting)
-        #expect(ActivityLabel.text(agent.running) == "waiting")
-        agent.running = .init(working: true, waitingOn: .init(targets: ["b"], since: .now, wakesBy: .now), job: nil)
-        #expect(ActivityLabel.text(agent.running) == "working")
-        agent.running = .init(working: true, waitingOn: nil, job: nil)
-        #expect(ActivityLabel.text(agent.running) == "working")
-        #expect(ActivityLabel.text(.quiet) == nil)
+        #expect(!agent.running.overdue(at: .now))
+        #expect(ActivityLabel.text(.waiting) == "waiting" && ActivityLabel.text(.working) == "working")
+        #expect(ActivityLabel.text(.idle) == nil && ActivityLabel.text(.stopped) == nil)
     }
 
-    @Test func rowsLeadWithTheAskWhileWorkingAndTheStopWhenStopped() throws {
-        var agent = try agent()
-        let job = try #require(agent.running.job)
+    @Test func rowsSayWhatPresenceSays() throws {
         let thread = ThreadSummary(agentId: "a", agentName: "a", lastMessage: "last words", lastAt: .now, fromUser: false, unread: 0, readSeq: nil)
-        #expect(AgentGroups.line(thread, running: agent.running) == "book it")
-        let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: .now, by: "ankur"))
-        agent.running = .init(working: false, waitingOn: nil, job: stopped)
-        #expect(AgentGroups.line(thread, running: agent.running) == "Stopped just now")
-        #expect(AgentGroups.line(thread, running: .quiet) == "last words")
-    }
-
-    private func message(_ seq: Int, from: String?, to: String?, status: MessageStatus?) -> DurableMessage {
-        DurableMessage(seq: seq, fromAgentId: from, toAgentId: to, content: "m\(seq)", kind: .message, status: status, createdAt: .now)
-    }
-
-    @Test func standingFollowsTheNewestMessage() {
-        #expect(Standing.of(messages: [message(1, from: "a", to: nil, status: .needsInput)], wakes: [])?.kind == .needsInput)
-        #expect(Standing.of(messages: [message(1, from: "a", to: nil, status: .blocked)], wakes: [])?.kind == .blocked)
-        #expect(Standing.of(messages: [message(1, from: "a", to: nil, status: .needsInput), message(2, from: nil, to: "a", status: .done)], wakes: []) == nil)
-        #expect(Standing.of(messages: [message(1, from: "a", to: nil, status: .done)], wakes: []) == nil)
-    }
-
-    @Test func standingFallsBackToTheWakesWhenTheThreadCarriesNoStatus() throws {
-        let json = #"""
-        {"wake":{"id":"w","agent_id":"a","reason":{"kind":"message","ref":null},"opened_by":null,"started_at":"2026-11-16T10:00:00.000Z","ended_at":"2026-11-16T10:01:00.000Z","outcome":"yielded","error":null,"usage":{"calls":0,"input_tokens":0,"output_tokens":0,"cache_write":0,"cache_read":0},"counts":{"tool_calls":0,"messages_sent":1,"messages_received":1},"activity_trimmed":false},
-         "entries":[{"ord":0,"at":"2026-11-16T10:00:00.000Z","type":"message","direction":"received","message":{"id":"1","seq":4,"kind":"notice","status":null,"from_agent_id":"a","to_agent_id":"a","content":"note","created_at":"2026-11-16T10:00:00.000Z","attachments":[]}},
-          {"ord":1,"at":"2026-11-16T10:00:30.000Z","type":"message","direction":"sent","message":{"id":"2","seq":5,"kind":"message","status":"needs_input","from_agent_id":"a","to_agent_id":null,"content":"which date?","created_at":"2026-11-16T10:00:30.000Z","attachments":[]}}]}
-        """#
-        let detail = try ServiceJSON.verbatim.decode(WakeDetail.self, from: Data(json.utf8))
-        let standing = Standing.of(messages: [message(5, from: "a", to: nil, status: nil)], wakes: [detail])
-        #expect(standing?.kind == .needsInput && standing?.seq == 5)
+        #expect(AgentGroups.line(thread, presence: Self.presence(.working, activity: "Reading piazza.com")) == "Reading piazza.com")
+        #expect(AgentGroups.line(thread, presence: Self.presence(.working)) == "Working")
+        #expect(AgentGroups.line(thread, presence: Self.presence(.waiting, activity: "Waiting on a browser helper (piazza.com)")) == "Waiting on a browser helper (piazza.com)")
+        #expect(AgentGroups.line(thread, presence: Self.presence(.stopped, since: .now)) == "Stopped just now")
+        #expect(AgentGroups.line(thread, presence: .quiet) == "last words")
     }
 
     @Test func wordsRoutineCadenceAndNextRun() throws {

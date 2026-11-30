@@ -200,10 +200,14 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case routerFailed(runId: String, message: String)
     /// Ankur read an agent's thread through `readSeq`, on this device or another.
     case threadRead(agentId: String, readSeq: Int, unread: Int)
+    /// Hath recomputed what an agent is doing; sent only when it changed, at most once a second per agent.
+    case agentPresence(agentId: String, presence: Presence)
+    /// A working agent's newest summarized thinking in the step in flight.
+    case agentThought(AgentThought)
     case unhandled(type: String)
 
     private enum Keys: String, CodingKey {
-        case type, agentId, fromAgentId, toAgentId, content, seq, kind, status, at, message, readSeq, unread, runId, wakeId, outcome, counts
+        case type, agentId, fromAgentId, toAgentId, content, seq, kind, status, at, message, readSeq, unread, runId, wakeId, outcome, counts, presence, step, text
     }
 
     /// The counts as the stream's snake-case decoder hands them over.
@@ -254,6 +258,16 @@ enum HathEvent: Decodable, Sendable, Equatable {
                 readSeq: try c.decode(Int.self, forKey: .readSeq),
                 unread: try c.decode(Int.self, forKey: .unread)
             )
+        case "agent_presence":
+            self = .agentPresence(agentId: try c.decode(String.self, forKey: .agentId), presence: try c.decode(Presence.self, forKey: .presence))
+        case "agent_thought":
+            self = .agentThought(AgentThought(
+                agentId: try c.decode(String.self, forKey: .agentId),
+                wakeId: try c.decode(String.self, forKey: .wakeId),
+                step: try c.decode(Int.self, forKey: .step),
+                text: try c.decode(String.self, forKey: .text),
+                at: try c.decode(Date.self, forKey: .at)
+            ))
         default:
             self = .unhandled(type: type)
         }
@@ -310,12 +324,16 @@ struct AgentRecord: Decodable, Sendable, Hashable, Identifiable {
 
     let id: String
     let name: String
+    /// The agent's own choice from Hath's icon catalogue (`GET /icons`), a key such as `graduation-cap`; always set.
+    let icon: String
     let systemPrompt: String
     /// Nil for a top-level agent.
     let parentAgentId: String?
     /// False once retired.
     let active: Bool
     var running: Running
+    /// What Hath says the agent is doing; moved by `agent_presence` between reads.
+    var presence: Presence
     let sessions: Sessions
     let createdAt: Date
     let updatedAt: Date

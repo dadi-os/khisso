@@ -40,6 +40,7 @@ enum AgentGroups {
         case working = "Working"
         case waiting = "Waiting"
         case idle = "Idle"
+        case stopped = "Stopped"
 
         var id: String { rawValue }
 
@@ -51,6 +52,7 @@ enum AgentGroups {
             case .working: state == .working
             case .waiting: state == .waiting
             case .idle: state == .idle
+            case .stopped: state == .stopped
             }
         }
 
@@ -60,17 +62,17 @@ enum AgentGroups {
         }
     }
 
-    /// A row's one line, as thaali's list says it: the ask while the agent works, what it waits on while it waits, who
-    /// stopped it, else its last message.
-    static func line(_ thread: ThreadSummary, running: AgentRecord.Running, now: Date = .now) -> String {
-        if running.working {
-            guard let ask = running.job?.opened.content else { return "working" }
-            return Agent.preview(ask)
+    /// A row's one line, as Hath's presence says it: what is in flight while the agent works (or Working before its
+    /// first call), what it waits on, when it was stopped, else its last message.
+    static func line(_ thread: ThreadSummary, presence: Presence, now: Date = .now) -> String {
+        switch presence.state {
+        case .working, .waiting:
+            return presence.activity ?? presence.state.label
+        case .stopped:
+            return presence.since.map { "Stopped \(AgentTime.relative($0, now: now))" } ?? "Stopped"
+        case .idle:
+            return (thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage)
         }
-        if running.mark(at: now) == .stopped, let stopped = running.job?.stopped {
-            return "Stopped \(AgentTime.relative(stopped.at, now: now))"
-        }
-        return ActivityLabel.text(running) ?? ((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
     }
 
     /// A conversation's last activity for the right edge of its row: the time today, "Yesterday", else the day.

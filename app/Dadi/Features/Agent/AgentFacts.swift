@@ -99,17 +99,13 @@ enum AgentFacts {
         }
         if let answerBy = brief.answerBy, answerBy.overdue { return AgentSituation(tone: .late, text: answerBy.label) }
         switch brief.tone {
-        case .working: return AgentSituation(tone: .live, text: job.map { "Working · \(AgentTime.duration(now.timeIntervalSince($0.opened.at)))" } ?? "Working")
+        case .working:
+            let word = agent.presence.activity ?? "Working"
+            return AgentSituation(tone: .live, text: job.map { "\(word) · \(AgentTime.duration(now.timeIntervalSince($0.opened.at)))" } ?? word)
         case .waiting: return AgentSituation(tone: .wait, text: "Waiting")
-        case .idle, .stopped: return AgentSituation(tone: .rest, text: "Idle")
+        case .stopped: return AgentSituation(tone: .late, text: "Stopped")
+        case .idle: return AgentSituation(tone: .rest, text: "Idle")
         }
-    }
-
-    /// What a wait names in words: an agent by name, a helper by its kind ("a terminal helper"), never an address.
-    static func targetWords(_ target: String, tasks: [NasTask], nameOf: (String) -> String) -> String {
-        guard target.hasPrefix("task/") else { return nameOf(target) }
-        let kind = tasks.first { $0.task == target }?.kind ?? (target.hasPrefix("task/terminal/") ? "terminal" : "browser")
-        return "a \(kind) helper"
     }
 
     /// The helper tasks as one fact: only the counts that are true, working first.
@@ -154,8 +150,9 @@ enum AgentFacts {
         if brief.tone == .working, let counts = input.counts, counts.toolCalls > 0 || counts.messagesSent > 0 {
             facts.append(AgentFact(label: "So far", value: WakeFormat.counts(counts)))
         }
-        if brief.tone == .waiting, let waiting = agent.running.waitingOn {
-            facts.append(AgentFact(label: "Waiting on", value: waiting.targets.map { targetWords($0, tasks: input.tasks, nameOf: input.nameOf) }.joined(separator: ", "), hint: "for \(AgentTime.duration(now.timeIntervalSince(waiting.since)))", wrap: true))
+        if brief.tone == .waiting, !agent.presence.waitingOn.isEmpty {
+            let since = agent.presence.since.map { "for \(AgentTime.duration(now.timeIntervalSince($0)))" }
+            facts.append(AgentFact(label: "Waiting on", value: agent.presence.waitingOn.map { $0.words(nameOf: input.nameOf) }.joined(separator: ", "), hint: since, wrap: true))
         }
         if brief.tone == .stopped, let stopped = job?.stopped {
             facts.append(AgentFact(label: "Stopped", value: "by \(stopped.by == "ankur" ? "you" : input.nameOf(stopped.by))", hint: AgentTime.relative(stopped.at, now: now)))

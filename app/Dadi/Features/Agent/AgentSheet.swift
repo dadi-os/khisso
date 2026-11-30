@@ -15,8 +15,6 @@ struct AgentSheet: View {
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
     @Environment(SystemStore.self) private var system
-    @State private var standing: Standing?
-    @State private var standingError: String?
     @State private var routines: Routines?
     @State private var routinesError: String?
     @State private var confirming = false
@@ -33,12 +31,6 @@ struct AgentSheet: View {
     private var scheduleChanges: Int { agents.scheduleChanges }
 
     private func nameOf(_ id: String) -> String { threads.name(of: id) }
-
-    /// What makes the standing read again: a reconnect, or the agent starting or ending a wake.
-    private struct StandingKey: Hashable {
-        let connections: Int
-        let working: Bool
-    }
 
     /// What makes the routines read again.
     private struct RoutinesKey: Hashable {
@@ -60,7 +52,6 @@ struct AgentSheet: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: StandingKey(connections: connections, working: agent?.running.working ?? false)) { await loadStanding() }
         .task(id: RoutinesKey(connections: connections, scheduleChanges: scheduleChanges)) { await loadRoutines() }
         .task(id: system.changes) { await loadHost() }
     }
@@ -69,10 +60,11 @@ struct AgentSheet: View {
     /// thread waits on Ankur, else Open thread; a quiet Stop that confirms in place), then the helper tasks, routines,
     /// wakes and the charter as inset cards.
     private func detail(_ agent: AgentRecord, now: Date) -> some View {
+        let standing = agent.presence.standing
         let situation = AgentFacts.situation(agent, standing: standing, now: now)
         let parent = agent.parentAgentId.map { (id: $0, name: nameOf($0)) }
         let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, standing: standing, counts: counts, tasks: tasks, nameOf: nameOf, now: now))
-        let stoppable = agent.running.working || (agent.running.job != nil && agent.running.job?.stopped == nil)
+        let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
         return DetailSheet(title: name, hasFacts: !facts.isEmpty) {
             SituationLine(tone: situation.tone, text: situation.text)
         } facts: {
@@ -95,7 +87,6 @@ struct AgentSheet: View {
             if let hostError { problem("Couldn't read the agent's tasks: \(hostError)") }
             RoutinesSection(feed: feed, cancelRoutine: cancelRoutine, cancelReminder: cancelReminder, message: openThread, now: now)
             WakeTimeline(agentId: agentId, nameOf: nameOf, selectAgent: selectAgent, refresh: .init(connections: connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
-            if let standingError { problem("Couldn't read what the thread waits on: \(standingError)") }
             CharterRow(agent: agent)
         }
         .stopDialog($confirming) { Task { await stopAgent() } }
@@ -114,17 +105,6 @@ struct AgentSheet: View {
 
     private func problem(_ text: String) -> some View {
         ProblemLabel(text)
-    }
-
-    private func loadStanding() async {
-        do {
-            standing = try await agents.standing(agentId: agentId)
-            standingError = nil
-        } catch is CancellationError {
-            return
-        } catch {
-            standingError = error.localizedDescription
-        }
     }
 
     private func loadRoutines() async {

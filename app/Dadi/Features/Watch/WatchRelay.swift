@@ -93,9 +93,8 @@ final class WatchRelay: NSObject {
         async let status = services.nas.status()
         let (t, a, b, l, s) = try await (threads, agents, blocks, list, status)
         let groups = TaskLogic.groups(l, on: start)
-        let running = Dictionary(uniqueKeysWithValues: a.map { ($0.id, $0.running) })
+        let roster = Dictionary(uniqueKeysWithValues: a.map { ($0.id, $0) })
         let shown = t.sorted { $0.lastAt > $1.lastAt }.prefix(WatchLink.threadLimit)
-        let attention = try await Self.attention(services.hath, threads: shown.filter { !$0.fromUser && running[$0.agentId]?.working != true }.prefix(WatchLink.attentionLimit).map(\.agentId))
         return WatchSnapshot(
             at: .now,
             today: WidgetLogic.tilePlans(b, on: start).compactMap { plan in
@@ -111,8 +110,10 @@ final class WatchRelay: NSObject {
                     lastMessage: String(thread.lastMessage.prefix(WatchLink.messageLimit)),
                     lastAt: thread.lastAt,
                     fromUser: thread.fromUser,
-                    state: running[thread.agentId]?.state ?? .idle,
-                    attention: attention[thread.agentId],
+                    icon: roster[thread.agentId]?.icon ?? "",
+                    state: roster[thread.agentId]?.presence.state ?? .idle,
+                    activity: roster[thread.agentId]?.presence.activity,
+                    attention: roster[thread.agentId]?.presence.standing.map { $0.kind == .blocked ? .blocked : .needsInput },
                     unread: thread.unread
                 )
             },
@@ -120,23 +121,6 @@ final class WatchRelay: NSObject {
         )
     }
 
-    /// What each of `agentIds` leaves open for Ankur, read from its newest messages and wakes.
-    private static func attention(_ hath: HathClient, threads agentIds: [String]) async throws -> [String: WatchSnapshot.Thread.Attention] {
-        try await withThrowingTaskGroup(of: (String, WatchSnapshot.Thread.Attention?).self) { group in
-            for agentId in agentIds {
-                group.addTask {
-                    switch try await hath.standing(agentId: agentId)?.kind {
-                    case .needsInput: (agentId, .needsInput)
-                    case .blocked: (agentId, .blocked)
-                    case nil: (agentId, nil)
-                    }
-                }
-            }
-            var found: [String: WatchSnapshot.Thread.Attention] = [:]
-            for try await (agentId, kind) in group { found[agentId] = kind }
-            return found
-        }
-    }
 
     private func handle(_ request: Request, reply: Reply) async {
         let task = UIApplication.shared.beginBackgroundTask(withName: "watch")

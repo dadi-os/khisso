@@ -11,7 +11,9 @@ struct AgentsView: View {
     let threads: [ThreadSummary]
     /// What the filter menu narrowed the list to.
     @Binding var filter: AgentGroups.Filter
-    /// What each agent is doing.
+    /// What Hath says each agent is doing.
+    let presence: (String) -> Presence
+    /// Each agent's job ledger, for the overdue answer mark.
     let running: (String) -> AgentRecord.Running
     /// Why the threads could not be read, if they could not.
     let error: String?
@@ -86,7 +88,7 @@ struct AgentsView: View {
 
     /// The conversations the filter and the search keep, newest first.
     private var shown: [ThreadSummary] {
-        AgentGroups.days(threads.filter { filter.keeps($0, state: running($0.agentId).state) }, matching: query).flatMap(\.threads)
+        AgentGroups.days(threads.filter { filter.keeps($0, state: presence($0.agentId).state) }, matching: query).flatMap(\.threads)
     }
 
     /// A row's shape with nothing in it yet, drawn redacted while the first read is out.
@@ -100,20 +102,20 @@ struct AgentsView: View {
     }
 
     private func row(_ thread: ThreadSummary) -> some View {
-        let state = running(thread.agentId)
-        let mark = state.mark(at: .now)
+        let presence = presence(thread.agentId)
+        let overdue = running(thread.agentId).overdue(at: .now)
         return NavigationLink(value: thread.agentId) {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                if state.state != .idle || mark != nil {
-                    StateDot(state: state.state, mark: mark)
+                if presence.state != .idle || overdue {
+                    StateDot(state: presence.state, overdue: overdue)
                 }
                 Text(thread.agentName)
                     .font(.headline)
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
-                if let mark {
-                    Text(mark.word).font(.caption.weight(.medium)).foregroundStyle(Color.lateInk)
+                if overdue {
+                    Text("answer overdue").font(.caption.weight(.medium)).foregroundStyle(Color.lateInk)
                 }
                 Spacer(minLength: Spacing.x2)
                 Text(AgentGroups.when(thread.lastAt))
@@ -121,7 +123,7 @@ struct AgentsView: View {
                     .foregroundStyle(thread.unread > 0 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             }
             HStack(alignment: .top, spacing: Spacing.x2) {
-                Text(AgentGroups.line(thread, running: state))
+                Text(AgentGroups.line(thread, presence: presence))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -134,11 +136,11 @@ struct AgentsView: View {
         .padding(.vertical, 2)
         }
         .navigationLinkIndicatorVisibility(.hidden)
-        .animation(Motion.settle, value: state.state)
+        .animation(Motion.settle, value: presence.state)
         .animation(Motion.pop, value: thread.unread)
         .tag(thread.agentId)
         .accessibilityLabel(thread.agentName)
-        .accessibilityValue([AgentGroups.when(thread.lastAt), AgentGroups.line(thread, running: state), thread.unread > 0 ? "\(thread.unread) unread" : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([AgentGroups.when(thread.lastAt), AgentGroups.line(thread, presence: presence), thread.unread > 0 ? "\(thread.unread) unread" : nil].compactMap { $0 }.joined(separator: ", "))
         .accessibilityIdentifier("agent-card")
         .swipeActions(edge: .leading) {
             if thread.unread > 0 {

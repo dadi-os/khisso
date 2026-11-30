@@ -1,45 +1,34 @@
 import Foundation
 
-/// What the agent's newest message to Ankur leaves open, above everything else on the sheet: it is parked on his
-/// answer, or blocked.
-struct Standing: Equatable, Sendable {
+/// What the agent's newest human-thread message leaves open, as Hath's `presence.standing` says it: parked on Ankur's
+/// answer, or blocked. A newer message from Ankur, `done` or no status leaves nothing open, and Hath sends null.
+struct Standing: Decodable, Equatable, Sendable, Hashable {
     /// How a standing reads: waiting on an answer, or blocked.
-    enum Kind: Equatable, Sendable {
-        case needsInput, blocked
+    enum Kind: String, Decodable, Equatable, Sendable, Hashable {
+        case needsInput = "needs_input"
+        case blocked
     }
 
     let kind: Kind
     let seq: Int
+    /// The message, clipped by Hath to 400 characters.
     let content: String
     let at: Date
 
-    /// The standing a message leaves, nil for `done`, no status, or any other.
-    private static func standing(_ status: MessageStatus?, seq: Int, content: String, at: Date) -> Standing? {
-        switch status {
-        case .needsInput: Standing(kind: .needsInput, seq: seq, content: content, at: at)
-        case .blocked: Standing(kind: .blocked, seq: seq, content: content, at: at)
-        case .done, nil: nil
-        }
+    private enum CodingKeys: String, CodingKey { case status, seq, content, at }
+
+    init(kind: Kind, seq: Int, content: String, at: Date) {
+        self.kind = kind
+        self.seq = seq
+        self.content = content
+        self.at = at
     }
 
-    /// What the agent's newest human-thread message leaves open. A newer message from Ankur settles it. Read from
-    /// the thread when Hath's thread route carries `status`; otherwise from the human messages in `wakes` (newest
-    /// first), where the wake routes do carry it: the first one found, sent to Ankur or received from him, decides.
-    static func of(messages: [DurableMessage], wakes: [WakeDetail]) -> Standing? {
-        let human = messages.filter { $0.kind != .notice && $0.kind != .utterance }
-        if let newest = human.max(by: { $0.seq < $1.seq }), newest.status != nil {
-            return newest.fromUser ? nil : standing(newest.status, seq: newest.seq, content: newest.content, at: newest.createdAt)
-        }
-        for detail in wakes {
-            for entry in detail.entries.reversed() {
-                guard case .message(let entry) = entry, entry.message.kind == .message else { continue }
-                let message = entry.message
-                if message.fromAgentId == nil { return nil }
-                if message.toAgentId == nil {
-                    return standing(message.status, seq: message.seq, content: message.content, at: message.createdAt)
-                }
-            }
-        }
-        return nil
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(Kind.self, forKey: .status)
+        seq = try c.decode(Int.self, forKey: .seq)
+        content = try c.decode(String.self, forKey: .content)
+        at = try c.decodeInstant(forKey: .at)
     }
 }

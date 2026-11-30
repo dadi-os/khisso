@@ -86,7 +86,7 @@ import UIKit
     }
 
     /// Scenes built from views and local values alone: no service answers them.
-    static let smokeScenes: Set<String> = ["states", "links", "composerForms"]
+    static let smokeScenes: Set<String> = ["states", "links", "composerForms", "agentTiles"]
 
     /// True when the image holds more than one color, which a screen that failed to draw does not.
     private static func hasContent(_ image: UIImage) -> Bool {

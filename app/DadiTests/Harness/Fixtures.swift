@@ -125,23 +125,43 @@ enum Fixtures {
     /// Hath writes whole seconds with an offset.
     static func iso(_ fractional: String) -> String { fractional.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression) }
 
+    /// A presence as Hath serves it.
+    static func presence(_ state: String, activity: String? = nil, waitingOn: [[String: Any]] = [], standing: [String: Any]? = nil, since: Double? = nil) -> [String: Any] {
+        ["state": state, "activity": activity ?? NSNull(), "waiting_on": waitingOn, "standing": standing ?? NSNull(), "since": since.map { ago($0) } ?? NSNull()]
+    }
+
+    static var browserTarget: [String: Any] { ["kind": "helper", "task": "task/browser/4", "helper": "browser", "status": "working", "host": "cse.msu.edu"] }
+
     static var agents: [[String: Any]] {
         let mode = hathMode
         var running: [String: Any] = ["working": false, "waiting_on": NSNull(), "job": NSNull()]
+        var main = presence("idle")
         switch mode {
-        case "working": running = ["working": true, "waiting_on": NSNull(), "job": ledger(opened: 4, answerBy: 1)]
-        case "overdue": running = ["working": true, "waiting_on": NSNull(), "job": ledger(opened: 9, answerBy: -4)]
-        case "waiting": running = ["working": false, "waiting_on": ["targets": ["efficiency-specialist", "task/browser/4"], "since": iso(ago(6)), "wakes_by": iso(ago(-20))], "job": ledger(opened: 8, answerBy: nil)]
-        case "stopped": running = ["working": false, "waiting_on": NSNull(), "job": ledger(opened: 12, answerBy: nil, stopped: ["at": iso(ago(2)), "by": "ankur"])]
+        case "working":
+            running = ["working": true, "waiting_on": NSNull(), "job": ledger(opened: 4, answerBy: 1)]
+            main = presence("working", activity: "Reading cse.msu.edu", since: 4)
+        case "overdue":
+            running = ["working": true, "waiting_on": NSNull(), "job": ledger(opened: 9, answerBy: -4)]
+            main = presence("working", activity: "Thinking", since: 9)
+        case "waiting":
+            running = ["working": false, "waiting_on": ["targets": ["efficiency-specialist", "task/browser/4"], "since": iso(ago(6)), "wakes_by": iso(ago(-20))], "job": ledger(opened: 8, answerBy: nil)]
+            main = presence("waiting", activity: "Waiting on efficiency-specialist and a browser helper (cse.msu.edu)", waitingOn: [["kind": "agent", "agent_id": "efficiency-specialist"], browserTarget], since: 6)
+        case "stopped":
+            running = ["working": false, "waiting_on": NSNull(), "job": ledger(opened: 12, answerBy: nil, stopped: ["at": iso(ago(2)), "by": "ankur"])]
+            main = presence("stopped", since: 2)
+        case "needs_input", "blocked":
+            let content = mode == "blocked" ? "The course page needs a login I do not have." : "Which afternoon do you want the prep on, Monday or Wednesday?"
+            main = presence("idle", standing: ["status": mode, "seq": 10, "content": content, "at": ago(2)])
         default: break
         }
-        func record(_ id: String, _ running: [String: Any]) -> [String: Any] {
-            ["id": id, "name": id, "system_prompt": "You keep CSE 431: lectures, quizzes, homework and their dates.\n\n## Rules\n- Answer from the course page first.", "parent_agent_id": NSNull(), "active": true,
-             "running": running, "sessions": ["tasks": [["id": "task/browser/4"]]], "created_at": ago(60 * 24 * 19), "updated_at": ago(3)]
+        func record(_ id: String, _ icon: String, _ running: [String: Any], _ presence: [String: Any]) -> [String: Any] {
+            ["id": id, "name": id, "icon": icon, "system_prompt": "You keep CSE 431: lectures, quizzes, homework and their dates.\n\n## Rules\n- Answer from the course page first.", "parent_agent_id": NSNull(), "active": true,
+             "running": running, "presence": presence, "sessions": ["tasks": [["id": "task/browser/4"]]], "created_at": ago(60 * 24 * 19), "updated_at": ago(3)]
         }
-        return [record("cse-431-specialist", running),
-                record("networking-specialist", ["working": true, "waiting_on": NSNull(), "job": NSNull()]),
-                record("efficiency-specialist", ["working": false, "waiting_on": ["targets": ["task/browser/4"], "since": iso(ago(5)), "wakes_by": iso(ago(-25))], "job": NSNull()])]
+        return [record("cse-431-specialist", "graduation-cap", running, main),
+                record("networking-specialist", "handshake", ["working": true, "waiting_on": NSNull(), "job": NSNull()], presence("working", activity: "Searching the web for \u{201C}MSU career fair\u{201D}", since: 1)),
+                record("efficiency-specialist", "clock", ["working": false, "waiting_on": ["targets": ["task/browser/4"], "since": iso(ago(5)), "wakes_by": iso(ago(-25))], "job": NSNull()],
+                       presence("waiting", activity: "Waiting on a browser helper (cse.msu.edu)", waitingOn: [browserTarget], since: 5))]
     }
 
     static var routines: [String: Any] {

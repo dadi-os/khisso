@@ -32,32 +32,38 @@ private struct Row: View {
     let thread: WatchSnapshot.Thread
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 6) {
-                if thread.state != .idle {
-                    StateDot(state: thread.state, mark: nil)
+        HStack(alignment: .top, spacing: 8) {
+            AgentTile(name: thread.name, icon: thread.icon, size: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(thread.name).font(.footnote.weight(thread.unread > 0 ? .bold : .semibold)).lineLimit(2)
+                    if thread.state != .idle {
+                        StateDot(state: thread.state)
+                    }
+                    if thread.unread > 0 {
+                        Spacer(minLength: 2)
+                        Text("\(thread.unread)")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 5)
+                            .background(.sage, in: .capsule)
+                    }
                 }
-                Text(thread.name).font(.footnote.weight(thread.unread > 0 ? .bold : .semibold)).lineLimit(1)
-                if thread.unread > 0 {
-                    Spacer(minLength: 2)
-                    Text("\(thread.unread)")
-                        .font(.caption2.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 5)
-                        .background(.sage, in: .capsule)
+                if let attention = thread.attention {
+                    Text(attention == .blocked ? "Blocked" : "Needs your input")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(attention == .blocked ? Color.lateInk : .tide)
+                } else if thread.state != .idle {
+                    Text(thread.activity ?? thread.state.label)
+                        .font(.caption2)
+                        .foregroundStyle(thread.state == .working ? Color.sage : thread.state == .stopped ? Color.lateInk : .tide)
+                        .lineLimit(2)
+                } else {
+                    Text((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-            }
-            if let attention = thread.attention {
-                Text(attention == .blocked ? "Blocked" : "Needs your input")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(attention == .blocked ? Color.lateInk : .tide)
-            } else if thread.state != .idle {
-                Text(thread.state == .working ? "working" : "waiting").font(.caption2).foregroundStyle(thread.state == .working ? Color.sage : .tide)
-            } else {
-                Text((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
             }
         }
     }
@@ -79,7 +85,7 @@ private struct ThreadPage: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(attention == .blocked ? Color.lateInk : .tide)
                 } else if thread.state != .idle {
-                    Text(thread.state.label).font(.caption.weight(.semibold)).foregroundStyle(thread.state == .working ? Color.sage : .tide)
+                    Text(thread.activity ?? thread.state.label).font(.caption.weight(.semibold)).foregroundStyle(thread.state == .working ? Color.sage : thread.state == .stopped ? Color.lateInk : .tide)
                 }
                 Text(thread.lastAt, format: .relative(presentation: .named))
                     .font(.caption2)

@@ -1,57 +1,27 @@
 import Foundation
 
-/// What an agent is doing, as thaali words it: its one loop runs a step, it waits on a helper or another agent
-/// after its wake ended, or it rests.
+/// What an agent is doing, as Hath's `presence.state` says it, in Hath's order: its loop holds the lock (working), the
+/// job of its current wake was stopped, it watches a helper or another agent (waiting), or it rests. The client never
+/// derives it; it is read from `presence` and moved by `agent_presence`.
 enum AgentState: String, Codable, Sendable, Hashable, CaseIterable {
     case working
+    case stopped
     case waiting
     case idle
 
-    /// The word a chip or list names the state with.
+    /// The word a menu or list names the state with.
     var label: String { rawValue.capitalized }
 }
 
-/// What the job ledger adds to the state, as a fact about the job and never a count: the answer time passed with
-/// nothing sent, or Ankur stopped the job.
-enum AgentMark: Sendable, Hashable {
-    case overdue
-    case stopped
-}
-
 extension AgentRecord.Running {
-    /// Working wins over waiting; no loop and no wait is idle.
-    var state: AgentState {
-        if working { return .working }
-        return waitingOn == nil ? .idle : .waiting
-    }
-
-    /// `stopped` once the job was stopped, `overdue` when its answer time passed and nothing was sent to the
-    /// requester; nil with no job or nothing to flag.
-    func mark(at now: Date) -> AgentMark? {
-        guard let job else { return nil }
-        if job.stopped != nil { return .stopped }
-        if let answerBy = job.answerBy, job.told.isEmpty, answerBy < now { return .overdue }
-        return nil
-    }
-}
-
-extension AgentMark {
-    /// The flag as a list says it beside the state.
-    var word: String {
-        switch self {
-        case .overdue: "answer overdue"
-        case .stopped: "stopped"
-        }
+    /// Whether the job's answer time passed with nothing sent to the requester: a fact of the job ledger, not a state.
+    func overdue(at now: Date) -> Bool {
+        guard let job, job.stopped == nil, let answerBy = job.answerBy else { return false }
+        return job.told.isEmpty && answerBy < now
     }
 }
 
 extension AgentState {
-    /// The state as a screen reader says it: "Working", "Waiting, answer overdue", "Idle, stopped".
-    func words(_ mark: AgentMark?) -> String {
-        switch mark {
-        case .overdue: "\(label), answer overdue"
-        case .stopped: "\(label), stopped"
-        case nil: label
-        }
-    }
+    /// The state as a screen reader says it: "Working", "Working, answer overdue", "Stopped".
+    func words(overdue: Bool) -> String { overdue ? "\(label), answer overdue" : label }
 }

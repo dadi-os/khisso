@@ -6,16 +6,18 @@ struct WakeFailure: Identifiable, Equatable {
     let agentId: String
 }
 
-/// The agents as Hath lists them, and what each is doing: the roster with its running state moved by wake events between
-/// reads, the live counts of the wakes in flight, and everything an agent's sheet reads (its wakes, logs, routines and
-/// standing) or does (stop it, halt a session, cancel a routine or reminder).
+/// The agents as Hath lists them, and what each is doing: the roster with its `presence` moved by `agent_presence` between
+/// reads, each working agent's newest thought, the live counts of the wakes in flight, and everything an agent's sheet
+/// reads (its wakes, logs and routines) or does (stop it, halt a session, cancel a routine or reminder).
 @MainActor
 @Observable
 final class AgentsStore {
     private let hath: HathClient
 
-    /// Every agent as Hath last listed it, its `running` moved by wake events between reads.
+    /// Every agent as Hath last listed it, its `presence` moved by `agent_presence` between reads.
     private(set) var agents: [String: AgentRecord] = [:]
+    /// Each working agent's newest thought, kept while its presence stays `working` on the same step.
+    private(set) var thoughts: [String: AgentThought] = [:]
     /// What each running wake has done so far, from `wake_activity`.
     private(set) var liveCounts: [String: WakeCounts] = [:]
     /// Per agent, bumped on each wake event, so an open agent sheet reads its wakes again.
@@ -34,8 +36,19 @@ final class AgentsStore {
     /// Whether `agentId` is an agent that can still be messaged.
     func isActive(_ agentId: String) -> Bool { agents[agentId]?.active == true }
 
-    /// What `agentId` is doing; at rest for an agent not listed.
+    /// The job ledger of `agentId`'s current wake; empty for an agent not listed.
     func running(of agentId: String) -> AgentRecord.Running { agents[agentId]?.running ?? .quiet }
+
+    /// What Hath says `agentId` is doing; at rest for an agent not listed.
+    func presence(of agentId: String) -> Presence { agents[agentId]?.presence ?? .quiet }
+
+    /// The icon `agentId` chose; the catalogue's unknown mark for an agent not listed yet.
+    func icon(of agentId: String) -> String { agents[agentId]?.icon ?? "" }
+
+    /// What `agentId` is thinking now, nil unless it works.
+    func thought(of agentId: String) -> String? {
+        agents[agentId]?.presence.state == .working ? thoughts[agentId]?.text : nil
+    }
 
     /// What the wake running now on `agentId` has done so far.
     func counts(of agentId: String) -> WakeCounts? { liveCounts[agentId] }
@@ -44,7 +57,8 @@ final class AgentsStore {
     func loadRoster() async throws {
         let listed = try await hath.agents()
         agents = Dictionary(uniqueKeysWithValues: listed.map { ($0.id, $0) })
-        liveCounts = liveCounts.filter { agents[$0.key]?.running.working == true }
+        liveCounts = liveCounts.filter { agents[$0.key]?.presence.state == .working }
+        thoughts = thoughts.filter { agents[$0.key]?.presence.state == .working }
     }
 
     /// Reads the roster again, saying why it could not be read.
@@ -57,9 +71,6 @@ final class AgentsStore {
             sideProblem = "Couldn't read the agents: \(error.localizedDescription)"
         }
     }
-
-    /// What `agentId`'s thread still waits on.
-    func standing(agentId: String) async throws -> Standing? { try await hath.standing(agentId: agentId) }
 
     /// `agentId`'s routines and reminders.
     func routines(agentId: String) async throws -> Routines { try await hath.routines(agentId: agentId) }
@@ -97,28 +108,29 @@ final class AgentsStore {
         case .message(_, let message):
             if !message.fromUser { await refresh() }
         case .wakeStarted(let agentId, _):
-            setWorking(agentId, true)
             liveCounts[agentId] = WakeCounts.none
             wakeChanges[agentId, default: 0] += 1
             await refresh()
         case .wakeActivity(let agentId, _, let counts):
             liveCounts[agentId] = counts
         case .wakeEnded(let agentId, _, let outcome):
-            setWorking(agentId, false)
             liveCounts[agentId] = nil
             wakeChanges[agentId, default: 0] += 1
             if outcome == .failed { wakeFailure = WakeFailure(agentId: agentId) }
             await refresh()
         case .schedulesChanged:
             scheduleChanges += 1
+        case .agentPresence(let agentId, let presence):
+            guard var agent = agents[agentId] else { return await refresh() }
+            // A new state or a new step in flight (its activity) ends the thought of the step before.
+            if presence.state != agent.presence.state || presence.activity != agent.presence.activity { thoughts[agentId] = nil }
+            agent.presence = presence
+            agents[agentId] = agent
+        case .agentThought(let thought):
+            if let held = thoughts[thought.agentId], held.wakeId == thought.wakeId, held.step > thought.step { return }
+            thoughts[thought.agentId] = thought
         case .threadRead, .routerStarted, .routerFinished, .routerFailed, .unhandled:
             break
         }
-    }
-
-    private func setWorking(_ agentId: String, _ working: Bool) {
-        guard var agent = agents[agentId] else { return }
-        agent.running = AgentRecord.Running(working: working, waitingOn: agent.running.waitingOn, job: agent.running.job)
-        agents[agentId] = agent
     }
 }

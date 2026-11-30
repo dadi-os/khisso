@@ -1,22 +1,23 @@
 import SwiftUI
 
-/// The thread's one activity word, as thaali words it: `working` while the agent's loop runs, `waiting` once it ended
-/// with a watch, nil at rest. It never names a tool, a target or a count; the agent sheet keeps the fuller facts.
+/// The thread's one activity word, as thaali words it: `working` while the agent's loop runs, `waiting` while it watches
+/// something, nil otherwise. It never names a tool, a target or a count; the bar's subtitle and the sheet say more.
 enum ActivityLabel {
-    /// The word for what the agent is doing, or nil at rest. A run that is both working and waiting says `working`.
-    static func text(_ running: AgentRecord.Running) -> String? {
-        if running.working {
-            return "working"
+    /// The word for what the agent is doing, or nil when it is not working or waiting.
+    static func text(_ state: AgentState) -> String? {
+        switch state {
+        case .working: "working"
+        case .waiting: "waiting"
+        case .idle, .stopped: nil
         }
-        return running.waitingOn == nil ? nil : "waiting"
     }
 }
 
 /// Thaali's activity pill, floating above the composer while the agent works or waits. Working is three flowing sage
 /// dots and the word in sage text; waiting is a still, flat, outlined pill in muted text. Nothing at rest.
 struct ActivityPill: View {
-    /// What the open agent is running.
-    let running: AgentRecord.Running
+    /// What the open agent is doing.
+    let state: AgentState
     /// The glass namespace shared with whatever splits off from the pill (the
     /// scroll-to-newest caret), so the two flow apart and back as one glass.
     let glass: Namespace.ID
@@ -26,8 +27,8 @@ struct ActivityPill: View {
 
     var body: some View {
         ZStack {
-            if let label = ActivityLabel.text(running) {
-                let working = running.working
+            if let label = ActivityLabel.text(state) {
+                let working = state == .working
                 HStack(spacing: Spacing.x2) {
                     if working {
                         ProcessingMark()
@@ -52,7 +53,7 @@ struct ActivityPill: View {
                 .transition(.opacity.combined(with: .offset(y: 4)))
             }
         }
-        .animation(Motion.settle, value: ActivityLabel.text(running))
+        .animation(Motion.settle, value: ActivityLabel.text(state))
         .allowsHitTesting(false)
     }
 }

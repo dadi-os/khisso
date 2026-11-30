@@ -36,7 +36,11 @@ struct WatchSnapshot: Codable, Sendable, Equatable {
         let lastMessage: String
         let lastAt: Date
         let fromUser: Bool
+        /// The agent's catalogue icon key.
+        let icon: String
         let state: AgentState
+        /// What Hath says the agent is doing ("Reading piazza.com"); nil at rest.
+        let activity: String?
         /// Set when the agent is parked on Ankur's answer or blocked.
         let attention: Attention?
         /// The agent's messages Ankur has not read.
@@ -86,8 +90,6 @@ enum WatchLink {
     static let taskLimit = 12
     /// How many threads the watch shows.
     static let threadLimit = 8
-    /// How many idle or waiting threads the phone reads for what they leave open.
-    static let attentionLimit = 4
     /// The most of a message the watch keeps.
     static let messageLimit = 600
 

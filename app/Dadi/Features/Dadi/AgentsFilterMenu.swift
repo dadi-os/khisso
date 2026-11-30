@@ -37,7 +37,7 @@ struct AgentsFilterMenu: View {
                 ForEach(AgentGroups.Filter.allCases) { option in
                     Toggle(isOn: Binding { filter == option } set: { _ in choose(option) }) {
                         Text(option.rawValue)
-                        Text(agentCount(option.count(in: threads.threads) { agents.running(of: $0).state }))
+                        Text(agentCount(option.count(in: threads.threads) { agents.presence(of: $0).state }))
                     }
                 }
             }

@@ -2,12 +2,6 @@ import Foundation
 
 /// The job ledger as the agent sheet reads it: the agent's tone, the ask that opened its job and the answer clock.
 struct AgentBrief: Equatable {
-    /// The one word the sheet's top reads as.
-    /// What an agent's brief says about its mood.
-    enum Tone: Equatable {
-        case working, waiting, idle, stopped
-    }
-
     /// Who gave the agent the job and what they said.
     struct Ask: Equatable {
         /// `You`, an agent id, or `Routine` when the agent started the run itself.
@@ -23,7 +17,8 @@ struct AgentBrief: Equatable {
         let label: String
     }
 
-    let tone: Tone
+    /// What Hath says the agent is doing.
+    let tone: AgentState
     let ask: Ask?
     /// Nil once the requester has been told, once the job is stopped, and for jobs with no answer time.
     let answerBy: AnswerBy?
@@ -43,12 +38,11 @@ struct AgentBrief: Equatable {
         return Ask(who: routine ? "Routine" : job.requester ?? "You", at: job.opened.at, text: job.opened.content, routine: routine)
     }
 
-    /// The agent's job ledger as the sheet reads it. Stopped wins over a wait; a running loop wins over a stopped
-    /// job it has moved past; the ledger's rows read as given, never as a count of what needs Ankur.
+    /// The agent's job ledger as the sheet reads it, under the state Hath's presence gives; the ledger's rows read as
+    /// given, never as a count of what needs Ankur.
     static func of(_ agent: AgentRecord, now: Date) -> AgentBrief {
-        let running = agent.running
-        let job = running.job
-        let tone: Tone = running.working ? .working : job?.stopped != nil ? .stopped : running.waitingOn != nil ? .waiting : .idle
+        let job = agent.running.job
+        let tone = agent.presence.state
         return AgentBrief(
             tone: tone,
             ask: job.map { ask($0, agentId: agent.id) },

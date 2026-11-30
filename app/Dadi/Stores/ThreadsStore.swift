@@ -160,7 +160,7 @@ final class ThreadsStore {
         case .routerFailed(let runId, let message):
             routerRuns.remove(runId)
             routerFailure = RouterFailure(message: message)
-        case .wakeStarted, .wakeActivity, .wakeEnded, .schedulesChanged, .unhandled:
+        case .wakeStarted, .wakeActivity, .wakeEnded, .schedulesChanged, .agentPresence, .agentThought, .unhandled:
             break
         }
     }

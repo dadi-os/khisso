@@ -38,8 +38,6 @@ struct ThreadView: View {
     @State private var position = ScrollPosition()
     /// True while the end of the thread is off screen.
     @State private var awayFromBottom = false
-    /// What the agent's newest message leaves open, for the tag on that message.
-    @State private var standing: Standing?
     /// The message a tapped reply quote led to, shown briefly so the eye finds it.
     @State private var highlighted: Int?
     /// The camera the composer's plus opens, prepared ahead.
@@ -56,17 +54,12 @@ struct ThreadView: View {
     }
 
     private var name: String { threads.name(of: agentId) }
-    /// What the agent is doing now.
-    private var running: AgentRecord.Running { agents.running(of: agentId) }
+    /// What Hath says the agent is doing now.
+    private var presence: Presence { agents.presence(of: agentId) }
+    /// What the agent's newest message leaves open, for the tag on that message.
+    private var standing: Standing? { presence.standing }
     /// Changes each time Home's event stream reconnects; the thread reloads to catch what arrived while it was down.
     private var connections: Int { threads.connections }
-
-    /// What makes the standing read again: a reconnect, a new message, or the agent starting or ending a wake.
-    private struct StandingKey: Hashable {
-        let connections: Int
-        let working: Bool
-        let newest: Int?
-    }
 
     private var drafting: Bindable<ThreadDraft> { Bindable(draft) }
 
@@ -150,7 +143,7 @@ struct ThreadView: View {
                             .glassEffectID("caret", in: glass)
                             .accessibilityLabel("Scroll to newest message")
                         }
-                        ActivityPill(running: running, glass: glass)
+                        ActivityPill(state: presence.state, glass: glass)
                     }
                 }
                 .animation(.spring(response: 0.42, dampingFraction: 0.82), value: awayFromBottom)
@@ -194,9 +187,6 @@ struct ThreadView: View {
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)
         .task(id: connections) { await load() }
-        .task(id: StandingKey(connections: connections, working: running.working, newest: messages.last?.seq)) {
-            standing = try? await agents.standing(agentId: agentId)
-        }
         .onChange(of: threads.live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
             if insert(message), !message.fromUser { received += 1 }
@@ -207,10 +197,15 @@ struct ThreadView: View {
         }
     }
 
-    /// What the agent is doing, under its name in the bar; empty at rest.
+    /// What the agent is doing, under its name in the bar, as Hath words it ("Reading piazza.com", "Waiting on a browser
+    /// helper"); Answer overdue or Stopped; empty at rest.
     private var stateLine: String {
-        let word = running.mark(at: .now)?.word ?? ActivityLabel.text(running) ?? ""
-        return word.prefix(1).uppercased() + word.dropFirst()
+        if agents.running(of: agentId).overdue(at: .now) { return "Answer overdue" }
+        switch presence.state {
+        case .working, .waiting: return presence.activity ?? presence.state.label
+        case .stopped: return "Stopped"
+        case .idle: return ""
+        }
     }
 
     /// Whether the field is on screen: while it has the keyboard, or always in a pane.
