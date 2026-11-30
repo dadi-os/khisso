@@ -6,8 +6,8 @@ import SwiftUI
 ///
 /// The base is the system Liquid Glass, which refracts the field beneath; system glass alone reads as flat frost, so the
 /// orb's body is drawn over it as Thaali draws it: a sage body gradient, a specular highlight following the top corners, a
-/// caustic glow resting on the bottom edge, a bright top rim and a dark bottom rim, a soft inner glow and a hairline
-/// outline. Small tiles (under 32 pt) drop the caustic and the inner glow, as Thaali's 24 px orb does.
+/// bright top rim and a dark bottom rim, a faint inner glow at the edge and a hairline outline. Nothing white sits under the
+/// glyph: Thaali's bottom caustic glow is left out (Ankur found it odd beneath the icon). Small tiles drop the inner glow.
 struct AgentTile: View {
     /// The agent's catalogue key (`AgentRecord.icon`); empty while the roster has not listed the agent, which draws the bare
     /// orb, as Thaali does.
@@ -30,20 +30,13 @@ struct AgentTile: View {
                 ? [.init(color: .sage.opacity(0.14), location: 0), .init(color: .sage.opacity(0.08), location: 0.5), .init(color: .sage.opacity(0.16), location: 1)]
                 : [.init(color: .white.opacity(0.40), location: 0), .init(color: .sageLine.opacity(0.28), location: 0.5), .init(color: .sage.opacity(0.52), location: 1)],
                 startPoint: .top, endPoint: .bottom))
-            if rich {
-                Ellipse()
-                    .fill(RadialGradient(colors: [.white.opacity(dark ? 0.24 : 0.75), .white.opacity(0)], center: .center, startRadius: 0, endRadius: size * 0.32))
-                    .frame(width: size * 0.64, height: size * 0.34)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .offset(y: size * 0.08)
-            }
             UnevenRoundedRectangle(topLeadingRadius: Self.corner(size) - 2, bottomLeadingRadius: size * 0.3, bottomTrailingRadius: size * 0.3, topTrailingRadius: Self.corner(size) - 2, style: .continuous)
                 .fill(LinearGradient(colors: [.white.opacity(dark ? 0.24 : 0.92), .white.opacity(dark ? 0.02 : 0.08)], startPoint: .top, endPoint: .bottom))
                 .frame(height: size * (rich ? 0.46 : 0.4))
                 .padding(2)
                 .frame(maxHeight: .infinity, alignment: .top)
             if rich {
-                shape.strokeBorder(.white.opacity(0.45), lineWidth: 4).blur(radius: 3)
+                shape.strokeBorder(.white.opacity(0.3), lineWidth: 4).blur(radius: 3)
             }
             shape.strokeBorder(LinearGradient(stops: [
                 .init(color: .white.opacity(dark ? 0.32 : 0.9), location: 0),
