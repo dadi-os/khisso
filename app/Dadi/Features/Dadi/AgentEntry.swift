@@ -36,8 +36,8 @@ struct AgentEntry: Identifiable, Equatable {
     }
 
     /// The tile's one line under the name: what the working agent thinks, else what Hath says is in flight, else the state's
-    /// word; Waiting for the waiting agent (its target is in the hold menu's peek); Stopped; nothing for an idle agent (in Now
-    /// only for its unread replies, which its name's dot shows).
+    /// word; Waiting for the waiting agent (its target is in the hold menu's peek); Stopped; "N unread" for an idle agent, which
+    /// is in Now only for its unread replies. A working or waiting agent's state wins over its unread count.
     var line: String {
         switch presence.state {
         case .working:
@@ -45,7 +45,8 @@ struct AgentEntry: Identifiable, Equatable {
         case .waiting:
             return presence.state.label
         case .stopped, .idle:
-            return presence.state == .stopped ? "Stopped" : ""
+            if presence.state == .stopped { return "Stopped" }
+            return unread > 0 ? "\(unread) unread" : ""
         }
     }
 
