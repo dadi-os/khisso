@@ -36,9 +36,10 @@ struct ThreadView: View {
     @State private var scroller = ThreadScroller()
     /// True while the newest message is more than a screen away, which brings the scroll-to-newest button.
     @State private var farFromBottom = false
-    /// True once the thread has had a moment to lay out and anchor at its end; until then the button stays away, since the
-    /// first layout passes read as far from the end.
-    @State private var settled = false
+    /// True once Ankur has scrolled this thread with his finger. Until then the button never shows: opening, loading, the
+    /// first-unread jump, new messages, search and quote jumps all move or measure the list without him, and the lazy stack's
+    /// estimated height can read as far from the end. The view is rebuilt per agent, so each thread starts unarmed.
+    @State private var userScrolled = false
     /// The message a tapped reply quote led to, shown briefly so the eye finds it.
     @State private var highlighted: Int?
     /// The camera the composer's plus opens, prepared ahead.
@@ -129,6 +130,9 @@ struct ThreadView: View {
             } action: { _, far in
                 farFromBottom = far
             }
+            .onScrollPhaseChange { _, phase in
+                if phase == .tracking || phase == .interacting { userScrolled = true }
+            }
             .scrollDismissesKeyboard(.interactively)
             .onAppear { proxy = reader }
         }
@@ -137,7 +141,7 @@ struct ThreadView: View {
             HostPin(agentId: agentId, owner: name)
         }
         .overlay(alignment: .bottom) {
-            ThreadFloat(state: presence.state, showsNewest: settled && farFromBottom && !searching) {
+            ThreadFloat(state: presence.state, showsNewest: userScrolled && farFromBottom && !searching) {
                 scrollToNewest()
             }
         }
@@ -166,10 +170,6 @@ struct ThreadView: View {
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)
         .task(id: connections) { await load() }
-        .task {
-            do { try await Task.sleep(for: .seconds(0.8)) } catch { return }
-            settled = true
-        }
         .onChange(of: threads.live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
             if insert(message), !message.fromUser { received += 1 }
