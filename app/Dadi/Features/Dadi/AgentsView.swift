@@ -65,7 +65,7 @@ struct AgentsView: View {
         .searchToolbarBehavior(.minimize)
         .onChange(of: searching) { _, open in if !open { searchFocused = false; query = "" } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
-        .navigationTitle("Now")
+        .navigationTitle("Agents")
         .toolbarTitleDisplayMode(.inlineLarge)
         .dadiAnimation(Motion.settle, value: split.rest.map(\.id))
         .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
@@ -96,11 +96,11 @@ struct AgentsView: View {
         .selectionDisabled()
     }
 
-    /// "Agents" with how many are listed under it.
+    /// "Idle" with how many are listed under it, the count in the same text style.
     private func listHeader(_ count: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-            Text("Agents").font(.title2.weight(.bold)).foregroundStyle(.primary)
-            Text("\(count)").font(.title3.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit()
+            Text("Idle").font(.title2.weight(.bold)).foregroundStyle(Color.ink)
+            Text("\(count)").font(.title2.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit()
         }
         .textCase(nil)
         .accessibilityElement(children: .combine)
