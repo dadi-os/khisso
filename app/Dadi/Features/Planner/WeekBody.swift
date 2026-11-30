@@ -16,6 +16,8 @@ struct WeekBody: View {
     @State private var pageWidth: CGFloat = 390
     private let clusters: [[WeekCluster]]
     private let lanes: [[(plan: Plan, columns: ClosedRange<Int>)]]
+    /// The shared time axis: long stretches free in every column fold, as in the Day.
+    private let timeAxis: TimeAxis
 
     private typealias M = WeekMetrics
 
@@ -29,14 +31,16 @@ struct WeekBody: View {
         clusters = segments.map(WeekLayout.clusters)
         lanes = PlanFilter.spanLanes(plans, in: days)
         let thisWeek = days.contains { Calendar.current.isDateInToday($0) }
+        let thisNow = thisWeek ? PlannerLayout.minute(of: .now) : nil
+        timeAxis = TimeAxis(segments: segments.flatMap { $0 }, nowMinute: thisNow, scale: M.scale, inset: 0)
         let top = M.opening(starts: segments.flatMap { $0 }.map(\.startMin), nowMinute: thisWeek ? PlannerLayout.minute(of: .now) : nil)
-        _vertical = State(initialValue: ScrollPosition(y: CGFloat(top) * M.scale))
+        _vertical = State(initialValue: ScrollPosition(y: timeAxis.y(top)))
     }
 
     private var column: CGFloat { M.column(pageWidth: pageWidth) }
     private var overflow: Bool { lanes.count > M.maxBarRows }
     private var header: CGFloat { M.headerHeight(rows: lanes.count, overflow: overflow) }
-    private var gridHeight: CGFloat { 1440 * M.scale + M.bottomPad }
+    private var gridHeight: CGFloat { timeAxis.height + M.bottomPad }
 
     var body: some View {
         let header = header
@@ -50,6 +54,7 @@ struct WeekBody: View {
                 .padding(.horizontal, M.cardPad)
             }
             .scrollIndicators(.hidden)
+            .contentMargins(.bottom, Spacing.x8 + Spacing.x6, for: .scrollContent)
             .scrollPosition($vertical)
             .mask {
                 VStack(spacing: 0) {
@@ -169,14 +174,14 @@ struct WeekBody: View {
         .accessibilityLabel(PlanFilter.spanRange(plan).map { "\(plan.title), \($0)" } ?? plan.title)
     }
 
-    private func y(_ minute: Int) -> CGFloat { CGFloat(minute) * M.scale }
+    private func y(_ minute: Int) -> CGFloat { timeAxis.y(minute) }
 
     /// The hour labels, right-aligned in the 56 pt axis, which stay as the days scroll; the now pill sits in it, and a
     /// label within 28 pt of the line is hidden.
     private var axis: some View {
         let nowY = days.contains { Calendar.current.isDateInToday($0) } ? y(PlannerLayout.minute(of: .now)) : nil
         return ZStack(alignment: .topLeading) {
-            ForEach(0...24, id: \.self) { hour in
+            ForEach((0...24).filter { !timeAxis.isFolded($0 * 60) }, id: \.self) { hour in
                 Text("\(hour % 12 == 0 ? 12 : hour % 12) \(hour % 24 >= 12 ? "PM" : "AM")")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.inkMuted)
@@ -202,8 +207,16 @@ struct WeekBody: View {
         return TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = context.date
             ZStack(alignment: .topLeading) {
-                ForEach(0...24, id: \.self) { hour in
+                ForEach((0...24).filter { !timeAxis.isFolded($0 * 60) }, id: \.self) { hour in
                     Rectangle().fill(Color.rule.opacity(0.7)).frame(height: 1).offset(y: y(hour * 60))
+                }
+                ForEach(timeAxis.folds, id: \.start) { fold in
+                    Text("Free · \(Phrase.duration(TimeInterval(fold.free) * 60))")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.inkMuted)
+                        .frame(width: column * CGFloat(days.count), height: timeAxis.foldHeight, alignment: .center)
+                        .offset(y: y(fold.start))
+                        .accessibilityElement(children: .combine)
                 }
                 if days.contains(where: { Calendar.current.isDateInToday($0) }) {
                     let at = y(PlannerLayout.minute(of: now))

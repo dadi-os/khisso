@@ -1,63 +1,5 @@
 import SwiftUI
 
-/// What the month pager decides without drawing.
-enum MonthPaging {
-    /// How many months either side of the current one the pager reaches.
-    static let reach = 24
-
-    /// The first day of every month the pager reaches, around the month holding `now`.
-    static func months(around now: Date, calendar: Calendar = .current) -> [Date] {
-        let current = first(of: now, calendar: calendar)
-        return (-reach...reach).compactMap { calendar.date(byAdding: .month, value: $0, to: current) }
-    }
-
-    /// Local midnight of the first day of the month holding `date`.
-    static func first(of date: Date, calendar: Calendar = .current) -> Date {
-        calendar.dateInterval(of: .month, for: date)!.start
-    }
-
-    /// True when `day` belongs to `month`: its page draws it at full strength; the head and tail days of the
-    /// neighbouring months are dimmed.
-    static func isFocused(_ day: Date, in month: Date, calendar: Calendar = .current) -> Bool {
-        calendar.isDate(day, equalTo: month, toGranularity: .month)
-    }
-
-    /// What one read covers: the whole-week grids of `month` and both neighbours, so a swipe shows plans at once.
-    static func window(of month: Date, calendar: Calendar = .current) -> (from: Date, to: Date)? {
-        guard let before = calendar.date(byAdding: .month, value: -1, to: month), let after = calendar.date(byAdding: .month, value: 1, to: month),
-              let from = PlannerLayout.monthGrid(before, calendar: calendar).first, let last = PlannerLayout.monthGrid(after, calendar: calendar).last,
-              let to = calendar.date(byAdding: .day, value: 1, to: last) else { return nil }
-        return (from, to)
-    }
-
-    /// The day the agenda shows after the pager lands on `month`: `selected` while it lies in the month, else today
-    /// when today does, else the month's first day.
-    static func selection(keeping selected: Date, in month: Date, now: Date, calendar: Calendar = .current) -> Date {
-        if isFocused(selected, in: month, calendar: calendar) { return selected }
-        return calendar.startOfDay(for: isFocused(now, in: month, calendar: calendar) ? now : month)
-    }
-}
-
-/// What a day of the month grid carries under its number: its plans (ahead or today, past, or past and all attended)
-/// and whether a task closing that day is past due.
-struct MonthMark: Equatable {
-    /// Where a day's plans sit in time.
-    enum Plans: Equatable { case none, ahead, past, attended }
-
-    let plans: Plans
-    let lateTask: Bool
-
-    /// The mark of `day` from the plans Ankur keeps and the badge of the tasks closing that day.
-    /// The mark for `day`: its plans' state, its badge, and whether a task closing that day is past due.
-    static func of(_ day: Date, plans: [Plan], badge: MonthBadge?, now: Date, calendar: Calendar = .current) -> MonthMark {
-        let kept = PlanFilter.on(plans, day: day, calendar: calendar).filter { !$0.declined }
-        let late = badge?.pastDue ?? false
-        guard !kept.isEmpty else { return MonthMark(plans: .none, lateTask: late) }
-        guard calendar.startOfDay(for: day) < calendar.startOfDay(for: now) else { return MonthMark(plans: .ahead, lateTask: late) }
-        return MonthMark(plans: kept.allSatisfy { $0.attended == true } ? .attended : .past, lateTask: late)
-    }
-}
-
 /// The month: a grid of day numbers (its name is the top bar's label) that pages sideways a month at a time, each day with a small mark
 /// for its plans (ahead, past, attended) and a late dot for a past-due task, today ringed and the chosen day filled,
 /// the neighbouring months' head and tail days faint. Under the grid the chosen day's agenda reads as the Day view's
@@ -75,6 +17,7 @@ struct MonthView: View {
     static let weekHeight: CGFloat = 48
     private var rowHeight: CGFloat { split ? 38 : Self.weekHeight }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var month: Date? = MonthPaging.first(of: .now)
     @State private var selected = Calendar.current.startOfDay(for: .now)
     @State private var plans: [Plan] = []
@@ -102,15 +45,21 @@ struct MonthView: View {
                                     weekdays
                                     pager
                                 }
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             }
                             .scrollIndicators(.hidden)
                         } trailing: {
                             agenda
                         }
                     } else {
-                        VStack(spacing: 0) {
-                            weekdays
-                            pager
+                        VStack(spacing: Spacing.x3) {
+                            VStack(spacing: 0) {
+                                weekdays.padding(.top, Spacing.x3)
+                                pager
+                            }
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+                            .padding(.horizontal, Spacing.x3)
                             agenda
                         }
                     }
@@ -135,7 +84,7 @@ struct MonthView: View {
     private var weekdays: some View {
         HStack(spacing: 0) {
             ForEach(Array(PlannerLayout.monthGrid(focus).prefix(7)), id: \.self) { day in
-                Text(day, format: .dateTime.weekday(.abbreviated)).font(.caption2.weight(.semibold)).foregroundStyle(.inkFaint).frame(maxWidth: .infinity)
+                Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.caption2.weight(.semibold)).foregroundStyle(.inkMuted).frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal, Spacing.x5)
@@ -176,17 +125,12 @@ struct MonthView: View {
         let today = calendar.isDateInToday(day)
         return Button { choose(day) } label: {
             VStack(spacing: Spacing.x1) {
-                Text(day, format: .dateTime.day())
+                Text(day.formatted(.dateTime.day()))
                     .font(.body.weight(chosen || today ? .semibold : .regular).monospacedDigit())
                     .foregroundStyle(chosen ? Color.bone : today ? .sageDeep : .ink)
                     .frame(width: split ? 28 : 36, height: split ? 28 : 36)
-                    .background {
-                        if chosen {
-                            Circle().fill(Color.sageDeep)
-                        } else if today {
-                            Circle().strokeBorder(Color.sageDeep.opacity(0.55), lineWidth: 1.5)
-                        }
-                    }
+                    .glassEffect(chosen ? .regular.tint(.sageDeep) : .identity, in: .circle)
+                    .overlay { if today && !chosen { Circle().strokeBorder(Color.sageDeep.opacity(0.55), lineWidth: 1.5) } }
                 HStack(spacing: 2) {
                     if let tone = Self.tone(mark.plans) { Circle().fill(tone).frame(width: 5, height: 5) }
                     if mark.lateTask { Circle().fill(Color.lateDot).frame(width: 5, height: 5) }
@@ -227,12 +171,13 @@ struct MonthView: View {
         let closing = (lists[TaskLogic.key(selected)] ?? []).filter { $0.closesAt.map { Calendar.current.isDate($0, inSameDayAs: selected) } == true }
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(selected, format: .dateTime.weekday(.wide).month(.wide).day()).font(.headline).foregroundStyle(.ink)
+                Text(selected.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.headline).foregroundStyle(.ink)
                 Spacer()
                 Button { openDay(selected) } label: {
-                    Text("Open day").font(.subheadline.weight(.medium)).foregroundStyle(.sageDeep).frame(minHeight: 44).contentShape(.rect)
+                    Label("Open day", systemImage: "arrow.up.forward").font(.subheadline.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.glass)
             }
             .padding(.horizontal, Spacing.x5)
             ScrollView {

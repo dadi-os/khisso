@@ -49,7 +49,7 @@ struct WeekStrip: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $week)
-        .frame(height: compact ? 34 : 62)
+        .frame(height: compact ? 38 : 66)
         .onChange(of: week) { _, paged in
             guard let paged, paged != PlannerCalendar.monday(of: day), let next = Self.day(in: paged, keeping: day) else { return }
             select(next)
@@ -62,40 +62,60 @@ struct WeekStrip: View {
     }
 
     private func page(of monday: Date) -> some View {
-        HStack(spacing: 0) {
-            ForEach(0..<7, id: \.self) { offset in
-                if let date = Calendar.current.date(byAdding: .day, value: offset, to: monday) {
-                    cell(date)
-                }
+        StripWeek(monday: monday, day: day, compact: compact, select: select)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+/// One week of the strip: seven day buttons as glass in one container, so the chosen day's tint is one pool of glass
+/// that follows the choice. A dot under a day means it holds a plan Ankur keeps. Custom because Apple has no week
+/// strip; the glass and text styles are the system's.
+private struct StripWeek: View {
+    @Environment(PlannerStore.self) private var planner
+    let monday: Date
+    let day: Date
+    let compact: Bool
+    let select: (Date) -> Void
+
+    @State private var marked: Set<Date> = []
+    private let side: CGFloat = 46
+
+    private var days: [Date] { (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: monday) } }
+
+    var body: some View {
+        GlassEffectContainer(spacing: Spacing.x1) {
+            HStack(spacing: Spacing.x1) {
+                ForEach(days, id: \.self) { cell($0) }
             }
+        }
+        .task(id: planner.changes) {
+            guard let end = Calendar.current.date(byAdding: .day, value: 7, to: monday), let plans = try? await planner.plans(from: monday, to: end) else { return }
+            marked = MiniCalendar.marks(plans, days: days)
         }
     }
 
     private func cell(_ date: Date) -> some View {
         let shown = Calendar.current.isDate(date, inSameDayAs: day)
         let today = Calendar.current.isDateInToday(date)
+        let ink: Color = shown ? .white : today ? .sageDeep : .primary
         return Button { select(date) } label: {
-            (compact ? AnyLayout(HStackLayout(spacing: Spacing.x1)) : AnyLayout(VStackLayout(spacing: 3))) {
-                Text(date, format: .dateTime.weekday(.narrow))
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(shown ? Color.bone.opacity(0.8) : .inkFaint)
-                Text(date, format: .dateTime.day())
-                    .font(.callout.weight(shown || today ? .bold : .medium).monospacedDigit())
-                    .foregroundStyle(shown ? Color.bone : today ? .sageDeep : .ink)
+            (compact ? AnyLayout(HStackLayout(spacing: Spacing.x1)) : AnyLayout(VStackLayout(spacing: 1))) {
+                Text(date.formatted(.dateTime.weekday(.narrow))).font(.caption2.weight(.semibold)).opacity(shown ? 0.85 : 0.6)
+                Text(date.formatted(.dateTime.day())).font((compact ? Font.subheadline : .headline).weight(shown || today ? .bold : .medium).monospacedDigit())
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.x1)
-            .background {
-                if shown {
-                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Color.sageDeep)
-                } else if today {
-                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.sageDeep.opacity(0.55), lineWidth: 1.5)
+            .foregroundStyle(ink)
+            .frame(width: compact ? nil : side, height: compact ? 32 : side)
+            .frame(maxWidth: compact ? .infinity : nil)
+            .overlay(alignment: .bottom) {
+                if !compact, marked.contains(Calendar.current.startOfDay(for: date)) {
+                    Circle().fill(shown ? Color.white : .sageDeep).frame(width: 4, height: 4).offset(y: 6)
                 }
             }
-            .contentShape(.rect(cornerRadius: Radius.control))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel((today ? "Today, " : "") + date.formatted(.dateTime.weekday(.wide).month().day()))
+        .glassEffect(shown ? .regular.tint(.sageDeep).interactive() : .regular.interactive(), in: compact ? AnyShape(.capsule) : AnyShape(.circle))
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel((today ? "Today, " : "") + date.formatted(.dateTime.weekday(.wide).month().day()) + (marked.contains(Calendar.current.startOfDay(for: date)) ? ", has plans" : ""))
         .accessibilityAddTraits(shown ? .isSelected : [])
     }
 }

@@ -130,6 +130,6 @@ enum Scenes {
                 SkeletonRows(count: 3)
                 ContentUnavailableView("No devices yet", systemImage: "lightbulb", description: Text("Add devices from the Ghar page on your Mac or the box."))
             }.padding(20).frame(maxHeight: .infinity, alignment: .top).padding(.top, 80).background(Color.bone))),
-        ] + agents(services) + landscape(services)
+        ] + agents(services) + landscape(services) + planner(services)
     }
 }

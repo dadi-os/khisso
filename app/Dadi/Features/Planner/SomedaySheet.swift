@@ -20,6 +20,7 @@ struct SomedaySheet: View {
     @Environment(PlannerStore.self) private var planner
     @Environment(SomedayAsks.self) private var asks
     @Environment(Toaster.self) private var toaster
+    @Environment(AgentsStore.self) private var agentRoster
     let actions: PlannerActions
     /// False while dadi is out of reach: what is shown is the last answer and no ask can be sent.
     let online: Bool
@@ -45,7 +46,6 @@ struct SomedaySheet: View {
                 content(now: context.date)
             }
             .navigationTitle("Someday")
-            .navigationSubtitle(summary)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by title or keeper")
             .toolbar {
@@ -91,12 +91,6 @@ struct SomedaySheet: View {
                 }
             }
         }
-    }
-
-    /// What waits, under the title.
-    private var summary: String {
-        let total = model.tasks.count + model.plans.count
-        return model.loaded ? "\(total) \(total == 1 ? "thing" : "things") with no time yet" : "Loading"
     }
 
     private func scrolling(tasks: [PlanTask], plans: [Plan], now: Date) -> some View {
@@ -174,6 +168,7 @@ struct SomedaySheet: View {
         return SomedayRow(
             title: task.title,
             meta: meta,
+            keeper: PlanOwner.keptBy(task.owner).map { (actions.name(of: $0), agentRoster.icon(of: $0)) },
             asked: asks.pending(for: task.id, at: now)?.text,
             struck: actions.ticker.isDone(task),
             armed: model.armed == task.id,
@@ -187,7 +182,7 @@ struct SomedaySheet: View {
 
     private func planRow(_ plan: Plan) -> some View {
         let when = "\(plan.startAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(Phrase.clock(plan.startAt))"
-        return SomedayRow(title: plan.title, meta: [when, keeper(plan.owner)].compactMap { $0 }.joined(separator: " · "), open: { actions.sheet = .plan(plan) })
+        return SomedayRow(title: plan.title, meta: [when, keeper(plan.owner)].compactMap { $0 }.joined(separator: " · "), keeper: PlanOwner.keptBy(plan.owner).map { (actions.name(of: $0), agentRoster.icon(of: $0)) }, open: { actions.sheet = .plan(plan) })
     }
 
     /// Asks the keeper of `task` to schedule it on `day`; a task nobody keeps says so instead. True when an ask was made.

@@ -19,6 +19,8 @@ extension Scenes {
             shot("landscapePlannerDay") { LandscapeShellHost(services: services, page: .planner) },
             shot("landscapePlannerDayDark", dark: true) { LandscapeShellHost(services: services, page: .planner) },
             shot("landscapePlannerWeek") { LandscapeShellHost(services: services, page: .planner, route: week) },
+            shot("landscapePlannerWeekDark", dark: true) { LandscapeShellHost(services: services, page: .planner, route: week) },
+            shot("landscapePlannerChecklist") { LandscapeShellHost(services: services, page: .planner, route: PlannerRoute(remembered: "Checklist")) },
             shot("landscapePlannerMonth") { LandscapeShellHost(services: services, page: .planner, route: PlannerRoute(mode: .month)) },
             shot("landscapePlannerMonthDark", dark: true) { LandscapeShellHost(services: services, page: .planner, route: PlannerRoute(mode: .month)) },
             shot("landscapeSomeday", wait: 9) { SomedayHost(services: services, online: true, action: .none) },

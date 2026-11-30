@@ -12,9 +12,12 @@ struct PhoneHome: View {
     /// - Parameters:
     ///   - drafts: the thread drafts to start from; a scene passes some already typed.
     ///   - route: where the Planner starts; a scene passes the Week or the Month.
-    init(toaster: Toaster, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts(), route: PlannerRoute = PlannerRoute()) {
-        (self.toaster, self.online, _page, _drafts, _planner) = (toaster, online, page, State(initialValue: drafts), State(initialValue: route))
+    init(toaster: Toaster, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts(), route: PlannerRoute? = nil) {
+        (self.toaster, self.online, _page, _drafts, _planner) = (toaster, online, page, State(initialValue: drafts), State(initialValue: route ?? PlannerRoute(remembered: UserDefaults.standard.string(forKey: Self.plannerViewKey))))
     }
+
+    /// Where the Planner's last view is kept, so it opens where Ankur left it.
+    static let plannerViewKey = "plannerView"
 
     /// What the Agents tab shows: the list or a thread, kept while another tab is open.
     @State private var dadiPage: HomeView.Page = .dadi
@@ -65,6 +68,7 @@ struct PhoneHome: View {
             .overlay { RouterCompose(dock: router, active: threads.routing, send: sendToRouter) }
             .toasts(toaster, inset: Spacing.x2)
             .sensoryFeedback(.done, trigger: router.handedOff)
+            .onChange(of: planner.view) { _, view in UserDefaults.standard.set(view.rawValue, forKey: Self.plannerViewKey) }
             .homeToasts(toaster, routerSending: router.sending, openAgent: { agentSheet = $0 })
     }
 

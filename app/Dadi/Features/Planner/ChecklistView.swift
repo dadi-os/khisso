@@ -28,23 +28,6 @@ struct ChecklistView: View {
 
     private var day: Date { Calendar.current.startOfDay(for: .now) }
 
-    /// One line of the list.
-    private enum Entry: Identifiable {
-        case header(String, Int, late: Bool)
-        case task(PlanTask)
-        case done([PlanTask])
-        case empty
-
-        var id: String {
-            switch self {
-            case .header(let label, _, _): "h:\(label)"
-            case .task(let task): "t:\(task.id)"
-            case .done: "done"
-            case .empty: "empty"
-            }
-        }
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -111,72 +94,61 @@ struct ChecklistView: View {
     }
 
     private func list(now: Date) -> some View {
-        let entries = entries()
-        return List {
-            FeedBanner(online: online, error: error, readAt: readAt)
-                .listRowSeparator(.hidden)
-            ForEach(entries) { entry in
-                row(entry, now: now)
-                    .transition(.opacity)
-            }
-        }
-        .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, 1)
-        .opacity(online ? 1 : 0.6)
-        .animation(Motion.exit, value: entries.map(\.id))
-        .refreshable { retries += 1 }
-    }
-
-    private func entries() -> [Entry] {
         let groups = groups
         let (_, total) = progress
-        var out: [Entry] = []
-        if total == 0 { out.append(.empty) }
-        if !groups.pastDue.isEmpty {
-            out.append(.header("Past due", groups.pastDue.count, late: true))
-            out += groups.pastDue.map(Entry.task)
-        }
-        if !groups.open.isEmpty {
-            out.append(.header(Calendar.current.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), groups.open.count, late: false))
-            out += groups.open.map(Entry.task)
-        }
-        if !groups.done.isEmpty { out.append(.done(groups.done)) }
-        return out
-    }
-
-    @ViewBuilder
-    private func row(_ entry: Entry, now: Date) -> some View {
-        switch entry {
-        case .empty:
-            ContentUnavailableView("Nothing to check off", systemImage: "checklist", description: Text("Tasks appear here as agents add them.")).padding(.vertical, Spacing.x4)
-        case .header(let label, let count, let late):
-            HStack(spacing: Spacing.x1) {
-                if late { Circle().fill(Color.lateDot).frame(width: 6, height: 6) }
-                Text(label.uppercased()).tracking(1.8)
-                Text("\(count)").fontWeight(.medium)
+        let today = Calendar.current.isDateInToday(day)
+        return List {
+            FeedBanner(online: online, error: error, readAt: readAt)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            if total == 0 {
+                ContentUnavailableView("Nothing to check off", systemImage: "checklist", description: Text("Tasks appear here as agents add them."))
+                    .listRowBackground(Color.clear)
             }
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(late ? Color.lateInk : .inkMuted)
-            .padding(.top, Spacing.x3)
-            .padding(.bottom, 2)
-            .accessibilityAddTraits(.isHeader)
-        case .task(let task):
-            taskRow(task, now: now)
-        case .done(let done):
-            Expandable(isOpen: $doneOpen, look: .row) {
-                Text("Done").font(.caption.weight(.semibold))
-            } trailing: {
-                Text("\(done.count)")
-            } content: {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(done) { task in
-                        ChecklistRow(task: task, done: actions.ticker.isDone(task), now: now) {
-                            actions.ticker.tick(id: task.id, title: task.title, done: !actions.ticker.isDone(task))
-                        } open: { actions.sheet = .task(task) }
+            section(groups.pastDue, title: "Past due", late: true, now: now)
+            section(groups.open, title: today ? "Today" : day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), late: false, now: now)
+            if !groups.done.isEmpty {
+                Section {
+                    Expandable(isOpen: $doneOpen, look: .row) {
+                        Text("Done").font(.subheadline.weight(.semibold))
+                    } trailing: {
+                        Text("\(groups.done.count)")
+                    } content: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(groups.done) { task in
+                                ChecklistRow(task: task, done: actions.ticker.isDone(task), now: now) {
+                                    actions.ticker.tick(id: task.id, title: task.title, done: !actions.ticker.isDone(task))
+                                } open: { actions.sheet = .task(task) }
+                            }
+                        }
                     }
                 }
             }
-            .padding(.top, Spacing.x1)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 1)
+        .opacity(online ? 1 : 0.6)
+        .animation(Motion.exit, value: groups)
+        .refreshable { retries += 1 }
+    }
+
+    /// A group of tasks as an inset card under its title and count; nothing when the group is empty.
+    @ViewBuilder
+    private func section(_ tasks: [PlanTask], title: String, late: Bool, now: Date) -> some View {
+        if !tasks.isEmpty {
+            Section {
+                ForEach(tasks) { taskRow($0, now: now).transition(.opacity) }
+            } header: {
+                HStack(spacing: Spacing.x1) {
+                    if late { Circle().fill(Color.lateDot).frame(width: 6, height: 6) }
+                    Text(title)
+                    Text("\(tasks.count)").foregroundStyle(.inkMuted)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(late ? Color.lateInk : .ink)
+                .textCase(nil)
+            }
         }
     }
 

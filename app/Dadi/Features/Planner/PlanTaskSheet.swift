@@ -34,7 +34,7 @@ struct PlanTaskSheet: View {
             if let close = task.closesAt { FactRow(label: "Closes", value: "\(close.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) \(Phrase.clock(close))", late: status.tone == .late) }
             if done { FactRow(label: "Done", value: "Yes") }
             if let hub = task.hub { FactRow(label: "Course", value: hub.title) }
-            if let agent { FactRow(label: "Owner", value: actions.name(of: agent)) }
+            if let agent { FactRow(label: "Owner") { KeeperName(agent: agent, actions: actions) } }
             if let seen = task.verifiedAt { FactRow(label: "Last confirmed", value: Phrase.agoPhrase(now.timeIntervalSince(seen))) }
         } rail: {
             ActionRail(items: items)

@@ -22,7 +22,7 @@ struct SomedayDock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
-            Text(hint).font(.footnote).foregroundStyle(.inkMuted).lineLimit(grid ? 4 : 2)
+            if let hint { Text(hint).font(.footnote).foregroundStyle(.inkMuted).lineLimit(grid ? 4 : 2) }
             if grid {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.x2), count: 2), spacing: Spacing.x2) {
                     ForEach(days, id: \.self) { day in tile(day) }
@@ -51,10 +51,11 @@ struct SomedayDock: View {
         .dadiAnimation(Motion.snap, value: armedTitle)
     }
 
-    private var hint: String {
+    /// The one line the dock says while it matters: nothing can be scheduled, or which task waits for a day.
+    private var hint: String? {
         if !enabled { return "dadi is unreachable, so nothing can be scheduled right now" }
         if let armedTitle { return "Pick a day for “\(armedTitle)”" }
-        return "Hold a task and drop it on a day, or tap Schedule on one, to ask its agent to schedule it"
+        return nil
     }
 
     private func tile(_ day: Date) -> some View {

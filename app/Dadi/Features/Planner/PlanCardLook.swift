@@ -90,7 +90,7 @@ extension View {
     func planCardSurface(_ look: PlanCardLook, radius: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return background {
-            shape.fill(Color.bone)
+            shape.fill(Color.bone.opacity(0.72))
             shape.fill(look.fillColor)
         }
         .overlay { shape.strokeBorder(look.borderColor, style: StrokeStyle(lineWidth: look.lineWidth, dash: look.dashed ? [4, 3] : [])) }

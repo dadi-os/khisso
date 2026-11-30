@@ -136,7 +136,7 @@ struct PlannerPage: View {
             case .timeline:
                 switch route.mode {
                 case .day:
-                    DayView(actions: actions, online: online, day: route.day ?? .now, scrollNow: scrollNow)
+                    DayView(actions: actions, online: online, day: route.day ?? .now, scrollNow: scrollNow, showChecklist: { withAnimation(Motion.settle) { route.showChecklist() } })
                         .id(route.day)
                         .transition(.opacity)
                 case .month:
@@ -180,9 +180,6 @@ struct PlannerPage: View {
                 }
                 .disabled(route.section == .checklist)
             }
-            if landscape, route.section == .timeline {
-                ToolbarItem(placement: .principal) { PlannerViewPicker(route: $route) }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { goingTo = true } label: { Label("Go to date", systemImage: "calendar") }
             }
@@ -194,19 +191,12 @@ struct PlannerPage: View {
         }
     }
 
-    /// The title's menu: Timeline or Checklist, and in portrait the timeline's Day or Month.
+    /// The title's menu: Day, Week (landscape), Month or Checklist, the one place views are chosen.
     @ViewBuilder
     private var titleMenu: some View {
-        Picker("Page", selection: Binding(get: { route.section }, set: { next in withAnimation(Motion.settle) { route = PlannerGoTo.picking(next, from: route) } })) {
-            ForEach(PlannerSection.allCases, id: \.self) { section in
-                Label(section.rawValue, systemImage: section.symbol).tag(section)
-            }
-        }
-        if route.section == .timeline, !landscape {
-            Picker("View", selection: Binding(get: { route.mode }, set: { mode in withAnimation(Motion.settle) { route.show(mode) } })) {
-                ForEach(PlannerMode.allCases, id: \.self) { mode in
-                    Label(mode.rawValue, systemImage: mode.symbol).tag(mode)
-                }
+        Picker("View", selection: Binding(get: { route.week && !landscape ? .day : route.view }, set: { next in withAnimation(Motion.settle) { route.choose(next) } })) {
+            ForEach(PlannerView.allCases.filter { landscape || $0 != .week }, id: \.self) { view in
+                Label(view.rawValue, systemImage: view.symbol).tag(view)
             }
         }
     }

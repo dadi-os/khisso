@@ -15,6 +15,8 @@ struct NowLine: View {
     var short = false
     /// Space above the axis's first minute.
     var inset: CGFloat = 0
+    /// Where a minute sits when the axis folds free time (Day); nil for a plain linear axis.
+    var place: ((Int) -> CGFloat)?
     /// How visible the line is; the pill stays solid.
     var lineOpacity = 1.0
 
@@ -36,7 +38,7 @@ struct NowLine: View {
                         .fixedSize()
                         .offset(x: 4, y: -(Self.pillHeight / 2 - 1))
                 }
-                .offset(y: inset + CGFloat(minute - origin) * scale)
+                .offset(y: place?(minute) ?? inset + CGFloat(minute - origin) * scale)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }

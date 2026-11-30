@@ -10,9 +10,34 @@ struct PlanRow: View {
     let timeColumn: CGFloat
     let actions: PlannerActions
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         let end = plan.endAt ?? plan.startAt
         let look = PlanCardLook(plan, state: state)
+        if typeSize.isAccessibilitySize {
+            stacked(end: end, look: look)
+        } else {
+            row(end: end, look: look)
+        }
+    }
+
+    /// At accessibility text sizes the time column cannot hold a time, so the time sits over the title in a card that grows.
+    private func stacked(end: Date, look: PlanCardLook) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(plan.allDay ? "All day" : Phrase.clock(plan.startAt)).font(.caption.monospacedDigit()).foregroundStyle(.inkMuted)
+            Text(plan.title).font(.headline).foregroundStyle(plan.declined || look.struck ? Color.inkMuted : .ink).strikethrough(look.struck).multilineTextAlignment(.leading)
+            Text(fact(end: end, caption: look.caption)).font(.caption).foregroundStyle(current || look.check ? Color.sageDeep : .inkMuted).multilineTextAlignment(.leading)
+        }
+        .padding(Spacing.x3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .planCardSurface(look, radius: 16)
+        .contentShape(.rect)
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 16, style: .continuous))
+        .contextMenu { PlanMenu(plan: plan, actions: actions) }
+    }
+
+    private func row(end: Date, look: PlanCardLook) -> some View {
         HStack(spacing: 0) {
             Text(plan.allDay ? "All day" : Phrase.clock(plan.startAt))
                 .font(.caption.monospacedDigit())

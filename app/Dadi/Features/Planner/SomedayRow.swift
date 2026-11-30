@@ -7,6 +7,8 @@ struct SomedayRow: View {
     let title: String
     /// The quiet line: who keeps it and when it was last checked, or a plan's day and keeper.
     let meta: String
+    /// The agent that keeps it, drawn as its avatar before the quiet line.
+    var keeper: (name: String, icon: String)?
     /// The ask waiting on the task's agent, which replaces the quiet line.
     var asked: String?
     /// Ticked and about to collapse: the title is struck through.
@@ -36,12 +38,15 @@ struct SomedayRow: View {
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                     if let line = asked ?? (meta.isEmpty ? nil : meta) {
-                        Text(line)
-                            .font(.caption)
-                            .foregroundStyle(asked == nil ? Color.inkMuted : .sageText)
-                            .fontWeight(asked == nil ? .regular : .medium)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
+                        HStack(spacing: Spacing.x1) {
+                            if asked == nil, let keeper { AgentTile(name: keeper.name, icon: keeper.icon, size: 16) }
+                            Text(line)
+                                .font(.caption)
+                                .foregroundStyle(asked == nil ? Color.inkMuted : .sageText)
+                                .fontWeight(asked == nil ? .regular : .medium)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

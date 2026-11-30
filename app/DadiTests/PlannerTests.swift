@@ -532,7 +532,7 @@ struct WeekMetricsTests {
     @Test func theWeekOpensOnTheHourBeforeTheEarliestPlanOrNow() {
         #expect(WeekMetrics.opening(starts: [9 * 60 + 30, 13 * 60], nowMinute: nil) == 8 * 60)
         #expect(WeekMetrics.opening(starts: [9 * 60 + 30], nowMinute: 7 * 60 + 10) == 6 * 60)
-        #expect(WeekMetrics.opening(starts: [9 * 60 + 30], nowMinute: 15 * 60) == 8 * 60)
+        #expect(WeekMetrics.opening(starts: [9 * 60 + 30], nowMinute: 15 * 60) == 14 * 60)
         #expect(WeekMetrics.opening(starts: [30], nowMinute: nil) == 0)
         #expect(WeekMetrics.opening(starts: [], nowMinute: nil) == 6 * 60)
     }

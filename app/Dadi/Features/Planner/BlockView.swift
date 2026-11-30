@@ -14,6 +14,7 @@ struct BlockView: View {
     let actions: PlannerActions
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.landscape) private var landscape
 
     var body: some View {
         let plan = segment.block
@@ -47,7 +48,8 @@ struct BlockView: View {
                     }
                 }
                 if !compact && !narrow {
-                    Text(situation(plan)).font(.caption.weight(look.check ? .semibold : .regular)).foregroundStyle(look.check || state == .now ? Color.sageDeep : .inkMuted).lineLimit(1).padding(.leading, Spacing.x3)
+                    // The Now card above the Day already says "Now · time left" for the plan on now.
+                    if state != .now || landscape || look.caption != nil { Text(situation(plan)).font(.caption.weight(look.check ? .semibold : .regular)).foregroundStyle(look.check || state == .now ? Color.sageDeep : .inkMuted).lineLimit(1).padding(.leading, Spacing.x3) }
                     if let third = thirdLine(plan), height >= 78 {
                         Text(third).font(.caption).foregroundStyle(.inkMuted).lineLimit(1).padding(.leading, Spacing.x3)
                     }

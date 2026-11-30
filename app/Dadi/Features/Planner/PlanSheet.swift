@@ -29,11 +29,6 @@ struct PlanSheet: View {
             facts(agent: agent)
         } rail: {
             ActionRail(items: items)
-            if tellable, let agent {
-                Text("Going and Not going open \(actions.name(of: agent))’s thread with your answer ready.")
-                    .font(.caption)
-                    .foregroundStyle(.inkFaint)
-            }
         } sections: {
             InsetCard(title: "Notes") {
                 ForEach(Array(notes.enumerated()), id: \.offset) { _, text in
@@ -72,7 +67,7 @@ struct PlanSheet: View {
             TapRow(label: call.service, value: call.host, open: call.url, copy: call.url.absoluteString, copyTitle: "Copy link", hint: "Opens the call. Long press to copy the link.", glyph: "video", wrap: false)
         }
         if let hub = plan.hub, hub.title != plan.title { FactRow(label: "Course", value: hub.title) }
-        if let agent { FactRow(label: "Kept by", value: actions.name(of: agent)) }
+        if let agent { FactRow(label: "Kept by") { KeeperName(agent: agent, actions: actions) } }
         if let rsvp = plan.rsvp { FactRow(label: "Going", value: rsvp == .yes ? "Yes" : "No, declined") }
         if let attended = plan.attended { FactRow(label: "Attended", value: attended ? "Yes, you were there" : "No, you were not") }
     }

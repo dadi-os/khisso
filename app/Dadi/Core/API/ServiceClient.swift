@@ -94,7 +94,7 @@ struct ServiceClient: Sendable {
 
     /// GET `path` and return the response body's bytes as they are.
     func data(_ path: String, timeout: TimeInterval = 30) async throws -> Data {
-        let (data, response) = try await session.data(for: request("GET", path, timeout: timeout))
+        let (data, response) = try await transfer { try await session.data(for: request("GET", path, timeout: timeout)) }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             throw Self.error(status: status, body: data)
@@ -180,7 +180,7 @@ struct ServiceClient: Sendable {
         var req = request("POST", path, timeout: timeout)
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try ServiceJSON.encoder.encode(body)
-        let (data, response) = try await session.data(for: req)
+        let (data, response) = try await transfer { try await session.data(for: req) }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             throw Self.error(status: status, body: data)
@@ -189,7 +189,7 @@ struct ServiceClient: Sendable {
 
     /// DELETE `path` for a response with no body (204).
     func delete(_ path: String, timeout: TimeInterval = 30) async throws {
-        let (data, response) = try await session.data(for: request("DELETE", path, timeout: timeout))
+        let (data, response) = try await transfer { try await session.data(for: request("DELETE", path, timeout: timeout)) }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             throw Self.error(status: status, body: data)
@@ -250,8 +250,18 @@ struct ServiceClient: Sendable {
         return req
     }
 
+    /// Runs one request. A request URLSession cancelled because its task was cancelled (a page that went away, a
+    /// rotation) is a `CancellationError`, which callers already treat as no outcome, not a failed service.
+    private func transfer<R>(_ perform: () async throws -> R) async throws -> R {
+        do {
+            return try await perform()
+        } catch let error as URLError where error.code == .cancelled && Task.isCancelled {
+            throw CancellationError()
+        }
+    }
+
     private func send<T: Decodable>(_ req: URLRequest, decoder: JSONDecoder = ServiceJSON.decoder) async throws -> T {
-        let (data, response) = try await session.data(for: req)
+        let (data, response) = try await transfer { try await session.data(for: req) }
         return try decode(data, response, req, decoder: decoder)
     }
 

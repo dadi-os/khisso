@@ -61,11 +61,11 @@ enum WeekMetrics {
         ((pageWidth - cardPad * 2 - axis - gutter) / CGFloat(days)).rounded(.down)
     }
 
-    /// The minute at the top of the hours when the week opens: the hour before the earliest plan of the week, or before
-    /// now when today is in the week and now is earlier; 6 AM for an empty week; never above midnight.
+    /// The minute at the top of the hours when the week opens: the hour before now when today is in the week, else before the earliest plan of the week;
+    /// 6 AM for an empty week; never above midnight.
     static func opening(starts: [Int], nowMinute: Int?) -> Int {
         guard let first = starts.min() else { return 6 * 60 }
-        let focus = nowMinute.map { min(first, $0) } ?? first
+        let focus = nowMinute ?? first
         return max(0, (focus - 60) / 60 * 60)
     }
 }

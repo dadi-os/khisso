@@ -14,9 +14,9 @@ struct NowNextCards: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let glance = PlannerGoTo.nowNext(actions.shown(plans), now: context.date)
             HStack(spacing: 0) {
-                half("Now", plan: glance.current, detail: glance.current.map { PlanTime.status($0, now: context.date, state: .now) }, empty: "Nothing on now")
+                half("Now", plan: glance.current, detail: glance.current.map { PlanTime.status($0, now: context.date, state: .now).replacingOccurrences(of: "Now · ", with: "") }, empty: "Nothing on now")
                 Rectangle().fill(.rule).frame(width: 1, height: 32)
-                half("Next", plan: glance.next, detail: glance.next.map { PlanTime.status($0, now: context.date, state: .next) }, empty: "Nothing next")
+                half("Next", plan: glance.next, detail: glance.next.map { PlanTime.status($0, now: context.date, state: .next).replacingOccurrences(of: "Starts ", with: "") }, empty: "Nothing next")
             }
             .background(.boneRaised.opacity(0.7), in: .rect(cornerRadius: Radius.card, style: .continuous))
             .opacity(online ? 1 : 0.6)
@@ -29,10 +29,12 @@ struct NowNextCards: View {
             if let plan { actions.sheet = .plan(plan) }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(detail.map { "\(label) \u{00B7} \($0)" } ?? label)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(plan == nil ? Color.inkFaint : .sageDeep)
-                    .lineLimit(1)
+                HStack(spacing: Spacing.x1) {
+                    Text(label).font(.caption.weight(.semibold)).foregroundStyle(plan == nil ? Color.inkFaint : .sageDeep)
+                    Spacer(minLength: 0)
+                    if let detail { Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.inkMuted).minimumScaleFactor(0.8) }
+                }
+                .lineLimit(1)
                 Text(plan?.title ?? empty)
                     .font(.subheadline.weight(plan == nil ? .regular : .semibold))
                     .foregroundStyle(plan == nil ? Color.inkMuted : .ink)
