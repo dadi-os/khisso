@@ -26,6 +26,10 @@ struct AgentsView: View {
     /// Opens the legend of the marks.
     let legend: () -> Void
 
+    /// The one left edge of the page: the list's margin, which the Idle header and the rows' avatars sit on with no inset of
+    /// their own, the width of the system's large-title margin on this phone (20 pt).
+    static let edge = Spacing.x5
+
     @State private var query = ""
     /// Whether the search field is open; held here so closing it stays closed while the page redraws.
     @State private var searching = false
@@ -58,6 +62,7 @@ struct AgentsView: View {
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListHeaderHeight, 0)
         .contentMargins(.top, 0, for: .scrollContent)
+        .contentMargins(.horizontal, Self.edge, for: .scrollContent)
         .overlay { unavailable(split) }
         .refreshable { await reload() }
         .searchable(text: $query, isPresented: $searching, prompt: "Search agents")
@@ -103,6 +108,7 @@ struct AgentsView: View {
             Text("\(count)").font(.title2.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit()
         }
         .textCase(nil)
+        .listRowInsets(EdgeInsets(top: Spacing.x4, leading: 0, bottom: Spacing.x2, trailing: 0))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -144,7 +150,7 @@ struct AgentsView: View {
         AgentRow(entry: entry)
             .listRowBackground(Color.clear)
             .listRowSeparatorTint(Color.primary.opacity(0.08))
-            .listRowInsets(EdgeInsets(top: Spacing.x2, leading: Spacing.x1, bottom: Spacing.x2, trailing: Spacing.x1))
+            .listRowInsets(EdgeInsets(top: Spacing.x2, leading: 0, bottom: Spacing.x2, trailing: 0))
             .swipeActions(edge: .trailing) {
                 Button { details(entry.id) } label: { Label("Details", systemImage: "info.circle") }
                     .tint(.gray)
