@@ -30,11 +30,23 @@ struct AgentsTab: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     /// The split view's columns: the list stays beside the thread, as Mail keeps its mailbox beside a message.
     @State private var columns = NavigationSplitViewVisibility.all
+    /// True while the legend of the marks is up.
+    @State private var legend = false
+    /// True while the Retired Agents sheet is up.
+    @State private var retired = false
 
     var body: some View {
+        content
+            .sheet(isPresented: $legend) { PresenceLegend() }
+            .sheet(isPresented: $retired) { RetiredAgents { show(.thread($0)) } }
+    }
+
+    /// The split view or the stack, by the width.
+    @ViewBuilder
+    private var content: some View {
         if widthClass == .regular {
             NavigationSplitView(columnVisibility: $columns) {
-                list
+                list.navigationSplitViewColumnWidth(min: 360, ideal: 380, max: 400)
             } detail: {
                 if let agentId = selection.wrappedValue {
                     thread(agentId)
@@ -59,11 +71,12 @@ struct AgentsTab: View {
         }
     }
 
+
     /// The agents, with Talk to Dadi in the bar while the accessory is off.
     private var list: some View {
-        AgentsView(threads: threads.threads, filter: $filter, presence: agents.presence(of:), running: agents.running(of:), error: threads.error, loading: !threads.loaded, reload: { await threads.load() }, selection: selection, details: openDetails) { agentId in
+        AgentsView(entries: AgentEntry.all(agents: agents, threads: threads), filter: $filter, error: threads.error, loading: !threads.loaded, reload: { await threads.load() }, selection: selection, details: openDetails, markRead: { agentId in
             Task { await threads.markAllRead(agentId: agentId) }
-        }
+        }, legend: { legend = true })
         .task(id: threads.threads.prefix(ThreadsStore.warmThreads).map(\.agentId)) { await threads.warmHistories() }
         .toolbar {
             if wide {
@@ -81,7 +94,7 @@ struct AgentsTab: View {
         .id(agentId)
         .toolbar {
             if threads.routing {
-                ToolbarItem(placement: .topBarTrailing) { RouterMark(active: true, size: 26) }
+                ToolbarItem(placement: .topBarTrailing) { DadiMark(size: 26, active: true) }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             if widthClass != .regular {
@@ -108,12 +121,12 @@ struct AgentsTab: View {
         } choose: { next in
             withAnimation(Motion.snap) { filter = next }
             show(.dadi)
-        }
+        } retired: { retired = true } legend: { legend = true }
     }
 
     private var talkButton: some View {
         Button(action: talk) {
-            RouterMark(active: threads.routing, size: 26)
+            DadiMark(size: 26, active: threads.routing)
         }
         .disabled(!online)
         .accessibilityLabel("Talk to Dadi")

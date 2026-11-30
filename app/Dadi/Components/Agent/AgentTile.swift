@@ -28,7 +28,7 @@ struct AgentTile: View {
             .frame(width: size, height: size)
         Group {
             if glass {
-                glyph.glassEffect(.regular.tint(AgentTint.fill(name, scheme).opacity(0.9)).interactive(), in: shape)
+                glyph.glassEffect(.regular.tint(AgentTint.fill(name, scheme).opacity(0.9)), in: shape)
             } else {
                 glyph.background(AgentTint.fill(name, scheme), in: shape)
             }

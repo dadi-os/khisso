@@ -11,6 +11,8 @@ enum Motion {
     static let pop = Animation.bouncy(duration: 0.5, extraBounce: 0.12)
     /// The ambient breath, 2.4 s each way.
     static let breath = Animation.easeInOut(duration: 2.4).repeatForever(autoreverses: true)
+    /// The Now grid reflowing: tiles entering, leaving and gliding to their new places.
+    static let reflow = Animation.spring(response: 0.6, dampingFraction: 0.8)
     /// A check drawing in (thaali's 0.32 s).
     static let draw = Animation.easeOut(duration: 0.32)
     /// A quick change that should not be noticed as motion.
@@ -25,8 +27,22 @@ enum Motion {
 @propertyWrapper
 struct ReducedMotion: DynamicProperty {
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.holdsStill) private var held
 
-    var wrappedValue: Bool { reduced }
+    var wrappedValue: Bool { reduced || held }
+}
+
+private struct HoldsStillKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True when a view tree is held as if Reduce Motion were on: the system setting is read-only, so the harness sets this to
+    /// photograph the still poses.
+    var holdsStill: Bool {
+        get { self[HoldsStillKey.self] }
+        set { self[HoldsStillKey.self] = newValue }
+    }
 }
 
 private struct DadiAnimation<Value: Equatable>: ViewModifier {

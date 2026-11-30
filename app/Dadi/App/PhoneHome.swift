@@ -121,7 +121,7 @@ struct PhoneHome: View {
     private var talkItem: some ToolbarContent {
         if wide {
             ToolbarItem(placement: .topBarLeading) {
-                Button { router.compose() } label: { RouterMark(active: threads.routing, size: 26) }
+                Button { router.compose() } label: { DadiMark(size: 26, active: threads.routing) }
                     .disabled(!online)
                     .accessibilityLabel("Talk to Dadi")
             }
@@ -156,13 +156,15 @@ struct PhoneHome: View {
         return ThreadAccessory(name: threads.name(of: agentId), draft: drafts.draft(for: agentId))
     }
 
-    /// Hands the composer's words to the router and toasts where they went. A
+    /// Hands the composer's words to the router and, once it has sent them, opens the thread it chose when the Agents list is
+    /// open; from any other page it toasts where they went instead (tap opens the thread), so the page is never taken away. A
     /// failed run keeps the draft, copies it to the clipboard and toasts the
     /// router's own words; tapping the toast reopens the composer.
     private func sendToRouter() {
         router.send(threads: threads, files: fileStore) { messages in
             guard let first = messages.first else { return }
             let agent = first.toAgentId
+            if case .dadi = page { return show(.thread(agent)) }
             toaster.show(Toast(key: "routed", title: "Sent to \(threads.name(of: agent))", detail: first.content, symbol: "checkmark.circle.fill") { show(.thread(agent)) })
         } failed: { message in
             UIPasteboard.general.string = router.draft

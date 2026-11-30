@@ -41,6 +41,7 @@ enum Fixtures {
     static func response(host: String, method: String, path: String, body: [String: Any]) -> Any? {
         switch (host, method, path) {
         case ("hath.dadi", "POST", "/messages"): return plannerMode == "sendfail" ? nil : ["to_agent_id": body["to_agent_id"] ?? "", "content": body["content"] ?? "", "seq": 11, "created_at": ago(0)]
+        case ("hath.dadi", "GET", "/threads") where liveCount != nil: return ["threads": threads]
         case ("hath.dadi", "GET", "/threads") where BoardFixtures.get("threads") != nil: return ["threads": BoardFixtures.get("threads")!]
         case ("nas.dadi", "GET", "/tasks") where BoardFixtures.get("nasTasks") != nil:
             guard let tasks = BoardFixtures.get("nasTasks") as? [[String: Any]] else { return BoardFixtures.get("nasTasks")! }
@@ -101,7 +102,8 @@ enum Fixtures {
     }
 
     static var threads: [[String: Any]] {
-        [
+        if let count = liveCount { return rosterThreads(live: count) }
+        return [
             ["agent_id": "cse-431-specialist", "agent_name": "cse-431-specialist", "last_message": "The Graph Algorithms quiz is **Thursday, Nov 19** at 1:40 PM.", "last_at": ago(4), "from_user": false, "unread": 0, "read_seq": 10],
             ["agent_id": "networking-specialist", "agent_name": "networking-specialist", "last_message": "8 invites are ready for tomorrow at 8 AM.", "last_at": ago(70), "from_user": false, "unread": 2],
             ["agent_id": "efficiency-specialist", "agent_name": "efficiency-specialist", "last_message": "Prep placed Mon and Wed afternoons.", "last_at": ago(180), "from_user": false, "unread": 1],
@@ -133,6 +135,7 @@ enum Fixtures {
     static var browserTarget: [String: Any] { ["kind": "helper", "task": "task/browser/4", "helper": "browser", "status": "working", "host": "cse.msu.edu"] }
 
     static var agents: [[String: Any]] {
+        if let count = liveCount { return rosterAgents(live: count) }
         let mode = hathMode
         var running: [String: Any] = ["working": false, "waiting_on": NSNull(), "job": NSNull()]
         var main = presence("idle")

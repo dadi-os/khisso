@@ -113,13 +113,16 @@ struct AgentSurfaceTests {
         #expect(ActivityLabel.text(.idle) == nil && ActivityLabel.text(.stopped) == nil)
     }
 
-    @Test func rowsSayWhatPresenceSays() throws {
-        let thread = ThreadSummary(agentId: "a", agentName: "a", lastMessage: "last words", lastAt: .now, fromUser: false, unread: 0, readSeq: nil)
-        #expect(AgentGroups.line(thread, presence: Self.presence(.working, activity: "Reading piazza.com")) == "Reading piazza.com")
-        #expect(AgentGroups.line(thread, presence: Self.presence(.working)) == "Working")
-        #expect(AgentGroups.line(thread, presence: Self.presence(.waiting, activity: "Waiting on a browser helper (piazza.com)")) == "Waiting on a browser helper (piazza.com)")
-        #expect(AgentGroups.line(thread, presence: Self.presence(.stopped, since: .now)) == "Stopped just now")
-        #expect(AgentGroups.line(thread, presence: .quiet) == "last words")
+    @Test func tilesSayWhatPresenceAndThoughtSay() throws {
+        func entry(_ presence: Presence, thought: String? = nil, overdue: Bool = false) -> AgentEntry {
+            AgentEntry(id: "a", name: "a", icon: "clock", presence: presence, thought: thought, overdue: overdue, thread: nil)
+        }
+        #expect(entry(Self.presence(.working, activity: "Reading piazza.com")).line == "Reading piazza.com")
+        #expect(entry(Self.presence(.working, activity: "Reading piazza.com"), thought: "Checking the syllabus").line == "Checking the syllabus")
+        #expect(entry(Self.presence(.working)).line == "Working")
+        #expect(entry(Self.presence(.working), overdue: true).words == "a, Working, answer overdue")
+        #expect(entry(Self.presence(.waiting, activity: "Waiting on a browser helper (piazza.com)")).line == "Waiting")
+        #expect(entry(.quiet).line == "Idle")
     }
 
     @Test func wordsRoutineCadenceAndNextRun() throws {

@@ -35,6 +35,7 @@ import UIKit
         let homeZone = NSTimeZone.default
         for scene in scenes where chosen?.contains(scene.name) ?? only?.contains(scene.name) ?? true {
             NSTimeZone.default = homeZone
+            try? FileManager.default.removeItem(atPath: "\(shotsDir)/../roster.txt")
             try await Self.turn(toLandscape: scene.landscape)
             window.rootViewController = UIHostingController(rootView: AnyView(scene.view.environment(\.scenePhase, .active)))
             window.makeKeyAndVisible()

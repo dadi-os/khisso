@@ -32,6 +32,17 @@ final class ScreenshotTour: XCTestCase {
         add(attachment)
     }
 
+    /// The Agents search field; the search is a toolbar button until it is tapped, so it opens first.
+    private func openSearch() -> XCUIElement {
+        let field = app.searchFields["Search agents"].firstMatch
+        if !field.exists {
+            // by place: a context menu shown earlier keeps its window, under which element taps miss
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.097)).tap()
+            settle(1)
+        }
+        return app.searchFields.firstMatch
+    }
+
     private func settle(_ seconds: TimeInterval = 1.5) { Thread.sleep(forTimeInterval: seconds) }
 
     private func tab(_ name: String) {
@@ -137,7 +148,7 @@ final class ScreenshotTour: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
         settle(2)
         tab("Agents")
-        let search = app.searchFields["Search agents"].firstMatch
+        let search = openSearch()
         need(search, "Search agents")
         search.tap()
         settle(1)
@@ -145,31 +156,56 @@ final class ScreenshotTour: XCTestCase {
         shot("agents-search-keyboard")
     }
 
-    /// The Agents surface on real data (`TEST=testAgents sim-live.sh`): holding a card offers its menu, the long thread opens
-    /// with text, and the composer survives its plus and closes cleanly. Each step leaves a shot; a missing menu or composer fails.
+    /// The Agents surface on real data (`TEST=testAgents sim-live.sh`): search opens and holding a tile offers its menu. Each step leaves a shot; a missing menu fails.
     func testAgents() {
         app.launchArguments = ["-liveReadOnly"]
         launch()
         tab("Agents")
         shot("agents-list")
-        let card = app.buttons["agent-card"].firstMatch
-        need(card, "first agent card")
-        card.press(forDuration: 1.0)
-        shot("agents-hold")
-        XCTAssertTrue(app.buttons["Agent details"].waitForExistence(timeout: 3), "holding an agent card offered no menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
-        settle()
-        let search = app.searchFields["Search agents"].firstMatch
+        let search = openSearch()
         need(search, "Search agents")
         search.tap()
         settle(1)
         note("search-focus", "keyboard after tapping search: \(app.keyboards.firstMatch.exists)")
         shot("agents-search-tapped")
-        app.scrollViews.firstMatch.swipeDown()
+        if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap() }
         settle()
-        let long = app.buttons.matching(NSPredicate(format: "identifier == 'agent-card' AND label BEGINSWITH 'fliks-gg-project-manager'")).firstMatch
+        let tile = app.windows.firstMatch.buttons["agent-tile"].firstMatch
+        if tile.waitForExistence(timeout: 3) {
+            tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).press(forDuration: 1.2)
+            settle(1.5)
+            shot("agents-tile-hold")
+            XCTAssertTrue(app.buttons["What the Marks Mean"].waitForExistence(timeout: 3), "holding a tile offered no legend")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+            settle()
+        }
+    }
+
+    /// Holding an agent row offers its menu (`TEST=testAgentsRow sim-live.sh`); a fresh launch, since a menu shown earlier keeps its window.
+    func testAgentsRow() {
+        app.launchArguments = ["-liveReadOnly"]
+        launch()
+        tab("Agents")
+        let card = app.buttons["agent-card"].firstMatch
+        need(card, "first agent card")
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
+        settle(1)
+        shot("agents-hold")
+        XCTAssertTrue(app.buttons["Agent details"].waitForExistence(timeout: 3), "holding an agent card offered no menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        settle()
+    }
+
+    /// The long thread opens from its tile or row on real data (`TEST=testAgentsThread sim-live.sh`), a message's hold offers Reply,
+    /// and the composer survives its plus and closes cleanly. A context menu shown earlier keeps its window and swallows taps, so
+    /// this walk starts fresh and shows no menu before the thread opens.
+    func testAgentsThread() {
+        app.launchArguments = ["-liveReadOnly"]
+        launch()
+        tab("Agents")
+        let long = app.buttons.matching(NSPredicate(format: "(identifier == 'agent-card' OR identifier == 'agent-tile') AND label BEGINSWITH 'fliks-gg-project-manager'")).firstMatch
         need(long, "the fliks agent card")
-        long.tap()
+        long.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         for frame in 1...4 { shot("thread-open-\(frame)") }
         let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Message '")).firstMatch
         need(bar, "the thread's message bar")

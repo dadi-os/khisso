@@ -25,19 +25,30 @@ import Testing
         #expect(try label("2026-11-05T12:00:00-05:00") == "Thu, Nov 5")
     }
 
-    @Test func groupsConversationsByDayInOrderAndFiltersByName() throws {
-        let threads = [
-            try thread("alpha", at: "2026-11-09T14:00:00-05:00"),
-            try thread("beta", at: "2026-11-09T09:00:00-05:00"),
-            try thread("gamma", at: "2026-11-08T20:00:00-05:00"),
-            try thread("alpine", at: "2026-11-02T10:00:00-05:00"),
+    private func entry(_ id: String, _ state: AgentState = .idle, standing: Standing.Kind? = nil, thread: ThreadSummary? = nil) -> AgentEntry {
+        let open = standing.map { Standing(kind: $0, seq: 1, content: "?", at: now) }
+        return AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], standing: open, since: nil), thought: nil, overdue: false, thread: thread)
+    }
+
+    @Test func nowHoldsWhoWorksWaitsHasUnreadOrStandsOpenInThatOrder() throws {
+        let entries = [
+            entry("idle-old", thread: try thread("idle-old", at: "2026-11-02T10:00:00-05:00")),
+            entry("unread", thread: try thread("unread", at: "2026-11-09T09:00:00-05:00", unread: 1)),
+            entry("waiting", .waiting), entry("working-b", .working), entry("working-a", .working),
+            entry("asks", standing: .needsInput), entry("stopped", .stopped),
+            entry("idle-new", thread: try thread("idle-new", at: "2026-11-09T14:00:00-05:00")), entry("idle-none"),
         ]
-        let days = AgentGroups.days(threads, matching: "", now: now, calendar: calendar)
-        #expect(days.map(\.label) == ["Today", "Yesterday", "Mon, Nov 2"])
-        #expect(days[0].threads.map(\.agentId) == ["alpha", "beta"])
-        let found = AgentGroups.days(threads, matching: " ALP ", now: now, calendar: calendar)
-        #expect(found.map(\.label) == ["Today", "Mon, Nov 2"])
-        #expect(AgentGroups.days(threads, matching: "zzz", now: now, calendar: calendar).isEmpty)
+        let split = AgentGroups.split(entries, filter: .all, matching: "")
+        #expect(split.now.map(\.id) == ["asks", "working-a", "working-b", "waiting", "unread"])
+        #expect(split.rest.map(\.id) == ["idle-new", "idle-old", "idle-none", "stopped"])
+    }
+
+    @Test func theSearchAndTheFilterNarrowBothHalves() throws {
+        let entries = [entry("alpha", .working), entry("alpine"), entry("beta", .working), entry("gamma", .stopped)]
+        #expect(AgentGroups.split(entries, filter: .all, matching: " ALP ").now.map(\.id) == ["alpha"])
+        #expect(AgentGroups.split(entries, filter: .all, matching: " ALP ").rest.map(\.id) == ["alpine"])
+        #expect(AgentGroups.split(entries, filter: .stopped, matching: "").rest.map(\.id) == ["gamma"])
+        #expect(AgentGroups.split(entries, filter: .working, matching: "zzz") == AgentGroups.Split(now: [], rest: []))
     }
 
     @Test func showsTheTimeTodayThenTheDay() throws {
@@ -156,20 +167,20 @@ import Testing
         #expect(TabReselect.root(for: .thread("career")) == .dadi)
     }
 
-    private func thread(_ id: String, unread: Int) throws -> ThreadSummary {
+    private func entry(_ id: String, _ state: AgentState, unread: Int = 0) throws -> AgentEntry {
         let body = #"{"agent_id":"\#(id)","agent_name":"\#(id)","last_message":"hi","last_at":"2026-11-09T14:00:00-05:00","from_user":false,"unread":\#(unread),"read_seq":null}"#
-        return try ServiceJSON.decoder.decode(ThreadSummary.self, from: Data(body.utf8))
+        let thread = try ServiceJSON.decoder.decode(ThreadSummary.self, from: Data(body.utf8))
+        return AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], standing: nil, since: nil), thought: nil, overdue: false, thread: thread)
     }
 
     @Test func eachFilterCountsExactlyTheAgentsItKeeps() throws {
-        let threads = [try thread("a", unread: 2), try thread("b", unread: 0), try thread("c", unread: 0), try thread("d", unread: 1)]
-        let states: [String: AgentState] = ["a": .working, "b": .waiting, "c": .idle, "d": .idle]
-        let state = { states[$0] ?? .idle }
-        #expect(AgentGroups.Filter.all.count(in: threads, state: state) == 4)
-        #expect(AgentGroups.Filter.unread.count(in: threads, state: state) == 2)
-        #expect(AgentGroups.Filter.working.count(in: threads, state: state) == 1)
-        #expect(AgentGroups.Filter.waiting.count(in: threads, state: state) == 1)
-        #expect(AgentGroups.Filter.idle.count(in: threads, state: state) == 2)
-        #expect(threads.filter { AgentGroups.Filter.unread.keeps($0, state: state($0.agentId)) }.map(\.agentId) == ["a", "d"])
+        let entries = [try entry("a", .working, unread: 2), try entry("b", .waiting), try entry("c", .idle), try entry("d", .idle, unread: 1), try entry("e", .stopped)]
+        #expect(AgentGroups.Filter.all.count(in: entries) == 5)
+        #expect(AgentGroups.Filter.unread.count(in: entries) == 2)
+        #expect(AgentGroups.Filter.working.count(in: entries) == 1)
+        #expect(AgentGroups.Filter.waiting.count(in: entries) == 1)
+        #expect(AgentGroups.Filter.idle.count(in: entries) == 2)
+        #expect(AgentGroups.Filter.stopped.count(in: entries) == 1)
+        #expect(entries.filter { AgentGroups.Filter.unread.keeps($0) }.map(\.id) == ["a", "d"])
     }
 }

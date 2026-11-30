@@ -8,6 +8,8 @@ struct ScenarioHost<Content: View>: View {
     /// How the box answers GET /status: `ok`, `flaky` or `dead`.
     var nas = "ok"
     var planner = "busy"
+    /// How many agents are live in Now, from a roster modelled on the real one (see `Fixtures+Roster.swift`); nil keeps the default agents.
+    var roster: String?
     @ViewBuilder let content: () -> Content
     @State private var ready = false
     var body: some View {
@@ -18,6 +20,7 @@ struct ScenarioHost<Content: View>: View {
             try? scenario.write(toFile: "\(shotsDir)/../scenario.txt", atomically: true, encoding: .utf8)
             try? nas.write(toFile: "\(shotsDir)/../nas.txt", atomically: true, encoding: .utf8)
             try? planner.write(toFile: "\(shotsDir)/../planner.txt", atomically: true, encoding: .utf8)
+            try? (roster ?? "").write(toFile: "\(shotsDir)/../roster.txt", atomically: true, encoding: .utf8)
             HarnessState.paused = false
             HarnessState.statusReads = 0
             ready = true
