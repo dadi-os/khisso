@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The agent sheet's header, as an iOS sheet opens on its subject: the agent's 44 pt glass orb on the sheet's 20 pt edge and
-/// its full name beside it in a semibold headline, centred on the orb, wrapping onto a second line rather than being cut.
+/// The agent sheet's header: the agent's 44 pt glass orb and its full name beside it in a semibold headline, on one line and
+/// centred together in the sheet; a long name wraps onto a second line beside the orb rather than being cut.
 /// Nothing else: no state line (what it is doing is the facts') and no Open thread (Ankur: the thread opens from the Agents
 /// page and its hold menu).
 struct AgentHero: View {
@@ -15,9 +15,10 @@ struct AgentHero: View {
             Text(name)
                 .font(.headline)
                 .foregroundStyle(.ink)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 }
