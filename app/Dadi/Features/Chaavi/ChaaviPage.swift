@@ -50,7 +50,7 @@ struct ChaaviPage: View {
         .sensoryFeedback(.done, trigger: copies)
         .refreshable { await store.load() }
         .sheet(item: Binding(get: { landscape ? nil : opened }, set: { opened = $0 })) { item in
-            detail(item).presentationDetents([.large])
+            detail(item)
         }
         .sheet(isPresented: $creating) {
             NewItemSheet(store: store)
@@ -100,7 +100,12 @@ struct ChaaviPage: View {
     }
 
     private func detail(_ item: ChaaviItem) -> some View {
-        ItemDetail(item: item, store: store, vault: store.vault, copy: copy, reveals: revealing == item.id)
+        ItemDetail(item: item, store: store, vault: store.vault, copy: copy, reveals: revealing == item.id, toggleFavorite: {
+            Task { do { try await store.setFavorite(!(store.items.first { $0.id == item.id } ?? item).favorite, item) } catch { problem = error.localizedDescription } }
+        }, delete: {
+            opened = nil
+            deleting = item
+        })
     }
 
     /// Copies one value of an item for the hold menu: Face ID first for a secret, then a note that it is on the clipboard.

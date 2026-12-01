@@ -26,13 +26,18 @@ struct ChaaviList: View {
                 ProblemLabel(message)
             }
             if !store.loaded && store.error == nil {
+                // Only the rows stand in while the vault is read: the header and its Face ID gate are real from the first
+                // frame (redacting the whole section drew them as dark blocks until the list arrived), and the stand-in rows
+                // are light.
                 Section {
                     ForEach(Self.placeholders) { ItemRow(item: $0) }
+                        .redacted(reason: .placeholder)
+                        .opacity(0.45)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 } header: {
                     header(count: nil)
                 }
-                .redacted(reason: .placeholder)
-                .allowsHitTesting(false)
             } else if !shown.isEmpty {
                 Section {
                     ForEach(shown) { row($0) }
