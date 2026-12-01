@@ -111,7 +111,7 @@ struct ThreadView: View {
                             .transition(.identity)
                     }
                     Color.clear
-                        .frame(height: ThreadSpacing.end + (ActivityChip.label(presence.state) != nil ? ActivityChip.height + Spacing.x2 : 0))
+                        .frame(height: ThreadSpacing.end + (ActivityChip.label(presence.state) != nil ? ActivityChip.height + Spacing.x2 : 0)).id(ThreadScroller.end)
                 }
                     .background { scroller.probe() }
                 .padding(.horizontal, Spacing.x4)
@@ -137,7 +137,7 @@ struct ThreadView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .modifier(DockClearance())
-            .onAppear { proxy = reader }
+            .onAppear { proxy = reader; scroller.reveal = { reader.scrollTo(ThreadScroller.end, anchor: .bottom) } }
         }
         .simultaneousGesture(draft.focusing ? TapGesture().onEnded { draft.focusing = false } : nil)
         .safeAreaInset(edge: .top, spacing: 0) {

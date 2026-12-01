@@ -27,9 +27,23 @@ final class ThreadScroller: NSObject {
     /// How far from the end a list coming to rest may be and still be carried to an end that moved while it moved.
     private static let reach: CGFloat = 120
 
-    /// The probe that finds the scroll view this scroller drives; place it inside the scroll view's content.
+    /// The id of the view at the end of the thread's content, which `reveal` scrolls to.
+    static let end = "thread-end"
+
+    /// Scrolls the thread's own list to its end through SwiftUI (`ScrollViewReader.scrollTo` on ``end``, unanimated), which
+    /// builds the rows it lands among; set by the thread. A jump made by setting the scroll view's offset alone can land among
+    /// rows the lazy stack has not built (it only had estimated heights for them), which stay blank until a real scroll.
+    var reveal: (() -> Void)?
+
+    /// The probe that finds the scroll view this scroller drives; place it inside the scroll view's content. The first time it
+    /// finds it, the thread is revealed at its end once its first layout is done.
     func probe() -> some View {
-        ScrollViewProbe { [weak self] in self?.scrollView = $0 }
+        ScrollViewProbe { [weak self] view in
+            guard let self else { return }
+            let first = scrollView == nil
+            scrollView = view
+            if first { DispatchQueue.main.async { [weak self] in self?.reveal?() } }
+        }
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
     }
@@ -40,10 +54,7 @@ final class ThreadScroller: NSObject {
         guard let view = scrollView else { return }
         stop()
         view.setContentOffset(view.contentOffset, animated: false)
-        guard animated else {
-            view.contentOffset.y = Self.bottom(of: view)
-            return
-        }
+        guard animated else { return land(view) }
         began = CACurrentMediaTime()
         covered = 0
         let link = CADisplayLink(target: self, selector: #selector(step))
@@ -67,7 +78,7 @@ final class ThreadScroller: NSObject {
             return
         }
         guard Self.distanceToEnd(old) <= Self.slack else { return }
-        view.contentOffset.y = Self.bottom(of: view)
+        land(view)
     }
 
     /// Called when the list comes to rest: an end that moved under the finger is followed now, over ``duration`` (at once when
@@ -81,6 +92,17 @@ final class ThreadScroller: NSObject {
     /// How far `geometry` rests from the end of its content, past the bottom inset.
     static func distanceToEnd(_ geometry: ScrollGeometry) -> CGFloat {
         geometry.contentSize.height + geometry.contentInsets.bottom - (geometry.contentOffset.y + geometry.containerSize.height)
+    }
+
+    /// Puts the list at its end at once: as a plain offset when the end is within a screen, else through `reveal`, so a long
+    /// jump lands among built rows.
+    private func land(_ view: UIScrollView) {
+        let target = Self.bottom(of: view)
+        if abs(target - view.contentOffset.y) > view.bounds.height, let reveal {
+            reveal()
+        } else {
+            view.contentOffset.y = target
+        }
     }
 
     /// Ends a scroll in flight where it is.
