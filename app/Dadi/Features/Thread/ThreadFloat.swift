@@ -28,18 +28,22 @@ struct ThreadFloat: View {
         .animation(.smooth(duration: 0.25), value: showsNewest)
     }
 
-    /// The glass circle that returns to the newest message.
+    /// The glass circle that returns to the newest message: drawn at the chip's height, touched across at least 44 pt.
     private var newest: some View {
         Button(action: toNewest) {
             Image(systemName: "chevron.down")
-                .font(.body.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.sageText)
                 .frame(width: side, height: side)
+                .frostedBacking(.circle)
+                .glassEffect(.regular.tint(Color.bone.opacity(0.6)).interactive(), in: .circle)
+                .frame(width: max(side, Self.target), height: max(side, Self.target))
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .frostedBacking(.circle)
-        .glassEffect(.regular.tint(Color.bone.opacity(0.6)).interactive(), in: .circle)
         .accessibilityLabel("Scroll to newest message")
     }
+
+    /// The least a touch target is across.
+    private static let target: CGFloat = 44
 }

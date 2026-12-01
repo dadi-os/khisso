@@ -11,7 +11,9 @@ struct ActivityChip: View {
 
     @ScaledMetric(relativeTo: .footnote) private var scale = 1.0
     /// The chip's height, which the thread's scroll-to-newest button shares so the two sit level; it grows with the text size.
-    static let height: CGFloat = 44
+    /// Thaali's chip is its 13 px text with 6 px above and below (about 32 px); at the phone's subheadline size the same
+    /// relation is 32 pt.
+    static let height: CGFloat = 32
     @ScaledMetric(relativeTo: .subheadline) private var height = ActivityChip.height
 
     /// The word for `state`, or nil when the chip is not shown: `working` while the loop runs, `waiting` while it watches.
@@ -38,8 +40,8 @@ struct ActivityChip: View {
 
     private func chip(_ label: String) -> some View {
         let working = state == .working
-        let leading: CGFloat = working ? 14 : 18
-        let trailing: CGFloat = 18
+        let leading: CGFloat = working ? 12 : 16
+        let trailing: CGFloat = 16
         return HStack(spacing: Spacing.x2) {
             if working { ProcessingMark(scale: scale) }
             Text(label)
