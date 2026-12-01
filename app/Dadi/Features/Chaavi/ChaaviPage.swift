@@ -70,20 +70,12 @@ struct ChaaviPage: View {
         } message: { _ in
             Text("It goes from Chaavi on every device, and from the agents it is shared with.")
         }
-        .navigationTitle("Chaavi")
-        .toolbarTitleDisplayMode(.inlineLarge)
+        .pinnedLeadingTitle("Chaavi")
         .searchable(text: $query, isPresented: $searching, prompt: "Search Chaavi")
         .searchFocused($searchFocused)
         .searchToolbarBehavior(.minimize)
         .onChange(of: searching) { _, open in if !open { searchFocused = false } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
-        .searchSuggestions {
-            ForEach(query.isEmpty ? store.typesHeld : [], id: \.self) { type in
-                Button { query = ""; withAnimation(Motion.settle) { (store.kind, store.scope) = (.type(type), nil) } } label: {
-                    Label(ChaaviItem.kindPlural(type), systemImage: ChaaviTypeIcon.symbol(type))
-                }
-            }
-        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 ChaaviMenu(store: store) { kind, scope in
