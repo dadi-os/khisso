@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The modal card for a helper task, watch only, in the shared sheet anatomy: its purpose over its state, its facts,
-/// a rail to pause or resume it and to stop it for good, and under them its browser live in a window frame showing
-/// the active tab's address, or its terminal's output following the end. The card is as tall as its browser needs; a terminal
-/// opens medium and pulls up to full height.
+/// The popover of a helper task, watch only, in the agent sheet's language: its kind's glyph and full purpose centred in line,
+/// its facts (state, agent, task, what it is doing, the page, when it last did anything), its live view in a card (the browser
+/// in a window frame with the active tab's address at 16:9, or the terminal's last lines following the end in a fixed-height
+/// pane, or a calm line when there is nothing live, so nothing jumps as a stream starts or stops), then Pause or Resume and
+/// Stop task, which asks first. There is no takeover on Khisso: no input reaches the browser or terminal.
 struct TaskSheet: View {
     /// The owning agent's name.
     let owner: String
@@ -18,11 +19,11 @@ struct TaskSheet: View {
     @State private var readProblem: String?
     @State private var busy = false
     @State private var confirmingStop = false
-    @State private var fitted: CGFloat = 360
 
     private static let refresh: Duration = .seconds(2)
     private static let terminalLines = 400
-    private static let terminalHeight: CGFloat = 420
+    /// The terminal pane's fixed height.
+    private static let paneHeight: CGFloat = 300
 
     init(task: NasTask, owner: String, changed: @escaping () async -> Void) {
         self.owner = owner
@@ -30,7 +31,6 @@ struct TaskSheet: View {
         _task = State(initialValue: task)
     }
 
-    private var terminal: Bool { task.kind == "terminal" && task.resource != nil }
     private var problem: String? { actionProblem ?? readProblem }
 
     /// The facts a task's sheet lists, in order: whose it is, which task, what it is doing now, the page in front, and
@@ -55,23 +55,28 @@ struct TaskSheet: View {
     }
 
     var body: some View {
-        let situation = Self.situation(of: task, owner: owner)
-        DetailSheet(title: task.purpose, hasRail: task.stoppable, hasSections: false, problem: problem) {
-            SituationLine(tone: situation.tone, text: situation.text)
-        } facts: {
-            ForEach(Self.facts(of: task, owner: owner), id: \.label) { row in
-                FactRow(label: row.label, value: row.value, wrap: row.label == "Now" || row.label == "Page", long: row.label == "Now")
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.x3) {
+                PopoverHeader(symbol: task.kind == "browser" ? "globe" : "terminal", title: task.purpose)
+                VStack(alignment: .leading, spacing: 0) {
+                    PopoverFact(label: "State") { Text(Self.situation(of: task, owner: owner).text) }
+                    ForEach(Self.facts(of: task, owner: owner), id: \.label) { row in
+                        PopoverFact(label: row.label, wrap: row.label == "Now" || row.label == "Page", long: row.label == "Now") {
+                            Text(row.value).spokenAges(row.value)
+                        }
+                    }
+                }
+                PopoverCard(title: task.kind == "browser" ? "Browser" : "Terminal") {
+                    live.padding(.bottom, Spacing.x2)
+                }
+                if task.stoppable { actions }
+                if let problem { ProblemLabel(problem) }
             }
-        } rail: {
-            ActionRail(items: rail).disabled(busy)
-        } sections: {
-        } screen: {
-            screen
+            .padding(.horizontal, Spacing.x5)
+            .padding(.top, Spacing.x6)
+            .padding(.bottom, Spacing.x8)
         }
-        .frame(maxHeight: terminal ? .infinity : nil, alignment: .top)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !terminal { fitted = $0 } }
-        .presentationDetents(terminal ? [.height(Self.terminalHeight), .large] : [.height(fitted)])
-        .presentationDragIndicator(.visible)
+        .scrollBounceBehavior(.basedOnSize)
         .task { await follow() }
         .confirmationDialog("Stop this task?", isPresented: $confirmingStop, titleVisibility: .visible) {
             Button("Stop task", role: .destructive) { stop() }
@@ -81,34 +86,59 @@ struct TaskSheet: View {
         }
     }
 
-    /// Pause or Resume, and Stop, in the sheet's one rail.
-    private var rail: [RailItem] {
-        [
-            task.status == "paused"
-                ? .action(title: "Resume", symbol: "play.fill") { change { try await system.resume(task, note: nil) } }
-                : .action(title: "Pause", symbol: "pause.fill") { change { try await system.pause(task) } },
-            .action(title: "Stop task", symbol: "power", destructive: true) { confirmingStop = true },
-        ]
+    /// Pause or Resume beside Stop task, as glass buttons; they stack at accessibility sizes.
+    private var actions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.x2) { pauseButton; stopButton }
+            VStack(spacing: Spacing.x2) { pauseButton; stopButton }
+        }
+        .controlSize(.large)
+        .disabled(busy)
     }
 
-    @ViewBuilder
-    private var screen: some View {
-        if task.kind == "browser", let resource = task.resource, let browserId = Int(resource) {
-            BrowserWindow(browserId: browserId, address: task.activeUrl)
-                .padding(.horizontal, SheetLayout.inset)
-        } else if let resource = task.resource {
-            GeometryReader { pane in
-                ScrollView {
-                    TaskTerminal(terminalId: resource, lines: Self.terminalLines, fontSize: 12)
-                        .frame(minHeight: pane.size.height, alignment: .top)
-                }
-                .defaultScrollAnchor(.bottom)
-                .defaultScrollAnchor(.bottom, for: .sizeChanges)
+    private var pauseButton: some View {
+        Button {
+            if task.status == "paused" {
+                change { try await system.resume(task, note: nil) }
+            } else {
+                change { try await system.pause(task) }
             }
-            .padding(.horizontal, SheetLayout.inset)
+        } label: {
+            Label(task.status == "paused" ? "Resume" : "Pause", systemImage: task.status == "paused" ? "play.fill" : "pause.fill")
+                .fontWeight(.semibold)
+                .foregroundStyle(.ink)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+    }
+
+    private var stopButton: some View {
+        Button(role: .destructive) { confirmingStop = true } label: {
+            Label("Stop task", systemImage: "power").fontWeight(.semibold).foregroundStyle(Color.lateInk).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+    }
+
+    /// The live view, watch only: the browser at 16:9 in its window frame, the terminal's tail in a fixed pane, or a quiet line
+    /// when the task has nothing live.
+    @ViewBuilder
+    private var live: some View {
+        if task.live, task.kind == "browser", let resource = task.resource, let browserId = Int(resource) {
+            BrowserWindow(browserId: browserId, address: task.activeUrl)
+        } else if task.live, let resource = task.resource {
+            ScrollView {
+                TaskTerminal(terminalId: resource, lines: Self.terminalLines, fontSize: 12)
+            }
+            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .frame(height: Self.paneHeight)
             .accessibilityLabel("Terminal output")
         } else {
-            Text(task.state).font(.footnote).foregroundStyle(.inkMuted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, SheetLayout.inset)
+            Text(task.status == "stopped" ? "The task has stopped; there is nothing live to show." : "Nothing live to show right now.")
+                .font(.footnote)
+                .foregroundStyle(.inkMuted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 120)
         }
     }
 
@@ -165,10 +195,10 @@ struct TaskSheet: View {
 }
 
 extension View {
-    /// Presents the task card for `task` over this view.
+    /// Presents the popover of `task` over this view.
     func taskSheet(isPresented: Binding<Bool>, task: NasTask, owner: String, changed: @escaping () async -> Void) -> some View {
         sheet(isPresented: isPresented) {
-            TaskSheet(task: task, owner: owner, changed: changed)
+            TaskSheet(task: task, owner: owner, changed: changed).popoverPresentation()
         }
     }
 }
