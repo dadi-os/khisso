@@ -67,7 +67,7 @@ struct WakeCallRow: View {
 
     private func block(_ title: String, text: String, failed: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(.inkFaint)
+            Text(title).groupLabel()
             Text(text)
                 .font(.caption2.monospaced())
                 .foregroundStyle(failed ? Color.lateInk : .ink)

@@ -17,7 +17,7 @@ struct ItemRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).foregroundStyle(Color.primary).lineLimit(2)
                 if let line = item.summary() {
-                    Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Text(line).font(.subtext).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.middle)
                 }
             }
             Spacer(minLength: 0)

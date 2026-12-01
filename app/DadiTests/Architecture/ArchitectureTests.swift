@@ -86,6 +86,14 @@ import Testing
         #expect(offenders.isEmpty, "use a text style, or Font.fitted for text that follows a frame:\n    \(offenders.joined(separator: "\n    "))")
     }
 
+    /// Section titles and group labels are the type roles of Design/Font+Dadi.swift, never drawn by hand.
+    @Test func sectionTitlesAndGroupLabelsUseTheTypeRoles() {
+        let offenders = SourceTree.files(in: ["Features", "Components"]).flatMap { file in
+            file.code.enumerated().filter { $0.element.contains(".title2.weight(.bold)") || $0.element.contains(".tracking(1.4)") }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "use Font.sectionTitle or .groupLabel():\n    \(offenders.joined(separator: "\n    "))")
+    }
+
     @Test func reduceMotionIsReadOnlyInDesign() {
         let offenders = SourceTree.files.filter { $0.layer != "Design" }.flatMap { file in
             file.code.enumerated().filter { $0.element.contains("accessibilityReduceMotion") }.map { "\(file.path):\($0.offset + 1)" }

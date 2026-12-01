@@ -21,12 +21,12 @@ struct ErrorRow: View {
                 Spacer()
                 TimelineView(.everyMinute) { context in
                     let age = RelativeAge.text(entry.time, now: context.date)
-                    Text(age).font(.caption2).foregroundStyle(.inkFaint).spokenAges(age)
+                    Text(age).font(.meta).foregroundStyle(.inkFaint).spokenAges(age)
                 }
             }
             Text(entry.title).font(.footnote).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
             if let detail = entry.detail {
-                Text(detail).font(.caption).foregroundStyle(.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
+                Text(detail).font(.subtext).foregroundStyle(.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -187,16 +187,12 @@ struct SystemPage: View {
     private func section<Content: View>(_ section: Section, detail: String? = nil, clear: (() -> Void)? = nil, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Spacing.x2) {
             HStack(alignment: .firstTextBaseline) {
-                Text(section.rawValue.uppercased())
-                    .font(.caption2.weight(.semibold))
-                    .tracking(1.4)
-                    .foregroundStyle(.inkFaint)
-                    .accessibilityAddTraits(.isHeader)
+                Text(section.rawValue).groupLabel()
                 Spacer()
-                if let detail { Text(detail).font(.caption).foregroundStyle(.inkMuted) }
+                if let detail { Text(detail).font(.meta).foregroundStyle(.inkMuted) }
                 if let clear {
                     Button("Show all", action: clear)
-                        .font(.caption.weight(.semibold))
+                        .font(.meta.weight(.semibold))
                         .foregroundStyle(.sageDeep)
                         .accessibilityLabel("Show errors from every module")
                 }

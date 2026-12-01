@@ -96,8 +96,8 @@ struct AgentsView: View {
     /// "Idle" with how many are listed under it, the count in the same text style.
     private func listHeader(_ count: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-            Text("Idle").font(.title2.weight(.bold)).foregroundStyle(.primary)
-            Text("\(count)").font(.title2.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit()
+            Text("Idle").font(.sectionTitle).foregroundStyle(.primary)
+            Text("\(count)").font(.sectionCount).foregroundStyle(.secondary).monospacedDigit()
         }
         .padding(.top, Self.sectionGap)
         .padding(.bottom, Spacing.x3)

@@ -59,12 +59,12 @@ struct HelperRow: View {
                 TaskStateWord(status: task.status).fixedSize().layoutPriority(2)
                 TimelineView(.everyMinute) { context in
                     let age = RelativeAge.text(task.lastActivity, now: context.date)
-                    Text(age).font(.caption2).foregroundStyle(.inkFaint).lineLimit(1).fixedSize().spokenAges(age)
+                    Text(age).font(.meta).foregroundStyle(.inkFaint).lineLimit(1).fixedSize().spokenAges(age)
                 }
                 .layoutPriority(2)
             }
             Text(showsOwner ? "\(owner) · \(task.purpose)" : task.purpose)
-                .font(.footnote)
+                .font(.subtext)
                 .foregroundStyle(.inkMuted)
                 .lineLimit(1)
                 .padding(.leading, Spacing.x6)

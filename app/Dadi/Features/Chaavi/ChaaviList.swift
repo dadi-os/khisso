@@ -71,9 +71,9 @@ struct ChaaviList: View {
         let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x2)) : AnyLayout(HStackLayout(alignment: .center, spacing: Spacing.x2))
         return layout {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                Text(query.isEmpty ? (ChaaviMenu.narrowing(store) ?? "All items") : "Results").font(.title2.weight(.bold)).foregroundStyle(.primary)
+                Text(query.isEmpty ? (ChaaviMenu.narrowing(store) ?? "All items") : "Results").font(.sectionTitle).foregroundStyle(.primary)
                 if let count {
-                    Text("\(count)").font(.title3.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
+                    Text("\(count)").font(.sectionCount).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
                 }
             }
             Spacer(minLength: 0)

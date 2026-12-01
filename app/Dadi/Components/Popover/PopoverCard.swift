@@ -14,9 +14,9 @@ struct PopoverCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                    Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+                    Text(title).groupLabel()
                     Spacer(minLength: 0)
-                    if let count { Text(count).font(.footnote).foregroundStyle(.inkMuted).monospacedDigit() }
+                    if let count { Text(count).font(.meta).foregroundStyle(.inkMuted).monospacedDigit() }
                 }
                 .padding(.top, Spacing.x3)
                 .padding(.bottom, Spacing.x1)

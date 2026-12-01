@@ -70,7 +70,7 @@ struct RoutinesSection: View {
                 Image(systemName: item.symbol).font(.footnote).foregroundStyle(.sageDeep).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(when).font(.caption).foregroundStyle(.inkMuted).spokenAges(when)
+                    Text(when).font(.subtext).foregroundStyle(.inkMuted).spokenAges(when)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

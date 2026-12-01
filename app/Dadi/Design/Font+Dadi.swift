@@ -28,7 +28,39 @@ extension Font {
     }
 }
 
+/// The type roles every page shares, so a section title, a group's label, a row's second line and an age read the same on
+/// Agents, System, Chaavi, Ghar and the popovers. Each is a Dynamic Type text style.
+///
+/// | Role | Token | Colour |
+/// | --- | --- | --- |
+/// | A page's section title ("Idle", "All items") | `sectionTitle` | primary |
+/// | Its count beside it ("19") | `sectionCount` | secondary |
+/// | A group's label over or atop a card ("SERVICES", "WAKES") | `groupLabel` via `.groupLabel()` | inkFaint, in capitals |
+/// | A row's second line (what it is for, when it runs) | `subtext` | inkMuted |
+/// | The quietest words (an age, a count beside a label, a hint) | `meta` | inkFaint, or inkMuted beside a group label |
+extension Font {
+    /// A page's section title: bold title 2.
+    static let sectionTitle = Font.title2.weight(.bold)
+    /// The count beside a section title, in the same size, semibold.
+    static let sectionCount = Font.title2.weight(.semibold)
+    /// A group's label: semibold caption 2, set in capitals with wide tracking by `groupLabel()`.
+    static let groupLabel = Font.caption2.weight(.semibold)
+    /// A row's second line.
+    static let subtext = Font.footnote
+    /// Ages, counts beside a label and hints.
+    static let meta = Font.caption2
+}
+
 extension View {
+    /// Sets this as a group's label: the `groupLabel` font in capitals, tracked wide, in the faint ink, marked as a header.
+    func groupLabel() -> some View {
+        font(.groupLabel)
+            .textCase(.uppercase)
+            .tracking(1.4)
+            .foregroundStyle(Color.inkFaint)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     /// Holds dense layouts (the Day and Week grids, the dock) to at most the second accessibility size, where their fixed
     /// rows and columns stop fitting; everything else follows Dynamic Type without a limit.
     func denseDynamicType() -> some View {

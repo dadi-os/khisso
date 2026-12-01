@@ -15,10 +15,10 @@ struct AgentRow: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(entry.name).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: Spacing.x2)
-                        if let thread = entry.thread { Text(AgentGroups.when(thread.lastAt)).font(.subheadline).foregroundStyle(.secondary) }
+                        if let thread = entry.thread { Text(AgentGroups.when(thread.lastAt)).font(.meta).foregroundStyle(.inkFaint) }
                     }
                     if let thread = entry.thread {
-                        Text((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage)).font(.subtext).foregroundStyle(.inkMuted).lineLimit(1)
                     }
                 }
             }

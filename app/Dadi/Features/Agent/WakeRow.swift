@@ -25,7 +25,7 @@ struct WakeRow<Content: View>: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     let facts = WakeFormat.facts(wake, now: now)
-                    Text(facts).font(.caption).foregroundStyle(.inkMuted).lineLimit(2).spokenAges(facts)
+                    Text(facts).font(.subtext).foregroundStyle(.inkMuted).lineLimit(2).spokenAges(facts)
                     if let error = wake.error {
                         Text(error).font(.caption).foregroundStyle(.lateInk).lineLimit(open ? nil : 2).multilineTextAlignment(.leading)
                     }

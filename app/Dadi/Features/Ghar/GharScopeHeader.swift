@@ -48,7 +48,7 @@ struct GharScopeHeader: View {
     private func heading(chevron: Bool) -> some View {
         let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.x2))
         return layout {
-            Text(title).font(.title2.weight(.bold)).foregroundStyle(Color.primary)
+            Text(title).font(.sectionTitle).foregroundStyle(Color.primary)
             if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary) }
             if summary.total > 0 {
                 Text(GharLayout.status(summary)).font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText())
