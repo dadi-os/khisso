@@ -1,25 +1,25 @@
 import SwiftUI
 
-/// System: the box at a glance. Rings for its processor, memory and disk, how
-/// long it has been up, each module's health, every device on dadi but the
-/// box, every browser and terminal helper task (tapping one opens its card), and the latest errors in the logs. The meters and devices refresh
-/// every two seconds while open, as in thaali; the slower log read keeps its
-/// own pace so it never holds them up. The bar's menu jumps to a section; holding
-/// a module shows its errors or copies its status, holding a device copies
-/// its address, and holding an error copies its line.
+/// System: the box at a glance, as the page was before it became a grouped list. The health and uptime over the processor,
+/// memory and disk rings on one card, then each module's health as a two-column grid of tiles, every drive with its used bar,
+/// every browser and terminal helper task (HelperRow; tapping one opens its popover; asleep ones are never listed), every
+/// device on dadi but the box (online first) and the latest errors in the logs, each under a small-caps label on the field.
+/// The title is pinned at the top left as on Agents, with nothing at the right. The meters and devices refresh every two
+/// seconds while open, as in thaali; the slower log read keeps its own pace. Holding a module shows its errors or copies its
+/// status, holding a device copies its address or name, and holding an error copies its line.
 struct SystemPage: View {
-    /// The page's sections, which the bar's menu jumps to.
+    /// The page's sections, which the page scrolls to (a module's Show its errors scrolls to the errors).
     enum Section: String, CaseIterable, Hashable {
         case overview = "Overview"
         case services = "Services"
         case drives = "Drives"
-        case tasks = "Tasks"
+        case tasks = "Helper tasks"
         case devices = "Devices on dadi"
         case errors = "Recent errors"
     }
 
     let store: SystemStore
-    /// The section the bar's menu asked for; the page scrolls to it and clears it.
+    /// The section to scroll to; the page scrolls to it and clears it.
     @Binding var focus: Section?
     /// An agent's name from its id.
     let nameOf: (String) -> String
@@ -35,17 +35,85 @@ struct SystemPage: View {
     private let logRefresh: Duration = .seconds(10)
 
     var body: some View {
-        list
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.x6) {
+                    problems
+                    if let status = store.status {
+                        SystemOverview(status: status, healthy: store.healthy).id(Section.overview)
+                        section(.services) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.x2)], spacing: Spacing.x2) {
+                                ForEach(status.services, id: \.name) { service in
+                                    ServiceTile(service: service)
+                                        .contextMenu {
+                                            Button {
+                                                withAnimation(Motion.settle) { errorsFrom = service.name }
+                                                focus = .errors
+                                            } label: { Label("Show its errors", systemImage: "exclamationmark.bubble") }
+                                            Button { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") } label: { Label("Copy status", systemImage: "doc.on.doc") }
+                                        }
+                                }
+                            }
+                        }
+                        section(.drives) {
+                            VStack(spacing: Spacing.x2) {
+                                ForEach(status.disks, id: \.name) { disk in
+                                    PopoverCard { DriveRow(disk: disk).padding(.vertical, Spacing.x4) }
+                                }
+                            }
+                        }
+                    } else if store.problem == nil {
+                        SkeletonRows(count: 4, height: 64)
+                    }
+                    if !store.tasks.isEmpty {
+                        section(.tasks, detail: "\(store.tasks.filter { $0.status == "working" }.count) working") {
+                            rows(store.tasks) { task in
+                                HelperRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
+                            }
+                        }
+                    }
+                    if !store.devices.isEmpty {
+                        section(.devices) {
+                            rows(store.devices) { device in
+                                DeviceRow(device: device)
+                                    .padding(.vertical, Spacing.x3)
+                                    .contextMenu {
+                                        if let address = device.ipAddresses.first {
+                                            Button { copy(address) } label: { Label("Copy address", systemImage: "doc.on.doc") }
+                                        }
+                                        Button { copy(device.nodeName) } label: { Label("Copy name", systemImage: "textformat") }
+                                    }
+                            }
+                        }
+                    }
+                    if !store.errors.isEmpty { errors }
+                }
+                .padding(.horizontal, Spacing.x5)
+                .padding(.top, Spacing.x2)
+                .padding(.bottom, Spacing.x8)
+                .frame(maxWidth: 820)
+                .frame(maxWidth: .infinity)
+                .animation(Motion.settle, value: store.status)
+                .animation(Motion.settle, value: errorsFrom)
+            }
+            .onChange(of: focus) {
+                guard let focus else { return }
+                withAnimation(Motion.settle) { reader.scrollTo(focus, anchor: .top) }
+                self.focus = nil
+            }
+        }
+        .overlay {
+            if let problem = store.problem, store.status == nil {
+                ErrorCard(service: "nas", status: store.problemStatus, message: problem) { Task { await store.load() } }
+            }
+        }
         .refreshable { await store.load() }
         .sensoryFeedback(.done, trigger: copies)
         .sheet(item: Binding(get: { opened.map(LogSheetItem.init) }, set: { opened = $0?.entry })) { item in
             LogDetail(entry: item.entry)
                 .presentationDetents([.medium, .large])
         }
-        .navigationTitle("System")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { SystemMenu(store: store) { focus = $0 } }
-        }
+        .pinnedLeadingTitle("System")
         .task(id: store.changes) { await store.load() }
         .task {
             while !Task.isCancelled {
@@ -61,107 +129,43 @@ struct SystemPage: View {
         }
     }
 
-    /// Every section in one inset grouped list, in both orientations, as Settings lays out a device.
-    private var list: some View {
-        ScrollViewReader { reader in
-            List {
-                if store.status != nil, let problem = store.problem {
-                    SwiftUI.Section {
-                        if online {
-                            ModuleBanner(module: "nas", why: problem)
-                        } else if let since = store.lastRead {
-                            StaleBanner(since: since)
+    /// Why the page may be out of date: Nas failing while dadi is reachable, or dadi out of reach since the last read.
+    @ViewBuilder
+    private var problems: some View {
+        if store.status != nil, let problem = store.problem {
+            if online {
+                ModuleBanner(module: "nas", why: problem)
+            } else if let since = store.lastRead {
+                StaleBanner(since: since)
+            }
+        }
+    }
+
+    /// The latest errors, every module's or the chosen one's, on one card; Show all clears the choice.
+    private var errors: some View {
+        section(.errors, detail: errorsFrom.map { "from \($0.capitalized)" }, clear: errorsFrom == nil ? nil : { withAnimation(Motion.settle) { errorsFrom = nil } }) {
+            if let errorsFrom, shownErrors.isEmpty {
+                Text("No recent errors from \(errorsFrom.capitalized).").font(.footnote).foregroundStyle(.inkMuted)
+            } else {
+                rows(shownErrors) { group in
+                    ErrorRow(group: group) { opened = $0 }
+                        .padding(.vertical, Spacing.x3)
+                        .contextMenu {
+                            Button { copy(group.entry.raw) } label: { Label("Copy line", systemImage: "doc.on.doc") }
                         }
-                    }
-                }
-                if let status = store.status {
-                    SwiftUI.Section {
-                        SystemOverview(status: status, healthy: store.healthy)
-                    } header: {
-                        heading(.overview)
-                    }
-                    SwiftUI.Section {
-                        ForEach(status.services, id: \.name) { service in
-                            ServiceRow(service: service)
-                                .contextMenu {
-                                    Button {
-                                        withAnimation(Motion.settle) { errorsFrom = service.name }
-                                        focus = .errors
-                                    } label: { Label("Show its errors", systemImage: "exclamationmark.bubble") }
-                                    Button { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") } label: { Label("Copy status", systemImage: "doc.on.doc") }
-                                }
-                        }
-                    } header: {
-                        heading(.services)
-                    }
-                    SwiftUI.Section {
-                        ForEach(status.disks, id: \.name) { DriveRow(disk: $0) }
-                    } header: {
-                        heading(.drives)
-                    }
-                } else if store.problem == nil {
-                    SwiftUI.Section { SkeletonRows(count: 4, height: 44) }
-                }
-                if !store.tasks.isEmpty {
-                    SwiftUI.Section {
-                        ForEach(store.tasks) { task in
-                            HelperRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
-                        }
-                    } header: {
-                        heading(.tasks, detail: "\(store.tasks.filter { $0.status == "working" }.count) working")
-                    }
-                }
-                if !store.devices.isEmpty {
-                    SwiftUI.Section {
-                        ForEach(store.devices) { device in
-                            DeviceRow(device: device)
-                                .contextMenu {
-                                    if let address = device.ipAddresses.first {
-                                        Button { copy(address) } label: { Label("Copy address", systemImage: "doc.on.doc") }
-                                    }
-                                    Button { copy(device.nodeName) } label: { Label("Copy name", systemImage: "textformat") }
-                                }
-                        }
-                    } header: {
-                        heading(.devices)
-                    }
-                }
-                if !store.errors.isEmpty {
-                    SwiftUI.Section {
-                        if let errorsFrom, shownErrors.isEmpty {
-                            Text("No recent errors from \(errorsFrom.capitalized).").foregroundStyle(.secondary)
-                        }
-                        ForEach(shownErrors) { group in
-                            ErrorRow(group: group) { opened = $0 }
-                                .contextMenu {
-                                    Button { copy(group.entry.raw) } label: { Label("Copy line", systemImage: "doc.on.doc") }
-                                }
-                        }
-                    } header: {
-                        HStack {
-                            heading(.errors, detail: errorsFrom.map { "from \($0.capitalized)" })
-                            if errorsFrom != nil {
-                                Button("Show all") { withAnimation(Motion.settle) { errorsFrom = nil } }
-                                    .font(.subheadline)
-                                    .textCase(nil)
-                                    .accessibilityLabel("Show errors from every module")
-                            }
-                        }
-                    }
                 }
             }
-            .listStyle(.insetGrouped)
-            .overlay {
-                if let problem = store.problem, store.status == nil {
-                    ErrorCard(service: "nas", status: store.problemStatus, message: problem) { Task { await store.load() } }
+        }
+    }
+
+    /// `items` as rows of one near-white card, a hairline between each.
+    private func rows<Item: Identifiable, Row: View>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) -> some View {
+        PopoverCard {
+            VStack(spacing: 0) {
+                ForEach(items) { item in
+                    row(item)
+                    if item.id != items.last?.id { Hairline() }
                 }
-            }
-            .animation(Motion.settle, value: store.status)
-            .animation(Motion.settle, value: errorsFrom)
-            .onChange(of: focus) {
-                guard let focus else { return }
-                withAnimation(Motion.settle) { reader.scrollTo(focus, anchor: .top) }
-                self.focus = nil
             }
         }
     }
@@ -178,12 +182,27 @@ struct SystemPage: View {
         Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide, maximumUnitCount: 2))
     }
 
-    /// A section's header, which the jump menu scrolls to, with what it holds when that is worth saying.
-    private func heading(_ section: Section, detail: String? = nil) -> some View {
-        HStack {
-            Text(section.rawValue)
-            Spacer()
-            if let detail { Text(detail).textCase(nil) }
+    /// A section: its small-caps label on the field (with what it holds when that is worth saying, and Show all while it is
+    /// narrowed), then its content.
+    private func section<Content: View>(_ section: Section, detail: String? = nil, clear: (() -> Void)? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.x2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(section.rawValue.uppercased())
+                    .font(.caption2.weight(.semibold))
+                    .tracking(1.4)
+                    .foregroundStyle(.inkFaint)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let detail { Text(detail).font(.caption).foregroundStyle(.inkMuted) }
+                if let clear {
+                    Button("Show all", action: clear)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.sageDeep)
+                        .accessibilityLabel("Show errors from every module")
+                }
+            }
+            .padding(.horizontal, Spacing.x1)
+            content()
         }
         .id(section)
     }
