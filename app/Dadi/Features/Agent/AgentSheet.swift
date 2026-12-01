@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb, name, Open thread), the facts
+/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb and name), the facts
 /// that are true now, Stop while there is something to stop, then cards for its helper tasks, routines and reminders, wakes and
 /// charter. One scroll view over a plain stack on the app's own field, with no bar and no Done: the grabber, a swipe down, a tap
 /// outside at the medium detent or the VoiceOver escape closes it.
@@ -13,7 +13,7 @@ struct AgentSheet: View {
     let agentId: String
     /// Replaces the sheet's content with another agent's.
     let selectAgent: (String) -> Void
-    /// Closes the sheet and opens the agent's thread.
+    /// Closes the sheet and opens the agent's thread (the routines card's message link).
     let openThread: () -> Void
 
     @Environment(ThreadsStore.self) private var threads
@@ -77,8 +77,7 @@ struct AgentSheet: View {
         let owned = tasks ?? system.tasks.filter { $0.owner == agentId }
         let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
         return VStack(alignment: .leading, spacing: Spacing.x3) {
-            AgentHero(name: agent.name, icon: agent.icon, openThread: openThread)
-                .padding(.bottom, Spacing.x2)
+            AgentHero(name: agent.name, icon: agent.icon)
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 let parent = agent.parentAgentId.map { (id: $0, name: nameOf($0)) }
                 let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, counts: agents.counts(of: agentId), tasks: owned, nameOf: nameOf, now: context.date))
@@ -114,7 +113,7 @@ struct AgentSheet: View {
                 .equatable()
         }
         .padding(.horizontal, Spacing.x5)
-        .padding(.top, Spacing.x7)
+        .padding(.top, Spacing.x6)
         .padding(.bottom, Spacing.x8)
     }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// AgentSection is one card of the agent sheet, as Thaali's popover draws its inset sections: a title (and how many it holds,
-/// when that is worth saying) over its rows, on the sage fill, 16 pt in from the card's sides. It is a plain stack, not a list
+/// when that is worth saying) over its rows, on the near-white card Chaavi's rows use (thin material over the field, a hairline in the rule colour), 16 pt in from the card's sides. It is a plain stack, not a list
 /// section, so every control inside it is its own tap target. A card with no title (the charter) is its rows alone.
 struct AgentSection<Content: View>: View {
     /// The card's title; nil draws no header.
@@ -26,6 +26,7 @@ struct AgentSection<Content: View>: View {
         .padding(.horizontal, Spacing.x4)
         .padding(.bottom, title == nil ? 0 : Spacing.x2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.sageFill, in: .rect(cornerRadius: Radius.control, style: .continuous))
+        .background(.thinMaterial, in: .rect(cornerRadius: Radius.control, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.rule, lineWidth: 0.5) }
     }
 }

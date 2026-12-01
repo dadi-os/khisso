@@ -75,10 +75,12 @@ private struct MessageBubble: View {
             }
             .padding(.horizontal, Spacing.x3)
             .padding(.vertical, Spacing.x2)
-            .background(note ? .clear : received ? Color.sage.opacity(0.16) : Color.boneRaised, in: .rect(cornerRadius: Radius.chip, style: .continuous))
+            .background(note ? .clear : received ? Color.ink.opacity(0.05) : Color.boneRaised, in: .rect(cornerRadius: Radius.chip, style: .continuous))
             .overlay {
                 if note {
-                    RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).strokeBorder(Color.sageLine, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).strokeBorder(Color.rule, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                } else if !received {
+                    RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).strokeBorder(Color.rule, lineWidth: 0.5)
                 }
             }
         }
