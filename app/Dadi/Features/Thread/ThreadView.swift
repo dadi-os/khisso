@@ -110,8 +110,7 @@ struct ThreadView: View {
                             // No insertion transition: rows a scroll realises in the lazy stack would play it and ghost over the rows on screen.
                             .transition(.identity)
                     }
-                    Color.clear
-                        .frame(height: ThreadSpacing.end + (ActivityChip.label(presence.state) != nil ? ActivityChip.height + Spacing.x2 : 0))
+                    Color.clear.frame(height: ThreadSpacing.end)
                 }
                     .background { scroller.probe() }
                 .padding(.horizontal, Spacing.x4)
@@ -140,7 +139,12 @@ struct ThreadView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HostPin(agentId: agentId, owner: name)
         }
-        .overlay(alignment: .bottom) {
+        // The chip's row is part of the bottom inset; an inset change leaves a list resting at its end where it was, so when the
+        // chip arrives there the list is carried down above it the way scroll-to-newest goes, frame by frame.
+        .onChange(of: ActivityChip.label(presence.state) != nil) { _, shown in
+            if shown, !farFromBottom { scroller.toBottom(animated: !reduceMotion) }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             ThreadFloat(state: presence.state, showsNewest: userScrolled && farFromBottom && !searching) {
                 scrollToNewest()
             }
