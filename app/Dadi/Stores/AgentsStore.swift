@@ -20,6 +20,15 @@ final class AgentsStore {
     private(set) var liveCounts: [String: WakeCounts] = [:]
     /// Per agent, bumped on each wake event, so an open agent sheet reads its wakes again.
     private(set) var wakeChanges: [String: Int] = [:]
+    /// Per agent, bumped at most once per `liveDelay` while a wake runs (on `wake_activity`, `agent_thought` and a working
+    /// `agent_presence`, since Hath sends `wake_activity` only when a message moves), so an open running wake reads again.
+    private(set) var wakeLive: [String: Int] = [:]
+    /// Per agent, what its running wake's step in flight is thinking, until the wake ends.
+    private(set) var thoughts: [String: WakeThought] = [:]
+    /// The agents with a live bump waiting out `liveDelay`.
+    private var livePending: Set<String> = []
+    /// The least time between two live reads of an agent's running wake.
+    static let liveDelay: Duration = .milliseconds(400)
     /// Bumped when a routine or reminder changes, so an open agent sheet reads them again.
     private(set) var scheduleChanges = 0
     /// The newest wake that failed, so the app can say whose run it was.
@@ -110,8 +119,10 @@ final class AgentsStore {
             await refresh()
         case .wakeActivity(let agentId, _, let counts):
             liveCounts[agentId] = counts
+            nudge(agentId)
         case .wakeEnded(let agentId, _, let outcome):
             liveCounts[agentId] = nil
+            thoughts[agentId] = nil
             wakeChanges[agentId, default: 0] += 1
             if outcome == .failed { wakeFailure = WakeFailure(agentId: agentId) }
             await refresh()
@@ -121,8 +132,22 @@ final class AgentsStore {
             guard var agent = agents[agentId] else { return await refresh() }
             agent.presence = presence
             agents[agentId] = agent
+            if presence.state == .working { nudge(agentId) }
+        case .agentThought(let agentId, let thought):
+            thoughts[agentId] = thought
+            nudge(agentId)
         case .threadRead, .routerStarted, .routerFinished, .routerFailed, .unhandled:
             break
+        }
+    }
+
+    /// Bumps `wakeLive` for `agentId` once `liveDelay` has passed, folding every nudge in between into that one (trailing).
+    private func nudge(_ agentId: String) {
+        guard livePending.insert(agentId).inserted else { return }
+        Task {
+            try? await Task.sleep(for: Self.liveDelay)
+            livePending.remove(agentId)
+            wakeLive[agentId, default: 0] += 1
         }
     }
 }

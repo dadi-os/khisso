@@ -11,6 +11,8 @@ struct WakeBody: View, Equatable {
     let error: String?
     /// Agents' names by id.
     let names: [String: String]
+    /// What the wake's step in flight is thinking while it runs; shown at the end until its turn is written.
+    var thought: WakeThought?
     /// Opens the sheet of an agent a message names.
     let selectAgent: (String) -> Void
     /// Reads the wake's entries again.
@@ -18,7 +20,14 @@ struct WakeBody: View, Equatable {
 
     /// Equal when what it draws is equal; the callbacks are left out, as they do not change what it draws.
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.wake == rhs.wake && lhs.entries == rhs.entries && lhs.error == rhs.error && lhs.names == rhs.names
+        lhs.wake == rhs.wake && lhs.entries == rhs.entries && lhs.error == rhs.error && lhs.names == rhs.names && lhs.thought == rhs.thought
+    }
+
+    /// The live thought, while its step has not been written as a turn yet.
+    private var thinking: WakeThought? {
+        guard let thought, let entries else { return nil }
+        let turns = entries.filter { if case .turn = $0 { true } else { false } }.count
+        return thought.step > turns ? thought : nil
     }
 
     var body: some View {
@@ -35,6 +44,7 @@ struct WakeBody: View, Equatable {
                 } else {
                     WakeEntryList(agentId: wake.agentId, wakeId: wake.id, entries: entries, names: names, selectAgent: selectAgent)
                 }
+                if let thinking { LiveThinking(text: thinking.text) }
             }
         } else {
             WakeSkeleton(blocks: min(4, max(1, wake.counts.toolCalls + wake.counts.messagesReceived + wake.counts.messagesSent)))

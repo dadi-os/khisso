@@ -114,7 +114,7 @@ struct AgentSheet: View {
             }
             if let hostError { ProblemLabel("Couldn't read the agent's tasks: \(hostError)") }
             RoutinesSection(feed: feed, open: { schedule = $0 }, message: { openThread(agentId) }, now: .now)
-            WakeTimeline(agentId: agentId, names: names, selectAgent: open, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
+            WakeTimeline(agentId: agentId, names: names, selectAgent: open, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0], live: agents.wakeLive[agentId, default: 0]), routines: routines, thought: agents.thoughts[agentId])
                 .equatable()
             CharterRow(agentId: agentId, charter: agent.systemPrompt)
                 .equatable()

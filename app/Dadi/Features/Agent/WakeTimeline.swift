@@ -16,6 +16,8 @@ struct WakeTimeline: View, Equatable {
     let refresh: Refresh
     /// The agent's routines and reminders, to name the wake one fired.
     let routines: Routines?
+    /// What the running wake's step in flight is thinking, until the wake ends.
+    var thought: WakeThought?
 
     /// What makes the timeline read again.
     struct Refresh: Hashable {
@@ -23,6 +25,8 @@ struct WakeTimeline: View, Equatable {
         let connections: Int
         /// Wake events seen for this agent.
         let wakeChanges: Int
+        /// Live bumps while a wake runs (`AgentsStore.wakeLive`), at most one per 400 ms.
+        var live = 0
     }
 
     /// Wakes one page reads.
@@ -39,7 +43,8 @@ struct WakeTimeline: View, Equatable {
     /// The wakes Ankur opened, by their own ids; each opens and closes on its own.
     @State private var open: Set<String> = []
 
-    init(agentId: String, names: [String: String], selectAgent: @escaping (String) -> Void, refresh: Refresh, routines: Routines?) {
+    init(agentId: String, names: [String: String], selectAgent: @escaping (String) -> Void, refresh: Refresh, routines: Routines?, thought: WakeThought? = nil) {
+        self.thought = thought
         self.agentId = agentId
         self.names = names
         self.selectAgent = selectAgent
@@ -53,7 +58,7 @@ struct WakeTimeline: View, Equatable {
 
     /// Equal when what it draws is equal; the callbacks are left out, as they do not change what it draws.
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.agentId == rhs.agentId && lhs.names == rhs.names && lhs.refresh == rhs.refresh && lhs.routines == rhs.routines
+        lhs.agentId == rhs.agentId && lhs.names == rhs.names && lhs.refresh == rhs.refresh && lhs.routines == rhs.routines && lhs.thought == rhs.thought
     }
 
     private var runningId: String? { wakes?.first.flatMap { $0.outcome == .running ? $0.id : nil } }
@@ -113,7 +118,7 @@ struct WakeTimeline: View, Equatable {
                 if details[wake.id] == nil { Task { await loadDetails([wake.id]) } }
             }
         } content: {
-            WakeBody(wake: wake, entries: details[wake.id]?.entries, error: detailErrors[wake.id], names: names, selectAgent: selectAgent) {
+            WakeBody(wake: wake, entries: details[wake.id]?.entries, error: detailErrors[wake.id], names: names, thought: thought?.wakeId == wake.id ? thought : nil, selectAgent: selectAgent) {
                 Task { await loadDetails([wake.id]) }
             }
             .equatable()

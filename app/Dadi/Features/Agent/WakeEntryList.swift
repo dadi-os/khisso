@@ -20,14 +20,40 @@ struct WakeEntryList: View {
                 VStack(alignment: .leading, spacing: Spacing.x2) {
                     Text(group.clock).font(.caption2).monospacedDigit().foregroundStyle(.inkFaint)
                     ForEach(group.entries) { entry in
-                        switch entry {
-                        case .message(let message): MessageBubble(entry: message, names: names, selectAgent: selectAgent)
-                        case .turn(let turn): TurnBlock(agentId: agentId, key: "\(wakeId)/\(turn.ord)", turn: turn)
+                        Group {
+                            switch entry {
+                            case .message(let message): MessageBubble(entry: message, names: names, selectAgent: selectAgent)
+                            case .turn(let turn): TurnBlock(agentId: agentId, key: "\(wakeId)/\(turn.ord)", turn: turn)
+                            }
                         }
+                        .transition(.opacity)
                     }
                 }
             }
         }
+        .animation(.easeOut(duration: 0.25), value: entries.count)
+    }
+}
+
+/// The step in flight's thinking as it streams, at the end of a running wake: a sage dot and the rolling text behind a rule,
+/// growing in place until the step's turn is written.
+struct LiveThinking: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.x3) {
+            Rectangle().fill(Color.sageLine).frame(width: 1)
+            VStack(alignment: .leading, spacing: Spacing.x1) {
+                HStack(spacing: Spacing.x1) {
+                    Circle().fill(Color.sage).frame(width: 6, height: 6)
+                    Text("Thinking").font(.caption.weight(.semibold)).foregroundStyle(.sageText)
+                }
+                Text(text).font(.caption).italic().foregroundStyle(.inkMuted).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .transition(.opacity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Thinking now: \(text)")
     }
 }
 

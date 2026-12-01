@@ -182,6 +182,14 @@ extension KeyedDecodingContainer {
 }
 
 /// One event from Hath's GET /events stream. Event types this app does not act
+/// What a running wake's step in flight is thinking, as Hath's `agent_thought` last said it: the wake, the step's number and
+/// the rolling tail of its thinking.
+struct WakeThought: Sendable, Equatable, Hashable {
+    let wakeId: String
+    let step: Int
+    let text: String
+}
+
 /// on yet decode as `unhandled` so the stream keeps going.
 enum HathEvent: Decodable, Sendable, Equatable {
     /// A message entered a human thread.
@@ -202,6 +210,8 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case threadRead(agentId: String, readSeq: Int, unread: Int)
     /// Hath recomputed what an agent is doing; sent only when it changed, at most once a second per agent.
     case agentPresence(agentId: String, presence: Presence)
+    /// The tail of the thinking of a running wake's step in flight, as Dwar streams it; `step` is the step's number.
+    case agentThought(agentId: String, thought: WakeThought)
     case unhandled(type: String)
 
     private enum Keys: String, CodingKey {
@@ -258,6 +268,12 @@ enum HathEvent: Decodable, Sendable, Equatable {
             )
         case "agent_presence":
             self = .agentPresence(agentId: try c.decode(String.self, forKey: .agentId), presence: try c.decode(Presence.self, forKey: .presence))
+        case "agent_thought":
+            self = .agentThought(agentId: try c.decode(String.self, forKey: .agentId), thought: WakeThought(
+                wakeId: try c.decode(String.self, forKey: .wakeId),
+                step: try c.decode(Int.self, forKey: .step),
+                text: try c.decode(String.self, forKey: .text)
+            ))
         default:
             self = .unhandled(type: type)
         }
