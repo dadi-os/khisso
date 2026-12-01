@@ -182,7 +182,7 @@ struct DayView: View {
             position.scrollTo(y: max(0, axis.y(nowMinute.map { max(0, $0 - 60) } ?? opening) - 6))
         }
         .overlay { if !typeSize.isAccessibilitySize { jump(today: today, axis: axis) } }
-        .refreshable { retries += 1 }
+        .refreshable { await load() }
     }
 
     private struct Positioning: Hashable {

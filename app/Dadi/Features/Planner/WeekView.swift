@@ -39,6 +39,7 @@ struct WeekView: View {
                 FeedBanner(online: online, error: error, readAt: readAt).padding(.horizontal, Spacing.x5)
                 WeekBody(days: days, plans: actions.shown(plans), lists: lists, actions: actions, page: move(by:))
                     .id(start)
+                    .refreshable { await load() }
                     .opacity(online ? 1 : 0.6)
             }
         }

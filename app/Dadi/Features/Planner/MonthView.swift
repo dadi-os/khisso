@@ -65,6 +65,7 @@ struct MonthView: View {
                     }
                 }
                 .opacity(online ? 1 : 0.6)
+                .refreshable { await load() }
             }
         }
         .preference(key: PlannerLabelKey.self, value: focus.formatted(.dateTime.month(.wide).year()))

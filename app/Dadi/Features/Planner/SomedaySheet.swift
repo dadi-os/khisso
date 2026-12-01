@@ -45,6 +45,7 @@ struct SomedaySheet: View {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 content(now: context.date)
             }
+            .refreshable { await model.load(planner, ticker: actions.ticker) }
             .navigationTitle("Someday")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by title or keeper")

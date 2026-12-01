@@ -130,7 +130,7 @@ struct ChecklistView: View {
         .environment(\.defaultMinListRowHeight, 1)
         .opacity(online ? 1 : 0.6)
         .animation(Motion.exit, value: groups)
-        .refreshable { retries += 1 }
+        .refreshable { await load() }
     }
 
     /// A group of tasks as an inset card under its title and count; nothing when the group is empty.
