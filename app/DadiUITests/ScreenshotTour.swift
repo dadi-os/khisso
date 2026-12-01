@@ -198,7 +198,7 @@ final class ScreenshotTour: XCTestCase {
             tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).press(forDuration: 1.2)
             settle(1.5)
             shot("agents-tile-hold")
-            XCTAssertTrue(app.buttons["What the Marks Mean"].waitForExistence(timeout: 3), "holding a tile offered no legend")
+            XCTAssertTrue(app.buttons["Agent Details"].waitForExistence(timeout: 3), "holding a tile offered no hold menu")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
             settle()
         }

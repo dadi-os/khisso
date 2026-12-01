@@ -14,7 +14,6 @@ struct NowGrid: View {
     let open: (String) -> Void
     let details: (String) -> Void
     let markRead: (String) -> Void
-    let legend: () -> Void
     /// Asks to stop a working agent.
     let stop: (AgentEntry) -> Void
     @State private var width: CGFloat = 390
@@ -36,10 +35,10 @@ struct NowGrid: View {
                     .buttonStyle(LiftCellStyle())
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
                     .contextMenu {
-                        AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
+                        AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop)
                     }
                     .accessibilityActions {
-                        AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop, legend: legend)
+                        AgentHoldMenu(entry: tile, open: open, details: details, markRead: markRead, stop: stop)
                     }
                     .frame(maxWidth: .infinity)
                         .matchedGeometryEffect(id: moves ? tile.id : "tile \(tile.id)", in: pins, properties: .position)

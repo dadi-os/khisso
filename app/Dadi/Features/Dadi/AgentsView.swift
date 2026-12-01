@@ -24,8 +24,6 @@ struct AgentsView: View {
     let details: (String) -> Void
     /// Marks an agent's thread read through its newest message.
     let markRead: (String) -> Void
-    /// Opens the legend of the marks.
-    let legend: () -> Void
 
     /// The one left edge of the page: the list's margin, which the Idle header and the rows' avatars sit on with no inset of
     /// their own, the width of the system's large-title margin on this phone (20 pt).
@@ -60,7 +58,7 @@ struct AgentsView: View {
                     ProblemLabel(error).padding(.bottom, Spacing.x3)
                 }
                 if !split.now.isEmpty {
-                    NowGrid(tiles: split.now, selected: widthClass == .regular ? selection : nil, pins: pins, moves: !reduceMotion, open: { selection = $0 }, details: details, markRead: markRead, legend: legend, stop: { stopping = $0 })
+                    NowGrid(tiles: split.now, selected: widthClass == .regular ? selection : nil, pins: pins, moves: !reduceMotion, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
                         .transition(.opacity)
                 }
                 if !split.rest.isEmpty {
