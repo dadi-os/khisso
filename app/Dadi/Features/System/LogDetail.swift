@@ -14,7 +14,7 @@ struct LogDetail: View {
     var body: some View {
         ScrollView {
             DetailSheet(title: entry.title, hasRail: false) {
-                SituationLine(tone: .late, text: "\(entry.service.capitalized) · \(entry.time.formatted(.relative(presentation: .numeric, unitsStyle: .wide)))")
+                SituationLine(tone: .late, text: "\(entry.service.capitalized) · \(RelativeAge.text(entry.time, now: .now))")
             } facts: {
                 FactRow(label: "Module", value: entry.service.capitalized)
                 if let code = entry.code { FactRow(label: "Code", value: code) }

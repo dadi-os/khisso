@@ -19,7 +19,10 @@ struct ErrorRow: View {
                     Text("×\(group.count)").font(.caption2.weight(.semibold)).foregroundStyle(.inkMuted)
                 }
                 Spacer()
-                Text(entry.time, style: .relative).font(.caption2).foregroundStyle(.inkFaint)
+                TimelineView(.everyMinute) { context in
+                    let age = RelativeAge.text(entry.time, now: context.date)
+                    Text(age).font(.caption2).foregroundStyle(.inkFaint).spokenAges(age)
+                }
             }
             Text(entry.title).font(.footnote).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
             if let detail = entry.detail {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A plan's sheet in the shared detail anatomy: its situation ("Now · 12 min left", "Ended 8 h ago · Attended"), the
+/// A plan's sheet in the shared detail anatomy: its situation ("Now · 12 min left", "Ended 8h ago · Attended"), the
 /// facts in a fixed order, ONE action rail (Attended | Didn't attend saves; Going | Not going opens the agent's chat
 /// with Ankur's answer ready and never writes; Message agent; Join call), and its notes.
 struct PlanSheet: View {

@@ -35,7 +35,7 @@ struct PlanTaskSheet: View {
             if done { FactRow(label: "Done", value: "Yes") }
             if let hub = task.hub { FactRow(label: "Course", value: hub.title) }
             if let agent { FactRow(label: "Owner") { KeeperName(agent: agent, actions: actions) } }
-            if let seen = task.verifiedAt { FactRow(label: "Last confirmed", value: Phrase.agoPhrase(now.timeIntervalSince(seen))) }
+            if let seen = task.verifiedAt { FactRow(label: "Last confirmed", value: RelativeAge.text(seen, now: now)) }
         } rail: {
             ActionRail(items: items)
         } sections: {

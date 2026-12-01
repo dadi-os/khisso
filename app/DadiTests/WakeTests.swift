@@ -115,7 +115,7 @@ struct WakeDecodingTests {
         let failed = try WakeExamples.decode(WakeSummary.self, WakeExamples.failed)
         #expect(WakeFormat.duration(failed, now: .now) == "7m")
         #expect(WakeFormat.duration(running, now: running.startedAt.addingTimeInterval(95)) == "2m")
-        #expect(WakeFormat.span(12) == "12s" && WakeFormat.span(3900) == "1h 5m")
+        #expect(RelativeAge.span(12) == "12s" && RelativeAge.span(3900) == "1h 5m")
     }
 }
 

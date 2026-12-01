@@ -287,6 +287,7 @@ Every file under `app/Dadi/Components` and `app/Dadi/Design`, by role folder; `R
 | Components/Agent/ActivityChip.swift | ActivityChip, the status above the composer | Thread |
 | Components/Agent/Agent.swift | one-line message previews and agent naming | Agents list, Thread quote card, watch |
 | Components/Agent/ProcessingMark.swift | ProcessingMark, the three flowing dots | Agents, Thread, watch |
+| Components/Format/RelativeAge.swift | the one wording of relative ages and spans, compact with no space (now, 45s, 12m, 1h 5m, 5h, 9d, 8w, 3mo, 2y; "5h ago", "in 12m"), `spoken` and `.spokenAges` so VoiceOver hears the long form | agent sheet facts, wakes and routines, helper task rows and card, System errors and log detail, the stale banner, Planner situations and tasks |
 | Components/Agent/WakeFormat.swift | how wakes, outcomes and tool results are worded | Agent sheet, task sheet |
 | Components/Controls/Breadcrumb.swift | Breadcrumb and BreadcrumbStep: a box:// folder's path from Home, the middle folded into an ellipsis menu when narrow, `Breadcrumb.collapse` (kept: QuickLook has no folder path) | file viewer folder listing |
 | Components/Controls/CheckCircle.swift | the round checkbox as Reminders draws it: circle to checkmark.circle.fill with the symbol replace | Checklist, Someday |

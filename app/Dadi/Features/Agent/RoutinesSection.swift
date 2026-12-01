@@ -101,7 +101,7 @@ private struct RoutineRow: View {
                 Image(systemName: detail == nil ? "bell" : "clock.arrow.circlepath").font(.footnote).foregroundStyle(.sageDeep).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(cadence) · \(when)").font(.caption).foregroundStyle(.inkMuted)
+                    Text("\(cadence) · \(when)").font(.caption).foregroundStyle(.inkMuted).spokenAges("\(cadence) · \(when)")
                 }
             }
         } content: {

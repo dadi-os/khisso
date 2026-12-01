@@ -5,7 +5,7 @@ import SwiftUI
 /// two lines (four when `long`). At accessibility sizes every fact stacks so nothing is cut.
 struct AgentFactRow<Value: View>: View {
     let label: String
-    /// A quiet second fact ("3 min ago").
+    /// A quiet second fact ("3m ago"); VoiceOver reads its ages in words.
     var hint: String?
     /// The value is words and may take two lines under its label.
     var wrap = false
@@ -51,6 +51,6 @@ struct AgentFactRow<Value: View>: View {
 
     @ViewBuilder
     private var hintText: some View {
-        if let hint { Text(hint).font(.footnote).foregroundStyle(.inkFaint).lineLimit(1) }
+        if let hint { Text(hint).font(.footnote).foregroundStyle(.inkFaint).lineLimit(1).spokenAges(hint) }
     }
 }

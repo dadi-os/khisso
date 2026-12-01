@@ -1,6 +1,6 @@
 import Foundation
 
-/// Labelled, human phrases for durations and moments, so no value in the Planner is shown bare. The same words
+/// Labelled, human phrases for durations and moments (relative ages are ``RelativeAge``'s), so no value in the Planner is shown bare. The same words
 /// as thaali's `planner/phrases.ts`.
 enum Phrase {
     private static let minute: TimeInterval = 60
@@ -18,23 +18,6 @@ enum Phrase {
         }
         let days = Int((abs(seconds) / day).rounded())
         return days == 1 ? "1 day" : "\(days) days"
-    }
-
-    /// A length for "in" and "ago" phrases: exact minutes below three hours, whole hours from there ("8 h", not
-    /// "8 h 7 min"), then days.
-    static func coarse(_ seconds: TimeInterval) -> String {
-        let minutes = Int((abs(seconds) / minute).rounded())
-        return minutes >= 180 && minutes < 24 * 60 ? "\(Int((Double(minutes) / 60).rounded())) h" : duration(seconds)
-    }
-
-    /// "in 25 min", "in 2 days", or "now" when under a minute away.
-    static func inPhrase(_ seconds: TimeInterval) -> String {
-        abs(seconds) < minute ? "now" : "in \(coarse(seconds))"
-    }
-
-    /// "25 min ago", "3 days ago", or "just now" when under a minute ago.
-    static func agoPhrase(_ seconds: TimeInterval) -> String {
-        abs(seconds) < minute ? "just now" : "\(coarse(seconds)) ago"
     }
 
     /// A clock time such as "11:59 PM", in the calendar's zone.
@@ -60,8 +43,8 @@ enum Phrase {
         "\(dayWord(at, now: now, calendar: calendar)) \(clock(at, calendar: calendar))"
     }
 
-    /// "Last confirmed 3 days ago"; nil when the task never was.
+    /// "Last confirmed 3d ago"; nil when the task never was.
     static func confirmed(_ at: Date?, now: Date) -> String? {
-        at.map { "Last confirmed \(agoPhrase(now.timeIntervalSince($0)))" }
+        at.map { "Last confirmed \(RelativeAge.text($0, now: now))" }
     }
 }

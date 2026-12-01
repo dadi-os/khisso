@@ -39,7 +39,7 @@ struct TaskSheet: View {
         var rows = [("Agent", owner), ("Task", task.route)]
         if task.status != "asking", !task.state.isEmpty { rows.append(("Now", task.state)) }
         if let url = task.activeUrl, !url.isEmpty { rows.append(("Page", url)) }
-        rows.append(("Last active", task.lastActivity.formatted(.relative(presentation: .numeric, unitsStyle: .wide))))
+        rows.append(("Last active", RelativeAge.text(task.lastActivity, now: .now)))
         return rows
     }
 

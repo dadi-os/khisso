@@ -10,8 +10,8 @@ struct StaleBanner: View {
         HStack(spacing: Spacing.x2) {
             Image(systemName: "clock.arrow.circlepath").font(.footnote.weight(.semibold))
             TimelineView(.periodic(from: since, by: 30)) { context in
-                Text("Showing what dadi last reported \(since, format: .relative(presentation: .named, unitsStyle: .wide)).")
-                    .id(context.date)
+                let words = "Showing what dadi last reported \(RelativeAge.text(since, now: context.date))."
+                Text(words).spokenAges(words)
             }
             .font(.footnote)
             Spacer(minLength: 0)

@@ -33,9 +33,9 @@ enum RoutineFormat {
             : AgentTime.clockWithDay(date, now: .distantPast)
     }
 
-    /// When it runs next and when it last did: "Next Mon 9:00 AM · last ran 2 h ago", or "never ran".
+    /// When it runs next and when it last did: "Next Mon 9:00 AM · last ran 2h ago", or "never ran".
     static func runs(_ routine: Routine, now: Date) -> String {
-        "Next \(nextWords(routine.nextRunAt, now: now)) · \(routine.lastRunAt.map { "last ran \(AgentTime.relative($0, now: now))" } ?? "never ran")"
+        "Next \(nextWords(routine.nextRunAt, now: now)) · \(routine.lastRunAt.map { "last ran \(RelativeAge.text($0, now: now))" } ?? "never ran")"
     }
 
     /// A reminder's time: "Tue, Nov 17, 4:00 PM".

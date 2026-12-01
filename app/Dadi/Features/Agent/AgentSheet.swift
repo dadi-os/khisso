@@ -87,7 +87,7 @@ struct AgentSheet: View {
                             if let id = fact.agentId {
                                 AgentLink(agentId: id, name: fact.value, select: selectAgent)
                             } else {
-                                Text(fact.value).foregroundStyle(fact.tone == .late ? Color.lateInk : .ink)
+                                Text(fact.value).foregroundStyle(fact.tone == .late ? Color.lateInk : .ink).spokenAges(fact.value)
                             }
                         }
                     }

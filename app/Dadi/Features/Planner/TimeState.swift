@@ -42,7 +42,7 @@ enum PlanTime {
     }
 
     /// The status a plan states about itself: "Now · 12 min left", "Starts in 25 min", "Starts tomorrow 9:00 AM",
-    /// "Ended 2 h ago", "Ended yesterday", "All day".
+    /// "Ended 2h ago", "Ended yesterday", "All day".
     static func status(_ plan: Plan, now: Date, state: TimeState, calendar: Calendar = .current) -> String {
         let (start, end) = bounds(plan)
         if plan.allDay { return "All day" }
@@ -50,17 +50,17 @@ enum PlanTime {
         case .now:
             return "Now · \(Phrase.duration(end.timeIntervalSince(now))) left"
         case .past:
-            guard plan.endAt != nil else { return "Started \(Phrase.agoPhrase(now.timeIntervalSince(start)))" }
+            guard plan.endAt != nil else { return "Started \(RelativeAge.text(start, now: now))" }
             let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: end), to: calendar.startOfDay(for: now)).day ?? 0
-            return days >= 1 ? "Ended \(Phrase.dayWord(end, now: now, calendar: calendar))" : "Ended \(Phrase.agoPhrase(now.timeIntervalSince(end)))"
+            return days >= 1 ? "Ended \(Phrase.dayWord(end, now: now, calendar: calendar))" : "Ended \(RelativeAge.text(end, now: now))"
         case .next, .later:
             return calendar.isDate(start, inSameDayAs: now)
-                ? "Starts \(Phrase.inPhrase(start.timeIntervalSince(now)))"
+                ? "Starts \(RelativeAge.text(start, now: now))"
                 : "Starts \(Phrase.moment(start, now: now, calendar: calendar))"
         }
     }
 
-    /// The status with what Ankur said after it ended: "Ended 8 h ago · Attended".
+    /// The status with what Ankur said after it ended: "Ended 8h ago · Attended".
     static func situation(_ plan: Plan, now: Date, state: TimeState, calendar: Calendar = .current) -> String {
         [status(plan, now: now, state: state, calendar: calendar), state == .past ? plan.attendedLabel : nil].compactMap { $0 }.joined(separator: " · ")
     }
@@ -85,7 +85,7 @@ enum PlanTime {
         if task.done { return TaskStatus(label: "Done", tone: .done) }
         guard let close = task.closesAt else { return TaskStatus(label: "No close date", tone: .none) }
         let left = close.timeIntervalSince(now)
-        if left <= 0 { return TaskStatus(label: "Past due by \(Phrase.coarse(left))", tone: .late) }
-        return TaskStatus(label: "Closes \(Phrase.moment(close, now: now, calendar: calendar)) · \(Phrase.inPhrase(left))", tone: left < 6 * 3600 ? .soon : .open)
+        if left <= 0 { return TaskStatus(label: "Past due by \(RelativeAge.span(left))", tone: .late) }
+        return TaskStatus(label: "Closes \(Phrase.moment(close, now: now, calendar: calendar)) · \(RelativeAge.text(close, now: now))", tone: left < 6 * 3600 ? .soon : .open)
     }
 }

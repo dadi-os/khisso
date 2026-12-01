@@ -77,11 +77,11 @@ enum WakeFormat {
         .joined(separator: " · ")
     }
 
-    /// A wake's second line: when it began, how long it ran, and what it did. "4 minutes ago · ran 2m · 6 tool calls · 1 message sent".
+    /// A wake's second line: when it began, how long it ran, and what it did. "4m ago · ran 2m · 6 tool calls · 1 message sent".
     static func facts(_ wake: WakeSummary, now: Date) -> String {
         let counts = counts(wake.counts)
         return [
-            AgentTime.ago(wake.startedAt, now: now),
+            RelativeAge.text(wake.startedAt, now: now),
             wake.endedAt == nil ? "running for \(duration(wake, now: now))" : "ran \(duration(wake, now: now))",
             counts.isEmpty ? nil : counts,
         ]
@@ -103,17 +103,9 @@ enum WakeFormat {
         return groups
     }
 
-    /// A duration at the coarsest unit that still says something: "12s", "3m", "1h 5m".
-    static func span(_ seconds: TimeInterval) -> String {
-        let total = Int(max(0, seconds).rounded())
-        if total < 60 { return "\(total)s" }
-        let minutes = Int((Double(total) / 60).rounded())
-        return minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m"
-    }
-
     /// How long a wake took, or has taken as of `now` when it still runs.
     static func duration(_ wake: WakeSummary, now: Date) -> String {
-        span((wake.endedAt ?? now).timeIntervalSince(wake.startedAt))
+        RelativeAge.span((wake.endedAt ?? now).timeIntervalSince(wake.startedAt))
     }
 
     /// Input keys that name what a tool call acts on, most telling first.

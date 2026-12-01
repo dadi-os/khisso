@@ -160,13 +160,15 @@ struct PhraseTests {
         #expect(Phrase.duration(3 * 24 * 3600) == "3 days")
     }
 
-    @Test func relativePhrasesRoundToWholeHoursFromThreeHoursThenDays() {
-        #expect(Phrase.coarse(179 * 60) == "2 h 59 min")
-        #expect(Phrase.coarse(8 * 3600 + 7 * 60) == "8 h")
-        #expect(Phrase.inPhrase(17 * 60) == "in 17 min")
-        #expect(Phrase.inPhrase(10) == "now")
-        #expect(Phrase.agoPhrase(2 * 24 * 3600) == "2 days ago")
-        #expect(Phrase.agoPhrase(5) == "just now")
+    @Test func relativeAgesAreCompactAndRoundToWholeHoursFromThreeHours() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        #expect(RelativeAge.span(179 * 60) == "2h 59m")
+        #expect(RelativeAge.span(8 * 3600 + 7 * 60) == "8h")
+        #expect(RelativeAge.span(59 * 86_400) == "8w" && RelativeAge.span(9 * 86_400) == "9d" && RelativeAge.span(90 * 86_400) == "3mo")
+        #expect(RelativeAge.text(now.addingTimeInterval(17 * 60), now: now) == "in 17m")
+        #expect(RelativeAge.text(now.addingTimeInterval(2), now: now) == "now")
+        #expect(RelativeAge.text(now.addingTimeInterval(-2 * 86_400), now: now) == "2d ago")
+        #expect(RelativeAge.spoken("Last active 5h ago · 1 tool call · ran 1h 5m") == "Last active 5 hours ago · 1 tool call · ran 1 hour 5 minutes")
     }
 
     @Test func daysAreNamedRelativeToNow() {
@@ -179,7 +181,7 @@ struct PhraseTests {
     }
 
     @Test func lastConfirmedNamesHowLongAgo() {
-        #expect(Phrase.confirmed(Day.at("12:00", "2026-11-12"), now: Day.noon) == "Last confirmed 3 days ago")
+        #expect(Phrase.confirmed(Day.at("12:00", "2026-11-12"), now: Day.noon) == "Last confirmed 3d ago")
         #expect(Phrase.confirmed(nil, now: Day.noon) == nil)
     }
 }
@@ -207,8 +209,8 @@ struct TimeStateTests {
             plain(PlanTime.status(plan, now: Day.noon, state: PlanTime.state(plan, now: Day.noon, nextID: PlanTime.nextPlanID([plan], now: Day.noon, calendar: calendar)), calendar: calendar))
         }
         #expect(status(Day.plan("a", "11:30", "12:42")) == "Now · 42 min left")
-        #expect(status(Day.plan("b", "12:25", "13:00")) == "Starts in 25 min")
-        #expect(status(Day.plan("c", "09:00", "10:00")) == "Ended 2 h ago")
+        #expect(status(Day.plan("b", "12:25", "13:00")) == "Starts in 25m")
+        #expect(status(Day.plan("c", "09:00", "10:00")) == "Ended 2h ago")
         #expect(status(Day.plan("d", "09:00", "10:00", date: "2026-11-14")) == "Ended yesterday")
         #expect(status(Day.plan("e", "09:00", "10:00", date: "2026-11-16")) == "Starts tomorrow 9:00 AM")
         #expect(status(Day.plan("f", "00:00", "23:59", allDay: true)) == "All day")
@@ -216,7 +218,7 @@ struct TimeStateTests {
 
     @Test func aPlanThatEndedAddsWhatAnkurSaid() {
         let plan = Day.plan("a", "03:00", "04:00", attended: true)
-        #expect(PlanTime.situation(plan, now: Day.noon, state: .past, calendar: calendar) == "Ended 8 h ago · Attended")
+        #expect(PlanTime.situation(plan, now: Day.noon, state: .past, calendar: calendar) == "Ended 8h ago · Attended")
     }
 
     @Test func aTaskSaysWhereItStands() {
@@ -224,7 +226,7 @@ struct TimeStateTests {
             let found = PlanTime.taskStatus(task, now: Day.noon, calendar: calendar)
             return TaskStatus(label: plain(found.label), tone: found.tone)
         }
-        #expect(status(Day.task("a", closes: Day.at("12:17"))) == TaskStatus(label: "Closes today 12:17 PM · in 17 min", tone: .soon))
+        #expect(status(Day.task("a", closes: Day.at("12:17"))) == TaskStatus(label: "Closes today 12:17 PM · in 17m", tone: .soon))
         #expect(status(Day.task("b", closes: Day.at("23:59", "2026-11-20"))) == TaskStatus(label: "Closes Fri 11:59 PM · in 5 days", tone: .open))
         #expect(status(Day.task("c", closes: Day.at("23:59", "2026-11-10"))) == TaskStatus(label: "Past due by 5 days", tone: .late))
         #expect(status(Day.task("d")) == TaskStatus(label: "No close date", tone: .none))

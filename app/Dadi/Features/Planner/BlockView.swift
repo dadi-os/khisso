@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// One plan on the grid as a card. Under 58 pt it is one line (title and time); taller it adds the plan's situation
-/// ("Now · 12 min left", "Ended 8 h ago · Attended") and then its place and room, its own clock when planned in
+/// ("Now · 12 min left", "Ended 8h ago · Attended") and then its place and room, its own clock when planned in
 /// another zone, or "1 h 30 min long". The note is the sheet's. Past and declined plans are quiet, a declined one
 /// dashed; the plan on now is sage-filled with a 2 pt hairline showing how much of it has gone.
 struct BlockView: View {
@@ -69,7 +69,7 @@ struct BlockView: View {
         .accessibilityLabel("\(plan.title), \(planWhen(plan)), \(PlanTime.situation(plan, now: now, state: state))")
     }
 
-    /// The situation line: Ankur's answer first when he gave one ("Attended · Ended 8 h ago"), else the plan's own.
+    /// The situation line: Ankur's answer first when he gave one ("Attended · Ended 8h ago"), else the plan's own.
     private func situation(_ plan: Plan) -> String {
         guard let caption = PlanCardLook(plan, state: state).caption else { return PlanTime.situation(plan, now: now, state: state) }
         return "\(caption) · \(PlanTime.status(plan, now: now, state: state))"

@@ -48,10 +48,10 @@ struct TaskRow: View {
                 if showsOwner { Text(owner).font(.footnote).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.tail) }
                 Spacer(minLength: 4)
                 TaskStateWord(status: task.status).layoutPriority(2)
-                Text(task.lastActivity, format: .relative(presentation: .numeric, unitsStyle: .narrow))
-                    .font(.caption2)
-                    .foregroundStyle(.inkFaint)
-                    .lineLimit(1)
+                TimelineView(.everyMinute) { context in
+                    let age = RelativeAge.text(task.lastActivity, now: context.date)
+                    Text(age).font(.caption2).foregroundStyle(.inkFaint).lineLimit(1).spokenAges(age)
+                }
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.purpose).font(.subheadline).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)

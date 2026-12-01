@@ -1,34 +1,7 @@
 import Foundation
 
-/// The words of time the agent sheet uses, as thaali's: the fewest honest words, never a raw timestamp.
+/// The clock words the agent sheet uses (relative ages are ``RelativeAge``'s).
 enum AgentTime {
-    /// How long, in the fewest honest words: "under a minute", "4 min", "2 h 10 min", "3 d".
-    static func duration(_ seconds: TimeInterval) -> String {
-        let minutes = Int(abs(seconds) / 60)
-        if minutes < 1 { return "under a minute" }
-        if minutes < 60 { return "\(minutes) min" }
-        let hours = minutes / 60
-        if hours < 24 {
-            let rest = minutes % 60
-            return hours < 3 && rest > 0 ? "\(hours) h \(rest) min" : "\(hours) h"
-        }
-        return "\(hours / 24) d"
-    }
-
-    /// "4 min ago" or "in 4 min" for `date` against `now`; "just now" inside a minute.
-    static func relative(_ date: Date, now: Date) -> String {
-        let seconds = date.timeIntervalSince(now)
-        if abs(seconds) < 60 { return "just now" }
-        return seconds < 0 ? "\(duration(seconds)) ago" : "in \(duration(seconds))"
-    }
-
-    /// How long ago `date` was, in full words: "4 minutes ago".
-    static func ago(_ date: Date, now: Date) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        return formatter.localizedString(for: date, relativeTo: now)
-    }
-
     /// A time of day: "4:18 AM".
     static func clock(_ date: Date) -> String {
         date.formatted(.dateTime.hour().minute())
@@ -91,12 +64,12 @@ enum AgentFacts {
         let brief = AgentBrief.of(agent, now: now)
         let job = agent.running.job
         if brief.tone == .stopped, let stopped = job?.stopped {
-            return AgentSituation(tone: .late, text: "Stopped \(AgentTime.relative(stopped.at, now: now))")
+            return AgentSituation(tone: .late, text: "Stopped \(RelativeAge.text(stopped.at, now: now))")
         }
         switch brief.tone {
         case .working:
             let word = agent.presence.activity ?? "Working"
-            return AgentSituation(tone: .live, text: job.map { "\(word) · \(AgentTime.duration(now.timeIntervalSince($0.opened.at)))" } ?? word)
+            return AgentSituation(tone: .live, text: job.map { "\(word) · \(RelativeAge.span(now.timeIntervalSince($0.opened.at)))" } ?? word)
         case .waiting: return AgentSituation(tone: .wait, text: "Waiting")
         case .stopped: return AgentSituation(tone: .late, text: "Stopped")
         case .idle: return AgentSituation(tone: .rest, text: "Idle")
@@ -124,18 +97,18 @@ enum AgentFacts {
             facts.append(AgentFact(label: "Now", value: activity, wrap: true))
         }
         if let job, let ask = brief.ask {
-            facts.append(AgentFact(label: ask.routine ? "Started by" : "Asked by", value: ask.routine ? "Its own routine" : job.requester.map(input.nameOf) ?? "You", hint: AgentTime.relative(job.opened.at, now: now)))
+            facts.append(AgentFact(label: ask.routine ? "Started by" : "Asked by", value: ask.routine ? "Its own routine" : job.requester.map(input.nameOf) ?? "You", hint: RelativeAge.text(job.opened.at, now: now)))
             facts.append(AgentFact(label: ask.routine ? "Procedure" : "Task", value: oneLine(ask.text), wrap: true))
         }
         if brief.tone == .working, let counts = input.counts, counts.toolCalls > 0 || counts.messagesSent > 0 {
             facts.append(AgentFact(label: "So far", value: WakeFormat.counts(counts)))
         }
         if brief.tone == .waiting, !agent.presence.waitingOn.isEmpty {
-            let since = agent.presence.since.map { "for \(AgentTime.duration(now.timeIntervalSince($0)))" }
+            let since = agent.presence.since.map { "for \(RelativeAge.span(now.timeIntervalSince($0)))" }
             facts.append(AgentFact(label: "Waiting on", value: agent.presence.waitingOn.map { $0.words(nameOf: input.nameOf) }.joined(separator: ", "), hint: since, wrap: true))
         }
         if brief.tone == .stopped, let stopped = job?.stopped {
-            facts.append(AgentFact(label: "Stopped", value: "by \(stopped.by == "ankur" ? "you" : input.nameOf(stopped.by))", hint: AgentTime.relative(stopped.at, now: now)))
+            facts.append(AgentFact(label: "Stopped", value: "by \(stopped.by == "ankur" ? "you" : input.nameOf(stopped.by))", hint: RelativeAge.text(stopped.at, now: now)))
         }
         for ask in job?.asks ?? [] {
             facts.append(AgentFact(label: "Asked \(input.nameOf(ask.to))", value: ask.answeredSeq == nil ? "No reply yet" : "Replied"))
@@ -147,11 +120,11 @@ enum AgentFacts {
             facts.append(AgentFact(label: "Saved to memory", value: stored.joined(separator: ", "), wrap: true))
         }
         if let check = job?.reminders.first {
-            facts.append(AgentFact(label: "Checks back", value: AgentTime.relative(check, now: now), hint: AgentTime.clockWithDay(check, now: now)))
+            facts.append(AgentFact(label: "Checks back", value: RelativeAge.text(check, now: now), hint: AgentTime.clockWithDay(check, now: now)))
         }
         if let parent = input.parent { facts.append(AgentFact(label: "Reports to", value: parent.name, agentId: parent.id)) }
-        facts.append(AgentFact(label: "Last active", value: AgentTime.relative(agent.updatedAt, now: now)))
-        facts.append(AgentFact(label: "Created", value: agent.createdAt.formatted(.dateTime.day().month(.abbreviated).year()), hint: AgentTime.relative(agent.createdAt, now: now)))
+        facts.append(AgentFact(label: "Last active", value: RelativeAge.text(agent.updatedAt, now: now)))
+        facts.append(AgentFact(label: "Created", value: agent.createdAt.formatted(.dateTime.day().month(.abbreviated).year()), hint: RelativeAge.text(agent.createdAt, now: now)))
         return facts
     }
 
