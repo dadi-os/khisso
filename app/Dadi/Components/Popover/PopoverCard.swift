@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// AgentSection is one card of the agent sheet, as Thaali's popover draws its inset sections: a title (and how many it holds,
+/// PopoverCard is one card of a popover (the agent sheet, a routine, a helper task), as Thaali's popover draws its inset sections: a title (and how many it holds,
 /// when that is worth saying) over its rows, on the near-white card Chaavi's rows use (thin material over the field, a hairline in the rule colour), 16 pt in from the card's sides. It is a plain stack, not a list
 /// section, so every control inside it is its own tap target. A card with no title (the charter) is its rows alone.
-struct AgentSection<Content: View>: View {
+struct PopoverCard<Content: View>: View {
     /// The card's title; nil draws no header.
     var title: String?
     /// How many rows it holds, when that is a fact worth showing ("2 active").

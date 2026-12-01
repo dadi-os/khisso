@@ -60,9 +60,9 @@ struct WakeTimeline: View, Equatable {
     private var currentCall: CurrentCall? { runningId.flatMap { details[$0] }.flatMap { WakeFormat.currentCall($0.entries) } }
 
     var body: some View {
-        AgentSection(title: "Wakes") {
+        PopoverCard(title: "Wakes") {
             if let call = currentCall {
-                AgentFactRow(label: "Current call", hint: call.running ? "running" : nil, wrap: true) {
+                PopoverFact(label: "Current call", hint: call.running ? "running" : nil, wrap: true) {
                     Text(call.target.isEmpty ? call.name : "\(call.name) \(call.target)")
                 }
             }

@@ -27,6 +27,8 @@ struct AgentSheet: View {
     /// When the helper tasks were last read, which paces the next read.
     @State private var tasksReadAt: Date?
     @State private var stop = StopState()
+    /// The routine or reminder whose popover is open.
+    @State private var schedule: RoutineSheet.Item?
 
     /// The least time between two reads of the helper tasks while Nas keeps reporting changes.
     static let tasksPace: TimeInterval = 4
@@ -67,6 +69,12 @@ struct AgentSheet: View {
         .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
         .task(id: RoutinesKey(connections: threads.connections, scheduleChanges: agents.scheduleChanges)) { await loadRoutines() }
         .task(id: system.changes) { await paceTasks() }
+        .sheet(item: $schedule) { item in
+            RoutineSheet(item: current(item), agentName: agents.agents[agentId]?.name ?? agentId, wakes: AgentSheetCache.shared.wakes[agentId]?.wakes ?? []) {
+                if case .routine = item { try await cancelRoutine(item.id) } else { try await cancelReminder(item.id) }
+            }
+            .popoverPresentation()
+        }
         .stopDialog($confirming) { Task { await stopAgent() } }
         .sensoryFeedback(.caution, trigger: stop.pending)
         .boxLinks()
@@ -83,7 +91,7 @@ struct AgentSheet: View {
                 let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, counts: agents.counts(of: agentId), tasks: owned, nameOf: nameOf, now: context.date))
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(facts) { fact in
-                        AgentFactRow(label: fact.label, hint: fact.hint, wrap: fact.wrap, long: fact.long) {
+                        PopoverFact(label: fact.label, hint: fact.hint, wrap: fact.wrap, long: fact.long) {
                             if let id = fact.agentId {
                                 AgentLink(agentId: id, name: fact.value, select: selectAgent)
                             } else {
@@ -106,7 +114,7 @@ struct AgentSheet: View {
                 HelperTasks(owner: agent.name, tasks: owned) { await loadHost() }
             }
             if let hostError { ProblemLabel("Couldn't read the agent's tasks: \(hostError)") }
-            RoutinesSection(feed: feed, cancelRoutine: cancelRoutine, cancelReminder: cancelReminder, message: openThread, now: .now)
+            RoutinesSection(feed: feed, open: { schedule = $0 }, message: openThread, now: .now)
             WakeTimeline(agentId: agentId, names: names, selectAgent: selectAgent, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
                 .equatable()
             CharterRow(agentId: agentId, charter: agent.systemPrompt)
@@ -127,6 +135,14 @@ struct AgentSheet: View {
             return
         } catch {
             routinesError = error.localizedDescription
+        }
+    }
+
+    /// `item` as the routines last read hold it, so an open popover follows the sheet's refresh.
+    private func current(_ item: RoutineSheet.Item) -> RoutineSheet.Item {
+        switch item {
+        case .routine(let routine): routines?.routines.first { $0.id == routine.id }.map { .routine($0) } ?? item
+        case .reminder(let reminder): routines?.reminders.first { $0.id == reminder.id }.map { .reminder($0) } ?? item
         }
     }
 

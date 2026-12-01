@@ -20,7 +20,7 @@ struct HelperTasks: View {
     var body: some View {
         let shown = Self.shown(tasks)
         let active = shown.filter { $0.status != "idle" }.count
-        AgentSection(title: "Helper tasks", count: active > 0 ? "\(active) active" : "\(shown.count) idle") {
+        PopoverCard(title: "Helper tasks", count: active > 0 ? "\(active) active" : "\(shown.count) idle") {
             VStack(spacing: 0) {
                 ForEach(shown) { task in
                     TaskRow(task: task, owner: owner, changed: changed).padding(.vertical, Spacing.x2)

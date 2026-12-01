@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The agent's routines and reminders in a card of the agent sheet, each a row that opens on its own. There is no editor: a routine is its agent's to change, so
+/// The agent's routines and reminders as a card of the agent sheet: a plain row each (its glyph, title and when it runs
+/// next) that opens its own popover (``RoutineSheet``), where it is cancelled. There is no editor: a routine is its agent's to change, so
 /// the one control is Cancel, which asks once, in place. The card is hidden once read and empty, and then there is no
 /// message footer either.
 struct RoutinesSection: View {
@@ -12,9 +13,8 @@ struct RoutinesSection: View {
     }
 
     let feed: Feed
-    /// Cancels a routine; rejects with Hath's reason, which the row shows.
-    let cancelRoutine: (String) async throws -> Void
-    let cancelReminder: (String) async throws -> Void
+    /// Opens a routine's or reminder's popover.
+    let open: (RoutineSheet.Item) -> Void
     /// Opens the agent's thread.
     let message: () -> Void
     let now: Date
@@ -38,7 +38,7 @@ struct RoutinesSection: View {
 
     var body: some View {
         if Self.shown(feed) {
-            AgentSection(title: "Routines & reminders", count: countText) {
+            PopoverCard(title: "Routines & reminders", count: countText) {
                 switch feed {
                 case .loading:
                     SkeletonRows(count: 1, height: 44).padding(.vertical, Spacing.x1)
@@ -47,15 +47,11 @@ struct RoutinesSection: View {
                 case .ready(let routines):
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(RoutineFormat.active(routines.routines)) { routine in
-                            RoutineRow(key: routine.id, title: routine.title, detail: routine.procedure, cadence: RoutineFormat.cadence(routine), when: RoutineFormat.runs(routine, now: now), warning: "It will not run again.", confirm: "Cancel routine") {
-                                try await cancelRoutine(routine.id)
-                            }
+                            row(.routine(routine), when: "Next \(RelativeAge.text(routine.nextRunAt, now: now))")
                             Hairline()
                         }
                         ForEach(routines.reminders) { reminder in
-                            RoutineRow(key: reminder.id, title: reminder.note, detail: nil, cadence: "Check back", when: RoutineFormat.reminderWhen(reminder), warning: "The agent will not be woken for it.", confirm: "Cancel reminder") {
-                                try await cancelReminder(reminder.id)
-                            }
+                            row(.reminder(reminder), when: "Checks back \(RelativeAge.text(reminder.runAt, now: now))")
                             Hairline()
                         }
                         Button(action: message) {
@@ -68,78 +64,27 @@ struct RoutinesSection: View {
         }
     }
 
+    private func row(_ item: RoutineSheet.Item, when: String) -> some View {
+        Button { open(item) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
+                Image(systemName: item.symbol).font(.footnote).foregroundStyle(.sageDeep).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(when).font(.caption).foregroundStyle(.inkMuted).spokenAges(when)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.inkFaint).accessibilityHidden(true)
+            }
+            .padding(.vertical, Spacing.x2)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens it")
+    }
+
     private var countText: String? {
         guard case .ready(let routines) = feed else { return nil }
         return Self.count(routines)
-    }
-}
-
-/// One routine or reminder as a disclosure row: shut, its title, cadence and when it runs next; open, the whole procedure and
-/// the one control, Cancel, which asks once in place.
-private struct RoutineRow: View {
-    /// The routine's or reminder's id, which keys its parsed procedure.
-    let key: String
-    let title: String
-    /// A routine's procedure in full; nil for a reminder.
-    let detail: String?
-    let cadence: String
-    let when: String
-    /// What cancelling means, shown with the confirm.
-    let warning: String
-    let confirm: String
-    let cancel: () async throws -> Void
-
-    @State private var open = false
-    @State private var confirming = false
-    @State private var pending = false
-    @State private var problem: String?
-    @State private var cancelled = 0
-
-    var body: some View {
-        SheetDisclosure(open: open, toggle: { open.toggle() }) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                Image(systemName: detail == nil ? "bell" : "clock.arrow.circlepath").font(.footnote).foregroundStyle(.sageDeep).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(cadence) · \(when)").font(.caption).foregroundStyle(.inkMuted).spokenAges("\(cadence) · \(when)")
-                }
-            }
-        } content: {
-            VStack(alignment: .leading, spacing: Spacing.x2) {
-                if let detail { AgentProse(key: "routine/\(key)", source: detail) }
-                if confirming {
-                    HStack(spacing: Spacing.x2) {
-                        Text(warning).font(.caption).foregroundStyle(.inkMuted)
-                        Spacer(minLength: Spacing.x1)
-                        Button(confirm, role: .destructive, action: run).buttonStyle(.bordered).disabled(pending)
-                        Button("Keep") { confirming = false }.buttonStyle(.plain).foregroundStyle(.inkMuted).frame(minHeight: 44)
-                    }
-                    .controlSize(.small)
-                } else {
-                    Button { confirming = true } label: {
-                        Text("Cancel").font(.footnote.weight(.semibold)).foregroundStyle(.inkMuted).frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Cancel \(title)")
-                }
-                if let problem { Text(problem).font(.caption).foregroundStyle(.danger).textSelection(.enabled) }
-            }
-        }
-        .sensoryFeedback(.done, trigger: cancelled)
-    }
-
-    private func run() {
-        pending = true
-        problem = nil
-        Task {
-            defer { pending = false }
-            do {
-                try await cancel()
-                cancelled += 1
-            } catch {
-                problem = error.localizedDescription
-                confirming = false
-            }
-        }
     }
 }

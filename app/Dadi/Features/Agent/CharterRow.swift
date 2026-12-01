@@ -23,7 +23,7 @@ struct CharterRow: View, Equatable {
     }
 
     var body: some View {
-        AgentSection {
+        PopoverCard {
             SheetDisclosure(open: open, toggle: { open.toggle() }) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                     Image(systemName: "doc.text").font(.footnote).foregroundStyle(.sageDeep).accessibilityHidden(true)
