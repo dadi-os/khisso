@@ -19,6 +19,13 @@ final class ThreadScroller: NSObject {
     private var began: CFTimeInterval = 0
     /// The curve's progress at the previous frame, so each frame covers its own share of what is left.
     private var covered: Double = 0
+    /// True when the end moved while the list was held or still moving, so it goes to the new end once it comes to rest near it.
+    private var drifted = false
+
+    /// How near the end, in points, the list counts as resting at it.
+    private static let slack: CGFloat = 24
+    /// How far from the end a list coming to rest may be and still be carried to an end that moved while it moved.
+    private static let reach: CGFloat = 120
 
     /// The probe that finds the scroll view this scroller drives; place it inside the scroll view's content.
     func probe() -> some View {
@@ -43,6 +50,37 @@ final class ThreadScroller: NSObject {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         self.link = link
+    }
+
+    /// Keeps the thread at its end while it rests there. The list is anchored to its bottom once, as it opens, but its rows have
+    /// estimated heights until they are built (a history that arrives after the first frame, a row measured late) and the
+    /// bottom inset changes under it (the dock expanding as the reader comes back down, the keyboard): each of those moves the
+    /// end without moving the list, which then rests short of it, blank or under the composer and the dock. So whenever the
+    /// content's height, the bottom inset or the visible height changes while the list was at the end, it is put at the new
+    /// end at once, as a plain offset (no animation, so rows measured on the way never slide). While the list is held or still
+    /// moving (the dock expands during the scroll back down), it waits until the list comes to rest (`settled`).
+    func keepEnd(from old: ScrollGeometry, to new: ScrollGeometry) {
+        let moved = old.contentSize.height != new.contentSize.height || old.contentInsets.bottom != new.contentInsets.bottom || old.containerSize.height != new.containerSize.height
+        guard moved, link == nil, let view = scrollView else { return }
+        if view.isTracking || view.isDecelerating {
+            if Self.distanceToEnd(old) <= Self.slack || old.contentInsets.bottom != new.contentInsets.bottom { drifted = true }
+            return
+        }
+        guard Self.distanceToEnd(old) <= Self.slack else { return }
+        view.contentOffset.y = Self.bottom(of: view)
+    }
+
+    /// Called when the list comes to rest: an end that moved under the finger is followed now, over ``duration`` (at once when
+    /// `animated` is false), if the list stopped near it.
+    func settled(animated: Bool) {
+        guard drifted, let view = scrollView else { return }
+        drifted = false
+        if Self.bottom(of: view) - view.contentOffset.y <= Self.reach { toBottom(animated: animated) }
+    }
+
+    /// How far `geometry` rests from the end of its content, past the bottom inset.
+    static func distanceToEnd(_ geometry: ScrollGeometry) -> CGFloat {
+        geometry.contentSize.height + geometry.contentInsets.bottom - (geometry.contentOffset.y + geometry.containerSize.height)
     }
 
     /// Ends a scroll in flight where it is.

@@ -130,10 +130,13 @@ struct ThreadView: View {
             } action: { _, far in
                 farFromBottom = far
             }
+            .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { scroller.keepEnd(from: $0, to: $1) }
             .onScrollPhaseChange { _, phase in
                 if phase == .tracking || phase == .interacting { userScrolled = true }
+                if phase == .idle { scroller.settled(animated: !reduceMotion) }
             }
             .scrollDismissesKeyboard(.interactively)
+            .modifier(DockClearance())
             .onAppear { proxy = reader }
         }
         .simultaneousGesture(draft.focusing ? TapGesture().onEnded { draft.focusing = false } : nil)
