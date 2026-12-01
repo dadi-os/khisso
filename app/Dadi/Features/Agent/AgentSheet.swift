@@ -66,7 +66,7 @@ struct AgentSheet: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
+        .popoverPresentation()
         .task(id: RoutinesKey(connections: threads.connections, scheduleChanges: agents.scheduleChanges)) { await loadRoutines() }
         .task(id: system.changes) { await paceTasks() }
         .sheet(item: $schedule) { item in
@@ -123,6 +123,7 @@ struct AgentSheet: View {
         .padding(.horizontal, Spacing.x5)
         .padding(.top, Spacing.x6)
         .padding(.bottom, Spacing.x8)
+        .popoverContent()
     }
 
     private func loadRoutines() async {

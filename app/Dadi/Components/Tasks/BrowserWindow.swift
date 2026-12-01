@@ -8,6 +8,10 @@ struct BrowserWindow: View {
     /// The active tab's address, as Nas reports it.
     let address: String?
     var compact = false
+    /// The window's corner radius: a chip's, or the card's where the window is the card itself.
+    var radius: CGFloat = Radius.chip
+    /// Draws the window's own outline; off where the window is a card's whole face.
+    var outlined = true
 
     private var textSize: CGFloat { compact ? 10 : 12 }
     private var dot: CGFloat { compact ? 5 : 6 }
@@ -17,9 +21,9 @@ struct BrowserWindow: View {
             bar
             BrowserView(browserId: browserId, cornerRadius: 0)
         }
-        .background(.boneRaised, in: .rect(cornerRadius: Radius.chip, style: .continuous))
-        .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1) }
+        .background(.boneRaised, in: .rect(cornerRadius: radius, style: .continuous))
+        .clipShape(.rect(cornerRadius: radius, style: .continuous))
+        .overlay { if outlined { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1) } }
     }
 
     private var bar: some View {

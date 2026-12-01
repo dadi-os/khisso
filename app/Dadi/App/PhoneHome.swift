@@ -58,8 +58,6 @@ struct PhoneHome: View {
                         show(.thread(agentId))
                     }
                         .id(agentId)
-                        .presentationDetents([.medium, .large])
-                        .presentationDragIndicator(.visible)
                 }
             }
             .sensoryFeedback(.pick, trigger: page.tab)

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The popover of a helper task, watch only, in the agent sheet's language: its kind's glyph beside where it is (the page's
-/// address, or the terminal's name) centred in line, with its purpose in full under them; then its live view in a card (the browser
-/// in a window frame with the active tab's address at 16:9, or the terminal's last lines following the end in a fixed-height
+/// address, or the terminal's name) centred in line, with its purpose in full under them; then its live view (the browser
+/// edge to edge as its own card, a window bar with the active tab's address over the page at 16:9, or the terminal's last lines following the end in a fixed-height
 /// pane, or a calm line when there is nothing live, so nothing jumps as a stream starts or stops); its facts (state, agent,
 /// task, page, when it last did anything); then Pause or Resume and Stop task, which asks first. There is no takeover on Khisso: no input reaches the browser or terminal.
 struct TaskSheet: View {
@@ -62,9 +62,7 @@ struct TaskSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x3) {
                 PopoverHeader(symbol: task.kind == "browser" ? "globe" : "terminal", title: title, oneLine: true, description: task.purpose)
-                PopoverCard(title: task.kind == "browser" ? "Browser" : "Terminal") {
-                    live.padding(.bottom, Spacing.x2)
-                }
+                live
                 VStack(alignment: .leading, spacing: 0) {
                     PopoverFact(label: "State") { Text(Self.situation(of: task, owner: owner).text) }
                     ForEach(Self.facts(of: task, owner: owner), id: \.label) { row in
@@ -79,6 +77,7 @@ struct TaskSheet: View {
             .padding(.horizontal, Spacing.x5)
             .padding(.top, Spacing.x6)
             .padding(.bottom, Spacing.x8)
+            .popoverContent()
         }
         .scrollBounceBehavior(.basedOnSize)
         .task { await follow() }
@@ -128,21 +127,27 @@ struct TaskSheet: View {
     @ViewBuilder
     private var live: some View {
         if task.live, task.kind == "browser", let resource = task.resource, let browserId = Int(resource) {
-            BrowserWindow(browserId: browserId, address: task.activeUrl)
+            BrowserWindow(browserId: browserId, address: task.activeUrl, radius: Radius.control, outlined: false)
+                .overlay { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.rule, lineWidth: 0.5) }
         } else if task.live, let resource = task.resource {
-            ScrollView {
-                TaskTerminal(terminalId: resource, lines: Self.terminalLines, fontSize: 12)
+            PopoverCard {
+                ScrollView {
+                    TaskTerminal(terminalId: resource, lines: Self.terminalLines, fontSize: 12)
+                }
+                .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(.bottom, for: .sizeChanges)
+                .frame(height: Self.paneHeight)
+                .padding(.vertical, Spacing.x3)
+                .accessibilityLabel("Terminal output")
             }
-            .defaultScrollAnchor(.bottom)
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
-            .frame(height: Self.paneHeight)
-            .accessibilityLabel("Terminal output")
         } else {
-            Text(task.status == "stopped" ? "The task has stopped; there is nothing live to show." : "Nothing live to show right now.")
-                .font(.footnote)
-                .foregroundStyle(.inkMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 120)
+            PopoverCard {
+                Text(task.status == "stopped" ? "The task has stopped; there is nothing live to show." : "Nothing live to show right now.")
+                    .font(.footnote)
+                    .foregroundStyle(.inkMuted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 120)
+            }
         }
     }
 

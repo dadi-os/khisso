@@ -76,6 +76,7 @@ struct RoutineSheet: View {
             .padding(.horizontal, Spacing.x5)
             .padding(.top, Spacing.x6)
             .padding(.bottom, Spacing.x8)
+            .popoverContent()
         }
         .scrollBounceBehavior(.basedOnSize)
         .confirmationDialog(isRoutine ? "Cancel this routine?" : "Cancel this reminder?", isPresented: $confirming, titleVisibility: .visible) {

@@ -36,12 +36,12 @@ struct HelperRow: View {
         .taskSheet(isPresented: $acting, task: task, owner: owner, changed: changed)
     }
 
-    /// Where a helper is, as its row and popover lead with it: a browser's page host (no "www."), else a terminal's name.
+    /// Where a helper is, as its row and popover lead with it: a browser's page host (no "www."), else its task name.
     nonisolated static func place(of task: NasTask) -> String {
         if let url = task.activeUrl.flatMap(URL.init(string:)), let host = url.host(), !host.isEmpty {
             return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         }
-        return task.kind == "browser" ? "Browser" : task.route
+        return task.route
     }
 
     private var head: some View {
