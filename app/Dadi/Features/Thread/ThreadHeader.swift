@@ -12,22 +12,17 @@ struct ThreadHeader: View {
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
 
-    /// The pill's height: inside the bar's 44 pt item slot. Taller (the orb's 32 pt and 7 pt above and below made 46), the
-    /// pill's top rim stood outside the slot, and the bar clips its items to their slots while a push runs, so the rim was
-    /// missing until the push ended.
-    static let height: CGFloat = 42
-
     var body: some View {
         let name = threads.name(of: agentId)
-        let inset = (Self.height - 32) / 2
+        let inset: CGFloat = 7
         HStack(spacing: Spacing.x2) {
             AgentTile(icon: agents.icon(of: agentId), size: 32)
             Text(name).font(.body.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
         }
+        .padding(.vertical, inset)
         .padding(.leading, inset)
         .padding(.trailing, Spacing.x5)
         .frame(maxWidth: 290)
-        .frame(height: Self.height)
         .frostedBacking(.capsule)
         .glassEffect(.regular.interactive(), in: .capsule)
         .contentShape(.capsule)

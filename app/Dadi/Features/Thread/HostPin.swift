@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The strip above an open agent thread: the agent's newest live browser and newest live terminal as live previews spanning
-/// the thread's width (side by side when both are live; at most 360 pt each in landscape), each floating on its own with the
-/// popover card's radius and a soft shadow, no plate behind them, a browser in a window with its active tab's address, a terminal's last lines. Tapping one
+/// The strip above an open agent thread: the agent's newest live browser and newest live terminal as small
+/// live previews, a browser in a window with its active tab's address, a terminal's last lines. Tapping one
 /// opens its card. Shown only while the app is forward and a live task exists; the tasks are read again on
 /// every Nas change and, while a browser is live, every two seconds, since the page in front changes with no
 /// event announcing it. Leaving the thread closes the streams.
@@ -37,9 +36,10 @@ struct HostPin: View {
             }
         }
         .padding(.horizontal, Spacing.x4)
-        .padding(.top, pins.isEmpty && problem == nil ? 0 : Spacing.x2)
-        .padding(.bottom, pins.isEmpty && problem == nil ? 0 : Spacing.x2)
+        .padding(.top, Spacing.x1)
+        .padding(.bottom, pins.isEmpty && problem == nil ? 0 : Spacing.x1)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background { if scenePhase == .active, !pins.isEmpty || problem != nil { Rectangle().fill(.ultraThinMaterial) } }
         .animation(Motion.settle, value: pins)
         .task(id: Reload(changes: system.changes, forward: scenePhase == .active)) { await follow() }
     }
@@ -76,18 +76,17 @@ private struct PinCard: View {
 
     @State private var acting = false
 
-    /// The most a pin spans in landscape, where the thread's full width at 16:9 would fill the screen.
-    private static let landscapeWidth: CGFloat = 360
-    @Environment(\.landscape) private var landscape
+    private static let width: CGFloat = 200
+    private static let screenHeight = width * 9 / 16
 
     var body: some View {
         Button { acting = true } label: {
             preview
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: landscape ? Self.landscapeWidth : .infinity)
+        .frame(maxWidth: Self.width)
         .accessibilityLabel(task.kind == "browser" ? "Open the browser" : "Open the terminal")
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.control, style: .continuous))
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
         .contextMenu {
             Button { acting = true } label: { Label(task.kind == "browser" ? "Open browser" : "Open terminal", systemImage: "rectangle.portrait.and.arrow.forward") }
             if let address = task.activeUrl {
@@ -100,8 +99,7 @@ private struct PinCard: View {
     @ViewBuilder
     private var preview: some View {
         if task.kind == "browser", let resource = task.resource, let id = Int(resource) {
-            BrowserWindow(browserId: id, address: task.activeUrl, radius: Radius.control)
-                .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            BrowserWindow(browserId: id, address: task.activeUrl, compact: true)
         } else if let resource = task.resource {
             VStack(spacing: 0) {
                 HStack(spacing: Spacing.x1) {
@@ -111,15 +109,13 @@ private struct PinCard: View {
                 }
                 .padding(.horizontal, Spacing.x2)
                 .frame(height: 26)
-                Color.clear
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .overlay(alignment: .bottom) { TaskTerminal(terminalId: resource, lines: 12, fontSize: 9) }
+                TaskTerminal(terminalId: resource, lines: 12, fontSize: 8)
+                    .frame(height: Self.screenHeight, alignment: .bottom)
                     .clipped()
             }
-            .background(.boneRaised, in: .rect(cornerRadius: Radius.control, style: .continuous))
-            .clipShape(.rect(cornerRadius: Radius.control, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1) }
-            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            .background(.boneRaised, in: .rect(cornerRadius: Radius.chip, style: .continuous))
+            .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Radius.chip, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1) }
         }
     }
 }
