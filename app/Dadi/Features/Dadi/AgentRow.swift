@@ -9,7 +9,7 @@ struct AgentRow: View {
 
     var body: some View {
         Group {
-            HStack(alignment: entry.thread == nil ? .center : .top, spacing: Spacing.x3) {
+            HStack(alignment: entry.thread == nil ? .center : .top, spacing: Spacing.x4) {
                 AgentTile(icon: entry.icon, size: 40)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline) {

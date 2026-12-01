@@ -100,7 +100,7 @@ struct AgentsView: View {
             Text("\(count)").font(.title2.weight(.semibold)).foregroundStyle(.secondary).monospacedDigit()
         }
         .padding(.top, Self.sectionGap)
-        .padding(.bottom, Spacing.x2)
+        .padding(.bottom, Spacing.x3)
         .padding(.horizontal, Self.idleInset)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -135,7 +135,7 @@ struct AgentsView: View {
     private func row(_ entry: AgentEntry, last: Bool) -> some View {
         Button { selection = entry.id } label: {
             AgentRow(entry: entry)
-                .padding(.vertical, Spacing.x2)
+                .padding(.vertical, Spacing.x3)
                 .padding(.horizontal, Self.idleInset)
                 .background(selection == entry.id && widthClass == .regular ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
                 .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
@@ -149,7 +149,7 @@ struct AgentsView: View {
             AgentHoldMenu(entry: entry, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
         }
             .overlay(alignment: .bottom) {
-                if !last { Hairline().padding(.leading, Self.idleInset + 40 + Spacing.x3).padding(.trailing, Self.idleInset) }
+                if !last { Hairline().padding(.leading, Self.idleInset + 40 + Spacing.x4).padding(.trailing, Self.idleInset) }
             }
             .matchedGeometryEffect(id: reduceMotion ? "row \(entry.id)" : entry.id, in: pins, properties: .position)
             .transition(.opacity)
