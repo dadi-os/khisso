@@ -86,12 +86,15 @@ import Testing
         #expect(offenders.isEmpty, "use a text style, or Font.fitted for text that follows a frame:\n    \(offenders.joined(separator: "\n    "))")
     }
 
-    /// Section titles and group labels are the type roles of Design/Font+Dadi.swift, never drawn by hand.
-    @Test func sectionTitlesAndGroupLabelsUseTheTypeRoles() {
-        let offenders = SourceTree.files(in: ["Features", "Components"]).flatMap { file in
-            file.code.enumerated().filter { $0.element.contains(".title2.weight(.bold)") || $0.element.contains(".tracking(1.4)") }.map { "\(file.path):\($0.offset + 1)" }
+    /// Every section is the one shared SectionHeader: no page sets a section title's or count's font itself, and there is no
+    /// second (small-caps) section role.
+    @Test func everySectionIsTheSharedSectionHeader() {
+        let offenders = SourceTree.files(in: ["Features", "Components"]).filter { !$0.path.hasSuffix("SectionHeader.swift") }.flatMap { file in
+            file.code.enumerated().filter { line in
+                [".sectionTitle", ".sectionCount", ".groupLabel(", ".title2.weight(.bold)", ".tracking(1.4)"].contains { line.element.contains($0) }
+            }.map { "\(file.path):\($0.offset + 1)" }
         }
-        #expect(offenders.isEmpty, "use Font.sectionTitle or .groupLabel():\n    \(offenders.joined(separator: "\n    "))")
+        #expect(offenders.isEmpty, "use SectionHeader for a section:\n    \(offenders.joined(separator: "\n    "))")
     }
 
     @Test func reduceMotionIsReadOnlyInDesign() {

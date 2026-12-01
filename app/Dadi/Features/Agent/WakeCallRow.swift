@@ -45,9 +45,9 @@ struct WakeCallRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: Spacing.x2) {
-            block("INPUT", text: WakeFormat.pretty(call.input))
+            block("Input", text: WakeFormat.pretty(call.input))
             if let result = call.result {
-                block(result.truncated ? "RESULT (FIRST \(result.content.count) OF \(result.chars) CHARACTERS)" : "RESULT", text: WakeFormat.pretty(text: result.content), failed: result.isError)
+                block(result.truncated ? "Result (first \(result.content.count) of \(result.chars) characters)" : "Result", text: WakeFormat.pretty(text: result.content), failed: result.isError)
                 if result.truncated, let logId = call.logId, case .idle = full {
                     Button("Show full result") { Task { await load(logId) } }
                         .buttonStyle(.plain)
@@ -59,7 +59,7 @@ struct WakeCallRow: View {
             switch full {
             case .idle: EmptyView()
             case .loading: ProgressView().controlSize(.small)
-            case .loaded(let text): block("FULL RESULT", text: text)
+            case .loaded(let text): block("Full result", text: text)
             case .failed(let message): ProblemLabel(message, font: .caption)
             }
         }
@@ -67,7 +67,7 @@ struct WakeCallRow: View {
 
     private func block(_ title: String, text: String, failed: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).groupLabel()
+            Text(title).font(.subtext.weight(.semibold)).foregroundStyle(.inkMuted)
             Text(text)
                 .font(.caption2.monospaced())
                 .foregroundStyle(failed ? Color.lateInk : .ink)

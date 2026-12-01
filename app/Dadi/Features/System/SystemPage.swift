@@ -11,11 +11,11 @@ struct SystemPage: View {
     /// The page's sections, which the page scrolls to (a module's Show its errors scrolls to the errors).
     enum Section: String, CaseIterable, Hashable {
         case overview = "Overview"
-        case services = "Services"
+        case services = "Modules"
         case drives = "Drives"
-        case tasks = "Helper tasks"
-        case devices = "Devices on dadi"
-        case errors = "Recent errors"
+        case tasks = "Helpers"
+        case devices = "Devices"
+        case errors = "Errors"
     }
 
     let store: SystemStore
@@ -37,11 +37,11 @@ struct SystemPage: View {
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.x6) {
+                VStack(alignment: .leading, spacing: Spacing.x2) {
                     problems
                     if let status = store.status {
                         SystemOverview(status: status, healthy: store.healthy).id(Section.overview)
-                        section(.services) {
+                        section(.services, summary: Self.modules(status)) {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.x2)], spacing: Spacing.x2) {
                                 ForEach(status.services, id: \.name) { service in
                                     ServiceTile(service: service)
@@ -55,7 +55,7 @@ struct SystemPage: View {
                                 }
                             }
                         }
-                        section(.drives) {
+                        section(.drives, summary: "\(status.disks.count)") {
                             VStack(spacing: Spacing.x2) {
                                 ForEach(status.disks, id: \.name) { disk in
                                     PopoverCard { DriveRow(disk: disk).padding(.vertical, Spacing.x4) }
@@ -65,15 +65,15 @@ struct SystemPage: View {
                     } else if store.problem == nil {
                         SkeletonRows(count: 4, height: 64)
                     }
-                    if !store.tasks.isEmpty {
-                        section(.tasks, detail: "\(store.tasks.filter { $0.status == "working" }.count) working") {
-                            rows(store.tasks) { task in
+                    if let helpers = HelperRow.summary(store.tasks) {
+                        section(.tasks, summary: helpers) {
+                            rows(HelperRow.listed(store.tasks)) { task in
                                 HelperRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
                             }
                         }
                     }
                     if !store.devices.isEmpty {
-                        section(.devices) {
+                        section(.devices, summary: "\(store.devices.filter(\.online).count) online") {
                             rows(store.devices) { device in
                                 DeviceRow(device: device)
                                     .padding(.vertical, Spacing.x3)
@@ -86,7 +86,7 @@ struct SystemPage: View {
                             }
                         }
                     }
-                    if !store.errors.isEmpty { errors }
+                    if store.status != nil || !store.errors.isEmpty { errors }
                 }
                 .padding(.horizontal, Spacing.x5)
                 .padding(.top, Spacing.x2)
@@ -143,10 +143,10 @@ struct SystemPage: View {
 
     /// The latest errors, every module's or the chosen one's, on one card; Show all clears the choice.
     private var errors: some View {
-        section(.errors, detail: errorsFrom.map { "from \($0.capitalized)" }, clear: errorsFrom == nil ? nil : { withAnimation(Motion.settle) { errorsFrom = nil } }) {
-            if let errorsFrom, shownErrors.isEmpty {
+        section(.errors, summary: shownErrors.isEmpty ? "None" : "\(shownErrors.count)", clear: errorsFrom == nil ? nil : { withAnimation(Motion.settle) { errorsFrom = nil } }) {
+            if shownErrors.isEmpty, let errorsFrom {
                 Text("No recent errors from \(errorsFrom.capitalized).").font(.footnote).foregroundStyle(.inkMuted)
-            } else {
+            } else if !shownErrors.isEmpty {
                 rows(shownErrors) { group in
                     ErrorRow(group: group) { opened = $0 }
                         .padding(.vertical, Spacing.x3)
@@ -182,25 +182,27 @@ struct SystemPage: View {
         Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide, maximumUnitCount: 2))
     }
 
-    /// A section: its small-caps label on the field (with what it holds when that is worth saying, and Show all while it is
-    /// narrowed), then its content.
-    private func section<Content: View>(_ section: Section, detail: String? = nil, clear: (() -> Void)? = nil, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.x2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(section.rawValue).groupLabel()
-                Spacer()
-                if let detail { Text(detail).font(.meta).foregroundStyle(.inkMuted) }
+    /// A section: the shared SectionHeader with its one-phrase summary (and Show all while the errors are narrowed), then its
+    /// content.
+    private func section<Content: View>(_ section: Section, summary: String?, clear: (() -> Void)? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: section.rawValue, count: summary) {
                 if let clear {
                     Button("Show all", action: clear)
-                        .font(.meta.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.sageDeep)
                         .accessibilityLabel("Show errors from every module")
                 }
             }
-            .padding(.horizontal, Spacing.x1)
             content()
         }
         .id(section)
+    }
+
+    /// The modules' health in a phrase: All healthy, or how many are down.
+    static func modules(_ status: NasStatus) -> String {
+        let down = status.services.filter { !$0.healthy }.count
+        return down == 0 ? "All healthy" : "\(down) down"
     }
 
     /// Puts `value` on this device's clipboard.

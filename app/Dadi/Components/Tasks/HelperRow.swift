@@ -16,6 +16,21 @@ struct HelperRow: View {
 
     @State private var acting = false
 
+    /// The helpers a list shows from `tasks`, as Thaali lists them: the working, paused or asking ones while any is, else the
+    /// idle ones; never the asleep or stopped ones, and no toggle to show them.
+    nonisolated static func listed(_ tasks: [NasTask]) -> [NasTask] {
+        let active = tasks.filter { ["working", "paused", "asking"].contains($0.status) }
+        return active.isEmpty ? tasks.filter { $0.status == "idle" } : active
+    }
+
+    /// A helper group's summary: how many are active while any is, else how many are idle; nil when none is listed.
+    nonisolated static func summary(_ tasks: [NasTask]) -> String? {
+        let listed = listed(tasks)
+        guard !listed.isEmpty else { return nil }
+        let active = listed.filter { $0.status != "idle" }.count
+        return active > 0 ? "\(active) active" : "\(listed.count) idle"
+    }
+
     /// Whether a task with `status` opens its card; an asleep task is inert.
     nonisolated static func opens(_ status: String) -> Bool { status != "asleep" }
 

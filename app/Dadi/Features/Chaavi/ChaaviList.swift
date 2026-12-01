@@ -47,6 +47,7 @@ struct ChaaviList: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionMargins(.horizontal, Spacing.x5)
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListHeaderHeight, 0)
         .contentMargins(.top, 0, for: .scrollContent)
@@ -66,21 +67,13 @@ struct ChaaviList: View {
             }
     }
 
-    /// The scope's name with how many items it lists, and the gate.
+    /// The scope's name with how many items it lists, and the gate: the shared SectionHeader, set on the same text edge as
+    /// Agents' Idle (the list's 20 pt margin and 8 pt in), with the list's own header insets taken away.
     private func header(count: Int?) -> some View {
-        let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x2)) : AnyLayout(HStackLayout(alignment: .center, spacing: Spacing.x2))
-        return layout {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                Text(query.isEmpty ? (ChaaviMenu.narrowing(store) ?? "All items") : "Results").font(.sectionTitle).foregroundStyle(.primary)
-                if let count {
-                    Text("\(count)").font(.sectionCount).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
-                }
-            }
-            Spacer(minLength: 0)
+        SectionHeader(title: query.isEmpty ? (ChaaviMenu.narrowing(store) ?? "All items") : "Results", count: count.map { "\($0)" }) {
             VaultGate(vault: store.vault, unlock: unlock)
         }
-        .textCase(nil)
-        .padding(.vertical, Spacing.x2)
+        .listRowInsets(EdgeInsets(top: 0, leading: Spacing.x2, bottom: 0, trailing: Spacing.x2))
     }
 
     /// The loading, empty, no-match and unreachable states, as the system draws them.

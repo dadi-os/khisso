@@ -15,7 +15,6 @@ struct GharScopeHeader: View {
     let power: (Bool) -> Void
 
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.dynamicTypeSize) private var dynamicType
 
     /// The power button's symbol in the lit lights' colour, darkened on the light ground so a pale white still reads.
     private var powerInk: Color {
@@ -45,16 +44,10 @@ struct GharScopeHeader: View {
         }
     }
 
+    /// The scope's name and how many of its lights are on, as every page's section: the shared SectionHeader.
     private func heading(chevron: Bool) -> some View {
-        let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.x2))
-        return layout {
-            Text(title).font(.sectionTitle).foregroundStyle(Color.primary)
-            if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary) }
-            if summary.total > 0 {
-                Text(GharLayout.status(summary)).font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText())
-            }
-        }
-        .contentShape(.rect)
+        SectionHeader(title: title, count: summary.total > 0 ? GharLayout.status(summary) : nil, chevron: chevron)
+            .contentShape(.rect)
     }
 }
 

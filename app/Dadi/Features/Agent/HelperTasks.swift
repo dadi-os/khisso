@@ -12,15 +12,11 @@ struct HelperTasks: View {
     let changed: () async -> Void
 
     /// The tasks the card lists from `tasks`: the working, paused or asking ones while any is, else the idle ones.
-    static func shown(_ tasks: [NasTask]) -> [NasTask] {
-        let active = tasks.filter { ["working", "paused", "asking"].contains($0.status) }
-        return active.isEmpty ? tasks.filter { $0.status == "idle" } : active
-    }
+    static func shown(_ tasks: [NasTask]) -> [NasTask] { HelperRow.listed(tasks) }
 
     var body: some View {
         let shown = Self.shown(tasks)
-        let active = shown.filter { $0.status != "idle" }.count
-        PopoverCard(title: "Helper tasks", count: active > 0 ? "\(active) active" : "\(shown.count) idle") {
+        PopoverCard(title: "Helpers", count: HelperRow.summary(tasks)) {
             VStack(spacing: 0) {
                 ForEach(shown) { task in
                     HelperRow(task: task, owner: owner, changed: changed)

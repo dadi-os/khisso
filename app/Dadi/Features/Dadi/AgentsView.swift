@@ -95,15 +95,8 @@ struct AgentsView: View {
 
     /// "Idle" with how many are listed under it, the count in the same text style.
     private func listHeader(_ count: Int) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-            Text("Idle").font(.sectionTitle).foregroundStyle(.primary)
-            Text("\(count)").font(.sectionCount).foregroundStyle(.secondary).monospacedDigit()
-        }
-        .padding(.top, Self.sectionGap)
-        .padding(.bottom, Spacing.x3)
-        .padding(.horizontal, Self.idleInset)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        SectionHeader(title: "Idle", count: "\(count)")
+            .padding(.horizontal, Self.idleInset)
     }
 
     /// The failed, empty and no-match states, as the system draws them.
