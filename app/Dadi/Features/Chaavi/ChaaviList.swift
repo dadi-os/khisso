@@ -29,20 +29,18 @@ struct ChaaviList: View {
                 // Only the rows stand in while the vault is read: the header and its Face ID gate are real from the first
                 // frame (redacting the whole section drew them as dark blocks until the list arrived), and the stand-in rows
                 // are light.
+                header(count: nil)
                 Section {
                     ForEach(Self.placeholders) { ItemRow(item: $0) }
                         .redacted(reason: .placeholder)
                         .opacity(0.45)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
-                } header: {
-                    header(count: nil)
                 }
             } else if !shown.isEmpty {
+                header(count: shown.count)
                 Section {
                     ForEach(shown) { row($0) }
-                } header: {
-                    header(count: shown.count)
                 }
             }
         }
@@ -67,13 +65,21 @@ struct ChaaviList: View {
             }
     }
 
-    /// The scope's name with how many items it lists, and the gate: the shared SectionHeader, set on the same text edge as
-    /// Agents' Idle (the list's 20 pt margin and 8 pt in), with the list's own header insets taken away.
+    /// The scope's name with how many items it lists, and the gate: exactly the shared SectionHeader, as its own clear
+    /// section before the items rather than in a Section's header slot (which styles what it holds as a list header: its
+    /// own case, colour and insets, so "All items" did not read like Agents' "Idle"). It sits on Agents' 28 pt edge: the
+    /// list's 20 pt margin and 8 pt in.
     private func header(count: Int?) -> some View {
-        SectionHeader(title: query.isEmpty ? (ChaaviMenu.narrowing(store) ?? "All items") : "Results", count: count.map { "\($0)" }) {
-            VaultGate(vault: store.vault, unlock: unlock)
+        Section {
+            SectionHeader(title: query.isEmpty ? (ChaaviMenu.narrowing(store) ?? "All items") : "Results", count: count.map { "\($0)" }) {
+                VaultGate(vault: store.vault, unlock: unlock)
+            }
+            .padding(.horizontal, Spacing.x2)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
-        .listRowInsets(EdgeInsets(top: 0, leading: Spacing.x2, bottom: 0, trailing: Spacing.x2))
+        .listSectionSpacing(0)
     }
 
     /// The loading, empty, no-match and unreachable states, as the system draws them.
