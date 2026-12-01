@@ -53,9 +53,9 @@ struct PhoneHome: View {
         dock
             .sheet(isPresented: Binding { agentSheet != nil } set: { if !$0 { agentSheet = nil } }) {
                 if let agentId = agentSheet {
-                    AgentSheet(agentId: agentId, selectAgent: { agentSheet = $0 }) {
+                    AgentSheet(agentId: agentId, selectAgent: { agentSheet = $0 }) { thread in
                         agentSheet = nil
-                        show(.thread(agentId))
+                        show(.thread(thread))
                     }
                         .id(agentId)
                 }

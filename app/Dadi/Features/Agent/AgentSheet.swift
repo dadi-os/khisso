@@ -11,10 +11,20 @@ import SwiftUI
 /// rebuilt only when their own inputs change.
 struct AgentSheet: View {
     let agentId: String
-    /// Replaces the sheet's content with another agent's.
+    /// How many agent sheets are stacked under this one (0 for the first).
+    var depth = 0
+    /// Shows another agent in place of this sheet; what a sheet at the stack's limit does with a link to another agent.
     let selectAgent: (String) -> Void
-    /// Closes the sheet and opens the agent's thread (the routines card's message link).
-    let openThread: () -> Void
+    /// Closes the sheets and opens an agent's thread (the routines card's message link).
+    let openThread: (String) -> Void
+
+    /// An agent sheet stacked over this one.
+    struct Stacked: Identifiable {
+        let id: String
+    }
+
+    /// How many agent sheets may stand on one another; a link from the top one then replaces it.
+    static let stackLimit = 3
 
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
@@ -29,12 +39,15 @@ struct AgentSheet: View {
     @State private var stop = StopState()
     /// The routine or reminder whose popover is open.
     @State private var schedule: RoutineSheet.Item?
+    /// The agent whose sheet rises over this one.
+    @State private var stacked: Stacked?
 
     /// The least time between two reads of the helper tasks while Nas keeps reporting changes.
     static let tasksPace: TimeInterval = 4
 
-    init(agentId: String, selectAgent: @escaping (String) -> Void, openThread: @escaping () -> Void) {
+    init(agentId: String, depth: Int = 0, selectAgent: @escaping (String) -> Void, openThread: @escaping (String) -> Void) {
         self.agentId = agentId
+        self.depth = depth
         self.selectAgent = selectAgent
         self.openThread = openThread
         _routines = State(initialValue: AgentSheetCache.shared.routines[agentId])
@@ -70,6 +83,10 @@ struct AgentSheet: View {
             }
             .popoverPresentation()
         }
+        .sheet(item: $stacked) { next in
+            AgentSheet(agentId: next.id, depth: depth + 1, selectAgent: { stacked = Stacked(id: $0) }, openThread: openThread)
+                .id(next.id)
+        }
         .stopDialog($confirming) { Task { await stopAgent() } }
         .sensoryFeedback(.caution, trigger: stop.pending)
         .boxLinks()
@@ -82,15 +99,11 @@ struct AgentSheet: View {
         return VStack(alignment: .leading, spacing: Spacing.x3) {
             AgentHero(name: agent.name, icon: agent.icon, stop: stoppable && !stop.pending ? { confirming = true } : nil)
             TimelineView(.everyMinute) { context in
+                let facts = AgentFacts.facts(agent, parent: agent.parentAgentId.map { (id: $0, name: nameOf($0)) }, now: context.date)
                 PopoverCard {
-                    ForEach(AgentFacts.facts(agent, parent: agent.parentAgentId.map { (id: $0, name: nameOf($0)) }, now: context.date)) { fact in
-                        PopoverFact(label: fact.label) {
-                            if let id = fact.agentId {
-                                AgentLink(agentId: id, name: fact.value, select: selectAgent)
-                            } else {
-                                Text(fact.value).spokenAges(fact.value)
-                            }
-                        }
+                    ForEach(facts) { fact in
+                        factRow(fact)
+                        if fact.id != facts.last?.id { Hairline() }
                     }
                 }
             }
@@ -100,8 +113,8 @@ struct AgentSheet: View {
                 HelperTasks(owner: agent.name, tasks: owned) { await loadHost() }
             }
             if let hostError { ProblemLabel("Couldn't read the agent's tasks: \(hostError)") }
-            RoutinesSection(feed: feed, open: { schedule = $0 }, message: openThread, now: .now)
-            WakeTimeline(agentId: agentId, names: names, selectAgent: selectAgent, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
+            RoutinesSection(feed: feed, open: { schedule = $0 }, message: { openThread(agentId) }, now: .now)
+            WakeTimeline(agentId: agentId, names: names, selectAgent: open, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
                 .equatable()
             CharterRow(agentId: agentId, charter: agent.systemPrompt)
                 .equatable()
@@ -123,6 +136,34 @@ struct AgentSheet: View {
         } catch {
             routinesError = error.localizedDescription
         }
+    }
+
+    /// One fact of the card; Reports to is a button across the whole row that raises the parent's sheet.
+    @ViewBuilder
+    private func factRow(_ fact: AgentFact) -> some View {
+        let row = PopoverFact(label: fact.label) {
+            if fact.agentId != nil {
+                Text(fact.value).fontWeight(.semibold).foregroundStyle(.sageDeep)
+            } else {
+                Text(fact.value).spokenAges(fact.value)
+            }
+        }
+        .padding(.vertical, Spacing.x2)
+        .frame(minHeight: 44)
+        if let id = fact.agentId {
+            Button { open(id) } label: { row.contentShape(.rect) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows \(fact.value)")
+                .accessibilityIdentifier("reports-to")
+        } else {
+            row
+        }
+    }
+
+    /// Opens another agent's sheet: risen over this one, with the system's slide up (a swipe down returns here), or, at the
+    /// stack's limit, in place of this one.
+    private func open(_ id: String) {
+        if depth + 1 < Self.stackLimit { stacked = Stacked(id: id) } else { selectAgent(id) }
     }
 
     /// `item` as the routines last read hold it, so an open popover follows the sheet's refresh.

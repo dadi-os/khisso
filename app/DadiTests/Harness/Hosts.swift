@@ -413,7 +413,7 @@ struct AgentSheetHost: View {
 
     var body: some View {
         StoreHost(services: services) { stores, _ in
-            let sheet = AgentSheet(agentId: "cse-431-specialist", selectAgent: { _ in }, openThread: {})
+            let sheet = AgentSheet(agentId: "cse-431-specialist", selectAgent: { _ in }, openThread: { _ in })
                 .task { await stores.agents.refresh() }
             if tall {
                 sheet.frame(width: 393, height: 1900).scaleEffect(0.45, anchor: .topLeading).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
