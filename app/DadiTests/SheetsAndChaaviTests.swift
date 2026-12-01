@@ -109,7 +109,7 @@ struct SheetContentTests {
 
     @Test func aTaskSheetListsOnlyTrueFacts() throws {
         let working = try task(status: "working", state: "Opening the page", url: "https://a.dev/x")
-        #expect(TaskSheet.facts(of: working, owner: "CSE").map(\.label) == ["Agent", "Task", "Now", "Page", "Last active"])
+        #expect(TaskSheet.facts(of: working, owner: "CSE").map(\.label) == ["Agent", "Task", "Page", "Last active"])
         let asking = try task(status: "asking", state: "Which term?")
         #expect(TaskSheet.facts(of: asking, owner: "CSE").map(\.label) == ["Agent", "Task", "Last active"])
         #expect(TaskSheet.situation(of: asking, owner: "CSE").text == "Waiting on CSE")

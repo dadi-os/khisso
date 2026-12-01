@@ -112,8 +112,8 @@ import Testing
     }
 
     @Test func anAsleepTaskDoesNotOpenItsCard() {
-        #expect(!TaskRow.opens("asleep"))
-        #expect(TaskRow.opens("idle") && TaskRow.opens("working") && TaskRow.opens("stopped"))
+        #expect(!HelperRow.opens("asleep"))
+        #expect(HelperRow.opens("idle") && HelperRow.opens("working") && HelperRow.opens("stopped"))
     }
 }
 

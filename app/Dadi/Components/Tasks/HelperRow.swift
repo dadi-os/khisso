@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// One helper task as a row, the same on the agent sheet and the System page and laid out as in Thaali: its
-/// id, the owner where the row stands apart from its agent, a state capsule, what it is for and where it is
-/// now, and under it the helper's own words when it asked its agent. Tapping the row opens the task card, except an asleep task, which is inert.
-struct TaskRow: View {
+/// One helper task as a row, the same on the agent sheet and the System page. What tells helpers apart at a glance leads and
+/// is never cut: where it is (a browser's page host, a terminal's name), then its state word and how long ago it was active;
+/// under it, one line of what it is for (after its owner where the row stands apart from its agent), cut at the end; and the
+/// helper's own words when it asked its agent. The front tab's title is left out: the host says where it is. Tapping the row
+/// opens the helper's popover, except an asleep task, which is inert.
+struct HelperRow: View {
     let task: NasTask
     /// The owning agent's name.
     let owner: String
@@ -22,7 +24,7 @@ struct TaskRow: View {
             if Self.opens(task.status) {
                 Button { acting = true } label: { head }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Opens the task")
+                    .accessibilityHint("Opens the helper")
             } else {
                 head
                     .opacity(0.55)
@@ -34,32 +36,38 @@ struct TaskRow: View {
         .taskSheet(isPresented: $acting, task: task, owner: owner, changed: changed)
     }
 
+    /// Where a helper is, as its row and popover lead with it: a browser's page host (no "www."), else a terminal's name.
+    nonisolated static func place(of task: NasTask) -> String {
+        if let url = task.activeUrl.flatMap(URL.init(string:)), let host = url.host(), !host.isEmpty {
+            return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+        return task.kind == "browser" ? "Browser" : task.route
+    }
+
     private var head: some View {
-        VStack(alignment: .leading, spacing: Spacing.x1) {
-            HStack(spacing: Spacing.x2) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                 Image(systemName: task.kind == "browser" ? "globe" : "terminal")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(task.status == "asking" ? Color.tideText : .inkMuted)
-                if showsOwner {
-                    Text(task.route).font(.footnote.monospaced().weight(.medium)).foregroundStyle(.ink).lineLimit(1).layoutPriority(1)
-                } else {
-                    Text(task.kind.capitalized).font(.footnote.weight(.semibold)).foregroundStyle(.ink).lineLimit(1).layoutPriority(1)
-                }
-                if showsOwner { Text(owner).font(.footnote).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.tail) }
-                Spacer(minLength: 4)
-                TaskStateWord(status: task.status).layoutPriority(2)
+                Text(Self.place(of: task))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.ink)
+                    .lineLimit(1)
+                    .layoutPriority(3)
+                Spacer(minLength: Spacing.x1)
+                TaskStateWord(status: task.status).fixedSize().layoutPriority(2)
                 TimelineView(.everyMinute) { context in
                     let age = RelativeAge.text(task.lastActivity, now: context.date)
-                    Text(age).font(.caption2).foregroundStyle(.inkFaint).lineLimit(1).spokenAges(age)
+                    Text(age).font(.caption2).foregroundStyle(.inkFaint).lineLimit(1).fixedSize().spokenAges(age)
                 }
+                .layoutPriority(2)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(task.purpose).font(.subheadline).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
-                if task.status != "asleep", task.status != "asking" {
-                    Text(task.state).font(.caption.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
-                }
-            }
-            .padding(.leading, Spacing.x6)
+            Text(showsOwner ? "\(owner) · \(task.purpose)" : task.purpose)
+                .font(.footnote)
+                .foregroundStyle(.inkMuted)
+                .lineLimit(1)
+                .padding(.leading, Spacing.x6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Spacing.x2)

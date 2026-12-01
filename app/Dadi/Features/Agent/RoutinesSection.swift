@@ -73,14 +73,13 @@ struct RoutinesSection: View {
                     Text(when).font(.caption).foregroundStyle(.inkMuted).spokenAges(when)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.inkFaint).accessibilityHidden(true)
             }
             .padding(.vertical, Spacing.x2)
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens it")
+        .accessibilityHint(item.symbol == "bell" ? "Opens the reminder" : "Opens the routine")
     }
 
     private var countText: String? {

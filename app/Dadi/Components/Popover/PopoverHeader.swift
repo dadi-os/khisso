@@ -2,13 +2,32 @@ import SwiftUI
 
 /// The header of a popover opened from the agent sheet (a routine, a reminder, a helper task), in the agent sheet's language:
 /// a 44 pt glass tile holding the thing's symbol beside its full title in a semibold headline, on one line and centred
-/// together; a long title wraps beside the tile rather than being cut.
+/// together; a long title wraps beside the tile rather than being cut, unless `oneLine` keeps it to one line (an address).
+/// A `description` (a helper's purpose) sits under them in full, centred, in quieter type.
 struct PopoverHeader: View {
     /// The SF Symbol in the tile.
     let symbol: String
     let title: String
+    /// Keeps the title to one line, cut at the end.
+    var oneLine = false
+    /// What the thing is for, in full under the title.
+    var description: String?
 
     var body: some View {
+        VStack(spacing: Spacing.x2) {
+            line
+            if let description {
+                Text(description)
+                    .font(.subheadline)
+                    .foregroundStyle(.inkMuted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var line: some View {
         HStack(spacing: Spacing.x3) {
             let shape = RoundedRectangle(cornerRadius: AgentTile.corner(44), style: .continuous)
             Image(systemName: symbol)
@@ -22,7 +41,8 @@ struct PopoverHeader: View {
                 .font(.headline)
                 .foregroundStyle(.ink)
                 .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(oneLine ? 1 : nil)
+                .fixedSize(horizontal: false, vertical: !oneLine)
                 .accessibilityAddTraits(.isHeader)
         }
         .frame(maxWidth: .infinity, alignment: .center)

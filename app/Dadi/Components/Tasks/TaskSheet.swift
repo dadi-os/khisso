@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The popover of a helper task, watch only, in the agent sheet's language: its kind's glyph and full purpose centred in line,
-/// its facts (state, agent, task, what it is doing, the page, when it last did anything), its live view in a card (the browser
+/// The popover of a helper task, watch only, in the agent sheet's language: its kind's glyph beside where it is (the page's
+/// address, or the terminal's name) centred in line, with its purpose in full under them; then its live view in a card (the browser
 /// in a window frame with the active tab's address at 16:9, or the terminal's last lines following the end in a fixed-height
-/// pane, or a calm line when there is nothing live, so nothing jumps as a stream starts or stops), then Pause or Resume and
-/// Stop task, which asks first. There is no takeover on Khisso: no input reaches the browser or terminal.
+/// pane, or a calm line when there is nothing live, so nothing jumps as a stream starts or stops); its facts (state, agent,
+/// task, page, when it last did anything); then Pause or Resume and Stop task, which asks first. There is no takeover on Khisso: no input reaches the browser or terminal.
 struct TaskSheet: View {
     /// The owning agent's name.
     let owner: String
@@ -33,12 +33,16 @@ struct TaskSheet: View {
 
     private var problem: String? { actionProblem ?? readProblem }
 
-    /// The facts a task's sheet lists, in order: whose it is, which task, what it is doing now, the page in front, and
-    /// when it last did anything. Only the true ones.
+    /// What the header leads with: the page's address without its scheme, else the helper's place (a terminal's name).
+    private var title: String {
+        task.activeUrl.map(PinnedTasks.pageAddress).flatMap { $0.isEmpty ? nil : $0 } ?? HelperRow.place(of: task)
+    }
+
+    /// The facts a helper's popover lists, in order: whose it is, which task, the page in front, and when it last did
+    /// anything. Only the true ones.
     static func facts(of task: NasTask, owner: String) -> [(label: String, value: String)] {
         var rows = [("Agent", owner), ("Task", task.route)]
-        if task.status != "asking", !task.state.isEmpty { rows.append(("Now", task.state)) }
-        if let url = task.activeUrl, !url.isEmpty { rows.append(("Page", url)) }
+        if let url = task.activeUrl, !url.isEmpty { rows.append(("Page", PinnedTasks.pageAddress(url))) }
         rows.append(("Last active", RelativeAge.text(task.lastActivity, now: .now)))
         return rows
     }
@@ -57,17 +61,17 @@ struct TaskSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x3) {
-                PopoverHeader(symbol: task.kind == "browser" ? "globe" : "terminal", title: task.purpose)
+                PopoverHeader(symbol: task.kind == "browser" ? "globe" : "terminal", title: title, oneLine: true, description: task.purpose)
+                PopoverCard(title: task.kind == "browser" ? "Browser" : "Terminal") {
+                    live.padding(.bottom, Spacing.x2)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     PopoverFact(label: "State") { Text(Self.situation(of: task, owner: owner).text) }
                     ForEach(Self.facts(of: task, owner: owner), id: \.label) { row in
-                        PopoverFact(label: row.label, wrap: row.label == "Now" || row.label == "Page", long: row.label == "Now") {
-                            Text(row.value).spokenAges(row.value)
+                        PopoverFact(label: row.label) {
+                            Text(row.value).truncationMode(row.label == "Page" ? .middle : .tail).spokenAges(row.value)
                         }
                     }
-                }
-                PopoverCard(title: task.kind == "browser" ? "Browser" : "Terminal") {
-                    live.padding(.bottom, Spacing.x2)
                 }
                 if task.stoppable { actions }
                 if let problem { ProblemLabel(problem) }

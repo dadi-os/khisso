@@ -23,7 +23,7 @@ struct HelperTasks: View {
         PopoverCard(title: "Helper tasks", count: active > 0 ? "\(active) active" : "\(shown.count) idle") {
             VStack(spacing: 0) {
                 ForEach(shown) { task in
-                    TaskRow(task: task, owner: owner, changed: changed).padding(.vertical, Spacing.x2)
+                    HelperRow(task: task, owner: owner, changed: changed)
                     if task.id != shown.last?.id { Hairline() }
                 }
             }

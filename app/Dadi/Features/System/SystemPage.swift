@@ -105,7 +105,7 @@ struct SystemPage: View {
                 if !store.tasks.isEmpty {
                     SwiftUI.Section {
                         ForEach(store.tasks) { task in
-                            TaskRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
+                            HelperRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
                         }
                     } header: {
                         heading(.tasks, detail: "\(store.tasks.filter { $0.status == "working" }.count) working")
