@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The agent's routines and reminders as two cards of the agent sheet, Routines and Reminders, each titled with its count
-/// and shown only when it holds something (routines apart from reminders, as Thaali's 139d3f9): a plain row each (its glyph,
+/// The agent's reminders and routines as two cards of the agent sheet, Reminders first (one-shot and soon, so never under a
+/// long list of routines), then Routines, its next five until Show all; each titled with its count and shown only when it
+/// holds something (routines apart from reminders, as Thaali's 139d3f9): a plain row each (its glyph,
 /// title and when it runs next) that opens its own popover (``RoutineSheet``), where it is cancelled. There is no editor: a
 /// routine is its agent's to change. The card is hidden once read and empty, and then there is no message footer either.
 struct RoutinesSection: View {
@@ -47,19 +48,27 @@ struct RoutinesSection: View {
                 }
             case .ready(let routines):
                 let active = RoutineFormat.active(routines.routines)
-                if !active.isEmpty {
-                    PopoverCard(title: "Routines", count: "\(active.count)") {
-                        ForEach(active) { routine in
-                            row(.routine(routine), when: "Next \(RelativeAge.text(routine.nextRunAt, now: now))")
-                            Hairline()
-                        }
-                        if routines.reminders.isEmpty { footer }
-                    }
-                }
                 if !routines.reminders.isEmpty {
                     PopoverCard(title: "Reminders", count: "\(routines.reminders.count)") {
                         ForEach(routines.reminders) { reminder in
                             row(.reminder(reminder), when: "Checks back \(RelativeAge.text(reminder.runAt, now: now))")
+                            Hairline()
+                        }
+                        if active.isEmpty { footer }
+                    }
+                }
+                if !active.isEmpty {
+                    PopoverCard(title: "Routines", count: "\(active.count)") {
+                        ForEach(showingAll ? active : Array(active.prefix(Self.shortList))) { routine in
+                            row(.routine(routine), when: "Next \(RelativeAge.text(routine.nextRunAt, now: now))")
+                            Hairline()
+                        }
+                        if active.count > Self.shortList {
+                            Button { showingAll.toggle() } label: {
+                                Text(showingAll ? "Show fewer" : "Show all \(active.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.sageDeep)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
                             Hairline()
                         }
                         footer
@@ -68,6 +77,11 @@ struct RoutinesSection: View {
             }
         }
     }
+
+    /// How many routines the card lists, soonest first, until Show all.
+    static let shortList = 5
+
+    @State private var showingAll = false
 
     /// The one way to change them: message the agent.
     private var footer: some View {
@@ -82,7 +96,7 @@ struct RoutinesSection: View {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                 Image(systemName: item.symbol).font(.footnote).foregroundStyle(.sageDeep).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(item.symbol == "bell" ? 1 : 2).multilineTextAlignment(.leading)
                     Text(when).font(.subtext).foregroundStyle(.inkMuted).spokenAges(when)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
