@@ -114,12 +114,6 @@ struct SheetContentTests {
         #expect(TaskSheet.facts(of: asking, owner: "CSE").map(\.label) == ["Agent", "Task", "Last active"])
         #expect(TaskSheet.situation(of: asking, owner: "CSE").text == "Waiting on CSE")
     }
-
-    @Test func theAgentSheetOffersStopOnlyWhenThereIsSomethingToStop() {
-        #expect(AgentSheet.stopTitle(stoppable: false, stopping: false) == nil)
-        #expect(AgentSheet.stopTitle(stoppable: true, stopping: false) == "Stop")
-        #expect(AgentSheet.stopTitle(stoppable: false, stopping: true) == "Stopping…")
-    }
 }
 
 /// A thread's viewfinder attaches its several-photo pictures however it is closed.

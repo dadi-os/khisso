@@ -13,122 +13,25 @@ enum AgentTime {
     }
 }
 
-/// What is true of an agent now, in the one line under its name: a dot tone and a short phrase.
-struct AgentSituation: Equatable {
-    let tone: SituationTone
-    let text: String
-}
-
 /// One labelled fact of the agent sheet.
 struct AgentFact: Equatable, Identifiable {
-    /// The dot tone of a situation.
-    enum Tone: Equatable {
-        case normal, late
-    }
-
     let label: String
     let value: String
     /// The value is this agent's name, drawn as a link that opens it.
     var agentId: String?
-    /// A quiet second fact after the value.
-    var hint: String?
-    var tone = Tone.normal
-    /// The value is words and may take two lines.
-    var wrap = false
-    /// The value is an agent's own message and may take four lines.
-    var long = false
 
     var id: String { label }
 }
 
-/// What the agent sheet's facts block says, read from the agent's record and what the sheet loaded around it.
-struct AgentFactsInput {
-    let agent: AgentRecord
-    /// The agent's parent, when the page knows it.
-    var parent: (id: String, name: String)?
-    var routines: Routines?
-    /// What the newest message to Ankur leaves open.
-    /// What the running wake has done so far.
-    var counts: WakeCounts?
-    /// The agent's helper tasks as Nas reports them now.
-    var tasks: [NasTask] = []
-    let nameOf: (String) -> String
-    let now: Date
-}
-
-/// The agent sheet's copy: its situation line and the facts block, each fact only when it is true.
+/// The agent sheet's facts, as Thaali's popover keeps them (b72923d): the same few for every agent, static. What an agent is
+/// doing is read from its current wake, not from facts.
 enum AgentFacts {
-    /// The agent's situation, the most pressing first: it was stopped, it works, it waits, or it
-    /// is idle. A message's status (needs input, blocked) is not a situation: Dadi has no "needs you" layer.
-    static func situation(_ agent: AgentRecord, now: Date) -> AgentSituation {
-        let brief = AgentBrief.of(agent, now: now)
-        let job = agent.running.job
-        if brief.tone == .stopped, let stopped = job?.stopped {
-            return AgentSituation(tone: .late, text: "Stopped \(RelativeAge.text(stopped.at, now: now))")
-        }
-        switch brief.tone {
-        case .working:
-            let word = agent.presence.activity ?? "Working"
-            return AgentSituation(tone: .live, text: job.map { "\(word) · \(RelativeAge.span(now.timeIntervalSince($0.opened.at)))" } ?? word)
-        case .waiting: return AgentSituation(tone: .wait, text: "Waiting")
-        case .stopped: return AgentSituation(tone: .late, text: "Stopped")
-        case .idle: return AgentSituation(tone: .rest, text: "Idle")
-        }
-    }
-
-    /// The helper tasks as one fact: only the counts that are true, working first.
-    static func helperWords(_ tasks: [NasTask]) -> String? {
-        let working = tasks.filter { $0.status == "working" || $0.status == "paused" }.count
-        let asking = tasks.filter { $0.status == "asking" }.count
-        let resting = tasks.count - working - asking
-        let parts = [working > 0 ? "\(working) working" : nil, asking > 0 ? "\(asking) asking it" : nil, resting > 0 ? "\(resting) resting" : nil].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    /// The agent's facts in the order the sheets keep. Nothing is listed because Hath returned it: no ids, no empty
-    /// rows, a count only when the agent did that much.
-    static func facts(_ input: AgentFactsInput) -> [AgentFact] {
-        let agent = input.agent
-        let now = input.now
-        let brief = AgentBrief.of(agent, now: now)
-        let job = agent.running.job
+    /// Reports to (when the agent has a parent), Last active as a compact age ("13d ago") and Created as the date alone.
+    static func facts(_ agent: AgentRecord, parent: (id: String, name: String)?, now: Date) -> [AgentFact] {
         var facts: [AgentFact] = []
-        if brief.tone == .working, let activity = agent.presence.activity {
-            facts.append(AgentFact(label: "Now", value: activity, wrap: true))
-        }
-        if let job, let ask = brief.ask {
-            facts.append(AgentFact(label: ask.routine ? "Started by" : "Asked by", value: ask.routine ? "Its own routine" : job.requester.map(input.nameOf) ?? "You", hint: RelativeAge.text(job.opened.at, now: now)))
-            facts.append(AgentFact(label: ask.routine ? "Procedure" : "Task", value: oneLine(ask.text), wrap: true))
-        }
-        if brief.tone == .working, let counts = input.counts, counts.toolCalls > 0 || counts.messagesSent > 0 {
-            facts.append(AgentFact(label: "So far", value: WakeFormat.counts(counts)))
-        }
-        if brief.tone == .waiting, !agent.presence.waitingOn.isEmpty {
-            let since = agent.presence.since.map { "for \(RelativeAge.span(now.timeIntervalSince($0)))" }
-            facts.append(AgentFact(label: "Waiting on", value: agent.presence.waitingOn.map { $0.words(nameOf: input.nameOf) }.joined(separator: ", "), hint: since, wrap: true))
-        }
-        if brief.tone == .stopped, let stopped = job?.stopped {
-            facts.append(AgentFact(label: "Stopped", value: "by \(stopped.by == "ankur" ? "you" : input.nameOf(stopped.by))", hint: RelativeAge.text(stopped.at, now: now)))
-        }
-        for ask in job?.asks ?? [] {
-            facts.append(AgentFact(label: "Asked \(input.nameOf(ask.to))", value: ask.answeredSeq == nil ? "No reply yet" : "Replied"))
-        }
-        if let told = job?.told.last, let job {
-            facts.append(AgentFact(label: brief.ask?.routine == true ? "Sent" : "Told you", value: oneLine(told.preview), hint: job.told.count > 1 ? "\(job.told.count) messages" : nil, wrap: true))
-        }
-        if let stored = job?.stored, !stored.isEmpty {
-            facts.append(AgentFact(label: "Saved to memory", value: stored.joined(separator: ", "), wrap: true))
-        }
-        if let check = job?.reminders.first {
-            facts.append(AgentFact(label: "Checks back", value: RelativeAge.text(check, now: now), hint: AgentTime.clockWithDay(check, now: now)))
-        }
-        if let parent = input.parent { facts.append(AgentFact(label: "Reports to", value: parent.name, agentId: parent.id)) }
+        if let parent { facts.append(AgentFact(label: "Reports to", value: parent.name, agentId: parent.id)) }
         facts.append(AgentFact(label: "Last active", value: RelativeAge.text(agent.updatedAt, now: now)))
-        facts.append(AgentFact(label: "Created", value: agent.createdAt.formatted(.dateTime.day().month(.abbreviated).year()), hint: RelativeAge.text(agent.createdAt, now: now)))
+        facts.append(AgentFact(label: "Created", value: agent.createdAt.formatted(.dateTime.day().month(.abbreviated).year())))
         return facts
-    }
-
-    private static func oneLine(_ text: String) -> String {
-        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }

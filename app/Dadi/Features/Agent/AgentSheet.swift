@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb and name), the facts
-/// that are true now, Stop while there is something to stop, then cards for its helper tasks, routines and reminders, wakes and
+/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb and name; held, it offers
+/// Stop Agent while there is something to stop), a small card of static facts, then cards for its helper tasks, routines and reminders, wakes and
 /// charter. One scroll view over a plain stack on the app's own field, with no bar and no Done: the grabber, a swipe down, a tap
 /// outside at the medium detent or the VoiceOver escape closes it.
 ///
@@ -52,11 +52,6 @@ struct AgentSheet: View {
         return .loading
     }
 
-    /// The title of the sheet's one action while there is something to stop: Stop, or Stopping… while it runs; nil otherwise.
-    static func stopTitle(stoppable: Bool, stopping: Bool) -> String? {
-        stopping ? "Stopping…" : stoppable ? "Stop" : nil
-    }
-
     var body: some View {
         ScrollView {
             if let agent = agents.agents[agentId] {
@@ -85,30 +80,21 @@ struct AgentSheet: View {
         let owned = tasks ?? system.tasks.filter { $0.owner == agentId }
         let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
         return VStack(alignment: .leading, spacing: Spacing.x3) {
-            AgentHero(name: agent.name, icon: agent.icon)
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                let parent = agent.parentAgentId.map { (id: $0, name: nameOf($0)) }
-                let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, counts: agents.counts(of: agentId), tasks: owned, nameOf: nameOf, now: context.date))
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(facts) { fact in
-                        PopoverFact(label: fact.label, hint: fact.hint, wrap: fact.wrap, long: fact.long) {
+            AgentHero(name: agent.name, icon: agent.icon, stop: stoppable && !stop.pending ? { confirming = true } : nil)
+            TimelineView(.everyMinute) { context in
+                PopoverCard {
+                    ForEach(AgentFacts.facts(agent, parent: agent.parentAgentId.map { (id: $0, name: nameOf($0)) }, now: context.date)) { fact in
+                        PopoverFact(label: fact.label) {
                             if let id = fact.agentId {
                                 AgentLink(agentId: id, name: fact.value, select: selectAgent)
                             } else {
-                                Text(fact.value).foregroundStyle(fact.tone == .late ? Color.lateInk : .ink).spokenAges(fact.value)
+                                Text(fact.value).spokenAges(fact.value)
                             }
                         }
                     }
                 }
             }
-            if let title = Self.stopTitle(stoppable: stoppable, stopping: stop.pending) {
-                Button(role: .destructive) { confirming = true } label: {
-                    Text(title).fontWeight(.semibold).foregroundStyle(Color.lateInk).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glass)
-                .controlSize(.large)
-                .disabled(stop.pending)
-            }
+            if stop.pending { ProgressView("Stopping…").controlSize(.small).frame(maxWidth: .infinity) }
             StopConfirm(stop: stop)
             if !HelperTasks.shown(owned).isEmpty {
                 HelperTasks(owner: agent.name, tasks: owned) { await loadHost() }

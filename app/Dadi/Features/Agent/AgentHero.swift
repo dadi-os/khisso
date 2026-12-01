@@ -8,6 +8,9 @@ struct AgentHero: View {
     let name: String
     /// The agent's catalogue icon.
     let icon: String
+    /// Asks to stop the agent; nil while there is nothing to stop. Offered from a hold on the header, the touch form of
+    /// Thaali's right-click on its popover header.
+    let stop: (() -> Void)?
 
     var body: some View {
         HStack(spacing: Spacing.x3) {
@@ -20,5 +23,11 @@ struct AgentHero: View {
                 .accessibilityAddTraits(.isHeader)
         }
         .frame(maxWidth: .infinity, alignment: .center)
+        .contentShape(.contextMenuPreview, .capsule)
+        .contextMenu {
+            if let stop {
+                Button(role: .destructive, action: stop) { Label("Stop Agent", systemImage: "stop.circle") }
+            }
+        }
     }
 }

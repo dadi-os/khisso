@@ -23,14 +23,6 @@ struct Presence: Decodable, Sendable, Hashable {
         let host: String?
         /// The watched agent; nil for a helper.
         let agentId: String?
-
-        /// The target in words: "a browser helper (piazza.com)", or the agent by name.
-        func words(nameOf: (String) -> String) -> String {
-            switch kind {
-            case .agent: return nameOf(agentId ?? "")
-            case .helper: return "a \(helper ?? "browser") helper" + (host.map { " (\($0))" } ?? "")
-            }
-        }
     }
 
     let state: AgentState

@@ -31,71 +31,14 @@ struct AgentSurfaceTests {
         #expect(job.answerBy == job.opened.at.addingTimeInterval(300))
     }
 
-    @Test func mapsTheLedgerToCopy() throws {
+    @Test func listsTheStaticFactsOnly() throws {
         let agent = try agent()
-        let opened = try #require(agent.running.job).opened.at
-        let brief = AgentBrief.of(agent, now: opened.addingTimeInterval(240))
-        #expect(brief.tone == .working && brief.ask?.who == "You")
+        let now = agent.updatedAt.addingTimeInterval(13 * 86_400)
+        #expect(AgentFacts.facts(agent, parent: nil, now: now).map(\.label) == ["Last active", "Created"])
+        let facts = AgentFacts.facts(agent, parent: (id: "b", name: "Bee"), now: now)
+        #expect(facts.map(\.label) == ["Reports to", "Last active", "Created"])
+        #expect(facts[0].agentId == "b" && facts[1].value == "13d ago")
     }
-
-    @Test func choosesTheSituationByPriority() throws {
-        var agent = try agent()
-        let job = try #require(agent.running.job)
-        let now = job.opened.at.addingTimeInterval(240)
-        #expect(AgentFacts.situation(agent, now: now) == AgentSituation(tone: .live, text: "Working · 4m"))
-        agent.presence = Self.presence(.working, activity: "Reading piazza.com")
-        #expect(AgentFacts.situation(agent, now: now).text == "Reading piazza.com · 4m")
-        let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: job.opened.at, by: "ankur"))
-        agent.running = .init(working: false, waitingOn: nil, job: stopped)
-        agent.presence = Self.presence(.stopped, since: job.opened.at)
-        #expect(AgentFacts.situation(agent, now: now) == AgentSituation(tone: .late, text: "Stopped 4m ago"))
-        agent.running = .quiet
-        agent.presence = Self.presence(.waiting, activity: "Waiting on b", waitingOn: [Self.agentB], since: now)
-        #expect(AgentFacts.situation(agent, now: now).text == "Waiting")
-        agent.presence = .quiet
-        #expect(AgentFacts.situation(agent, now: now) == AgentSituation(tone: .rest, text: "Idle"))
-    }
-
-    @Test func listsOnlyTrueFacts() throws {
-        var agent = try agent()
-        let job = try #require(agent.running.job)
-        let now = job.opened.at.addingTimeInterval(240)
-        let names = ["b": "Bee", "c": "Sea"]
-        let nameOf: (String) -> String = { names[$0] ?? $0 }
-        func labels(_ input: AgentFactsInput) -> [String] { AgentFacts.facts(input).map(\.label) }
-        let counts = WakeCounts(toolCalls: 7, messagesSent: 1, messagesReceived: 0)
-        let working = AgentFactsInput(agent: agent, counts: counts, nameOf: nameOf, now: now)
-        #expect(labels(working) == ["Asked by", "Task", "Answer due", "So far", "Asked Bee", "Asked Sea", "Saved to memory", "Checks back", "Last active", "Created"])
-        #expect(AgentFacts.facts(working).first { $0.label == "So far" }?.value == "7 tool calls · 1 message sent")
-        agent.running = .quiet
-        agent.presence = Self.presence(.waiting, waitingOn: [Self.agentB, Self.terminal], since: now.addingTimeInterval(-120))
-        let waiting = AgentFacts.facts(AgentFactsInput(agent: agent, nameOf: nameOf, now: now))
-        #expect(waiting.map(\.label) == ["Waiting on", "Last active", "Created"])
-        #expect(waiting[0].value == "Bee, a terminal helper" && waiting[0].hint == "for 2m")
-        agent.presence = .quiet
-        #expect(labels(AgentFactsInput(agent: agent, nameOf: nameOf, now: now)) == ["Last active", "Created"])
-    }
-
-    @Test func wordsHelpersWithoutAddresses() {
-        let tasks = [("task/browser/1", "working"), ("task/browser/2", "asking"), ("task/terminal/3", "stopped"), ("task/terminal/4", "asleep")]
-        let list = tasks.map { NasTask(task: $0.0, kind: $0.0.contains("browser") ? "browser" : "terminal", owner: "a", purpose: "p", status: $0.1, resource: nil, state: "", lastActivity: .now, activeUrl: nil) }
-        #expect(AgentFacts.helperWords(list) == "1 working · 1 asking it · 2 resting")
-        #expect(AgentFacts.helperWords([]) == nil)
-        #expect(Self.terminal.words(nameOf: { $0 }) == "a terminal helper")
-        let browser = Presence.Target(kind: .helper, task: "task/browser/3f2a", helper: "browser", status: "working", host: "piazza.com", agentId: nil)
-        #expect(browser.words(nameOf: { $0 }) == "a browser helper (piazza.com)")
-        #expect(Self.agentB.words(nameOf: { $0 == "b" ? "Bee" : $0 }) == "Bee")
-    }
-
-    @Test func statesComeFromPresence() throws {
-        var agent = try agent()
-        let job = try #require(agent.running.job)
-        let stopped = JobLedger(job: 7, requester: nil, opened: job.opened, answerBy: job.answerBy, stopped: .init(at: job.opened.at, by: "ankur"))
-        agent.running = .init(working: false, waitingOn: nil, job: stopped)
-        agent.presence = Self.presence(.stopped, since: job.opened.at)
-        #expect(AgentBrief.of(agent, now: .now).tone == .stopped)
-    }
-
     @Test func theActivityChipSaysOnlyWorkingOrWaiting() {
         #expect(ActivityChip.label(.working) == "working" && ActivityChip.label(.waiting) == "waiting")
         #expect(ActivityChip.label(.idle) == nil && ActivityChip.label(.stopped) == nil)
