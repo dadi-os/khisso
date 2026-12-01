@@ -76,7 +76,7 @@ struct TaskSheet: View {
             }
             .padding(.horizontal, Spacing.x5)
             .padding(.top, Spacing.x6)
-            .padding(.bottom, Spacing.x8)
+            .padding(.bottom, Spacing.x6)
             .popoverContent()
         }
         .scrollBounceBehavior(.basedOnSize)

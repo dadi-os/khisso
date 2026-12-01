@@ -80,6 +80,7 @@ struct RoutinesSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(item.symbol == "bell" ? "Opens the reminder" : "Opens the routine")
+        .accessibilityIdentifier("routine-row")
     }
 
     private var countText: String? {
