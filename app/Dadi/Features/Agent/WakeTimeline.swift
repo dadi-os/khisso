@@ -107,7 +107,7 @@ struct WakeTimeline: View, Equatable {
     }
 
     private func row(_ wake: WakeSummary, now: Date) -> some View {
-        WakeRow(wake: wake, reason: WakeFormat.reasonText(wake.reason, routines: routines) { names[$0] ?? $0 }, open: open.contains(wake.id), now: now) {
+        WakeRow(wake: wake, reason: WakeFormat.reasonText(wake.reason, routines: routines, agentId: agentId) { names[$0] ?? $0 }, open: open.contains(wake.id), now: now) {
             if open.remove(wake.id) == nil {
                 open.insert(wake.id)
                 if details[wake.id] == nil { Task { await loadDetails([wake.id]) } }

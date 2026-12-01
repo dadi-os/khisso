@@ -93,17 +93,18 @@ struct WakeDecodingTests {
         let names = ["career-manager": "Career manager"]
         let nameOf: (String) -> String = { names[$0] ?? $0 }
         func text(_ kind: WakeReasonKind, _ ref: String?, _ routines: Routines? = nil) -> String {
-            WakeFormat.reasonText(WakeReason(kind: kind, ref: ref), routines: routines, nameOf: nameOf)
+            WakeFormat.reasonText(WakeReason(kind: kind, ref: ref), routines: routines, agentId: "a", nameOf: nameOf)
         }
         let routines = Routines(
             routines: [Routine(id: "r1", agentId: "a", title: "Morning triage", procedure: "", at: "08:00", days: nil, nextRunAt: .now, lastRunAt: nil, active: true)],
             reminders: [Reminder(id: "m1", agentId: "a", note: "check the form", runAt: .now)]
         )
-        #expect(text(.message, "career-manager") == "Opened by Career manager")
-        #expect(text(.message, nil) == "Opened by Ankur")
+        #expect(text(.message, "career-manager") == "Career manager")
+        #expect(text(.message, nil) == "You")
+        #expect(text(.message, "a") == "Reminder")
         #expect(text(.schedule, "r1", routines) == "Routine Morning triage")
-        #expect(text(.schedule, "m1", routines) == "Reminder check the form")
-        #expect(text(.schedule, "gone", routines) == "Routine or reminder")
+        #expect(text(.schedule, "m1", routines) == "Reminder")
+        #expect(text(.schedule, "gone", routines) == "Reminder")
         #expect([WakeReasonKind.recovery, .steer, .manual].map { text($0, nil) } == ["Recovery", "Helper reported back", "Started by hand"])
     }
 

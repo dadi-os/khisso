@@ -40,24 +40,28 @@ enum WakeFormat {
         }
     }
 
-    /// The reason a wake began as a sentence and the agent it names: a `message` wake names its sender (no sender is
-    /// Ankur), a `schedule` wake the routine or reminder when the sheet still knows it.
-    static func reason(_ reason: WakeReason, routines: Routines?, nameOf: (String) -> String) -> (lead: String, name: String?, agentId: String?) {
+    /// What woke an agent, in the one vocabulary Thaali uses for it (139d3f9): a routine is "Routine" and its title; a
+    /// reminder, a check-back, a Hath alert, a schedule the sheet no longer lists (a reminder is deleted once it fires, a routine
+    /// stays listed) or a message the agent scheduled to itself is "Reminder" alone, naming no one; a message from Ankur is
+    /// "You", from another agent that agent's name (and its id, to open it); else the plain kind: "Recovery", "Helper reported
+    /// back", "Started by hand". Never "routine or reminder". `agentId` is the agent whose wake it is.
+    static func reason(_ reason: WakeReason, routines: Routines?, agentId: String?, nameOf: (String) -> String) -> (lead: String, name: String?, agentId: String?) {
         switch reason.kind {
-        case .message: ("Opened by", reason.ref.map(nameOf) ?? "Ankur", reason.ref)
+        case .message:
+            guard let sender = reason.ref else { return ("You", nil, nil) }
+            return sender == agentId ? ("Reminder", nil, nil) : (nameOf(sender), nil, sender)
         case .schedule:
-            if let routine = routines?.routines.first(where: { $0.id == reason.ref }) { ("Routine", routine.title, nil) }
-            else if let reminder = routines?.reminders.first(where: { $0.id == reason.ref }) { ("Reminder", reminder.note, nil) }
-            else { ("Routine or reminder", nil, nil) }
-        case .recovery: ("Recovery", nil, nil)
-        case .steer: ("Helper reported back", nil, nil)
-        case .manual: ("Started by hand", nil, nil)
+            if let routine = routines?.routines.first(where: { $0.id == reason.ref }) { return ("Routine", routine.title, nil) }
+            return ("Reminder", nil, nil)
+        case .recovery: return ("Recovery", nil, nil)
+        case .steer: return ("Helper reported back", nil, nil)
+        case .manual: return ("Started by hand", nil, nil)
         }
     }
 
-    /// The reason as one string: "Opened by Ankur", "Routine Morning triage", "Recovery".
-    static func reasonText(_ reason: WakeReason, routines: Routines?, nameOf: (String) -> String) -> String {
-        let line = Self.reason(reason, routines: routines, nameOf: nameOf)
+    /// The reason as one string: "You", "Career manager", "Routine Morning triage", "Reminder", "Recovery".
+    static func reasonText(_ reason: WakeReason, routines: Routines?, agentId: String? = nil, nameOf: (String) -> String) -> String {
+        let line = Self.reason(reason, routines: routines, agentId: agentId, nameOf: nameOf)
         return [line.lead, line.name].compactMap { $0 }.joined(separator: " ")
     }
 

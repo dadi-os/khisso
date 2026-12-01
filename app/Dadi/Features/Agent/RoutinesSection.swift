@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The agent's routines and reminders as a card of the agent sheet: a plain row each (its glyph, title and when it runs
-/// next) that opens its own popover (``RoutineSheet``), where it is cancelled. There is no editor: a routine is its agent's to change, so
-/// the one control is Cancel, which asks once, in place. The card is hidden once read and empty, and then there is no
-/// message footer either.
+/// The agent's routines and reminders as a card of the agent sheet, titled Routines, Reminders, or Routines and reminders
+/// with each kind as its own labelled, counted group when it holds both (as Thaali's, 139d3f9): a plain row each (its glyph,
+/// title and when it runs next) that opens its own popover (``RoutineSheet``), where it is cancelled. There is no editor: a
+/// routine is its agent's to change. The card is hidden once read and empty, and then there is no message footer either.
 struct RoutinesSection: View {
     /// What the card is showing: its content once read, a placeholder while it loads, or why it failed.
     enum Feed: Equatable {
@@ -38,18 +38,22 @@ struct RoutinesSection: View {
 
     var body: some View {
         if Self.shown(feed) {
-            PopoverCard(title: "Routines & reminders", count: countText) {
+            PopoverCard(title: Self.title(feed), count: countText) {
                 switch feed {
                 case .loading:
                     SkeletonRows(count: 1, height: 44).padding(.vertical, Spacing.x1)
                 case .failed(let reason):
                     Text(reason).font(.footnote).foregroundStyle(.danger).textSelection(.enabled).frame(minHeight: 44)
                 case .ready(let routines):
+                    let active = RoutineFormat.active(routines.routines)
+                    let both = !active.isEmpty && !routines.reminders.isEmpty
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(RoutineFormat.active(routines.routines)) { routine in
+                        if both { group("Routines", active.count) }
+                        ForEach(active) { routine in
                             row(.routine(routine), when: "Next \(RelativeAge.text(routine.nextRunAt, now: now))")
                             Hairline()
                         }
+                        if both { group("Reminders", routines.reminders.count) }
                         ForEach(routines.reminders) { reminder in
                             row(.reminder(reminder), when: "Checks back \(RelativeAge.text(reminder.runAt, now: now))")
                             Hairline()
@@ -62,6 +66,24 @@ struct RoutinesSection: View {
                 }
             }
         }
+    }
+
+    /// The card's title: Routines, Reminders, or Routines and reminders only when it holds both.
+    static func title(_ feed: Feed) -> String {
+        guard case .ready(let routines) = feed else { return "Routines and reminders" }
+        let active = RoutineFormat.active(routines.routines)
+        if routines.reminders.isEmpty { return "Routines" }
+        return active.isEmpty ? "Reminders" : "Routines and reminders"
+    }
+
+    /// A group's label inside a card that holds both routines and reminders: its name and how many.
+    private func group(_ name: String, _ count: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
+            Text(name).groupLabel()
+            Text("\(count)").font(.meta).foregroundStyle(.inkMuted).monospacedDigit()
+        }
+        .padding(.top, Spacing.x3)
+        .padding(.bottom, Spacing.x1)
     }
 
     private func row(_ item: RoutineSheet.Item, when: String) -> some View {
@@ -83,8 +105,11 @@ struct RoutinesSection: View {
         .accessibilityIdentifier("routine-row")
     }
 
+    /// The card's count when it holds one kind ("2"); the groups count themselves when it holds both.
     private var countText: String? {
         guard case .ready(let routines) = feed else { return nil }
-        return Self.count(routines)
+        let active = RoutineFormat.active(routines.routines)
+        if !active.isEmpty, !routines.reminders.isEmpty { return nil }
+        return "\(active.count + routines.reminders.count)"
     }
 }
