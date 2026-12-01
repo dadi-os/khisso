@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The agent's routines and reminders in an inset card. There is no editor: a routine is its agent's to change, so
+/// The agent's routines and reminders in a card of the agent sheet, each a row that opens on its own. There is no editor: a routine is its agent's to change, so
 /// the one control is Cancel, which asks once, in place. The card is hidden once read and empty, and then there is no
 /// message footer either.
 struct RoutinesSection: View {
@@ -38,29 +38,30 @@ struct RoutinesSection: View {
 
     var body: some View {
         if Self.shown(feed) {
-            InsetCard(title: "Routines & reminders", count: countText) {
+            AgentSection(title: "Routines & reminders", count: countText) {
                 switch feed {
                 case .loading:
-                    SkeletonRows(count: 1, height: 14)
+                    SkeletonRows(count: 1, height: 44).padding(.vertical, Spacing.x1)
                 case .failed(let reason):
-                    Text(reason).font(.footnote).foregroundStyle(.danger).textSelection(.enabled)
+                    Text(reason).font(.footnote).foregroundStyle(.danger).textSelection(.enabled).frame(minHeight: 44)
                 case .ready(let routines):
-                    VStack(alignment: .leading, spacing: Spacing.x2) {
+                    VStack(alignment: .leading, spacing: 0) {
                         ForEach(RoutineFormat.active(routines.routines)) { routine in
-                            RoutineRow(title: routine.title, detail: routine.procedure, cadence: RoutineFormat.cadence(routine), when: RoutineFormat.runs(routine, now: now), warning: "It will not run again.", confirm: "Cancel routine") {
+                            RoutineRow(key: routine.id, title: routine.title, detail: routine.procedure, cadence: RoutineFormat.cadence(routine), when: RoutineFormat.runs(routine, now: now), warning: "It will not run again.", confirm: "Cancel routine") {
                                 try await cancelRoutine(routine.id)
                             }
+                            Hairline()
                         }
                         ForEach(routines.reminders) { reminder in
-                            RoutineRow(title: reminder.note, detail: nil, cadence: "Check back", when: RoutineFormat.reminderWhen(reminder), warning: "The agent will not be woken for it.", confirm: "Cancel reminder") {
+                            RoutineRow(key: reminder.id, title: reminder.note, detail: nil, cadence: "Check back", when: RoutineFormat.reminderWhen(reminder), warning: "The agent will not be woken for it.", confirm: "Cancel reminder") {
                                 try await cancelReminder(reminder.id)
                             }
+                            Hairline()
                         }
                         Button(action: message) {
-                            Text("To change or add one, message the agent.").font(.caption).foregroundStyle(.sageDeep)
+                            Text("To change or add one, message the agent.").font(.caption).foregroundStyle(.sageDeep).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }
                         .buttonStyle(.plain)
-                        .frame(minHeight: 32)
                     }
                 }
             }
@@ -73,9 +74,11 @@ struct RoutinesSection: View {
     }
 }
 
-/// One routine or reminder as an expander card: collapsed, its title, cadence and when it runs next; opened, the whole
-/// procedure and the one control, Cancel, which asks once.
+/// One routine or reminder as a disclosure row: shut, its title, cadence and when it runs next; open, the whole procedure and
+/// the one control, Cancel, which asks once in place.
 private struct RoutineRow: View {
+    /// The routine's or reminder's id, which keys its parsed procedure.
+    let key: String
     let title: String
     /// A routine's procedure in full; nil for a reminder.
     let detail: String?
@@ -93,22 +96,21 @@ private struct RoutineRow: View {
     @State private var cancelled = 0
 
     var body: some View {
-        Expandable(isOpen: $open, icon: detail == nil ? "bell" : "clock.arrow.circlepath") {
-            Text(title).lineLimit(2)
-        } secondary: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(cadence)
-                Text(when)
+        SheetDisclosure(open: open, toggle: { open.toggle() }) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
+                Image(systemName: detail == nil ? "bell" : "clock.arrow.circlepath").font(.footnote).foregroundStyle(.sageDeep).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text("\(cadence) · \(when)").font(.caption).foregroundStyle(.inkMuted)
+                }
             }
-        } trailing: {
-            EmptyView()
         } content: {
             VStack(alignment: .leading, spacing: Spacing.x2) {
-                if let detail { AgentMarkdown(source: detail, compact: true) }
+                if let detail { AgentProse(key: "routine/\(key)", source: detail) }
                 if confirming {
                     HStack(spacing: Spacing.x2) {
                         Text(warning).font(.caption).foregroundStyle(.inkMuted)
-                        Spacer(minLength: 4)
+                        Spacer(minLength: Spacing.x1)
                         Button(confirm, role: .destructive, action: run).buttonStyle(.bordered).disabled(pending)
                         Button("Keep") { confirming = false }.buttonStyle(.plain).foregroundStyle(.inkMuted).frame(minHeight: 44)
                     }
@@ -123,7 +125,6 @@ private struct RoutineRow: View {
                 if let problem { Text(problem).font(.caption).foregroundStyle(.danger).textSelection(.enabled) }
             }
         }
-        .animation(Motion.snap, value: confirming)
         .sensoryFeedback(.done, trigger: cancelled)
     }
 

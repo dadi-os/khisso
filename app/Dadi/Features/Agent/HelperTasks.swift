@@ -20,10 +20,10 @@ struct HelperTasks: View {
     var body: some View {
         let shown = Self.shown(tasks)
         let active = shown.filter { $0.status != "idle" }.count
-        InsetCard(title: "Helper tasks", count: active > 0 ? "\(active) active" : nil) {
+        AgentSection(title: "Helper tasks", count: active > 0 ? "\(active) active" : "\(shown.count) idle") {
             VStack(spacing: 0) {
                 ForEach(shown) { task in
-                    TaskRow(task: task, owner: owner, changed: changed)
+                    TaskRow(task: task, owner: owner, changed: changed).padding(.vertical, Spacing.x2)
                     if task.id != shown.last?.id { Hairline() }
                 }
             }

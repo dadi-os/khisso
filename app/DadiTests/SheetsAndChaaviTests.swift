@@ -115,15 +115,10 @@ struct SheetContentTests {
         #expect(TaskSheet.situation(of: asking, owner: "CSE").text == "Waiting on CSE")
     }
 
-    @Test func theAgentRailOffersStopOnlyWhenThereIsSomethingToStop() {
-        func titles(stoppable: Bool, stopping: Bool = false) -> [String] {
-            AgentSheet.rail(stoppable: stoppable, stopping: stopping, toggleStop: {}).map {
-                if case .action(let title, _, _, _, _) = $0 { title } else { "" }
-            }
-        }
-        #expect(titles(stoppable: false) == [])
-        #expect(titles(stoppable: true) == ["Stop"])
-        #expect(titles(stoppable: false, stopping: true) == ["Stopping…"])
+    @Test func theAgentSheetOffersStopOnlyWhenThereIsSomethingToStop() {
+        #expect(AgentSheet.stopTitle(stoppable: false, stopping: false) == nil)
+        #expect(AgentSheet.stopTitle(stoppable: true, stopping: false) == "Stop")
+        #expect(AgentSheet.stopTitle(stoppable: false, stopping: true) == "Stopping…")
     }
 }
 

@@ -1,9 +1,14 @@
 import SwiftUI
 
-/// What opens from an agent's name above its thread, as thaali's agent popover does: its name and one summary
-/// line over what is true of it now, what its newest message leaves open, what it is doing for its job (with
-/// Stop), its helper tasks, what it has done by wake, its routines and reminders, and what it is. The wakes
-/// reload when the event stream reconnects or reports one changing; the routines when it reports them changing.
+/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb, name, Open thread), the facts
+/// that are true now, Stop while there is something to stop, then cards for its helper tasks, routines and reminders, wakes and
+/// charter. One scroll view over a plain stack on the app's own field, with no bar and no Done: the grabber, a swipe down, a tap
+/// outside at the medium detent or the VoiceOver escape closes it.
+///
+/// It presents at once from what the stores and ``AgentSheetCache`` already hold and reads again behind that: the routines when
+/// Hath's stream reconnects or reports them changing, the helper tasks when Nas reports a change (at most every few seconds),
+/// the wakes as ``WakeTimeline`` reads them. Only the header and facts follow the roster's live updates; the cards below are
+/// rebuilt only when their own inputs change.
 struct AgentSheet: View {
     let agentId: String
     /// Replaces the sheet's content with another agent's.
@@ -11,26 +16,27 @@ struct AgentSheet: View {
     /// Closes the sheet and opens the agent's thread.
     let openThread: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
     @Environment(SystemStore.self) private var system
     @State private var routines: Routines?
     @State private var routinesError: String?
     @State private var confirming = false
-    @State private var tasks: [NasTask] = []
+    @State private var tasks: [NasTask]?
     @State private var hostError: String?
+    /// When the helper tasks were last read, which paces the next read.
+    @State private var tasksReadAt: Date?
     @State private var stop = StopState()
 
-    private var name: String { threads.name(of: agentId) }
-    /// The agent as Home holds it, with its live state; nil until Home has read the roster.
-    private var agent: AgentRecord? { agents.agents[agentId] }
-    private var counts: WakeCounts? { agents.counts(of: agentId) }
-    /// Changes each time Home's event stream reconnects; the sheet reloads on it.
-    private var connections: Int { threads.connections }
-    private var scheduleChanges: Int { agents.scheduleChanges }
+    /// The least time between two reads of the helper tasks while Nas keeps reporting changes.
+    static let tasksPace: TimeInterval = 4
 
-    private func nameOf(_ id: String) -> String { threads.name(of: id) }
+    init(agentId: String, selectAgent: @escaping (String) -> Void, openThread: @escaping () -> Void) {
+        self.agentId = agentId
+        self.selectAgent = selectAgent
+        self.openThread = openThread
+        _routines = State(initialValue: AgentSheetCache.shared.routines[agentId])
+    }
 
     /// What makes the routines read again.
     private struct RoutinesKey: Hashable {
@@ -39,77 +45,85 @@ struct AgentSheet: View {
     }
 
     private var feed: RoutinesSection.Feed {
+        if let routines { return .ready(routines) }
         if let routinesError { return .failed("Couldn't load routines: \(routinesError)") }
-        return routines.map { .ready($0) } ?? .loading
+        return .loading
+    }
+
+    /// The title of the sheet's one action while there is something to stop: Stop, or Stopping… while it runs; nil otherwise.
+    static func stopTitle(stoppable: Bool, stopping: Bool) -> String? {
+        stopping ? "Stopping…" : stoppable ? "Stop" : nil
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { context in
-            if let agent {
-                detail(agent, now: context.date)
+        ScrollView {
+            if let agent = agents.agents[agentId] {
+                content(agent, names: agents.agents.mapValues(\.name))
             } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView().frame(maxWidth: .infinity, minHeight: 240)
             }
         }
-        .task(id: RoutinesKey(connections: connections, scheduleChanges: scheduleChanges)) { await loadRoutines() }
-        .task(id: system.changes) { await loadHost() }
-    }
-
-    /// The shared detail anatomy: the header (tile, name, Open thread, centred), the true facts, Stop while there is something
-    /// to stop (it confirms in place), then the helper tasks, routines,
-    /// wakes and the charter as inset cards.
-    private func detail(_ agent: AgentRecord, now: Date) -> some View {
-        let parent = agent.parentAgentId.map { (id: $0, name: nameOf($0)) }
-        let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, counts: counts, tasks: tasks, nameOf: nameOf, now: now))
-        let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
-        return DetailSheet(title: "", hasFacts: !facts.isEmpty, hasRail: stoppable || stop.pending) {
-            AgentHero(name: name, icon: agent.icon, openThread: openThread)
-        } facts: {
-            ForEach(facts) { fact in
-                FactRow(label: fact.label, hint: fact.hint, late: fact.tone == .late, wrap: fact.wrap, long: fact.long) {
-                    if let id = fact.agentId {
-                        AgentLink(agentId: id, name: fact.value, select: selectAgent)
-                    } else {
-                        Text(fact.value)
-                    }
-                }
-            }
-        } rail: {
-            ActionRail(buttons: true, items: Self.rail(stoppable: stoppable, stopping: stop.pending, toggleStop: { confirming = true }))
-            StopConfirm(stop: stop)
-        } sections: {
-            if !HelperTasks.shown(tasks).isEmpty {
-                HelperTasks(owner: name, tasks: tasks) { await loadHost() }
-            }
-            if let hostError { problem("Couldn't read the agent's tasks: \(hostError)") }
-            RoutinesSection(feed: feed, cancelRoutine: cancelRoutine, cancelReminder: cancelReminder, message: openThread, now: now)
-            WakeTimeline(agentId: agentId, nameOf: nameOf, selectAgent: selectAgent, refresh: .init(connections: connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines, now: now)
-            CharterRow(agent: agent)
-        }
-        .popover()
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
+        .task(id: RoutinesKey(connections: threads.connections, scheduleChanges: agents.scheduleChanges)) { await loadRoutines() }
+        .task(id: system.changes) { await paceTasks() }
         .stopDialog($confirming) { Task { await stopAgent() } }
         .sensoryFeedback(.caution, trigger: stop.pending)
         .boxLinks()
     }
 
-    /// The sheet's rail: Stop while there is something to stop (Open thread is the header's).
-    static func rail(stoppable: Bool, stopping: Bool, toggleStop: @escaping () -> Void) -> [RailItem] {
-        var items: [RailItem] = []
-        if stoppable || stopping {
-            items.append(.action(title: stopping ? "Stopping…" : "Stop", symbol: nil, destructive: true) { if !stopping { toggleStop() } })
+    private func content(_ agent: AgentRecord, names: [String: String]) -> some View {
+        let nameOf = { (id: String) in names[id] ?? id }
+        let owned = tasks ?? system.tasks.filter { $0.owner == agentId }
+        let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
+        return VStack(alignment: .leading, spacing: Spacing.x3) {
+            AgentHero(name: agent.name, icon: agent.icon, openThread: openThread)
+                .padding(.bottom, Spacing.x2)
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                let parent = agent.parentAgentId.map { (id: $0, name: nameOf($0)) }
+                let facts = AgentFacts.facts(AgentFactsInput(agent: agent, parent: parent, routines: routines, counts: agents.counts(of: agentId), tasks: owned, nameOf: nameOf, now: context.date))
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(facts) { fact in
+                        AgentFactRow(label: fact.label, hint: fact.hint, wrap: fact.wrap, long: fact.long) {
+                            if let id = fact.agentId {
+                                AgentLink(agentId: id, name: fact.value, select: selectAgent)
+                            } else {
+                                Text(fact.value).foregroundStyle(fact.tone == .late ? Color.lateInk : .ink)
+                            }
+                        }
+                    }
+                }
+            }
+            if let title = Self.stopTitle(stoppable: stoppable, stopping: stop.pending) {
+                Button(role: .destructive) { confirming = true } label: {
+                    Text(title).fontWeight(.semibold).foregroundStyle(Color.lateInk).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .disabled(stop.pending)
+            }
+            StopConfirm(stop: stop)
+            if !HelperTasks.shown(owned).isEmpty {
+                HelperTasks(owner: agent.name, tasks: owned) { await loadHost() }
+            }
+            if let hostError { ProblemLabel("Couldn't read the agent's tasks: \(hostError)") }
+            RoutinesSection(feed: feed, cancelRoutine: cancelRoutine, cancelReminder: cancelReminder, message: openThread, now: .now)
+            WakeTimeline(agentId: agentId, names: names, selectAgent: selectAgent, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0]), routines: routines)
+                .equatable()
+            CharterRow(agentId: agentId, charter: agent.systemPrompt)
+                .equatable()
         }
-        return items
-    }
-
-    private func problem(_ text: String) -> some View {
-        ProblemLabel(text)
+        .padding(.horizontal, Spacing.x5)
+        .padding(.top, Spacing.x7)
+        .padding(.bottom, Spacing.x8)
     }
 
     private func loadRoutines() async {
         do {
-            routines = try await agents.routines(agentId: agentId)
+            let read = try await agents.routines(agentId: agentId)
+            routines = read
             routinesError = nil
+            AgentSheetCache.shared.routines[agentId] = read
         } catch is CancellationError {
             return
         } catch {
@@ -139,6 +153,19 @@ struct AgentSheet: View {
         await loadHost()
     }
 
+    /// Reads the helper tasks now, or, when they were read less than `tasksPace` ago, once that time is up; a newer change
+    /// cancels the wait and starts its own, so a stream of changes reads at most once per pace.
+    private func paceTasks() async {
+        if let tasksReadAt {
+            let wait = Self.tasksPace - Date.now.timeIntervalSince(tasksReadAt)
+            if wait > 0 {
+                try? await Task.sleep(for: .seconds(wait))
+                if Task.isCancelled { return }
+            }
+        }
+        await loadHost()
+    }
+
     /// Reads the helper tasks this agent owns, newest activity first.
     private func loadHost() async {
         do {
@@ -149,5 +176,6 @@ struct AgentSheet: View {
         } catch {
             hostError = error.localizedDescription
         }
+        tasksReadAt = .now
     }
 }
