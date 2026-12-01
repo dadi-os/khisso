@@ -219,8 +219,9 @@ struct ChaaviTotp: Decodable, Sendable, Equatable {
     let remaining: Int
 }
 
-/// Body of POST /v1/items for a login or a secure note. Chaavi's keys are
-/// camelCase, so it goes out verbatim; fields left nil are not sent.
+/// Body of POST /v1/items for any type Chaavi makes: a login, a secure note, or a card, identity, bank account, driver's
+/// license, passport or SSH key, whose own fields go out as an object under the type's name (`"card": {...}`). Chaavi's
+/// keys are camelCase, so it goes out verbatim; fields left nil or empty are not sent.
 struct ChaaviNewItem: Encodable, Sendable, Equatable {
     /// A login's website, as Chaavi takes it.
     struct Uri: Encodable, Sendable, Equatable {
@@ -236,13 +237,35 @@ struct ChaaviNewItem: Encodable, Sendable, Equatable {
         var uris: [Uri]?
     }
 
-    /// login or note.
+    /// The type's name: login, note, card, identity, bankAccount, driversLicense, passport or sshKey.
     let type: String
     let name: String
     var folderId: String?
     var favorite: Bool?
     var notes: String?
     var login: Login?
+    /// The own fields of a card, identity, bank account, license, passport or SSH key, by Chaavi's key.
+    var fields: [String: String] = [:]
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(_ name: String) { stringValue = name }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: Key.self)
+        try container.encode(type, forKey: Key("type"))
+        try container.encode(name, forKey: Key("name"))
+        try container.encodeIfPresent(folderId, forKey: Key("folderId"))
+        try container.encodeIfPresent(favorite, forKey: Key("favorite"))
+        try container.encodeIfPresent(notes, forKey: Key("notes"))
+        try container.encodeIfPresent(login, forKey: Key("login"))
+        let kept = fields.filter { !$0.value.isEmpty }
+        if !kept.isEmpty, type != "login", type != "note" { try container.encode(kept, forKey: Key(type)) }
+    }
 }
 
 /// Body of PATCH /v1/items/:id that stars or unstars an item.

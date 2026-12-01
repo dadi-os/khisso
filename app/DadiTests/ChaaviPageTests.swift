@@ -92,3 +92,29 @@ struct ChaaviPageTests {
         #expect(asked == 2)
     }
 }
+
+/// A new item's body and form: every type Chaavi makes, its fields under the type's name, and a card checked as Chaavi checks it.
+struct NewItemTests {
+    @Test func aTypesFieldsGoOutUnderItsName() throws {
+        var card = ChaaviNewItem(type: "card", name: "Test card")
+        card.fields = ["number": "4111 1111 1111 1111", "brand": "", "expMonth": "8"]
+        let json = try #require(String(data: try ServiceJSON.verbatimEncoder.encode(card), encoding: .utf8))
+        #expect(json.contains(#""card":{"#) && json.contains(#""number":"4111 1111 1111 1111""#) && !json.contains("brand") && json.contains(#""expMonth":"8""#))
+        let note = ChaaviNewItem(type: "note", name: "Test note", notes: "fake")
+        #expect(!(String(data: try ServiceJSON.verbatimEncoder.encode(note), encoding: .utf8) ?? "").contains(#""note":"#))
+    }
+
+    @Test func everyTypeChaaviMakesHasAForm() {
+        #expect(NewItemField.types == ["login", "note", "card", "identity", "bankAccount", "driversLicense", "passport", "sshKey"])
+        for type in NewItemField.types where type != "login" && type != "note" { #expect(!NewItemField.fields(of: type).isEmpty) }
+    }
+
+    @Test func aCardIsCheckedAsChaaviChecksIt() {
+        let field = { (key: String) in NewItemField.fields(of: "card").first { $0.key == key }! }
+        #expect(field("number").problem("4111 1111 1111 1111", type: "card") == nil && field("number").problem("12", type: "card") != nil)
+        #expect(field("expMonth").problem("12", type: "card") == nil && field("expMonth").problem("13", type: "card") != nil)
+        #expect(field("expYear").problem("2029", type: "card") == nil && field("expYear").problem("29", type: "card") != nil)
+        #expect(field("code").problem("123", type: "card") == nil && field("code").problem("12a", type: "card") != nil)
+        #expect(field("number").problem("", type: "card") == nil)
+    }
+}
