@@ -9,6 +9,8 @@ enum ThreadSpacing {
     static let gap: CGFloat = Spacing.x5
     /// The gap in a burst of agent one-liners.
     static let burst: CGFloat = Spacing.x3
+    /// The gap between two run rows in a row: runs read as one tight group, with the block gap only around it.
+    static let runs: CGFloat = Spacing.x1
     /// The space under the newest message, inside the scroll content so scrolling to the end lands with it: a little more
     /// than the gap, so the last line clears the composer or the dock (the thread adds the chip's height while it shows).
     static let end: CGFloat = Spacing.x7

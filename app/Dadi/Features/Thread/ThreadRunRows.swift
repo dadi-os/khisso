@@ -26,7 +26,7 @@ struct ThreadRunRows: View {
                     .equatable()
                 }
             }
-            .padding(.top, ThreadSpacing.gap)
+            .padding(.top, run.id == runs.first?.id ? ThreadSpacing.gap : ThreadSpacing.runs)
             .transition(.identity)
         }
     }
