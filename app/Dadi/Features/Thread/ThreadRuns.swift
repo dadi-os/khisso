@@ -22,6 +22,9 @@ final class ThreadRuns {
     private(set) var problem: String?
     /// The runs Ankur opened, by id.
     private(set) var open: Set<String> = []
+    /// Where each open run's block (its button and entries) sits in the thread's scroll view, by run id, as last laid out;
+    /// read only when a run opens, so writing it on every scroll frame redraws nothing.
+    @ObservationIgnored var frames: [String: CGRect] = [:]
     /// Counts the reads of the list; a read whose number is no longer the newest drops its answer.
     private var listReads = 0
     /// Counts the reads of each run's entries, by run id, to the same end.

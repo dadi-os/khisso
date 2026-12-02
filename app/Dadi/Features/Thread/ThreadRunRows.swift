@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Runs as rows of a thread: each a compact glass button centred between the messages, "Worked for 3m · 6 tool calls · 24k
-/// tokens" with a chevron that turns when it is open; while it runs, the working mark and "Working for 40s" ticking each
+/// Runs as rows of a thread: each a compact glass button centred between the messages, a lightning bolt then "Worked for 3m ·
+/// 6 tool calls · 24k tokens" (yield left out of the calls once the run is read) with a chevron that turns when it is open; while it runs, the working mark and "Working for 40s" ticking each
 /// second; a failed one in the late tone. Runs between two messages stack as one tight group, and the buttons carry no time.
 /// A long press lists what the run used (model calls, input, output, cache read and written). Opening eases its height and
 /// fades in the run's thinking, tool calls and words in time order on the messages' leading edge, with the whole live thought
@@ -15,6 +15,8 @@ struct ThreadRunRows: View {
     let selectAgent: (String) -> Void
     /// Called as a run eases open or closed, with how long it takes, so the list leaves its scroll position alone meanwhile.
     let resizing: (TimeInterval) -> Void
+    /// Brings an opened run's block (its frame in the thread's scroll view) into view when it reaches below the fold.
+    let reveal: (CGRect) -> Void
 
     /// How long a run takes to open or close.
     private static let opening: TimeInterval = 0.25
@@ -25,6 +27,7 @@ struct ThreadRunRows: View {
             VStack(alignment: .leading, spacing: Spacing.x3) {
                 Button { toggle(run) } label: { line(run, open: open) }
                     .buttonStyle(.glass)
+                    .contentShape(.rect.inset(by: -4))
                     .frame(maxWidth: .infinity)
                     .contextMenu { usage(run.usage) }
                     .accessibilityValue(open ? "Expanded" : "Collapsed")
@@ -41,12 +44,16 @@ struct ThreadRunRows: View {
             }
             .padding(.top, run.id == runs.first?.id ? ThreadSpacing.gap : ThreadSpacing.runs)
             .clipped()
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frame in
+                if open { model.frames[run.id] = frame }
+            }
             .transition(.identity)
         }
     }
 
     /// Opens or closes a run in one bounded transaction (its height eases over a quarter second and its entries fade, at once
-    /// under Reduce Motion), holding the list's scroll position meanwhile, and reads it on opening.
+    /// under Reduce Motion), holding the list's scroll position meanwhile; on opening it reads the run, then, once it has laid
+    /// out, brings it into view if it reaches below the fold.
     private func toggle(_ run: RunSummary) {
         let opened: Bool
         if reduced {
@@ -55,7 +62,12 @@ struct ThreadRunRows: View {
             resizing(Self.opening + 0.1)
             opened = withAnimation(.easeInOut(duration: Self.opening)) { model.flip(run) }
         }
-        if opened { Task { await model.readOpened(run, agents: agents) } }
+        guard opened else { return }
+        Task {
+            await model.readOpened(run, agents: agents)
+            try? await Task.sleep(for: .seconds(Self.opening + 0.12))
+            if model.open.contains(run.id), let frame = model.frames[run.id] { reveal(frame) }
+        }
     }
 
     @ViewBuilder
@@ -69,8 +81,12 @@ struct ThreadRunRows: View {
 
     private func label(_ run: RunSummary, open: Bool, now: Date) -> some View {
         HStack(spacing: Spacing.x2) {
-            if run.endedAt == nil { ProcessingMark(scale: 0.7) }
-            Text(RunFormat.label(run, now: now))
+            if run.endedAt == nil {
+                ProcessingMark(scale: 0.7)
+            } else {
+                Image(systemName: "bolt.fill").font(.caption2).foregroundStyle(run.outcome == .failed ? Color.lateInk : .sage)
+            }
+            Text(RunFormat.label(run, now: now, entries: model.details[run.id]?.entries))
                 .font(.footnote.weight(.medium))
                 .monospacedDigit()
                 .lineLimit(2)
@@ -80,9 +96,9 @@ struct ThreadRunRows: View {
                 .rotationEffect(.degrees(open ? 90 : 0))
         }
         .foregroundStyle(run.outcome == .failed ? Color.lateInk : .inkMuted)
-        .padding(.vertical, Spacing.x2)
+        .padding(.vertical, Spacing.x1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(RunFormat.spoken(run, now: now))
+        .accessibilityLabel(RunFormat.spoken(run, now: now, entries: model.details[run.id]?.entries))
     }
 
     /// What the run used, for the button's long-press menu.

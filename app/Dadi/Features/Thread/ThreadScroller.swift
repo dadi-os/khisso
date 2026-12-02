@@ -23,9 +23,11 @@ final class ThreadScroller: NSObject {
     private var drifted = false
     /// How many row height transitions are running; while any is, the end is not followed (see `hold`).
     private var holds = 0
+    /// Where a scroll in flight ends, when it is not the end of the thread (`show`); nil follows the end.
+    private var goal: CGFloat?
 
-    /// How near the end, in points, the list counts as resting at it.
-    private static let slack: CGFloat = 24
+    /// How near the end, in points, the list counts as resting at it and so follows it as it grows: about one row.
+    private static let slack: CGFloat = 56
     /// How far from the end a list coming to rest may be and still be carried to an end that moved while it moved.
     private static let reach: CGFloat = 120
 
@@ -55,8 +57,32 @@ final class ThreadScroller: NSObject {
     func toBottom(animated: Bool) {
         guard let view = scrollView else { return }
         stop()
+        goal = nil
         view.setContentOffset(view.contentOffset, animated: false)
         guard animated else { return land(view) }
+        start()
+    }
+
+    /// Brings a block that just opened into view, as the scroll to the end moves (`animated`), when its foot lies below what
+    /// is visible: just far enough to show all of it, or, when it is taller than the screen, its top under the bar. A block
+    /// already in view (an older run opened mid-thread) leaves the list where it is. `frame` is in the scroll view's own
+    /// coordinates (`.scrollView`).
+    func show(_ frame: CGRect, animated: Bool) {
+        guard let view = scrollView, link == nil, !view.isTracking, !view.isDecelerating else { return }
+        let inset = view.adjustedContentInset
+        let visibleBottom = view.bounds.height - inset.bottom
+        guard frame.maxY > visibleBottom + 1 else { return }
+        let room = visibleBottom - inset.top
+        let delta = frame.height > room ? frame.minY - inset.top : frame.maxY - visibleBottom
+        guard delta > 0 else { return }
+        let target = min(view.contentOffset.y + delta, Self.bottom(of: view))
+        guard animated else { view.contentOffset.y = target; return }
+        goal = target
+        start()
+    }
+
+    /// Starts moving the list frame by frame toward `goal`, or the end when it is nil.
+    private func start() {
         began = CACurrentMediaTime()
         covered = 0
         let link = CADisplayLink(target: self, selector: #selector(step))
@@ -119,6 +145,7 @@ final class ThreadScroller: NSObject {
     func stop() {
         link?.invalidate()
         link = nil
+        goal = nil
     }
 
     @objc private func step(_ link: CADisplayLink) {
@@ -128,7 +155,7 @@ final class ThreadScroller: NSObject {
         let share = covered >= 1 ? 1 : (eased - covered) / (1 - covered)
         covered = eased
         let current = view.contentOffset.y
-        let target = Self.bottom(of: view)
+        let target = goal ?? Self.bottom(of: view)
         view.contentOffset.y = progress >= 1 ? target : current + (target - current) * share
         if progress >= 1 { stop() }
     }
