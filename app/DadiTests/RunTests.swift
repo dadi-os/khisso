@@ -91,6 +91,10 @@ struct RunDecodingTests {
         #expect(RunFormat.label(quiet, now: .now) == "Worked for 14m")
         #expect([820, 2_440, 24_400, 999_400, 999_600, 1_240_000].map { RunFormat.tokens($0) } == ["820", "2.4k", "24k", "999k", "1M", "1.2M"])
         #expect(RunFormat.tokens(24_400, spoken: true) == "24 thousand")
+        let detail = try RunExamples.decode(RunDetail.self, RunExamples.running)
+        #expect(RunFormat.toolCalls(detail.run, entries: nil) == 22 && RunFormat.toolCalls(detail.run, entries: detail.entries) == 2)
+        let yielded = try RunExamples.decode(RunDetail.self, RunExamples.running.replacingOccurrences(of: #""name":"steer_browser""#, with: #""name":"yield""#))
+        #expect(RunFormat.toolCalls(yielded.run, entries: yielded.entries) == 1)
     }
 
     @Test func measuresHowLongItRan() throws {

@@ -33,19 +33,32 @@ enum RunFormat {
 
     /// A run's button: the lead, how many tools it called (left out when none) and its tokens, "Worked for 3m · 6 tool calls ·
     /// 24k tokens".
-    static func label(_ run: RunSummary, now: Date) -> String {
-        let calls = run.counts.toolCalls
+    static func label(_ run: RunSummary, now: Date, entries: [RunEntry]? = nil) -> String {
+        let calls = toolCalls(run, entries: entries)
         let parts = [worked(run, now: now), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")", run.usage.total == 0 ? nil : "\(tokens(run.usage.total)) tokens"]
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 
     /// The button as VoiceOver reads it: "Worked for 3 minutes, 6 tool calls, 24 thousand tokens".
-    static func spoken(_ run: RunSummary, now: Date) -> String {
-        let calls = run.counts.toolCalls
+    static func spoken(_ run: RunSummary, now: Date, entries: [RunEntry]? = nil) -> String {
+        let calls = toolCalls(run, entries: entries)
         let parts = [RelativeAge.spoken(worked(run, now: now)), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")",
                      run.usage.total == 0 ? nil : "\(tokens(run.usage.total, spoken: true)) tokens"]
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
+
+    /// The tool calls a run made, leaving out `yield` (the end of a turn, not work): counted from its entries once they are
+    /// read, else Hath's count, which includes it.
+    static func toolCalls(_ run: RunSummary, entries: [RunEntry]?) -> Int {
+        guard let entries else { return run.counts.toolCalls }
+        return entries.reduce(0) { total, entry in
+            guard case .turn(let turn) = entry else { return total }
+            return total + turn.calls.filter { !isEndOfTurn($0) }.count
+        }
+    }
+
+    /// Whether a call is the turn's `yield`, the marker that it ended, which the run never shows as a tool call.
+    static func isEndOfTurn(_ call: RunToolCall) -> Bool { call.name == "yield" }
 
     /// A token count in a few figures: "820", "2.4k", "24k", "1.2M"; `spoken` says it in words ("24 thousand").
     static func tokens(_ n: Int, spoken: Bool = false) -> String {

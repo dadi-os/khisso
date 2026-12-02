@@ -121,7 +121,7 @@ private struct TurnBlock: View {
             if let text = turn.text {
                 AgentProse(key: key, source: text)
             }
-            ForEach(turn.calls) { call in
+            ForEach(turn.calls.filter { !RunFormat.isEndOfTurn($0) }) { call in
                 RunCallRow(agentId: agentId, call: call)
             }
         }
