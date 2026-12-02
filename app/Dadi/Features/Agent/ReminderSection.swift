@@ -68,10 +68,11 @@ struct ReminderSection: View {
         let when = "\(RelativeAge.text(reminder.nextRunAt, now: now)) · \(ReminderFormat.cadence(reminder, now: now))"
         return Button { open(reminder) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                Group {
-                    if ReminderFormat.repeats(reminder) { Image(systemName: "repeat").font(.footnote).foregroundStyle(.sageDeep) } else { Color.clear }
-                }
-                .frame(width: glyph)
+                // A one-shot keeps the glyph's place hidden: a Color.clear here has no baseline and, aligned by its bottom to the
+                // title's baseline, grew the row past its padding so its second line ran into the next row.
+                Image(systemName: "repeat").font(.footnote).foregroundStyle(.sageDeep)
+                    .opacity(ReminderFormat.repeats(reminder) ? 1 : 0)
+                    .frame(width: glyph)
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ReminderFormat.name(reminder)).font(.subheadline.weight(.semibold)).foregroundStyle(.ink).lineLimit(1)
