@@ -111,7 +111,7 @@ struct ThreadView: View {
                             .padding(.top, ThreadSpacing.above(message, after: previous))
                             // No insertion transition: rows a scroll realises in the lazy stack would play it and ghost over the rows on screen.
                             .transition(.identity)
-                        ThreadRunRows(model: runs, runs: placement[message.seq] ?? [], selectAgent: details)
+                        ThreadRunRows(model: runs, runs: placement[message.seq] ?? [], selectAgent: details, resizing: scroller.hold)
                     }
                     if let problem = runs.problem { ProblemLabel("Could not read the runs: \(problem)").padding(.top, ThreadSpacing.gap) }
                     Color.clear

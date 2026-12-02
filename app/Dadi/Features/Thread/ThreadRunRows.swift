@@ -3,8 +3,8 @@ import SwiftUI
 /// Runs as rows of a thread: each a compact glass button centred between the messages, "Worked for 3m · 6 tool calls · 24k
 /// tokens" with a chevron that turns when it is open; while it runs, the working mark and "Working for 40s" ticking each
 /// second; a failed one in the late tone. Runs between two messages stack as one tight group, and the buttons carry no time.
-/// A long press lists what the run used (model calls, input, output, cache read and written). Opening fades in the run's
-/// thinking, tool calls and words in time order on the messages' leading edge, with the whole live thought
+/// A long press lists what the run used (model calls, input, output, cache read and written). Opening eases its height and
+/// fades in the run's thinking, tool calls and words in time order on the messages' leading edge, with the whole live thought
 /// while it runs. Ordinary rows with no insertion transition, so the lazy list and its scrolling stay as they are.
 struct ThreadRunRows: View {
     @Environment(AgentsStore.self) private var agents
@@ -13,6 +13,11 @@ struct ThreadRunRows: View {
     let runs: [RunSummary]
     /// Opens the sheet of an agent a run names.
     let selectAgent: (String) -> Void
+    /// Called as a run eases open or closed, with how long it takes, so the list leaves its scroll position alone meanwhile.
+    let resizing: (TimeInterval) -> Void
+
+    /// How long a run takes to open or close.
+    private static let opening: TimeInterval = 0.25
 
     var body: some View {
         ForEach(runs) { run in
@@ -31,18 +36,25 @@ struct ThreadRunRows: View {
                         Task { await model.read(run.id, agentId: run.agentId, agents: agents) }
                     }
                     .equatable()
-                    .modifier(FadeIn(reduced: reduced))
+                    .transition(.opacity)
                 }
             }
             .padding(.top, run.id == runs.first?.id ? ThreadSpacing.gap : ThreadSpacing.runs)
+            .clipped()
             .transition(.identity)
         }
     }
 
-    /// Opens or closes a run, reading it on opening. The height changes at once: easing it kept the bottom-anchored list
-    /// re-laying out without end (the app never idled); the entries fade in instead.
+    /// Opens or closes a run in one bounded transaction (its height eases over a quarter second and its entries fade, at once
+    /// under Reduce Motion), holding the list's scroll position meanwhile, and reads it on opening.
     private func toggle(_ run: RunSummary) {
-        let opened = model.flip(run)
+        let opened: Bool
+        if reduced {
+            opened = model.flip(run)
+        } else {
+            resizing(Self.opening + 0.1)
+            opened = withAnimation(.easeInOut(duration: Self.opening)) { model.flip(run) }
+        }
         if opened { Task { await model.readOpened(run, agents: agents) } }
     }
 
@@ -66,7 +78,6 @@ struct ThreadRunRows: View {
             Image(systemName: "chevron.right")
                 .font(.caption2.weight(.semibold))
                 .rotationEffect(.degrees(open ? 90 : 0))
-                .animation(reduced ? nil : Motion.snap, value: open)
         }
         .foregroundStyle(run.outcome == .failed ? Color.lateInk : .inkMuted)
         .padding(.vertical, Spacing.x2)
@@ -88,15 +99,3 @@ struct ThreadRunRows: View {
     }
 }
 
-/// Fades an opened run's entries in over a quarter second as they appear, without animating the list's layout; at once under
-/// Reduce Motion.
-private struct FadeIn: ViewModifier {
-    let reduced: Bool
-    @State private var shown = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown || reduced ? 1 : 0)
-            .onAppear { withAnimation(.easeOut(duration: 0.25)) { shown = true } }
-    }
-}

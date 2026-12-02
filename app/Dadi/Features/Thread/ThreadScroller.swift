@@ -21,6 +21,8 @@ final class ThreadScroller: NSObject {
     private var covered: Double = 0
     /// True when the end moved while the list was held or still moving, so it goes to the new end once it comes to rest near it.
     private var drifted = false
+    /// How many row height transitions are running; while any is, the end is not followed (see `hold`).
+    private var holds = 0
 
     /// How near the end, in points, the list counts as resting at it.
     private static let slack: CGFloat = 24
@@ -72,13 +74,21 @@ final class ThreadScroller: NSObject {
     /// moving (the dock expands during the scroll back down), it waits until the list comes to rest (`settled`).
     func keepEnd(from old: ScrollGeometry, to new: ScrollGeometry) {
         let moved = old.contentSize.height != new.contentSize.height || old.contentInsets.bottom != new.contentInsets.bottom || old.containerSize.height != new.containerSize.height
-        guard moved, link == nil, let view = scrollView else { return }
+        guard moved, link == nil, holds == 0, let view = scrollView else { return }
         if view.isTracking || view.isDecelerating {
             if Self.distanceToEnd(old) <= Self.slack || old.contentInsets.bottom != new.contentInsets.bottom { drifted = true }
             return
         }
         guard Self.distanceToEnd(old) <= Self.slack else { return }
         land(view)
+    }
+
+    /// Leaves the list where it is for `duration` while a row eases its height open or closed. Following the end on every frame
+    /// of that transition re-pinned the offset as the content grew, which moved the content again, so the list never settled
+    /// (the app never went idle); the opened row stays where Ankur tapped it instead, and the end is followed again after.
+    func hold(for duration: TimeInterval) {
+        holds += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in self?.holds -= 1 }
     }
 
     /// Called when the list comes to rest: an end that moved under the finger is followed now, over ``duration`` (at once when
