@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// AgentProse draws an agent's own text in the sheet (a turn's words, a routine's procedure, the charter) as Thaali's popover
+/// AgentProse draws an agent's own text in the sheet (a turn's words, a reminder's note, the charter) as Thaali's popover
 /// does, at footnote size: paragraphs, headings, quotes, code, and list items with a hanging indent, the marker on the first
 /// line's baseline and wrapped lines under the text rather than under the marker. The source is parsed once per `key`, off the
 /// main thread, and kept in ``ProseCache``; until the parse lands the plain source stands in at the same size.
 struct AgentProse: View {
-    /// What the parse is kept under: the entry, routine or agent the text belongs to.
+    /// What the parse is kept under: the entry, reminder or agent the text belongs to.
     let key: String
     let source: String
 

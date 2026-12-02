@@ -92,19 +92,19 @@ struct WakeDecodingTests {
         #expect([WakeOutcome.running, .waiting, .yielded, .failed].map(WakeFormat.label) == ["Running", "Waiting", "Yielded", "Failed"])
         let names = ["career-manager": "Career manager"]
         let nameOf: (String) -> String = { names[$0] ?? $0 }
-        func text(_ kind: WakeReasonKind, _ ref: String?, _ routines: Routines? = nil) -> String {
-            WakeFormat.reasonText(WakeReason(kind: kind, ref: ref), routines: routines, agentId: "a", nameOf: nameOf)
+        func text(_ kind: WakeReasonKind, _ ref: String?, _ reminders: [Reminder] = []) -> String {
+            WakeFormat.reasonText(WakeReason(kind: kind, ref: ref), reminders: reminders, agentId: "a", nameOf: nameOf)
         }
-        let routines = Routines(
-            routines: [Routine(id: "r1", agentId: "a", title: "Morning triage", procedure: "", at: "08:00", days: nil, nextRunAt: .now, lastRunAt: nil, active: true)],
-            reminders: [Reminder(id: "m1", agentId: "a", note: "check the form", runAt: .now)]
-        )
+        let reminders = [
+            Reminder(id: "r1", agentId: "a", title: "Morning triage", note: "", nextRunAt: .now, recurrence: Reminder.Recurrence(kind: "daily", atLocal: ["08:00"], days: nil, everyMinutes: nil, maxRuns: nil)),
+            Reminder(id: "m1", agentId: "a", title: nil, note: "check the form", nextRunAt: .now, recurrence: nil),
+        ]
         #expect(text(.message, "career-manager") == "Career manager")
         #expect(text(.message, nil) == "You")
         #expect(text(.message, "a") == "Reminder")
-        #expect(text(.schedule, "r1", routines) == "Routine Morning triage")
-        #expect(text(.schedule, "m1", routines) == "Reminder")
-        #expect(text(.schedule, "gone", routines) == "Reminder")
+        #expect(text(.schedule, "r1", reminders) == "Reminder Morning triage")
+        #expect(text(.schedule, "m1", reminders) == "Reminder")
+        #expect(text(.schedule, "gone", reminders) == "Reminder")
         #expect([WakeReasonKind.recovery, .steer, .manual].map { text($0, nil) } == ["Recovery", "Helper reported back", "Started by hand"])
     }
 

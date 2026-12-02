@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb and name; held, it offers
-/// Stop Agent while there is something to stop), a small card of static facts, then cards for its helper tasks, routines and reminders, wakes and
+/// Stop Agent while there is something to stop), a small card of static facts, then cards for its helper tasks, reminders, wakes and
 /// charter. One scroll view over a plain stack on the app's own field, with no bar and no Done: the grabber, a swipe down, a tap
 /// outside at the medium detent or the VoiceOver escape closes it.
 ///
-/// It presents at once from what the stores and ``AgentSheetCache`` already hold and reads again behind that: the routines when
+/// It presents at once from what the stores and ``AgentSheetCache`` already hold and reads again behind that: the reminders when
 /// Hath's stream reconnects or reports them changing, the helper tasks when Nas reports a change (at most every few seconds),
 /// the wakes as ``WakeTimeline`` reads them. Only the header and facts follow the roster's live updates; the cards below are
 /// rebuilt only when their own inputs change.
@@ -15,7 +15,7 @@ struct AgentSheet: View {
     var depth = 0
     /// Shows another agent in place of this sheet; what a sheet at the stack's limit does with a link to another agent.
     let selectAgent: (String) -> Void
-    /// Closes the sheets and opens an agent's thread (the routines card's message link).
+    /// Closes the sheets and opens an agent's thread (the reminders card's message link).
     let openThread: (String) -> Void
 
     /// An agent sheet stacked over this one.
@@ -29,16 +29,16 @@ struct AgentSheet: View {
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
     @Environment(SystemStore.self) private var system
-    @State private var routines: Routines?
-    @State private var routinesError: String?
+    @State private var reminders: [Reminder]?
+    @State private var remindersError: String?
     @State private var confirming = false
     @State private var tasks: [NasTask]?
     @State private var hostError: String?
     /// When the helper tasks were last read, which paces the next read.
     @State private var tasksReadAt: Date?
     @State private var stop = StopState()
-    /// The routine or reminder whose popover is open.
-    @State private var schedule: RoutineSheet.Item?
+    /// The reminder whose popover is open.
+    @State private var schedule: Reminder?
     /// The agent whose sheet rises over this one.
     @State private var stacked: Stacked?
 
@@ -50,18 +50,18 @@ struct AgentSheet: View {
         self.depth = depth
         self.selectAgent = selectAgent
         self.openThread = openThread
-        _routines = State(initialValue: AgentSheetCache.shared.routines[agentId])
+        _reminders = State(initialValue: AgentSheetCache.shared.reminders[agentId])
     }
 
-    /// What makes the routines read again.
-    private struct RoutinesKey: Hashable {
+    /// What makes the reminders read again.
+    private struct RemindersKey: Hashable {
         let connections: Int
         let scheduleChanges: Int
     }
 
-    private var feed: RoutinesSection.Feed {
-        if let routines { return .ready(routines) }
-        if let routinesError { return .failed("Couldn't load routines: \(routinesError)") }
+    private var feed: ReminderSection.Feed {
+        if let reminders { return .ready(reminders) }
+        if let remindersError { return .failed("Couldn't load reminders: \(remindersError)") }
         return .loading
     }
 
@@ -75,11 +75,11 @@ struct AgentSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .popoverPresentation()
-        .task(id: RoutinesKey(connections: threads.connections, scheduleChanges: agents.scheduleChanges)) { await loadRoutines() }
+        .task(id: RemindersKey(connections: threads.connections, scheduleChanges: agents.scheduleChanges)) { await loadReminders() }
         .task(id: system.changes) { await paceTasks() }
         .sheet(item: $schedule) { item in
-            RoutineSheet(item: current(item), agentName: agents.agents[agentId]?.name ?? agentId, wakes: AgentSheetCache.shared.wakes[agentId]?.wakes ?? []) {
-                if case .routine = item { try await cancelRoutine(item.id) } else { try await cancelReminder(item.id) }
+            ReminderSheet(reminder: reminders?.first { $0.id == item.id } ?? item, agentName: agents.agents[agentId]?.name ?? agentId, wakes: AgentSheetCache.shared.wakes[agentId]?.wakes ?? []) {
+                try await cancelReminder(item.id)
             }
             .popoverPresentation()
         }
@@ -113,8 +113,8 @@ struct AgentSheet: View {
                 HelperTasks(owner: agent.name, tasks: owned) { await loadHost() }
             }
             if let hostError { ProblemLabel("Couldn't read the agent's tasks: \(hostError)") }
-            RoutinesSection(feed: feed, open: { schedule = $0 }, message: { openThread(agentId) }, now: .now)
-            WakeTimeline(agentId: agentId, names: names, selectAgent: open, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0], live: agents.wakeLive[agentId, default: 0]), routines: routines, thought: agents.thoughts[agentId])
+            ReminderSection(feed: feed, open: { schedule = $0 }, message: { openThread(agentId) }, now: .now)
+            WakeTimeline(agentId: agentId, names: names, selectAgent: open, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0], live: agents.wakeLive[agentId, default: 0]), reminders: reminders ?? [], thought: agents.thoughts[agentId])
                 .equatable()
             CharterRow(agentId: agentId, charter: agent.systemPrompt)
                 .equatable()
@@ -125,16 +125,16 @@ struct AgentSheet: View {
         .popoverContent()
     }
 
-    private func loadRoutines() async {
+    private func loadReminders() async {
         do {
-            let read = try await agents.routines(agentId: agentId)
-            routines = read
-            routinesError = nil
-            AgentSheetCache.shared.routines[agentId] = read
+            let read = try await agents.reminders(agentId: agentId)
+            reminders = read
+            remindersError = nil
+            AgentSheetCache.shared.reminders[agentId] = read
         } catch is CancellationError {
             return
         } catch {
-            routinesError = error.localizedDescription
+            remindersError = error.localizedDescription
         }
     }
 
@@ -166,22 +166,9 @@ struct AgentSheet: View {
         if depth + 1 < Self.stackLimit { stacked = Stacked(id: id) } else { selectAgent(id) }
     }
 
-    /// `item` as the routines last read hold it, so an open popover follows the sheet's refresh.
-    private func current(_ item: RoutineSheet.Item) -> RoutineSheet.Item {
-        switch item {
-        case .routine(let routine): routines?.routines.first { $0.id == routine.id }.map { .routine($0) } ?? item
-        case .reminder(let reminder): routines?.reminders.first { $0.id == reminder.id }.map { .reminder($0) } ?? item
-        }
-    }
-
-    private func cancelRoutine(_ id: String) async throws {
-        try await agents.cancelRoutine(id)
-        await loadRoutines()
-    }
-
     private func cancelReminder(_ id: String) async throws {
         try await agents.cancelReminder(id)
-        await loadRoutines()
+        await loadReminders()
     }
 
     /// Stops the agent's run and job, then reads the roster and its helper tasks again.

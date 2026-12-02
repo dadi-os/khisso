@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// SheetDisclosure is the agent sheet's one disclosure (a wake, a routine, the charter, a tool call, a thought): a full-width
+/// SheetDisclosure is the agent sheet's one disclosure (a wake, the charter, a tool call, a thought): a full-width
 /// plain button row, its label beside a chevron that turns, over content that is built only while it is open. Opening grows
 /// the row under a clip, so the content is uncovered as the rows below move down rather than faded in over them; under Reduce
 /// Motion it opens at once. Its owner holds whether it is open, so every row opens and closes on its own.

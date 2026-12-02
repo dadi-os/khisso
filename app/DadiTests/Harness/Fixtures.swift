@@ -68,7 +68,7 @@ enum Fixtures {
         case ("hath.dadi", "POST", let p) where p.hasSuffix("/stop"): return ["agent_id": "x", "ended_run": true, "job": 7, "stopped_tasks": [Any](), "halt_failed": [Any]()]
         case ("hath.dadi", "DELETE", _): return ["cancelled": true]
         case ("hath.dadi", "GET", let p) where p.hasSuffix("/messages"): return ["messages": messages]
-        case ("hath.dadi", "GET", let p) where p.hasSuffix("/routines"): return hathMode == "noroutines" ? ["routines": [Any](), "reminders": [Any]()] : routines
+        case ("hath.dadi", "GET", let p) where p.hasSuffix("/reminders"): return hathMode == "noreminders" ? ["reminders": [Any]()] : reminders
         case ("hath.dadi", "GET", let p) where p.hasSuffix("/wakes"): return ["wakes": wakes, "next_before": NSNull()]
         case ("hath.dadi", "GET", let p) where p.contains("/wakes/"): return ["wake": wakes.first { p.hasSuffix(($0["id"] as? String) ?? "") } ?? wakes[0], "entries": p.hasSuffix("/w1") ? wakeEntries : wakeEntriesPast]
         case ("hath.dadi", "GET", let p) where p.hasPrefix("/agents/"):
@@ -169,9 +169,11 @@ enum Fixtures {
                        presence("waiting", activity: "Waiting on a browser helper (cse.msu.edu)", waitingOn: [browserTarget], since: 5))]
     }
 
-    static var routines: [String: Any] {
-        ["routines": [["id": "r1", "agent_id": "cse-431-specialist", "title": "Weekly course review", "procedure": "Read the course page, update due dates in memory and message Ankur only about changes.", "at": "09:00", "days": ["mon", "tue", "wed", "thu", "fri"], "next_run_at": iso(at(9, 0, day: 1)), "last_run_at": iso(ago(60 * 22)), "last_job_id": NSNull(), "active": true, "created_at": ago(9000)]],
-         "reminders": [["id": "m1", "agent_id": "cse-431-specialist", "job_id": 9, "note": "Check the lab slot", "run_at": iso(at(16, 0))]]]
+    static var reminders: [String: Any] {
+        ["reminders": [
+            ["id": "r1", "agent_id": "cse-431-specialist", "title": "Weekly course review", "note": "Read the course page, update due dates in memory and message Ankur only about changes.", "next_run_at": iso(at(9, 0, day: 1)), "recurrence": ["kind": "weekly", "at_local": ["09:00"], "days": ["mon", "tue", "wed", "thu", "fri"], "every_minutes": NSNull(), "max_runs": NSNull()], "runs": 12, "job_id": NSNull(), "last_run_at": iso(ago(60 * 22)), "last_job_id": NSNull(), "active": true, "created_at": ago(9000)],
+            ["id": "m1", "agent_id": "cse-431-specialist", "title": NSNull(), "note": "Check the lab slot", "next_run_at": iso(at(16, 0)), "recurrence": NSNull(), "runs": 0, "job_id": "9", "last_run_at": NSNull(), "last_job_id": NSNull(), "active": true, "created_at": ago(600)],
+        ]]
     }
 
     static var messages: [[String: Any]] {
@@ -235,7 +237,7 @@ enum Fixtures {
     }
 
     static var wakeEntriesPast: [[String: Any]] {
-        let notice: [String: Any] = ["id": "n1", "seq": 6, "kind": "notice", "status": NSNull(), "from_agent_id": NSNull(), "to_agent_id": "cse-431-specialist", "content": "Your routine Weekly course review fired.", "created_at": ago(60 * 22), "attachments": [Any]()]
+        let notice: [String: Any] = ["id": "n1", "seq": 6, "kind": "notice", "status": NSNull(), "from_agent_id": NSNull(), "to_agent_id": "cse-431-specialist", "content": "Your reminder Weekly course review fired.", "created_at": ago(60 * 22), "attachments": [Any]()]
         let cut: [String: Any] = ["content": "{\"rows\":[1,2,3]", "is_error": false, "truncated": true, "chars": 9000]
         let failed: [String: Any] = ["content": "login required", "is_error": true, "truncated": false, "chars": 14]
         return [

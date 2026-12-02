@@ -14,8 +14,8 @@ struct WakeTimeline: View, Equatable {
     let selectAgent: (String) -> Void
     /// Changes when the wakes must be read again.
     let refresh: Refresh
-    /// The agent's routines and reminders, to name the wake one fired.
-    let routines: Routines?
+    /// The agent's reminders, to name the wake one fired.
+    let reminders: [Reminder]
     /// What the running wake's step in flight is thinking, until the wake ends.
     var thought: WakeThought?
 
@@ -43,13 +43,13 @@ struct WakeTimeline: View, Equatable {
     /// The wakes Ankur opened, by their own ids; each opens and closes on its own.
     @State private var open: Set<String> = []
 
-    init(agentId: String, names: [String: String], selectAgent: @escaping (String) -> Void, refresh: Refresh, routines: Routines?, thought: WakeThought? = nil) {
+    init(agentId: String, names: [String: String], selectAgent: @escaping (String) -> Void, refresh: Refresh, reminders: [Reminder], thought: WakeThought? = nil) {
         self.thought = thought
         self.agentId = agentId
         self.names = names
         self.selectAgent = selectAgent
         self.refresh = refresh
-        self.routines = routines
+        self.reminders = reminders
         let cache = AgentSheetCache.shared
         _wakes = State(initialValue: cache.wakes[agentId]?.wakes)
         _nextBefore = State(initialValue: cache.wakes[agentId]?.nextBefore)
@@ -58,7 +58,7 @@ struct WakeTimeline: View, Equatable {
 
     /// Equal when what it draws is equal; the callbacks are left out, as they do not change what it draws.
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.agentId == rhs.agentId && lhs.names == rhs.names && lhs.refresh == rhs.refresh && lhs.routines == rhs.routines && lhs.thought == rhs.thought
+        lhs.agentId == rhs.agentId && lhs.names == rhs.names && lhs.refresh == rhs.refresh && lhs.reminders == rhs.reminders && lhs.thought == rhs.thought
     }
 
     private var runningId: String? { wakes?.first.flatMap { $0.outcome == .running ? $0.id : nil } }
@@ -112,7 +112,7 @@ struct WakeTimeline: View, Equatable {
     }
 
     private func row(_ wake: WakeSummary, now: Date) -> some View {
-        WakeRow(wake: wake, reason: WakeFormat.reasonText(wake.reason, routines: routines, agentId: agentId) { names[$0] ?? $0 }, open: open.contains(wake.id), now: now) {
+        WakeRow(wake: wake, reason: WakeFormat.reasonText(wake.reason, reminders: reminders, agentId: agentId) { names[$0] ?? $0 }, open: open.contains(wake.id), now: now) {
             if open.remove(wake.id) == nil {
                 open.insert(wake.id)
                 if details[wake.id] == nil { Task { await loadDetails([wake.id]) } }

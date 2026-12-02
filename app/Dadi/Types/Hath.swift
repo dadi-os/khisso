@@ -158,7 +158,7 @@ struct WakeCounts: Decodable, Sendable, Hashable {
 
 extension Date {
     /// A time as Hath writes it: an ISO 8601 instant with or without fractional seconds. The job ledger and
-    /// routines carry whole seconds with an offset, the rest of Hath's payloads milliseconds.
+    /// some carry whole seconds with an offset, the rest of Hath's payloads milliseconds.
     static func hathInstant(_ text: String) -> Date? {
         (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
             ?? (try? Date(text, strategy: Date.ISO8601FormatStyle()))
@@ -200,7 +200,7 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case wakeActivity(agentId: String, wakeId: String, counts: WakeCounts)
     /// A wake ended; the agent is no longer working, and a failed one has a reason in its timeline.
     case wakeEnded(agentId: String, wakeId: String, outcome: WakeOutcome)
-    /// A routine or reminder was created, ended, cancelled or fired; the lists read again.
+    /// A reminder was set, changed, snoozed, cancelled or fired; the lists read again.
     case schedulesChanged
     /// A router run began; its `runId` ties it to its finish or failure, and runs can overlap.
     case routerStarted(runId: String)
@@ -406,7 +406,7 @@ struct JobLedger: Decodable, Sendable, Hashable {
 
     /// The job's number: its opening message's seq.
     let job: Int
-    /// Who asked: an agent id, nil for Ankur, the agent's own id for a routine run.
+    /// Who asked: an agent id, nil for Ankur, the agent's own id for a reminder's run.
     let requester: String?
     let opened: Opened
     /// When the answer is due; only Ankur's jobs have one.

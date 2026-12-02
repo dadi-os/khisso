@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// PopoverFact is one fact of a popover (the agent sheet, a routine, a helper task) as Thaali's popover lays it out (`KeyValue`): the label in muted type and the
+/// PopoverFact is one fact of a popover (the agent sheet, a reminder, a helper task) as Thaali's popover lays it out (`KeyValue`): the label in muted type and the
 /// value trailing on one line, its hint after it in fainter type; a `wrap` fact sets the label and hint over a value of up to
 /// two lines (four when `long`). At accessibility sizes every fact stacks so nothing is cut.
 struct PopoverFact<Value: View>: View {

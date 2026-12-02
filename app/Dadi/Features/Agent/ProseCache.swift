@@ -1,6 +1,6 @@
 import Foundation
 
-/// ProseCache keeps each agent text the sheet has parsed under the key its view gives (an entry, a routine, a charter), so a
+/// ProseCache keeps each agent text the sheet has parsed under the key its view gives (an entry, a reminder, a charter), so a
 /// text is parsed once, off the main thread, and a row that opens again draws at once. It forgets everything past `limit`.
 @MainActor
 final class ProseCache {

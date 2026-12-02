@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 extension View {
-    /// Presents this as one of Khisso's popovers (the agent, a routine or reminder, a helper task): sized to its content, the
+    /// Presents this as one of Khisso's popovers (the agent, a reminder, a helper task): sized to its content, the
     /// grabber and the app's field held still behind it, so it never brightens the screen; no Done (the grabber, a swipe down
     /// or the VoiceOver escape closes it). The popover's content stack (marked with `popoverContent`) is measured: content that fits in nine tenths of the
     /// screen gets one detent exactly its height (no empty field under the last element); taller content gets the medium and

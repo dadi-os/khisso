@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Khisso
 
-/// The job ledger, message status, routines and the events that move an agent's state.
+/// The job ledger, message status, reminders and the events that move an agent's state.
 struct AgentSurfaceTests {
     private static let agentJSON = #"""
     {"id":"a","name":"a","icon":"graduation-cap","system_prompt":"","parent_agent_id":null,"active":true,
@@ -54,25 +54,23 @@ struct AgentSurfaceTests {
         #expect(entry(.quiet).line.isEmpty, "an idle agent is in Now only for its unread replies, which its dot shows")
     }
 
-    @Test func wordsRoutineCadenceAndNextRun() throws {
-        #expect(RoutineFormat.days(nil) == "Every day" && RoutineFormat.days([.mon, .tue, .wed, .thu, .fri]) == "Weekdays")
-        #expect(RoutineFormat.days([.sun, .sat]) == "Weekends" && RoutineFormat.days([.wed, .mon]) == "Mon, Wed")
-        #expect(RoutineFormat.time("09:00") == "9:00 AM" && RoutineFormat.time("00:05") == "12:05 AM" && RoutineFormat.time("x") == nil)
-        let json = #"{"routines":[{"id":"r","agent_id":"a","title":"T","procedure":"P","at":"09:00","days":["mon"],"next_run_at":"2026-11-23T09:00:00.000Z","last_run_at":"2026-11-16T09:00:00.000Z","last_job_id":null,"active":true,"created_at":"2026-11-01T00:00:00.000Z"},{"id":"r2","agent_id":"a","title":"Ended","procedure":"","at":"10:00","days":null,"next_run_at":"2026-11-17T10:00:00.000Z","last_run_at":null,"active":false}],"reminders":[{"id":"m","agent_id":"a","job_id":null,"note":"N","run_at":"2026-11-16T16:00:00.000Z"}]}"#
-        let routines = try ServiceJSON.decoder.decode(Routines.self, from: Data(json.utf8))
-        #expect(RoutineFormat.active(routines.routines).map(\.id) == ["r"])
-        #expect(RoutineFormat.cadence(routines.routines[0]) == "Mon at 9:00 AM")
-        let routine = routines.routines[0]
-        #expect(RoutineFormat.runs(routine, now: routine.nextRunAt.addingTimeInterval(-2 * 86_400)).hasPrefix("Next Mon ") && RoutineFormat.runs(routine, now: routine.nextRunAt).hasSuffix("last ran 1 wk ago") == false)
-        #expect(RoutineFormat.runs(routine, now: routine.nextRunAt.addingTimeInterval(-86_400 * 8)).contains(","))
+    @Test func wordsAReminderAndHowItRepeats() throws {
+        #expect(ReminderFormat.days(nil) == "Daily" && ReminderFormat.days([.mon, .tue, .wed, .thu, .fri]) == "Weekdays")
+        #expect(ReminderFormat.days([.sun, .sat]) == "Weekends" && ReminderFormat.days([.wed, .mon]) == "Mon, Wed")
+        #expect(ReminderFormat.time("09:00") == "9:00 AM" && ReminderFormat.time("00:05") == "12:05 AM" && ReminderFormat.time("x") == nil)
+        let json = #"{"reminders":[{"id":"r","agent_id":"a","title":"reddit-sprint","note":"Post the sprint","next_run_at":"2026-11-23T09:20:00.000Z","recurrence":{"kind":"daily","at_local":["09:20","13:10","19:40"],"days":null,"every_minutes":null,"max_runs":null,"month_days":null},"runs":4,"job_id":null,"last_run_at":"2026-11-22T19:40:00.000Z","last_job_id":null,"active":true,"created_at":"2026-11-01T00:00:00.000Z"},{"id":"o","agent_id":"a","title":null,"note":"Check the form\nthen tell Ankur","next_run_at":"2026-11-23T08:00:00.000Z","recurrence":null,"runs":0,"job_id":"j","last_run_at":null,"last_job_id":null,"active":true,"created_at":"2026-11-01T00:00:00.000Z"},{"id":"e","agent_id":"a","title":"ended","note":"n","next_run_at":"2026-11-20T08:00:00.000Z","recurrence":{"kind":"interval","at_local":null,"days":null,"every_minutes":20,"max_runs":3},"runs":3,"job_id":null,"last_run_at":null,"last_job_id":null,"active":false,"created_at":"2026-11-01T00:00:00.000Z"}]}"#
+        let reminders = try ServiceJSON.decoder.decode(Reminders.self, from: Data(json.utf8)).reminders
+        #expect(ReminderFormat.listed(reminders).map(\.id) == ["o", "r"])
+        #expect(ReminderFormat.cadence(reminders[0]) == "Daily 9:20 AM, 1:10 PM, 7:40 PM" && ReminderFormat.cadence(reminders[1]) == "Once")
+        #expect(ReminderFormat.cadence(reminders[2]) == "Every 20 min, 3 times" && ReminderFormat.name(reminders[1]) == "Check the form")
+        #expect(ReminderFormat.spoken(reminders[0]) == "repeats daily at 9:20 AM, 1:10 PM, 7:40 PM")
     }
 
-    @MainActor @Test func hidesTheRoutinesCardWhenNothingCanBeCancelled() {
-        #expect(RoutinesSection.shown(.loading) && RoutinesSection.shown(.failed("x")))
-        #expect(!RoutinesSection.shown(.ready(Routines(routines: [], reminders: []))))
-        let reminder = Reminder(id: "m", agentId: "a", note: "n", runAt: .now)
-        #expect(RoutinesSection.shown(.ready(Routines(routines: [], reminders: [reminder]))))
-        #expect(RoutinesSection.count(Routines(routines: [], reminders: [reminder, reminder])) == "2 reminders")
+    @MainActor @Test func hidesTheRemindersCardWhenNothingIsListed() {
+        #expect(ReminderSection.shown(.loading) && ReminderSection.shown(.failed("x")))
+        #expect(!ReminderSection.shown(.ready([])))
+        let reminder = Reminder(id: "m", agentId: "a", title: nil, note: "n", nextRunAt: .now, recurrence: nil)
+        #expect(ReminderSection.shown(.ready([reminder])))
     }
 
     @Test func leavesLinksReadableAndNonWebLinksPlain() throws {
@@ -122,10 +120,9 @@ struct AgentSurfaceTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [Catcher.self]
         let hath = HathClient(session: URLSession(configuration: configuration))
-        try await hath.cancelRoutine("r1")
         try await hath.cancelReminder("m1")
         let result = try await hath.stop(agentId: "a")
-        #expect(Catcher.seen == ["DELETE /routines/r1", "DELETE /reminders/m1", "POST /agents/a/stop"])
+        #expect(Catcher.seen == ["DELETE /reminders/m1", "POST /agents/a/stop"])
         #expect(result.endedRun && result.haltFailed.first?.task == "task/browser/2")
     }
 }

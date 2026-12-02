@@ -8,7 +8,7 @@ struct WakeFailure: Identifiable, Equatable {
 
 /// The agents as Hath lists them, and what each is doing: the roster with its `presence` moved by `agent_presence` between
 /// reads, the live counts of the wakes in flight, and everything an agent's sheet
-/// reads (its wakes, logs and routines) or does (stop it, halt a session, cancel a routine or reminder).
+/// reads (its wakes, logs and reminders) or does (stop it, halt a session, cancel a reminder).
 @MainActor
 @Observable
 final class AgentsStore {
@@ -29,7 +29,7 @@ final class AgentsStore {
     private var livePending: Set<String> = []
     /// The least time between two live reads of an agent's running wake.
     static let liveDelay: Duration = .milliseconds(400)
-    /// Bumped when a routine or reminder changes, so an open agent sheet reads them again.
+    /// Bumped when a reminder changes, so an open agent sheet reads them again.
     private(set) var scheduleChanges = 0
     /// The newest wake that failed, so the app can say whose run it was.
     private(set) var wakeFailure: WakeFailure?
@@ -78,11 +78,8 @@ final class AgentsStore {
         }
     }
 
-    /// `agentId`'s routines and reminders.
-    func routines(agentId: String) async throws -> Routines { try await hath.routines(agentId: agentId) }
-
-    /// Cancels a routine.
-    func cancelRoutine(_ id: String) async throws { try await hath.cancelRoutine(id) }
+    /// `agentId`'s reminders, next run first.
+    func reminders(agentId: String) async throws -> [Reminder] { try await hath.reminders(agentId: agentId).reminders }
 
     /// Cancels a reminder.
     func cancelReminder(_ id: String) async throws { try await hath.cancelReminder(id) }

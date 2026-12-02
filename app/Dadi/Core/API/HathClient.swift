@@ -101,14 +101,9 @@ struct HathClient: Sendable {
         let _: Halted = try await client.post("/agents/\(agentId)/sessions/\(segment)/halt", body: Body())
     }
 
-    /// GET /agents/:id/routines: the agent's routines and reminders, next run first.
-    func routines(agentId: String) async throws -> Routines {
-        try await client.get("/agents/\(agentId)/routines")
-    }
-
-    /// DELETE /routines/:id: Ankur cancels a routine; its agent can set it again.
-    func cancelRoutine(_ id: String) async throws {
-        try await client.delete("/routines/\(id)")
+    /// GET /agents/:id/reminders: the agent's reminders, next run first, active and ended.
+    func reminders(agentId: String) async throws -> Reminders {
+        try await client.get("/agents/\(agentId)/reminders")
     }
 
     /// DELETE /reminders/:id: Ankur cancels a reminder.

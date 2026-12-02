@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The header of a popover opened from the agent sheet (a routine, a reminder, a helper task), in the agent sheet's language:
+/// The header of a popover opened from the agent sheet (a reminder, a helper task), in the agent sheet's language:
 /// a 44 pt glass tile holding the thing's symbol beside its full title in a semibold headline, on one line and centred
 /// together; a long title wraps beside the tile rather than being cut, unless `oneLine` keeps it to one line (an address).
 /// A `description` (a helper's purpose) sits under them in full, centred, in quieter type.

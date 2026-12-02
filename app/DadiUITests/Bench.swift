@@ -12,7 +12,7 @@ final class Bench: XCTestCase {
 
     /// Labels and identifiers a read-only run never taps or holds: they send, change or delete something.
     private static let writes = ["send", "delete", "stop", "pause", "resume", "mark read", "all off", "evening", "save", "create",
-                                 "rename", "remove", "cancel routine", "cancel reminder", "light-pebble", "attended", "going", "lock now"]
+                                 "rename", "remove", "stop repeating", "cancel reminder", "light-pebble", "attended", "going", "lock now"]
 
     /// Runs `BENCH_SCRIPT`, failing at the first step that cannot be done.
     func testScript() {
