@@ -250,11 +250,11 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 
 - `launch [args…]`: (re)launch the app with launch arguments
 - `tab <label>`: tap a tab bar item
-- `tap <identifier or label>`, `hold <identifier or label> [seconds]`
+- `tap <identifier or label>`, `hold <identifier or label> [seconds]` (a key ending in `…` matches the start of a label)
 - `swipe up|down|left|right [element]`, `pinch <element> [scale]`, `scrollto <element>`
 - `type <text>`: into the field that has the keyboard
 - `wait <element> [seconds]`, `exists <element>`, `absent <element>`
-- `back`: the navigation bar's back button; `sleep <seconds>`; `shot <name>`
+- `back`: the navigation bar's back button; `sleep <seconds>`; `shot <name>`; `tree <name>`: the app's accessibility tree as a text attachment
 
 It is read-only by default: a tap or hold on a switch, a slider, a light or a label naming a write (send, delete, stop, pause, mark read, all off, evening, save, lock now…) is refused; `allowWrite <command>` lifts that only when `BENCH_ALLOW_WRITE=1` is set with Ankur's approval. The phone talks to the real box (there is no read-only transport on a device), and opening a thread marks it read. Full-device captures: `xcrun devicectl device capture screenshot --device <udid> --destination <file>`.
 

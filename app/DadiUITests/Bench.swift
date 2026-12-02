@@ -88,6 +88,11 @@ final class Bench: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
         case "sleep":
             Thread.sleep(forTimeInterval: Double(argument) ?? 1)
+        case "tree":
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = argument.isEmpty ? "tree" : argument
+            tree.lifetime = .keepAlways
+            add(tree)
         case "shot":
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = argument.isEmpty ? "bench" : argument
@@ -98,8 +103,12 @@ final class Bench: XCTestCase {
         }
     }
 
-    /// An element by accessibility identifier or label, anywhere in the app.
+    /// An element by accessibility identifier or label, anywhere in the app; a key ending in `…` matches the start of a label
+    /// (a label that changes, such as a running row's elapsed time).
     private func element(_ key: String) -> XCUIElement {
+        if key.hasSuffix("…") {
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", String(key.dropLast()))).firstMatch
+        }
         let byId = app.descendants(matching: .any).matching(identifier: key).firstMatch
         return byId.exists ? byId : app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", key)).firstMatch
     }
