@@ -1,6 +1,6 @@
 import Foundation
 
-/// The clock words the agent sheet and a thread's runs use (relative ages are ``RelativeAge``'s).
+/// The clock words the agent sheet uses (relative ages are ``RelativeAge``'s).
 enum AgentTime {
     /// A time of day: "4:18 AM".
     static func clock(_ date: Date) -> String {

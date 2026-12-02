@@ -97,7 +97,7 @@ struct ThreadView: View {
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                         let previous = index > 0 && Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) ? messages[index - 1] : nil
                         if previous == nil { DayMark(date: message.createdAt).padding(.top, index == 0 ? 0 : ThreadSpacing.gap) }
-                        ThreadMessage(message: message, opening: ThreadSpacing.opening(of: message, after: previous), query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: { details(agentId) })
+                        ThreadMessage(message: message, opening: ThreadSpacing.opening(of: message, after: placement[previous?.seq ?? -1] == nil ? previous : nil), query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: { details(agentId) })
                             .id(message.seq)
                             .background {
                                 if wash(message.seq) > 0 {
@@ -160,6 +160,7 @@ struct ThreadView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { bar }
         .searchable(text: $query, isPresented: $searching, prompt: "Search this thread")
+        .searchToolbarBehavior(.minimize)
         .searchFocused($searchFocused)
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .onSubmit(of: .search) { jump(to: ThreadSearch.next(after: found, in: matches)) }
@@ -195,10 +196,7 @@ struct ThreadView: View {
             ToolbarItem(placement: .topBarTrailing) { DadiMark(size: 26, active: true) }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button { searching = true } label: { Label("Search in thread", systemImage: "magnifyingglass") }
-                .accessibilityIdentifier("thread-search")
-        }
+        DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
         ToolbarItem(placement: .principal) {
             ThreadHeader(agentId: agentId, open: { details(agentId) })
         }
