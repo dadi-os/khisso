@@ -144,7 +144,7 @@ struct ThreadView: View {
             .onAppear { proxy = reader; scroller.reveal = { reader.scrollTo(ThreadScroller.end, anchor: .bottom) } }
         }
         .simultaneousGesture(draft.focusing ? TapGesture().onEnded { draft.focusing = false } : nil)
-        .safeAreaInset(edge: .top, spacing: 0) {
+        .overlay(alignment: .top) {
             HostPin(agentId: agentId, owner: name)
         }
         .overlay(alignment: .bottom) {
