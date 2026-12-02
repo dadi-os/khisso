@@ -31,6 +31,7 @@ struct AgentSheet: View {
     @Environment(SystemStore.self) private var system
     @State private var reminders: [Reminder]?
     @State private var remindersError: String?
+    @State private var lastActive: LastActive
     @State private var tasks: [NasTask]?
     @State private var hostError: String?
     /// When the helper tasks were last read, which paces the next read.
@@ -49,6 +50,7 @@ struct AgentSheet: View {
         self.selectAgent = selectAgent
         self.openThread = openThread
         _reminders = State(initialValue: AgentSheetCache.shared.reminders[agentId])
+        _lastActive = State(initialValue: AgentSheetCache.shared.lastActive[agentId] ?? .reading)
     }
 
     /// What makes the reminders read again.
@@ -75,6 +77,7 @@ struct AgentSheet: View {
         .popoverPresentation()
         .task(id: RemindersKey(connections: threads.connections, scheduleChanges: agents.scheduleChanges)) { await loadReminders() }
         .task(id: system.changes) { await paceTasks() }
+        .task(id: [threads.connections, agents.runChanges[agentId] ?? 0]) { await loadLastActive() }
         .sheet(item: $schedule) { item in
             ReminderSheet(reminder: reminders?.first { $0.id == item.id } ?? item, agentName: agents.agents[agentId]?.name ?? agentId) {
                 try await cancelReminder(item.id)
@@ -94,7 +97,7 @@ struct AgentSheet: View {
         return VStack(alignment: .leading, spacing: Spacing.x3) {
             AgentHero(name: agent.name, icon: agent.icon)
             TimelineView(.everyMinute) { context in
-                let facts = AgentFacts.facts(agent, parent: agent.parentAgentId.map { (id: $0, name: nameOf($0)) }, now: context.date)
+                let facts = AgentFacts.facts(agent, parent: agent.parentAgentId.map { (id: $0, name: nameOf($0)) }, lastActive: lastActive, now: context.date)
                 PopoverCard {
                     ForEach(facts) { fact in
                         factRow(fact)
@@ -126,6 +129,18 @@ struct AgentSheet: View {
             return
         } catch {
             remindersError = error.localizedDescription
+        }
+    }
+
+    /// Reads the agent's latest run for Last active.
+    private func loadLastActive() async {
+        do {
+            lastActive = LastActive(latest: try await agents.runs(agentId: agentId, limit: 1).runs.first)
+            AgentSheetCache.shared.lastActive[agentId] = lastActive
+        } catch is CancellationError {
+            return
+        } catch {
+            lastActive = .failed
         }
     }
 

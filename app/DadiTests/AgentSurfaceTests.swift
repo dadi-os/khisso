@@ -24,10 +24,11 @@ struct AgentSurfaceTests {
     @Test func listsTheStaticFactsOnly() throws {
         let agent = try agent()
         let now = agent.updatedAt.addingTimeInterval(13 * 86_400)
-        #expect(AgentFacts.facts(agent, parent: nil, now: now).map(\.label) == ["Last active", "Created"])
-        let facts = AgentFacts.facts(agent, parent: (id: "b", name: "Bee"), now: now)
+        #expect(AgentFacts.facts(agent, parent: nil, lastActive: .never, now: now).map(\.label) == ["Last active", "Created"])
+        let facts = AgentFacts.facts(agent, parent: (id: "b", name: "Bee"), lastActive: .ended(agent.updatedAt), now: now)
         #expect(facts.map(\.label) == ["Reports to", "Last active", "Created"])
         #expect(facts[0].agentId == "b" && facts[1].value == "13d ago")
+        #expect([LastActive.reading, .failed, .never, .working].map { AgentFacts.lastActiveText($0, now: now) } == ["—", "Unknown", "Never", "Working now"])
     }
     @Test func theActivityChipSaysOnlyWorkingOrWaiting() {
         #expect(ActivityChip.label(.working) == "working" && ActivityChip.label(.waiting) == "waiting")
