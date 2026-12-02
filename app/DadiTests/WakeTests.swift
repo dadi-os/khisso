@@ -248,3 +248,71 @@ struct WakeCopyTests {
     @Test func tagsOnlyOpenStatuses() {
     }
 }
+
+/// The live thinking of a step in flight: tails stitched append-only, the whole-text contract, resets and the size cap.
+struct ThoughtStitcherTests {
+    private let start = Date(timeIntervalSince1970: 1_000_000)
+
+    private func event(_ step: Int, text: String? = nil, thinking: String? = nil, seq: Int? = nil, reset: Bool = false, wake: String = "w") -> WakeThought {
+        WakeThought(wakeId: wake, step: step, at: start, text: text, thinking: thinking, seq: seq, reset: reset)
+    }
+
+    @Test func overlappingTailsJoinAtTheLongestOverlap() {
+        var held = ThoughtStitcher.next(nil, event(1, text: "Comparing the statement against the budget"))
+        held = ThoughtStitcher.next(held, event(1, text: "…the statement against the budget; Spotify renews on the 3rd"))
+        #expect(held.text == "Comparing the statement against the budget; Spotify renews on the 3rd")
+    }
+
+    @Test func aTailThatDoesNotOverlapIsAppendedAfterAGap() {
+        var held = ThoughtStitcher.next(nil, event(1, text: "Reading the course page for the quiz dates"))
+        held = ThoughtStitcher.next(held, event(1, text: "…drafting the reply to Ankur now"))
+        #expect(held.text == "Reading the course page for the quiz dates … drafting the reply to Ankur now")
+    }
+
+    @Test func aRepeatedTailChangesNothing() {
+        let first = ThoughtStitcher.next(nil, event(1, text: "Reading the course page for the quiz dates"))
+        #expect(ThoughtStitcher.next(first, event(1, text: "…the course page for the quiz dates")).text == first.text)
+    }
+
+    @Test func aNewStepAWakeOrAResetStartsAgain() {
+        let held = ThoughtStitcher.next(nil, event(1, text: "Reading the course page for the quiz dates"))
+        #expect(ThoughtStitcher.next(held, event(2, text: "Drafting")).text == "Drafting")
+        #expect(ThoughtStitcher.next(held, event(1, text: "Again", reset: true)).text == "Again")
+        #expect(ThoughtStitcher.next(held, event(1, text: "Other", wake: "x")).text == "Other")
+    }
+
+    @Test func theWholeTextReplacesWhenNewerAndNeverShrinks() {
+        var held = ThoughtStitcher.next(nil, event(1, thinking: "Comparing", seq: 1))
+        held = ThoughtStitcher.next(held, event(1, thinking: "Comparing the statement", seq: 2))
+        #expect(held.text == "Comparing the statement")
+        #expect(ThoughtStitcher.next(held, event(1, thinking: "Comparing the statement and more", seq: 2)).text == "Comparing the statement")
+        #expect(ThoughtStitcher.next(held, event(1, thinking: "Comp", seq: 3)).text == "Comparing the statement")
+        let seeded = ThoughtStitcher.seeded(nil, wakeId: "w", step: 4, thinking: "All of it so far", startedAt: start)
+        #expect(seeded.text == "All of it so far" && ThoughtStitcher.seeded(seeded, wakeId: "w", step: 4, thinking: "All", startedAt: start).text == "All of it so far")
+    }
+
+    @Test func whatIsHeldIsCappedAtTheNewest32KB() {
+        let long = String(repeating: "a", count: ThoughtStitcher.cap) + "the newest words"
+        let held = ThoughtStitcher.next(nil, event(1, thinking: long, seq: 1))
+        #expect(held.text.count == ThoughtStitcher.cap && held.text.hasSuffix("the newest words"))
+    }
+
+    @Test func bothShapesDecodeFromTheStream() throws {
+        let tail = #"{"type":"agent_thought","agent_id":"a","wake_id":"w","step":2,"text":"…tail","at":"2026-12-01T10:00:00.000Z"}"#
+        let whole = #"{"type":"agent_thought","agent_id":"a","wake_id":"w","step":2,"text":"…tail","thinking":"all of it","seq":3,"reset":true,"at":"2026-12-01T10:00:00.000Z"}"#
+        guard case .agentThought(_, let a) = try ServiceJSON.decoder.decode(HathEvent.self, from: Data(tail.utf8)),
+              case .agentThought(_, let b) = try ServiceJSON.decoder.decode(HathEvent.self, from: Data(whole.utf8)) else {
+            Issue.record("agent_thought did not decode")
+            return
+        }
+        #expect(a.text == "…tail" && a.thinking == nil && a.seq == nil && !a.reset)
+        #expect(b.thinking == "all of it" && b.seq == 3 && b.reset)
+    }
+
+    @Test func aTurnSaysHowLongItThought() {
+        #expect(WakeFormat.thoughtFor(start, start.addingTimeInterval(12)) == "Thought for 12s")
+        #expect(WakeFormat.thoughtFor(start, start.addingTimeInterval(125)) == "Thought for 2m 5s")
+        #expect(WakeFormat.thoughtFor(nil, start) == "Thought" && WakeFormat.thoughtFor(start, start) == "Thought")
+        #expect(WakeFormat.thoughtFor(start, start.addingTimeInterval(12), spoken: true) == "Thought for 12 seconds")
+    }
+}

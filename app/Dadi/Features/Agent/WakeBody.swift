@@ -11,8 +11,8 @@ struct WakeBody: View, Equatable {
     let error: String?
     /// Agents' names by id.
     let names: [String: String]
-    /// What the wake's step in flight is thinking while it runs; shown at the end until its turn is written.
-    var thought: WakeThought?
+    /// All of the wake's step in flight's thinking seen so far while it runs; shown at the end until its turn is written.
+    var thought: HeldThought?
     /// Opens the sheet of an agent a message names.
     let selectAgent: (String) -> Void
     /// Reads the wake's entries again.
@@ -24,7 +24,7 @@ struct WakeBody: View, Equatable {
     }
 
     /// The live thought, while its step has not been written as a turn yet.
-    private var thinking: WakeThought? {
+    private var thinking: HeldThought? {
         guard let thought, let entries else { return nil }
         let turns = entries.filter { if case .turn = $0 { true } else { false } }.count
         return thought.step > turns ? thought : nil
@@ -44,7 +44,7 @@ struct WakeBody: View, Equatable {
                 } else {
                     WakeEntryList(agentId: wake.agentId, wakeId: wake.id, entries: entries, names: names, selectAgent: selectAgent)
                 }
-                if let thinking { LiveThinking(text: thinking.text) }
+                LiveThinking(thought: thinking)
             }
         } else {
             WakeSkeleton(blocks: min(4, max(1, wake.counts.toolCalls + wake.counts.messagesReceived + wake.counts.messagesSent)))

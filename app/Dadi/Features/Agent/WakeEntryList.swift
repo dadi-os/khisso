@@ -14,7 +14,13 @@ struct WakeEntryList: View {
     /// Opens the sheet of the agent a message's counterpart names.
     let selectAgent: (String) -> Void
 
+    /// When each entry's step began: the time of the entry before it.
+    private var started: [Int: Date] {
+        Dictionary(uniqueKeysWithValues: zip(entries.dropFirst().map(\.ord), entries.map(\.at)))
+    }
+
     var body: some View {
+        let started = started
         VStack(alignment: .leading, spacing: Spacing.x3) {
             ForEach(WakeFormat.inMinutes(entries)) { group in
                 VStack(alignment: .leading, spacing: Spacing.x2) {
@@ -23,7 +29,7 @@ struct WakeEntryList: View {
                         Group {
                             switch entry {
                             case .message(let message): MessageBubble(entry: message, names: names, selectAgent: selectAgent)
-                            case .turn(let turn): TurnBlock(agentId: agentId, key: "\(wakeId)/\(turn.ord)", turn: turn)
+                            case .turn(let turn): TurnBlock(agentId: agentId, key: "\(wakeId)/\(turn.ord)", turn: turn, startedAt: started[turn.ord])
                             }
                         }
                         .transition(.opacity)
@@ -32,28 +38,6 @@ struct WakeEntryList: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: entries.count)
-    }
-}
-
-/// The step in flight's thinking as it streams, at the end of a running wake: a sage dot and the rolling text behind a rule,
-/// growing in place until the step's turn is written.
-struct LiveThinking: View {
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Spacing.x3) {
-            Rectangle().fill(Color.sageLine).frame(width: 1)
-            VStack(alignment: .leading, spacing: Spacing.x1) {
-                HStack(spacing: Spacing.x1) {
-                    Circle().fill(Color.sage).frame(width: 6, height: 6)
-                    Text("Thinking").font(.caption.weight(.semibold)).foregroundStyle(.sageText)
-                }
-                Text(text).font(.caption).italic().foregroundStyle(.inkMuted).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .transition(.opacity)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Thinking now: \(text)")
     }
 }
 
@@ -115,35 +99,33 @@ private struct MessageBubble: View {
     }
 }
 
-/// One model turn behind a rule: what it said, its thinking behind its own disclosure, and a row per tool call.
+/// One model turn behind a rule, in the order it happened: its thinking as one collapsed row ("Thought for 12s", opened to read
+/// it all), what it said, then a row per tool call (several when it called them at once).
 private struct TurnBlock: View {
     let agentId: String
     /// What the turn's parsed text is kept under.
     let key: String
     let turn: WakeTurn
+    /// When its step began (the entry before it), for how long it thought.
+    let startedAt: Date?
 
     @State private var thinkingOpen = false
-
-    private var firstLine: String {
-        turn.thinking?.split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }.map(String.init) ?? ""
-    }
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.x3) {
             Hairline(axis: .vertical)
             VStack(alignment: .leading, spacing: Spacing.x1) {
-                if let text = turn.text {
-                    AgentProse(key: key, source: text)
-                }
                 if let thinking = turn.thinking {
+                    let label = WakeFormat.thoughtFor(startedAt, turn.at)
                     SheetDisclosure(open: thinkingOpen, toggle: { thinkingOpen.toggle() }, compact: true) {
-                        HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                            Text("Thinking").font(.caption.weight(.semibold)).foregroundStyle(.ink)
-                            if !thinkingOpen { Text(firstLine).font(.caption).italic().foregroundStyle(.inkMuted).lineLimit(1) }
-                        }
+                        Text(label).font(.caption.weight(.semibold)).foregroundStyle(.ink)
+                            .accessibilityLabel(WakeFormat.thoughtFor(startedAt, turn.at, spoken: true))
                     } content: {
                         Text(thinking).font(.caption).foregroundStyle(.inkMuted).textSelection(.enabled)
                     }
+                }
+                if let text = turn.text {
+                    AgentProse(key: key, source: text)
                 }
                 ForEach(turn.calls) { call in
                     WakeCallRow(agentId: agentId, call: call)

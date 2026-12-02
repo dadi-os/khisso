@@ -16,8 +16,8 @@ struct WakeTimeline: View, Equatable {
     let refresh: Refresh
     /// The agent's reminders, to name the wake one fired.
     let reminders: [Reminder]
-    /// What the running wake's step in flight is thinking, until the wake ends.
-    var thought: WakeThought?
+    /// All of the running wake's step in flight's thinking seen so far, until the wake ends.
+    var thought: HeldThought?
 
     /// What makes the timeline read again.
     struct Refresh: Hashable {
@@ -43,7 +43,7 @@ struct WakeTimeline: View, Equatable {
     /// The wakes Ankur opened, by their own ids; each opens and closes on its own.
     @State private var open: Set<String> = []
 
-    init(agentId: String, names: [String: String], selectAgent: @escaping (String) -> Void, refresh: Refresh, reminders: [Reminder], thought: WakeThought? = nil) {
+    init(agentId: String, names: [String: String], selectAgent: @escaping (String) -> Void, refresh: Refresh, reminders: [Reminder], thought: HeldThought? = nil) {
         self.thought = thought
         self.agentId = agentId
         self.names = names
@@ -163,6 +163,7 @@ struct WakeTimeline: View, Equatable {
             do {
                 let detail = try await agents.wake(agentId: agentId, wakeId: id)
                 details[id] = detail
+                if let inFlight = detail.inFlight { agents.seedThought(agentId: agentId, wakeId: id, inFlight: inFlight) }
                 detailErrors[id] = nil
                 AgentSheetCache.shared.keep(detail, for: id)
             } catch is CancellationError {

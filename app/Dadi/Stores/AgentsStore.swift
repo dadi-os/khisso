@@ -23,8 +23,9 @@ final class AgentsStore {
     /// Per agent, bumped at most once per `liveDelay` while a wake runs (on `wake_activity`, `agent_thought` and a working
     /// `agent_presence`, since Hath sends `wake_activity` only when a message moves), so an open running wake reads again.
     private(set) var wakeLive: [String: Int] = [:]
-    /// Per agent, what its running wake's step in flight is thinking, until the wake ends.
-    private(set) var thoughts: [String: WakeThought] = [:]
+    /// Per agent, all of its running wake's step in flight's thinking seen so far (ThoughtStitcher), until the wake ends:
+    /// one buffer per running wake, so reopening the sheet mid-thought shows what was seen.
+    private(set) var thoughts: [String: HeldThought] = [:]
     /// The agents with a live bump waiting out `liveDelay`.
     private var livePending: Set<String> = []
     /// The least time between two live reads of an agent's running wake.
@@ -131,11 +132,16 @@ final class AgentsStore {
             agents[agentId] = agent
             if presence.state == .working { nudge(agentId) }
         case .agentThought(let agentId, let thought):
-            thoughts[agentId] = thought
+            thoughts[agentId] = ThoughtStitcher.next(thoughts[agentId], thought)
             nudge(agentId)
         case .threadRead, .routerStarted, .routerFinished, .routerFailed, .unhandled:
             break
         }
+    }
+
+    /// Takes a running wake's step in flight as Hath read it (`in_flight`), so a sheet opened mid-thought shows all of it.
+    func seedThought(agentId: String, wakeId: String, inFlight: WakeDetail.InFlight) {
+        thoughts[agentId] = ThoughtStitcher.seeded(thoughts[agentId], wakeId: wakeId, step: inFlight.step, thinking: inFlight.thinking, startedAt: inFlight.startedAt)
     }
 
     /// Bumps `wakeLive` for `agentId` once `liveDelay` has passed, folding every nudge in between into that one (trailing).

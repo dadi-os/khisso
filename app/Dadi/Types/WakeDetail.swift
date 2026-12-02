@@ -104,8 +104,18 @@ struct WakePage: Decodable, Sendable {
     }
 }
 
-/// GET /agents/:id/wakes/:wake_id: the wake with its messages and model turns in order.
+/// GET /agents/:id/wakes/:wake_id: the wake with its messages and model turns in order, and, for a running wake under the
+/// whole-text contract, the step in flight with all its thinking so far.
 struct WakeDetail: Decodable, Sendable {
+    /// The running wake's step in flight: its number, its whole thinking so far and when it began.
+    struct InFlight: Decodable, Sendable, Hashable {
+        let step: Int
+        let thinking: String
+        let startedAt: Date
+    }
+
     let wake: WakeSummary
     let entries: [WakeEntry]
+    /// The step in flight, when Hath sends it (a running wake); nil otherwise.
+    var inFlight: InFlight?
 }

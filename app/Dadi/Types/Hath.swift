@@ -181,16 +181,26 @@ extension KeyedDecodingContainer {
     }
 }
 
-/// One event from Hath's GET /events stream. Event types this app does not act
-/// What a running wake's step in flight is thinking, as Hath's `agent_thought` last said it: the wake, the step's number and
-/// the rolling tail of its thinking.
+/// One `agent_thought` from Hath about a running wake's step in flight, in either shape: today's `text`, the TAIL of the
+/// step's thinking so far (at most 280 characters, a leading `…` when anything before it was left out), or the whole-text
+/// contract (Thaali's README): `thinking`, the step's FULL thinking so far (newest 32 KB), with `seq` per step and `reset`
+/// when a retried call starts again. `ThoughtStitcher` turns either into the text held.
 struct WakeThought: Sendable, Equatable, Hashable {
     let wakeId: String
     let step: Int
-    let text: String
+    let at: Date
+    /// The tail of the step's thinking so far, when Hath sends one.
+    var text: String?
+    /// The step's whole thinking so far, when Hath sends it.
+    var thinking: String?
+    /// 1, 2, 3 per step, when Hath numbers its events.
+    var seq: Int?
+    /// True when a retried call starts the step's thinking again.
+    var reset = false
 }
 
-/// on yet decode as `unhandled` so the stream keeps going.
+/// One event from Hath's GET /events stream. Event types this app does not act on yet decode as `unhandled` so the stream
+/// keeps going.
 enum HathEvent: Decodable, Sendable, Equatable {
     /// A message entered a human thread.
     case message(agentId: String, message: DurableMessage)
@@ -215,7 +225,7 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case unhandled(type: String)
 
     private enum Keys: String, CodingKey {
-        case type, agentId, fromAgentId, toAgentId, content, seq, kind, status, at, message, readSeq, unread, runId, wakeId, outcome, counts, presence, step, text
+        case type, agentId, fromAgentId, toAgentId, content, seq, kind, status, at, message, readSeq, unread, runId, wakeId, outcome, counts, presence, step, text, thinking, reset
     }
 
     /// The counts as the stream's snake-case decoder hands them over.
@@ -272,7 +282,11 @@ enum HathEvent: Decodable, Sendable, Equatable {
             self = .agentThought(agentId: try c.decode(String.self, forKey: .agentId), thought: WakeThought(
                 wakeId: try c.decode(String.self, forKey: .wakeId),
                 step: try c.decode(Int.self, forKey: .step),
-                text: try c.decode(String.self, forKey: .text)
+                at: try c.decode(Date.self, forKey: .at),
+                text: try c.decodeIfPresent(String.self, forKey: .text),
+                thinking: try c.decodeIfPresent(String.self, forKey: .thinking),
+                seq: try c.decodeIfPresent(Int.self, forKey: .seq),
+                reset: try c.decodeIfPresent(Bool.self, forKey: .reset) ?? false
             ))
         default:
             self = .unhandled(type: type)

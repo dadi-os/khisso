@@ -64,6 +64,18 @@ enum WakeFormat {
         return [line.lead, line.name].compactMap { $0 }.joined(separator: " ")
     }
 
+    /// How long a turn thought, from when its step began (the entry before it) to when it was written: "Thought for 12s",
+    /// "Thought for 2m 5s", or "Thought" when the start is unknown or under a second; `spoken` says it in words.
+    static func thoughtFor(_ startedAt: Date?, _ endedAt: Date, spoken: Bool = false) -> String {
+        guard let startedAt else { return "Thought" }
+        let seconds = Int(endedAt.timeIntervalSince(startedAt).rounded())
+        guard seconds >= 1 else { return "Thought" }
+        if spoken {
+            return seconds < 60 ? "Thought for \(seconds) seconds" : "Thought for \(seconds / 60) minutes \(seconds % 60) seconds"
+        }
+        return seconds < 60 ? "Thought for \(seconds)s" : "Thought for \(seconds / 60)m \(seconds % 60)s"
+    }
+
     /// A count of thousands as `1.2k`, of millions as `3.4M`, below that the number.
     static func compact(_ n: Int) -> String {
         if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1_000_000) }
