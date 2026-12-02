@@ -14,8 +14,8 @@ struct ThreadView: View {
     let draft: ThreadDraft
     /// The messages Home read before opening the thread, shown from the first frame; nil when it has none.
     let history: [DurableMessage]?
-    /// Opens the agent's sheet, where its activity is.
-    let details: () -> Void
+    /// Opens an agent's sheet: this thread's agent from the header and messages, another agent a run names.
+    let details: (String) -> Void
 
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
@@ -34,6 +34,7 @@ struct ThreadView: View {
     @ReducedMotion private var reduceMotion
     /// Carries the list to its newest message as a finger would, frame by frame (see ThreadScroller for why not `scrollTo`).
     @State private var scroller = ThreadScroller()
+    @State private var runs = ThreadRuns()
     /// True while the newest message is more than a screen away, which brings the scroll-to-newest button.
     @State private var farFromBottom = false
     /// True once Ankur has scrolled this thread with his finger. Until then the button never shows: opening, loading, the
@@ -57,7 +58,7 @@ struct ThreadView: View {
     /// Whether the search field has the keyboard; tied to `searching` so its close button really closes it.
     @FocusState private var searchFocused: Bool
 
-    init(agentId: String, draft: ThreadDraft, history: [DurableMessage]?, details: @escaping () -> Void) {
+    init(agentId: String, draft: ThreadDraft, history: [DurableMessage]?, details: @escaping (String) -> Void) {
         self.agentId = agentId
         self.draft = draft
         self.history = history
@@ -92,10 +93,11 @@ struct ThreadView: View {
                     if loaded && messages.isEmpty && loadError == nil {
                         empty
                     }
+                    let placement = ThreadRuns.placed(runs.runs, in: messages)
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                         let previous = index > 0 && Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) ? messages[index - 1] : nil
                         if previous == nil { DayMark(date: message.createdAt).padding(.top, index == 0 ? 0 : ThreadSpacing.gap) }
-                        ThreadMessage(message: message, opening: ThreadSpacing.opening(of: message, after: previous), query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: details)
+                        ThreadMessage(message: message, opening: ThreadSpacing.opening(of: message, after: previous), query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: { details(agentId) })
                             .id(message.seq)
                             .background {
                                 if wash(message.seq) > 0 {
@@ -109,7 +111,9 @@ struct ThreadView: View {
                             .padding(.top, ThreadSpacing.above(message, after: previous))
                             // No insertion transition: rows a scroll realises in the lazy stack would play it and ghost over the rows on screen.
                             .transition(.identity)
+                        ThreadRunRows(model: runs, runs: placement[message.seq] ?? [], selectAgent: details)
                     }
+                    if let problem = runs.problem { ProblemLabel("Could not read the runs: \(problem)").padding(.top, ThreadSpacing.gap) }
                     Color.clear
                         .frame(height: ThreadSpacing.end + (ActivityChip.label(presence.state) != nil ? ActivityChip.height + Spacing.x2 : 0)).id(ThreadScroller.end)
                 }
@@ -173,6 +177,7 @@ struct ThreadView: View {
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)
         .task(id: connections) { await load() }
+        .task(id: [connections, agents.runChanges[agentId] ?? 0, agents.runLive[agentId] ?? 0, messages.first?.seq ?? 0]) { await runs.load(agentId: agentId, since: messages.first?.createdAt, agents: agents) }
         .onChange(of: threads.live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
             if insert(message), !message.fromUser { received += 1 }
@@ -195,7 +200,7 @@ struct ThreadView: View {
                 .accessibilityIdentifier("thread-search")
         }
         ToolbarItem(placement: .principal) {
-            ThreadHeader(agentId: agentId, open: details)
+            ThreadHeader(agentId: agentId, open: { details(agentId) })
         }
         .sharedBackgroundVisibility(.hidden)
     }
@@ -231,7 +236,7 @@ struct ThreadView: View {
     /// Adds `message` in seq order unless it is already shown; true when added.
     @discardableResult
     private func insert(_ message: DurableMessage) -> Bool {
-        guard message.kind != .notice, message.kind != .utterance, !messages.contains(where: { $0.seq == message.seq }) else { return false }
+        guard message.conversational, !messages.contains(where: { $0.seq == message.seq }) else { return false }
         messages.append(message)
         messages.sort { $0.seq < $1.seq }
         return true
@@ -283,13 +288,6 @@ struct ThreadView: View {
         found = seq
         guard let seq else { return }
         withAnimation(Motion.settle) { proxy?.scrollTo(seq, anchor: .center) }
-    }
-
-    /// Whether the end of the thread is more than one visible height below what is shown; once far, it stays far until it is
-    /// within 0.9 of a screen, so the button does not flicker at the line.
-    static func isFar(_ geometry: ScrollGeometry, wasFar: Bool) -> Bool {
-        let distance = geometry.contentSize.height + geometry.contentInsets.bottom - (geometry.contentOffset.y + geometry.containerSize.height)
-        return distance > geometry.containerSize.height * (wasFar ? 0.9 : 1)
     }
 
     /// Scrolls to the newest message: a real ease-out scroll that first ends any momentum, moved frame by frame like a fling so

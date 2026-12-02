@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// An agent's name wherever the sheet shows one: a button that opens that agent's sheet. Ankur has no
-/// sheet, so his name (`agentId` nil) is plain text.
+/// An agent's name wherever a run names one: a button that opens that agent's sheet. Ankur has no sheet, so his name
+/// (`agentId` nil) is plain text.
 struct AgentLink: View {
     /// The agent it opens; nil is Ankur.
     let agentId: String?
     let name: String
-    /// Selects the agent, replacing the sheet's content.
+    /// Opens the agent's sheet.
     let select: (String) -> Void
 
     var body: some View {

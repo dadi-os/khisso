@@ -65,7 +65,7 @@ final class ThreadDraft {
                 files = []
                 quote = nil
                 sent += 1
-                delivered = DurableMessage(seq: reply.seq, fromAgentId: nil, toAgentId: agentId, content: reply.content, kind: .message, status: nil, createdAt: reply.createdAt)
+                delivered = DurableMessage(seq: reply.seq, fromAgentId: nil, toAgentId: agentId, content: reply.content, kind: .message, createdAt: reply.createdAt)
             } catch {
                 sendError = error.localizedDescription
             }

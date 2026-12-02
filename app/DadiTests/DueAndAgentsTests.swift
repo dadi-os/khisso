@@ -34,16 +34,15 @@ import Testing
             entry("idle-old", thread: try thread("idle-old", at: "2026-11-02T10:00:00-05:00")),
             entry("unread", thread: try thread("unread", at: "2026-11-09T09:00:00-05:00", unread: 1)),
             entry("waiting", .waiting), entry("working-b", .working), entry("working-a", .working),
-            entry("stopped", .stopped),
             entry("idle-new", thread: try thread("idle-new", at: "2026-11-09T14:00:00-05:00")), entry("idle-none"),
         ]
         let split = AgentGroups.split(entries, matching: "")
         #expect(split.now.map(\.id) == ["working-a", "working-b", "waiting", "unread"])
-        #expect(split.rest.map(\.id) == ["idle-new", "idle-old", "idle-none", "stopped"])
+        #expect(split.rest.map(\.id) == ["idle-new", "idle-old", "idle-none"])
     }
 
     @Test func theSearchAndTheFilterNarrowBothHalves() throws {
-        let entries = [entry("alpha", .working), entry("alpine"), entry("beta", .working), entry("gamma", .stopped)]
+        let entries = [entry("alpha", .working), entry("alpine"), entry("beta", .working), entry("gamma")]
         #expect(AgentGroups.split(entries, matching: " ALP ").now.map(\.id) == ["alpha"])
         #expect(AgentGroups.split(entries, matching: " ALP ").rest.map(\.id) == ["alpine"])
         #expect(AgentGroups.split(entries, matching: "zzz") == AgentGroups.Split(now: [], rest: []))

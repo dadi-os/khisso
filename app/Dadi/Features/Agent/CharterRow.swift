@@ -14,7 +14,7 @@ struct CharterRow: View, Equatable {
 
     /// The charter's size as its row says it: "~1.2k tokens".
     static func size(_ charter: String) -> String {
-        "~\(WakeFormat.compact(Int((Double(charter.count) / charsPerToken).rounded()))) tokens"
+        "~\(Self.compact(Int((Double(charter.count) / charsPerToken).rounded()))) tokens"
     }
 
     /// Equal when it is the same agent's same charter.
@@ -35,5 +35,11 @@ struct CharterRow: View, Equatable {
                 AgentProse(key: "charter/\(agentId)", source: charter)
             }
         }
+    }
+
+    /// A count of thousands as `1.2k`, of millions as `3.4M`, below that the number.
+    static func compact(_ n: Int) -> String {
+        if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1_000_000) }
+        return n >= 1000 ? String(format: "%.1fk", Double(n) / 1000) : String(n)
     }
 }

@@ -197,7 +197,7 @@ struct TaskSheet: View {
             } catch is CancellationError {
                 return
             } catch {
-                actionProblem = "The task did not stop: \(WakeFormat.haltSentence(error))"
+                actionProblem = "The task did not stop: \(Self.haltSentence(error))"
             }
         }
     }
@@ -208,6 +208,19 @@ extension View {
     func taskSheet(isPresented: Binding<Bool>, task: NasTask, owner: String, changed: @escaping () async -> Void) -> some View {
         sheet(isPresented: isPresented) {
             TaskSheet(task: task, owner: owner, changed: changed).popoverPresentation()
+        }
+    }
+}
+
+extension TaskSheet {
+    /// The plain sentence for a halt that Hath refused, by its error code or status; Hath's own words for any other.
+    static func haltSentence(_ error: Error) -> String {
+        guard let service = error as? ServiceError else { return error.localizedDescription }
+        switch (service.type, service.status) {
+        case ("task_not_found", _): return "That task no longer exists."
+        case ("task_conflict", _): return "The task changed while stopping it; try again."
+        case (_, 502): return "Nas did not answer, so the task was not stopped."
+        default: return service.message
         }
     }
 }

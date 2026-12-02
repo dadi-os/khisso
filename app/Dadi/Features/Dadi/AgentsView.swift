@@ -83,7 +83,7 @@ struct AgentsView: View {
         .animation(reduceMotion ? .easeInOut(duration: 0.25) : Motion.reflow, value: "\(entries.map(\.id))\(split.now.map(\.id))")
         .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
             Button("Stop", role: .destructive) {
-                if let id = stopping?.id { Task { _ = try? await agents.stop(agentId: id) } }
+                if let id = stopping?.id { Task { await agents.stop(agentId: id) } }
                 stopping = nil
             }
             Button("Keep going", role: .cancel) { stopping = nil }

@@ -1,8 +1,8 @@
 import Foundation
 
 /// What Hath says an agent is doing (`presence` on every agent record, and the `agent_presence` event): its state, one
-/// sentence of what is in flight or what it waits on, the targets of its wait, and since when. Hath's `standing` (what a
-/// message's status leaves open) is not read: Dadi has no "needs you" concept; an agent that needs Ankur messages him. Computed by Hath without a model; `GET /agents` is authoritative.
+/// sentence of what is in flight or what it waits on, the targets of its wait, and since when. Dadi has no "needs you"
+/// concept; an agent that needs Ankur messages him. Computed by Hath without a model; `GET /agents` is authoritative.
 struct Presence: Decodable, Sendable, Hashable {
     /// One thing a waiting agent watches: a helper task, with its status and the host of its page as Nas last reported
     /// them, or another agent.

@@ -70,23 +70,23 @@ struct HathClient: Sendable {
     /// The agents Hath last listed on this phone, nil before the first answer.
     static func cachedAgents() -> [AgentRecord]? { HathCache.read(HathCache.agents).flatMap { try? agents(from: $0) } }
 
-    /// GET /agents/:id/wakes: one page of the agent's wakes, newest first. Pass the previous
-    /// page's `nextBefore` as `before` for the page after it.
-    func wakes(agentId: String, limit: Int, before: WakeCursor? = nil) async throws -> WakePage {
+    /// GET /agents/:id/runs: one page of the agent's runs, newest first; pass the previous page's `nextBefore` as `before` for
+    /// the page after it.
+    func runs(agentId: String, limit: Int, before: RunCursor? = nil) async throws -> RunPage {
         var query = [URLQueryItem(name: "limit", value: String(limit))]
         if let before {
             query.append(URLQueryItem(name: "before_started_at", value: before.startedAt))
             query.append(URLQueryItem(name: "before_id", value: before.id))
         }
-        return try await client.get("/agents/\(agentId)/wakes", query: query, decoder: ServiceJSON.verbatim)
+        return try await client.get("/agents/\(agentId)/runs", query: query, decoder: ServiceJSON.verbatim)
     }
 
-    /// GET /agents/:id/wakes/:wake_id: one wake with its messages and model turns in order.
-    func wake(agentId: String, wakeId: String) async throws -> WakeDetail {
-        try await client.get("/agents/\(agentId)/wakes/\(wakeId)", decoder: ServiceJSON.verbatim)
+    /// GET /agents/:id/runs/:run_id: one run with its messages and model turns in order.
+    func run(agentId: String, runId: String) async throws -> RunDetail {
+        try await client.get("/agents/\(agentId)/runs/\(runId)", decoder: ServiceJSON.verbatim)
     }
 
-    /// GET /agents/:id/logs/:log_id: one raw log row, for a tool result a wake cut short.
+    /// GET /agents/:id/logs/:log_id: one raw log row, for a tool result a run cut short.
     func log(agentId: String, logId: String) async throws -> LogRecord {
         let response: LogResponse = try await client.get("/agents/\(agentId)/logs/\(logId)", timeout: Self.logTimeout, decoder: ServiceJSON.verbatim)
         return response.log
@@ -111,7 +111,7 @@ struct HathClient: Sendable {
         try await client.delete("/reminders/\(id)")
     }
 
-    /// POST /agents/:id/stop: ends the agent's run, halts its job's helper tasks and marks the job stopped.
+    /// POST /agents/:id/stop: ends the agent's run and halts the helper tasks it started.
     func stop(agentId: String) async throws -> StopResult {
         struct Body: Encodable {}
         return try await client.post("/agents/\(agentId)/stop", body: Body())

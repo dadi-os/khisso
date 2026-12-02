@@ -38,6 +38,8 @@ struct Toast: Identifiable, Equatable {
     var open: (@MainActor () -> Void)?
     /// A button at the toast's trailing edge, such as Retry.
     var action: ToastAction?
+    /// True when it stays until it is tapped instead of holding for `Toaster.hold`.
+    var sticky = false
 
     var id: String { key }
 
@@ -46,7 +48,7 @@ struct Toast: Identifiable, Equatable {
     }
 }
 
-/// The toasts on screen, newest first. A toast holds for five seconds, a
+/// The toasts on screen, newest first. A toast holds for five seconds (a sticky one until it is tapped), a
 /// repeat of its key replaces it and restarts the hold, and a tap runs its
 /// action and puts it away.
 @MainActor
@@ -71,6 +73,7 @@ final class Toaster {
             if toasts.count > Self.limit { dismiss(toasts[Self.limit].key) }
         }
         holds[toast.key]?.cancel()
+        guard !toast.sticky else { return holds[toast.key] = nil }
         holds[toast.key] = Task {
             do { try await Task.sleep(for: Self.hold) } catch { return }
             dismiss(toast.key)

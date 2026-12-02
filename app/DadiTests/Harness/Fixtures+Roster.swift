@@ -10,7 +10,6 @@ extension Fixtures {
         let icon: String
         let state: String
         var activity: String?
-        var standing: String?
         var unread = 0
     }
 
@@ -50,11 +49,10 @@ extension Fixtures {
     static func rosterAgents(live count: Int) -> [[String: Any]] {
         func record(_ id: String, _ icon: String, active: Bool, presence: [String: Any]) -> [String: Any] {
             ["id": id, "name": id, "icon": icon, "system_prompt": "You keep a corner of Ankur's life.", "parent_agent_id": NSNull(), "active": active,
-             "running": ["working": presence["state"] as? String == "working", "waiting_on": NSNull(), "job": NSNull()] as [String: Any], "presence": presence,
+             "presence": presence,
              "sessions": ["tasks": [Any]()], "created_at": ago(60 * 24 * 19), "updated_at": ago(3)]
         }
         let liveRecords = live.prefix(count).map { agent -> [String: Any] in
-            let standing = agent.standing.map { ["status": $0, "seq": 10, "content": "Which afternoon do you want the prep on, Monday or Wednesday?", "at": ago(2)] as [String: Any] }
             return record(agent.id, agent.icon, active: true, presence: presence(agent.state, activity: agent.activity, since: 3))
         }
         let rest = (live.dropFirst(count).map { ($0.id, $0.icon) } + resting).map { record($0.0, $0.1, active: true, presence: presence("idle")) }

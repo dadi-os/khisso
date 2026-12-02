@@ -151,7 +151,7 @@ final class ThreadsStore {
         switch event {
         case .message(let agentId, let message):
             live = event
-            if message.inHumanThread, message.kind != .notice, message.kind != .utterance, var held = history[agentId], !held.contains(where: { $0.seq == message.seq }) {
+            if message.inHumanThread, message.conversational, var held = history[agentId], !held.contains(where: { $0.seq == message.seq }) {
                 held.append(message)
                 history[agentId] = held.sorted { $0.seq < $1.seq }
             }
@@ -165,7 +165,7 @@ final class ThreadsStore {
         case .routerFailed(let runId, let message):
             routerRuns.remove(runId)
             routerFailure = RouterFailure(message: message)
-        case .wakeStarted, .wakeActivity, .wakeEnded, .schedulesChanged, .agentPresence, .agentThought, .unhandled:
+        case .runStarted, .runActivity, .runEnded, .schedulesChanged, .agentPresence, .agentThought, .unhandled:
             break
         }
     }

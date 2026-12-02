@@ -137,6 +137,6 @@ func plainText(_ markdown: String) -> String {
 }
 
 extension Array where Element == DurableMessage {
-    /// The messages a thread shows: no notices or utterances.
-    var shown: [DurableMessage] { filter { $0.kind != .notice && $0.kind != .utterance } }
+    /// The messages a thread shows: no notes, reminder firings or utterances.
+    var shown: [DurableMessage] { filter(\.conversational) }
 }

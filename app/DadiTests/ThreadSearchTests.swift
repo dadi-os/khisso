@@ -5,7 +5,7 @@ import Testing
 /// Search in a thread finds messages by their reading text, newest first, and knows where the unread run begins.
 @Suite struct ThreadSearchTests {
     private func message(_ seq: Int, _ content: String, mine: Bool = false) -> DurableMessage {
-        DurableMessage(seq: seq, fromAgentId: mine ? nil : "a", toAgentId: mine ? "a" : nil, content: content, kind: nil, status: nil, createdAt: .now)
+        DurableMessage(seq: seq, fromAgentId: mine ? nil : "a", toAgentId: mine ? "a" : nil, content: content, kind: nil, createdAt: .now)
     }
 
     @Test func matchesReadTheTextNotTheMarkdown() {

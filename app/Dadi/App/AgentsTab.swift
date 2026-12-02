@@ -80,9 +80,7 @@ struct AgentsTab: View {
 
     /// An agent's thread, which brings its own bar (back, the agent, one menu) and hides the tab bar.
     private func thread(_ agentId: String) -> some View {
-        ThreadView(agentId: agentId, draft: drafts.draft(for: agentId), history: threads.history[agentId]) {
-            openDetails(agentId)
-        }
+        ThreadView(agentId: agentId, draft: drafts.draft(for: agentId), history: threads.history[agentId]) { openDetails($0) }
         .id(agentId)
     }
 

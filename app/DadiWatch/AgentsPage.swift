@@ -49,7 +49,7 @@ private struct Row: View {
                 if thread.state != .idle {
                     Text(thread.activity ?? thread.state.label)
                         .font(.caption2)
-                        .foregroundStyle(thread.state == .working ? Color.sage : thread.state == .stopped ? Color.lateInk : .tide)
+                        .foregroundStyle(thread.state == .working ? Color.sage : .tide)
                         .lineLimit(2)
                 } else {
                     Text((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
@@ -74,7 +74,7 @@ private struct ThreadPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 if thread.state != .idle {
-                    Text(thread.activity ?? thread.state.label).font(.caption.weight(.semibold)).foregroundStyle(thread.state == .working ? Color.sage : thread.state == .stopped ? Color.lateInk : .tide)
+                    Text(thread.activity ?? thread.state.label).font(.caption.weight(.semibold)).foregroundStyle(thread.state == .working ? Color.sage : .tide)
                 }
                 Text(thread.lastAt, format: .relative(presentation: .named))
                     .font(.caption2)

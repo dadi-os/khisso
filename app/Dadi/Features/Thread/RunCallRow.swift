@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// One tool call of a wake as a compact line (its name, its target, and running, error or cut short at the end) that opens on
+/// One tool call of a run as a compact line (its name, its target, and running, error or cut short at the end) that opens on
 /// its own to its input and result, and fetches the full result of a cut-short one when asked.
-struct WakeCallRow: View {
+struct RunCallRow: View {
     /// The agent whose log holds the full result.
     let agentId: String
-    let call: WakeToolCall
+    let call: RunToolCall
 
     @Environment(AgentsStore.self) private var agents
 
@@ -23,7 +23,7 @@ struct WakeCallRow: View {
         SheetDisclosure(open: open, toggle: { open.toggle() }, compact: true) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                 Text(call.name).font(.caption.monospaced()).foregroundStyle(call.result?.isError == true ? Color.lateInk : .ink).lineLimit(1).fixedSize()
-                Text(WakeFormat.target(call.input)).font(.caption2.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
+                Text(RunFormat.target(call.input)).font(.caption2.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
                 Spacer(minLength: 0)
                 state.font(.caption2)
             }
@@ -45,9 +45,9 @@ struct WakeCallRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: Spacing.x2) {
-            block("Input", text: WakeFormat.pretty(call.input))
+            block("Input", text: RunFormat.pretty(call.input))
             if let result = call.result {
-                block(result.truncated ? "Result (first \(result.content.count) of \(result.chars) characters)" : "Result", text: WakeFormat.pretty(text: result.content), failed: result.isError)
+                block(result.truncated ? "Result (first \(result.content.count) of \(result.chars) characters)" : "Result", text: RunFormat.pretty(text: result.content), failed: result.isError)
                 if result.truncated, let logId = call.logId, case .idle = full {
                     Button("Show full result") { Task { await load(logId) } }
                         .buttonStyle(.plain)
@@ -78,7 +78,7 @@ struct WakeCallRow: View {
     private func load(_ logId: String) async {
         full = .loading
         do {
-            full = .loaded(WakeFormat.pretty(text: WakeFormat.rawContent(try await agents.log(agentId: agentId, logId: logId))))
+            full = .loaded(RunFormat.pretty(text: RunFormat.rawContent(try await agents.log(agentId: agentId, logId: logId))))
         } catch is CancellationError {
             full = .idle
         } catch {

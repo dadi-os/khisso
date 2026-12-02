@@ -23,7 +23,7 @@ struct AgentEntry: Identifiable, Equatable {
         switch presence.state {
         case .working: return 0
         case .waiting: return 1
-        case .stopped, .idle: return 2
+        case .idle: return 2
         }
     }
 
@@ -36,14 +36,14 @@ struct AgentEntry: Identifiable, Equatable {
             return presence.activity ?? presence.state.label
         case .waiting:
             return presence.state.label
-        case .stopped, .idle:
+        case .idle:
             return unread > 0 ? "\(unread) unread" : ""
         }
     }
 
     /// Everything the tile's marks say, for VoiceOver: the name, the state, the line and whether replies are unread.
     var words: String {
-        var parts = [name, (presence.state == .stopped ? AgentState.idle : presence.state).words]
+        var parts = [name, presence.state.words]
         if presence.state == .working || presence.state == .waiting, line != presence.state.label { parts.append(line) }
         if unread > 0 { parts.append("unread replies") }
         return parts.joined(separator: ", ")

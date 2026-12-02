@@ -21,7 +21,7 @@ struct ActivityChip: View {
         switch state {
         case .working: "working"
         case .waiting: "waiting"
-        case .idle, .stopped: nil
+        case .idle: nil
         }
     }
 

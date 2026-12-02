@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// LiveThinking is the thinking of a running wake's step in flight, at the wake's end: all of it seen so far (ThoughtStitcher),
+/// LiveThinking is the thinking of a running run's step in flight, at the run's end: all of it seen so far (ThoughtStitcher),
 /// append-only, growing in place under a sage dot. A long thought scrolls inside a cap of about 40% of the phone's height,
 /// kept at its newest text while the reader is at its end (scrolled up, it stays where they are). It is not announced at
 /// every word: VoiceOver reads it when asked. When the step is written as a turn it closes (its height easing away, at once

@@ -36,7 +36,7 @@ struct PresenceTile: View {
                 Text(words).foregroundStyle(Color.sageText)
             case .waiting:
                 Text(words).foregroundStyle(Color.tideText)
-            case .stopped, .idle:
+            case .idle:
                 Text(words).foregroundStyle(.secondary)
             }
         }

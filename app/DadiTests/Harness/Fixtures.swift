@@ -65,12 +65,12 @@ enum Fixtures {
             return ["running": mode == "running" ? [["run_id": "r1", "at": ago(0)]] : [Any]()]
         case ("hath.dadi", "GET", "/threads"): return ["threads": threads]
         case ("hath.dadi", "GET", "/agents"): return ["agents": agents]
-        case ("hath.dadi", "POST", let p) where p.hasSuffix("/stop"): return ["agent_id": "x", "ended_run": true, "job": 7, "stopped_tasks": [Any](), "halt_failed": [Any]()]
+        case ("hath.dadi", "POST", let p) where p.hasSuffix("/stop"): return ["agent_id": "x", "ended_run": true, "stopped_tasks": [Any](), "halt_failed": [Any]()]
         case ("hath.dadi", "DELETE", _): return ["cancelled": true]
         case ("hath.dadi", "GET", let p) where p.hasSuffix("/messages"): return ["messages": messages]
         case ("hath.dadi", "GET", let p) where p.hasSuffix("/reminders"): return hathMode == "noreminders" ? ["reminders": [Any]()] : reminders
-        case ("hath.dadi", "GET", let p) where p.hasSuffix("/wakes"): return ["wakes": wakes, "next_before": NSNull()]
-        case ("hath.dadi", "GET", let p) where p.contains("/wakes/"): return ["wake": wakes.first { p.hasSuffix(($0["id"] as? String) ?? "") } ?? wakes[0], "entries": p.hasSuffix("/w1") ? wakeEntries : wakeEntriesPast]
+        case ("hath.dadi", "GET", let p) where p.hasSuffix("/runs"): return ["runs": runs, "next_before": NSNull()]
+        case ("hath.dadi", "GET", let p) where p.contains("/runs/"): return ["run": runs.first { p.hasSuffix(($0["id"] as? String) ?? "") } ?? runs[0], "entries": p.hasSuffix("/w1") ? runEntries : runEntriesPast, "in_flight": p.hasSuffix("/w1") ? ["step": 3, "thinking": "The course page lists the quiz; next I check the lab slot.", "started_at": ago(2.9)] : NSNull()]
         case ("hath.dadi", "GET", let p) where p.hasPrefix("/agents/"):
             return agents[0]
         case ("hath.dadi", "POST", let p) where p.hasSuffix("/read"): return ["agent_id": p.split(separator: "/").dropLast().last.map(String.init) ?? "x", "read_seq": 10_000, "unread": 0]
@@ -117,15 +117,8 @@ enum Fixtures {
         ]
     }
 
-    /// The scene's agent state: working, waiting, idle, overdue, stopped, needs_input, blocked (file `hath.txt`).
+    /// The scene's agent state: working, waiting, idle or long (a long thread) (file `hath.txt`).
     static var hathMode: String { (try? String(contentsOfFile: "\(shotsDir)/../hath.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "working" }
-
-    static func ledger(opened: Double, answerBy: Double?, told: [[String: Any]] = [], stopped: Any = NSNull()) -> [String: Any] {
-        ["job": 9, "requester": NSNull(), "opened": ["seq": 9, "at": iso(ago(opened)), "content": "Put 3 hours of prep on my week, and find the Wednesday lab slot."],
-         "answer_by": answerBy.map { iso(Date.now.addingTimeInterval($0 * 60).formatted(Fixtures.iso)) } ?? NSNull(),
-         "asks": [["to": "efficiency-specialist", "seq": 10, "answered_seq": NSNull()]], "helpers": ["task/browser/4"], "stored": ["Prep plan"], "told": told,
-         "reminders": [iso(at(16, 0))], "stopped": stopped]
-    }
 
     /// Hath writes whole seconds with an offset.
     static func iso(_ fractional: String) -> String { fractional.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression) }
@@ -140,39 +133,28 @@ enum Fixtures {
     static var agents: [[String: Any]] {
         if let count = liveCount { return rosterAgents(live: count) }
         let mode = hathMode
-        var running: [String: Any] = ["working": false, "waiting_on": NSNull(), "job": NSNull()]
         var main = presence("idle")
         switch mode {
         case "working":
-            running = ["working": true, "waiting_on": NSNull(), "job": ledger(opened: 4, answerBy: 1)]
             main = presence("working", activity: "Reading cse.msu.edu", since: 4)
-        case "overdue":
-            running = ["working": true, "waiting_on": NSNull(), "job": ledger(opened: 9, answerBy: -4)]
-            main = presence("working", activity: "Thinking", since: 9)
         case "waiting":
-            running = ["working": false, "waiting_on": ["targets": ["efficiency-specialist", "task/browser/4"], "since": iso(ago(6)), "wakes_by": iso(ago(-20))], "job": ledger(opened: 8, answerBy: nil)]
             main = presence("waiting", activity: "Waiting on efficiency-specialist and a browser helper (cse.msu.edu)", waitingOn: [["kind": "agent", "agent_id": "efficiency-specialist"], browserTarget], since: 6)
-        case "stopped":
-            running = ["working": false, "waiting_on": NSNull(), "job": ledger(opened: 12, answerBy: nil, stopped: ["at": iso(ago(2)), "by": "ankur"])]
-            main = presence("stopped", since: 2)
-        case "needs_input", "blocked":
-            main = presence("idle")
         default: break
         }
-        func record(_ id: String, _ icon: String, _ running: [String: Any], _ presence: [String: Any]) -> [String: Any] {
+        func record(_ id: String, _ icon: String, _ presence: [String: Any]) -> [String: Any] {
             ["id": id, "name": id, "icon": icon, "system_prompt": "You keep CSE 431: lectures, quizzes, homework and their dates.\n\n## Rules\n- Answer from the course page first.", "parent_agent_id": NSNull(), "active": true,
-             "running": running, "presence": presence, "sessions": ["tasks": [["id": "task/browser/4"]]], "created_at": ago(60 * 24 * 19), "updated_at": ago(3)]
+             "presence": presence, "sessions": ["tasks": [["id": "task/browser/4"]]], "created_at": ago(60 * 24 * 19), "updated_at": ago(3)]
         }
-        return [record("cse-431-specialist", "graduation-cap", running, main),
-                record("networking-specialist", "handshake", ["working": true, "waiting_on": NSNull(), "job": NSNull()], presence("working", activity: "Searching the web for \u{201C}MSU career fair\u{201D}", since: 1)),
-                record("efficiency-specialist", "clock", ["working": false, "waiting_on": ["targets": ["task/browser/4"], "since": iso(ago(5)), "wakes_by": iso(ago(-25))], "job": NSNull()],
+        return [record("cse-431-specialist", "graduation-cap", main),
+                record("networking-specialist", "handshake", presence("working", activity: "Searching the web for \u{201C}MSU career fair\u{201D}", since: 1)),
+                record("efficiency-specialist", "clock",
                        presence("waiting", activity: "Waiting on a browser helper (cse.msu.edu)", waitingOn: [browserTarget], since: 5))]
     }
 
     static var reminders: [String: Any] {
         ["reminders": [
-            ["id": "r1", "agent_id": "cse-431-specialist", "title": "Weekly course review", "note": "Read the course page, update due dates in memory and message Ankur only about changes.", "next_run_at": iso(at(9, 0, day: 1)), "recurrence": ["kind": "weekly", "at_local": ["09:00"], "days": ["mon", "tue", "wed", "thu", "fri"], "every_minutes": NSNull(), "max_runs": NSNull()], "runs": 12, "job_id": NSNull(), "last_run_at": iso(ago(60 * 22)), "last_job_id": NSNull(), "active": true, "created_at": ago(9000)],
-            ["id": "m1", "agent_id": "cse-431-specialist", "title": NSNull(), "note": "Check the lab slot", "next_run_at": iso(at(16, 0)), "recurrence": NSNull(), "runs": 0, "job_id": "9", "last_run_at": NSNull(), "last_job_id": NSNull(), "active": true, "created_at": ago(600)],
+            ["id": "r1", "agent_id": "cse-431-specialist", "title": "Weekly course review", "note": "Read the course page, update due dates in memory and message Ankur only about changes.", "next_run_at": iso(at(9, 0, day: 1)), "recurrence": ["kind": "weekly", "at_local": ["09:00"], "days": ["mon", "tue", "wed", "thu", "fri"], "every_minutes": NSNull(), "max_runs": NSNull()], "runs": 12, "last_run_at": iso(ago(60 * 22)), "active": true, "created_at": ago(9000)],
+            ["id": "m1", "agent_id": "cse-431-specialist", "title": NSNull(), "note": "Check the lab slot", "next_run_at": iso(at(16, 0)), "recurrence": NSNull(), "runs": 0, "last_run_at": NSNull(), "active": true, "created_at": ago(600)],
         ]]
     }
 
@@ -193,10 +175,7 @@ enum Fixtures {
             ["seq": 8, "from_agent_id": "cse-431-specialist", "to_agent_id": NSNull(), "content": "The Graph Algorithms quiz is **Thursday, Nov 19** at 1:40 PM, the last 40 minutes of lecture.\n\n- BFS and DFS\n- Shortest paths\n- Minimum spanning trees", "attachments": [["id": "att1", "filename": "Topic V practice quiz.pdf", "media_type": "application/pdf", "size_bytes": 245_000, "description": NSNull()]], "kind": "message", "created_at": ago(8)],
             ["seq": 9, "from_agent_id": NSNull(), "to_agent_id": "cse-431-specialist", "content": "Put 3 hours of prep on my week", "kind": "message", "created_at": ago(4)],
         ]
-        let attention: [[String: Any]] = ["needs_input", "blocked"].contains(hathMode) ? [
-            ["seq": 10, "from_agent_id": "cse-431-specialist", "to_agent_id": NSNull(), "content": hathMode == "blocked" ? "The course page needs a login I do not have." : "Which afternoon do you want the prep on, Monday or Wednesday?", "kind": "message", "status": hathMode, "created_at": ago(2)],
-        ] : []
-        return base + attention
+        return base
     }
 
     static var schedules: [[String: Any]] {
@@ -206,38 +185,44 @@ enum Fixtures {
         ]
     }
 
-    static func wake(_ id: String, reason: [String: Any], started: Double, ended: Double?, outcome: String, error: Any = NSNull(), usage: [String: Any]? = nil, counts: [Int], opener: Any = NSNull(), trimmed: Bool = false) -> [String: Any] {
-        let none: [String: Any] = ["calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_write": 0, "cache_read": 0]
-        return ["id": id, "agent_id": "cse-431-specialist", "reason": reason, "opened_by": opener, "started_at": ago(started), "ended_at": ended.map { ago($0) } ?? NSNull(), "outcome": outcome, "error": error,
-                "usage": usage ?? none, "counts": ["tool_calls": counts[0], "messages_sent": counts[1], "messages_received": counts[2]], "activity_trimmed": trimmed]
+    static func run(_ id: String, started: Double, ended: Double?, outcome: String, error: Any = NSNull(), counts: [Int], opener: Any = NSNull(), trimmed: Bool = false) -> [String: Any] {
+        ["id": id, "agent_id": "cse-431-specialist", "opened_by": opener, "started_at": ago(started), "ended_at": ended.map { ago($0) } ?? NSNull(), "outcome": outcome, "error": error,
+         "usage": ["calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_write": 0, "cache_read": 0],
+         "counts": ["tool_calls": counts[0], "messages_sent": counts[1], "messages_received": counts[2]], "activity_trimmed": trimmed]
     }
 
-    static func wakeMessage(_ id: String, seq: Int, from: Any, to: Any, _ content: String, at minutes: Double) -> [String: Any] {
-        ["id": id, "seq": seq, "kind": "message", "status": (hathMode == "needs_input" || hathMode == "blocked") && seq == 10 ? hathMode : NSNull(), "from_agent_id": from, "to_agent_id": to, "content": content, "created_at": ago(minutes), "attachments": [Any]()]
+    static func runMessage(_ id: String, seq: Int, kind: String = "message", from: Any, to: Any, _ content: String, at minutes: Double) -> [String: Any] {
+        ["id": id, "seq": seq, "kind": kind, "from_agent_id": from, "to_agent_id": to, "content": content, "created_at": ago(minutes), "attachments": [Any]()]
     }
 
-    static var wakes: [[String: Any]] {
+    /// The agent's runs, newest first: one running since Ankur's last message, one that answered his question (between his
+    /// first message and its reply), a failed one a reminder started, and one another agent started; the last two are older
+    /// than the thread's messages.
+    static var runs: [[String: Any]] {
         [
-            wake("w1", reason: ["kind": "message", "ref": NSNull()], started: 4, ended: nil, outcome: "running", usage: ["calls": 14, "input_tokens": 52, "output_tokens": 21340, "cache_write": 188_200, "cache_read": 940_100], counts: [22, 1, 1],
-                 opener: wakeMessage("m1", seq: 9, from: NSNull(), to: "cse-431-specialist", "When is my next CSE 431 quiz?", at: 4)),
-            wake("w2", reason: ["kind": "schedule", "ref": "r1"], started: 60 * 30, ended: 60 * 30 - 7, outcome: "failed", error: "The prompt reached the 96000-token ceiling", usage: ["calls": 31, "input_tokens": 120, "output_tokens": 64020, "cache_write": 910_400, "cache_read": 2_710_000], counts: [44, 0, 0]),
-            wake("w3", reason: ["kind": "message", "ref": "efficiency-specialist"], started: 60 * 52, ended: 60 * 52 - 14, outcome: "yielded", counts: [0, 2, 1],
-                 opener: wakeMessage("m3", seq: 5, from: "efficiency-specialist", to: "cse-431-specialist", "Review this month's card statements.", at: 60 * 52), trimmed: true),
+            run("w1", started: 4, ended: nil, outcome: "running", counts: [22, 1, 1],
+                opener: runMessage("m1", seq: 9, from: NSNull(), to: "cse-431-specialist", "Put 3 hours of prep on my week", at: 4)),
+            run("w4", started: 9, ended: 8.5, outcome: "yielded", counts: [3, 1, 1],
+                opener: runMessage("m0", seq: 7, from: NSNull(), to: "cse-431-specialist", "When is my next CSE 431 quiz?", at: 9)),
+            run("w2", started: 60 * 30, ended: 60 * 30 - 7, outcome: "failed", error: "The prompt reached the 96000-token ceiling", counts: [44, 0, 0],
+                opener: runMessage("r", seq: 6, kind: "reminder", from: "cse-431-specialist", to: "cse-431-specialist", "Weekly course review", at: 60 * 30)),
+            run("w3", started: 60 * 52, ended: 60 * 52 - 14, outcome: "yielded", counts: [0, 2, 1],
+                opener: runMessage("m3", seq: 5, from: "efficiency-specialist", to: "cse-431-specialist", "Review this month's card statements.", at: 60 * 52), trimmed: true),
         ]
     }
 
-    static var wakeEntries: [[String: Any]] {
+    static var runEntries: [[String: Any]] {
         let result: [String: Any] = ["content": "{\"queued\":true,\"running\":false}", "is_error": false, "truncated": false, "chars": 31]
         return [
-            ["ord": 0, "at": ago(4), "type": "message", "direction": "received", "message": wakeMessage("m1", seq: 9, from: NSNull(), to: "cse-431-specialist", "When is my next CSE 431 quiz?", at: 4)],
+            ["ord": 0, "at": ago(4), "type": "message", "direction": "received", "message": runMessage("m1", seq: 9, from: NSNull(), to: "cse-431-specialist", "When is my next CSE 431 quiz?", at: 4)],
             ["ord": 1, "at": ago(3.9), "type": "turn", "thinking": "Ankur wants the quiz date.", "text": NSNull(), "calls": [["id": "c1", "name": "steer_work", "input": ["instruction": "Find the next quiz date"], "log_id": "g1", "result": result]]],
-            ["ord": 2, "at": ago(3.8), "type": "message", "direction": "sent", "message": wakeMessage("m2", seq: 10, from: "cse-431-specialist", to: NSNull(), "Checking the course page now.", at: 3.8)],
+            ["ord": 2, "at": ago(3.8), "type": "message", "direction": "sent", "message": runMessage("m2", seq: 10, from: "cse-431-specialist", to: NSNull(), "Checking the course page now.", at: 3.8)],
             ["ord": 3, "at": ago(3), "type": "turn", "thinking": NSNull(), "text": "Opening the course page.", "calls": [["id": "c2", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431"], "log_id": "g2", "result": NSNull()]]],
         ]
     }
 
-    static var wakeEntriesPast: [[String: Any]] {
-        let notice: [String: Any] = ["id": "n1", "seq": 6, "kind": "notice", "status": NSNull(), "from_agent_id": NSNull(), "to_agent_id": "cse-431-specialist", "content": "Your reminder Weekly course review fired.", "created_at": ago(60 * 22), "attachments": [Any]()]
+    static var runEntriesPast: [[String: Any]] {
+        let notice = runMessage("n1", seq: 6, kind: "reminder", from: "cse-431-specialist", to: "cse-431-specialist", "Weekly course review", at: 60 * 22)
         let cut: [String: Any] = ["content": "{\"rows\":[1,2,3]", "is_error": false, "truncated": true, "chars": 9000]
         let failed: [String: Any] = ["content": "login required", "is_error": true, "truncated": false, "chars": 14]
         return [

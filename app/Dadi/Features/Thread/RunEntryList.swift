@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// The entries of an open wake, oldest to newest, under the clock time of each minute they share: messages as bubbles aligned
+/// The entries of an open run, oldest to newest, under the clock time of each minute they share: messages as bubbles aligned
 /// by direction, model turns as quiet blocks behind a rule, and Hath's own notes to the agent as dashed bubbles.
-struct WakeEntryList: View {
-    /// The agent whose wake it is; a truncated result is fetched under its id.
+struct RunEntryList: View {
+    /// The agent whose run it is; a truncated result is fetched under its id.
     let agentId: String
-    /// The wake the entries belong to, which keys their parsed text.
-    let wakeId: String
+    /// The run the entries belong to, which keys their parsed text.
+    let runId: String
     /// The entries to draw, oldest first.
-    let entries: [WakeEntry]
+    let entries: [RunEntry]
     /// Agents' names by id.
     let names: [String: String]
     /// Opens the sheet of the agent a message's counterpart names.
@@ -22,14 +22,14 @@ struct WakeEntryList: View {
     var body: some View {
         let started = started
         VStack(alignment: .leading, spacing: Spacing.x3) {
-            ForEach(WakeFormat.inMinutes(entries)) { group in
+            ForEach(RunFormat.inMinutes(entries)) { group in
                 VStack(alignment: .leading, spacing: Spacing.x2) {
                     Text(group.clock).font(.caption2).monospacedDigit().foregroundStyle(.inkFaint)
                     ForEach(group.entries) { entry in
                         Group {
                             switch entry {
                             case .message(let message): MessageBubble(entry: message, names: names, selectAgent: selectAgent)
-                            case .turn(let turn): TurnBlock(agentId: agentId, key: "\(wakeId)/\(turn.ord)", turn: turn, startedAt: started[turn.ord])
+                            case .turn(let turn): TurnBlock(agentId: agentId, key: "\(runId)/\(turn.ord)", turn: turn, startedAt: started[turn.ord])
                             }
                         }
                         .transition(.opacity)
@@ -41,9 +41,9 @@ struct WakeEntryList: View {
     }
 }
 
-/// One message of the wake: received at the left, sent at the right, under its counterpart's name.
+/// One message of the run: received at the left, sent at the right, under its counterpart's name.
 private struct MessageBubble: View {
-    let entry: WakeMessageEntry
+    let entry: RunMessageEntry
     let names: [String: String]
     let selectAgent: (String) -> Void
 
@@ -53,15 +53,15 @@ private struct MessageBubble: View {
     @State private var open = false
 
     private var received: Bool { entry.direction == .received }
-    /// Hath's own note to the agent, not something anyone wrote.
-    private var note: Bool { entry.message.kind == .notice }
+    /// Hath's own note to the agent or a reminder firing, not something anyone wrote to it.
+    private var note: Bool { entry.message.kind == .notice || entry.message.kind == .reminder }
     private var counterpartId: String? { received ? entry.message.fromAgentId : entry.message.toAgentId }
 
     var body: some View {
         VStack(alignment: received ? .leading : .trailing, spacing: Spacing.x1) {
             HStack(spacing: 0) {
                 if note {
-                    Text("Note from hath")
+                    Text(entry.message.kind == .reminder ? "Reminder" : "Note from Hath")
                 } else {
                     Text(received ? "From " : "To ")
                     AgentLink(agentId: counterpartId, name: counterpartId.map { names[$0] ?? $0 } ?? "Ankur", select: selectAgent)
@@ -105,7 +105,7 @@ private struct TurnBlock: View {
     let agentId: String
     /// What the turn's parsed text is kept under.
     let key: String
-    let turn: WakeTurn
+    let turn: RunTurn
     /// When its step began (the entry before it), for how long it thought.
     let startedAt: Date?
 
@@ -116,10 +116,10 @@ private struct TurnBlock: View {
             Hairline(axis: .vertical)
             VStack(alignment: .leading, spacing: Spacing.x1) {
                 if let thinking = turn.thinking {
-                    let label = WakeFormat.thoughtFor(startedAt, turn.at)
+                    let label = RunFormat.thoughtFor(startedAt, turn.at)
                     SheetDisclosure(open: thinkingOpen, toggle: { thinkingOpen.toggle() }, compact: true) {
                         Text(label).font(.caption.weight(.semibold)).foregroundStyle(.ink)
-                            .accessibilityLabel(WakeFormat.thoughtFor(startedAt, turn.at, spoken: true))
+                            .accessibilityLabel(RunFormat.thoughtFor(startedAt, turn.at, spoken: true))
                     } content: {
                         Text(thinking).font(.caption).foregroundStyle(.inkMuted).textSelection(.enabled)
                     }
@@ -128,7 +128,7 @@ private struct TurnBlock: View {
                     AgentProse(key: key, source: text)
                 }
                 ForEach(turn.calls) { call in
-                    WakeCallRow(agentId: agentId, call: call)
+                    RunCallRow(agentId: agentId, call: call)
                 }
             }
         }

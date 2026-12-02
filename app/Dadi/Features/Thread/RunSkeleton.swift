@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// What an opening wake shows until its entries are read, as Thaali's: a still block of three lines per entry the wake counted,
+/// What an opening run shows until its entries are read, as Thaali's: a still block of three lines per entry the run counted,
 /// at most four, behind a rule, so the row opens to about the height it will keep.
-struct WakeSkeleton: View {
+struct RunSkeleton: View {
     /// How many entry blocks to draw.
     let blocks: Int
 
@@ -20,7 +20,7 @@ struct WakeSkeleton: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Loading wake")
+        .accessibilityLabel("Loading run")
     }
 
     private func bar(maxWidth: CGFloat) -> some View {

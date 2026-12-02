@@ -3,20 +3,15 @@ import SwiftUI
 /// The popover a reminder opens over the agent sheet, in the agent sheet's language: its glyph (a repeat arrow when it repeats,
 /// a bell when it does not) and its name centred in line; when it runs next as large as anything here with its clock, how it
 /// repeats, when it last ran and how many times it has; its note (What it does for a repeating one, Note for a one-shot),
-/// parsed once; that it continues a job, when it does; the runs the sheet has already listed; the agent it belongs to; and
+/// parsed once; the agent it belongs to; and
 /// the one control Khisso has for it, Cancel reminder or Stop repeating, which asks first. It opens at once from what the agent
 /// sheet holds and follows that sheet's refresh. The agent changes its own reminders; Hath has no edit for Ankur.
 struct ReminderSheet: View {
     let reminder: Reminder
     /// The owning agent's name.
     let agentName: String
-    /// The agent's wakes the sheet has listed, newest first, for this reminder's recent runs.
-    let wakes: [WakeSummary]
     /// Cancels it; throws Hath's reason, which the popover shows.
     let cancel: () async throws -> Void
-
-    /// The most runs the popover lists.
-    private static let runsShown = 5
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirming = false
@@ -34,11 +29,7 @@ struct ReminderSheet: View {
                 PopoverCard(title: repeating ? "What it does" : "Note") {
                     AgentProse(key: "reminder/\(reminder.id)", source: reminder.note).padding(.bottom, Spacing.x1)
                 }
-                runs
-                VStack(alignment: .leading, spacing: 0) {
-                    if reminder.jobId != nil { PopoverFact(label: "Continues a job") { Text("Yes") } }
-                    PopoverFact(label: "Agent") { Text(agentName) }
-                }
+                PopoverFact(label: "Agent") { Text(agentName) }
                 Button(role: .destructive) { confirming = true } label: {
                     Text(pending ? "Cancelling…" : cancelTitle)
                         .fontWeight(.semibold)
@@ -80,25 +71,6 @@ struct ReminderSheet: View {
             }
             if reminder.runs > 0 {
                 PopoverFact(label: "Ran") { Text("\(reminder.runs) \(reminder.runs == 1 ? "time" : "times")") }
-            }
-        }
-    }
-
-    /// The wakes this reminder started, as the agent sheet listed them: when, how long and how it ended.
-    @ViewBuilder
-    private var runs: some View {
-        let started = wakes.filter { $0.reason.kind == .schedule && $0.reason.ref == reminder.id }.prefix(Self.runsShown)
-        if !started.isEmpty {
-            PopoverCard(title: "Recent runs") {
-                ForEach(Array(started)) { wake in
-                    let words = "\(RelativeAge.text(wake.startedAt, now: .now)) · ran \(WakeFormat.duration(wake, now: .now))"
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                        Text(words).font(.subheadline).foregroundStyle(.ink).spokenAges(words)
-                        Spacer(minLength: 0)
-                        OutcomeWord(outcome: wake.outcome)
-                    }
-                    .frame(minHeight: 32)
-                }
             }
         }
     }

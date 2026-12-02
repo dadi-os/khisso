@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb and name; held, it offers
-/// Stop Agent while there is something to stop), a small card of static facts, then cards for its helper tasks, reminders, wakes and
-/// charter. One scroll view over a plain stack on the app's own field, with no bar and no Done: the grabber, a swipe down, a tap
-/// outside at the medium detent or the VoiceOver escape closes it.
+/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb and name), a small card of
+/// static facts, then cards for its helper tasks, reminders and charter. What it did lives in the thread, as its runs; Stop
+/// is a hold on the agent where agents are listed, never here. One scroll view over a plain stack on the app's own field,
+/// with no bar and no Done: the grabber, a swipe down, a tap outside at the medium detent or the VoiceOver escape closes it.
 ///
 /// It presents at once from what the stores and ``AgentSheetCache`` already hold and reads again behind that: the reminders when
-/// Hath's stream reconnects or reports them changing, the helper tasks when Nas reports a change (at most every few seconds),
-/// the wakes as ``WakeTimeline`` reads them. Only the header and facts follow the roster's live updates; the cards below are
+/// Hath's stream reconnects or reports them changing, the helper tasks when Nas reports a change (at most every few seconds).
+/// Only the header and facts follow the roster's live updates; the cards below are
 /// rebuilt only when their own inputs change.
 struct AgentSheet: View {
     let agentId: String
@@ -31,12 +31,10 @@ struct AgentSheet: View {
     @Environment(SystemStore.self) private var system
     @State private var reminders: [Reminder]?
     @State private var remindersError: String?
-    @State private var confirming = false
     @State private var tasks: [NasTask]?
     @State private var hostError: String?
     /// When the helper tasks were last read, which paces the next read.
     @State private var tasksReadAt: Date?
-    @State private var stop = StopState()
     /// The reminder whose popover is open.
     @State private var schedule: Reminder?
     /// The agent whose sheet rises over this one.
@@ -78,7 +76,7 @@ struct AgentSheet: View {
         .task(id: RemindersKey(connections: threads.connections, scheduleChanges: agents.scheduleChanges)) { await loadReminders() }
         .task(id: system.changes) { await paceTasks() }
         .sheet(item: $schedule) { item in
-            ReminderSheet(reminder: reminders?.first { $0.id == item.id } ?? item, agentName: agents.agents[agentId]?.name ?? agentId, wakes: AgentSheetCache.shared.wakes[agentId]?.wakes ?? []) {
+            ReminderSheet(reminder: reminders?.first { $0.id == item.id } ?? item, agentName: agents.agents[agentId]?.name ?? agentId) {
                 try await cancelReminder(item.id)
             }
             .popoverPresentation()
@@ -87,17 +85,14 @@ struct AgentSheet: View {
             AgentSheet(agentId: next.id, depth: depth + 1, selectAgent: { stacked = Stacked(id: $0) }, openThread: openThread)
                 .id(next.id)
         }
-        .stopDialog($confirming) { Task { await stopAgent() } }
-        .sensoryFeedback(.caution, trigger: stop.pending)
         .boxLinks()
     }
 
     private func content(_ agent: AgentRecord, names: [String: String]) -> some View {
         let nameOf = { (id: String) in names[id] ?? id }
         let owned = tasks ?? system.tasks.filter { $0.owner == agentId }
-        let stoppable = agent.presence.state == .working || (agent.running.job != nil && agent.running.job?.stopped == nil)
         return VStack(alignment: .leading, spacing: Spacing.x3) {
-            AgentHero(name: agent.name, icon: agent.icon, stop: stoppable && !stop.pending ? { confirming = true } : nil)
+            AgentHero(name: agent.name, icon: agent.icon)
             TimelineView(.everyMinute) { context in
                 let facts = AgentFacts.facts(agent, parent: agent.parentAgentId.map { (id: $0, name: nameOf($0)) }, now: context.date)
                 PopoverCard {
@@ -107,15 +102,11 @@ struct AgentSheet: View {
                     }
                 }
             }
-            if stop.pending { ProgressView("Stopping…").controlSize(.small).frame(maxWidth: .infinity) }
-            StopConfirm(stop: stop)
             if !HelperTasks.shown(owned).isEmpty {
                 HelperTasks(owner: agent.name, tasks: owned) { await loadHost() }
             }
             if let hostError { ProblemLabel("Couldn't read the agent's tasks: \(hostError)") }
             ReminderSection(feed: feed, open: { schedule = $0 }, message: { openThread(agentId) }, now: .now)
-            WakeTimeline(agentId: agentId, names: names, selectAgent: open, refresh: .init(connections: threads.connections, wakeChanges: agents.wakeChanges[agentId, default: 0], live: agents.wakeLive[agentId, default: 0]), reminders: reminders ?? [], thought: agents.thoughts[agentId])
-                .equatable()
             CharterRow(agentId: agentId, charter: agent.systemPrompt)
                 .equatable()
         }
@@ -169,18 +160,6 @@ struct AgentSheet: View {
     private func cancelReminder(_ id: String) async throws {
         try await agents.cancelReminder(id)
         await loadReminders()
-    }
-
-    /// Stops the agent's run and job, then reads the roster and its helper tasks again.
-    private func stopAgent() async {
-        stop = StopState(pending: true)
-        do {
-            stop = StopState(result: try await agents.stop(agentId: agentId))
-        } catch {
-            stop = StopState(error: error.localizedDescription)
-        }
-        await agents.refresh()
-        await loadHost()
     }
 
     /// Reads the helper tasks now, or, when they were read less than `tasksPace` ago, once that time is up; a newer change

@@ -59,10 +59,10 @@ import Testing
         #expect(threads.routerFailure?.message == "no agent")
     }
 
-    @Test func aFailedWakeIsRemembered() async {
+    @Test func aFailedRunIsRemembered() async {
         let (_, agents) = stores()
-        await agents.apply(.wakeActivity(agentId: "a", wakeId: "w", counts: WakeCounts(toolCalls: 2, messagesSent: 0, messagesReceived: 1)))
-        #expect(agents.counts(of: "a")?.toolCalls == 2)
+        await agents.apply(.runEnded(agentId: "a", runId: "w", outcome: .failed))
+        #expect(agents.runFailure?.agentId == "a" && agents.runChanges["a"] == 1)
         await agents.apply(.schedulesChanged)
         #expect(agents.scheduleChanges == 1)
     }

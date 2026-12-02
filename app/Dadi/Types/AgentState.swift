@@ -1,11 +1,10 @@
 import Foundation
 
-/// What an agent is doing, as Hath's `presence.state` says it, in Hath's order: its loop holds the lock (working), the
-/// job of its current wake was stopped, it watches a helper or another agent (waiting), or it rests. The client never
-/// derives it; it is read from `presence` and moved by `agent_presence`.
+/// What an agent is doing, as Hath's `presence.state` says it, in Hath's order: its loop holds the lock (working), it
+/// watches a helper or another agent (waiting), or it rests. The client never derives it; it is read from `presence` and
+/// moved by `agent_presence`.
 enum AgentState: String, Codable, Sendable, Hashable, CaseIterable {
     case working
-    case stopped
     case waiting
     case idle
 
@@ -14,6 +13,6 @@ enum AgentState: String, Codable, Sendable, Hashable, CaseIterable {
 }
 
 extension AgentState {
-    /// The state as a screen reader says it: "Working", "Waiting", "Stopped", "Idle".
+    /// The state as a screen reader says it: "Working", "Waiting", "Idle".
     var words: String { label }
 }
