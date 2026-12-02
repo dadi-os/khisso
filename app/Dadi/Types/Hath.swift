@@ -210,7 +210,7 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case wakeActivity(agentId: String, wakeId: String, counts: WakeCounts)
     /// A wake ended; the agent is no longer working, and a failed one has a reason in its timeline.
     case wakeEnded(agentId: String, wakeId: String, outcome: WakeOutcome)
-    /// A reminder was set, changed, snoozed, cancelled or fired; the lists read again.
+    /// A reminder was set, changed, cancelled or fired; the lists read again.
     case schedulesChanged
     /// A router run began; its `runId` ties it to its finish or failure, and runs can overlap.
     case routerStarted(runId: String)
