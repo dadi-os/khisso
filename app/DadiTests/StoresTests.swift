@@ -59,10 +59,11 @@ import Testing
         #expect(threads.routerFailure?.message == "no agent")
     }
 
-    @Test func aFailedRunIsRemembered() async {
+    @Test func workChangesAreCountedPerAgent() async {
         let (_, agents) = stores()
-        await agents.apply(.runEnded(agentId: "a", runId: "w", outcome: .failed))
-        #expect(agents.runFailure?.agentId == "a" && agents.runChanges["a"] == 1)
+        await agents.apply(.workChanged(agentId: "a"))
+        await agents.apply(.workChanged(agentId: "a"))
+        #expect(agents.workChanges["a"] == 2 && agents.workChanges["b"] == nil)
         await agents.apply(.schedulesChanged)
         #expect(agents.scheduleChanges == 1)
     }

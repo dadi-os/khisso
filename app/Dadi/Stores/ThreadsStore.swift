@@ -165,7 +165,7 @@ final class ThreadsStore {
         case .routerFailed(let runId, let message):
             routerRuns.remove(runId)
             routerFailure = RouterFailure(message: message)
-        case .runStarted, .runActivity, .runEnded, .schedulesChanged, .agentPresence, .agentThought, .unhandled:
+        case .workChanged, .schedulesChanged, .agentPresence, .agentThought, .unhandled:
             break
         }
     }

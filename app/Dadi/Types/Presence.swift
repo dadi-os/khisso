@@ -27,7 +27,7 @@ struct Presence: Decodable, Sendable, Hashable {
 
     let state: AgentState
     /// What is in flight while working (`Thinking`, `Reading piazza.com`), or `Waiting on …`; nil when stopped or idle,
-    /// and before a run's first call.
+    /// and before its first model call.
     let activity: String?
     /// The wait's targets in stored order; empty unless waiting.
     let waitingOn: [Target]

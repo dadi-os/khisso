@@ -77,7 +77,7 @@ struct AgentSheet: View {
         .popoverPresentation()
         .task(id: RemindersKey(connections: threads.connections, scheduleChanges: agents.scheduleChanges)) { await loadReminders() }
         .task(id: system.changes) { await paceTasks() }
-        .task(id: [threads.connections, agents.runChanges[agentId] ?? 0]) { await loadLastActive() }
+        .task(id: [threads.connections, agents.workChanges[agentId] ?? 0]) { await loadLastActive() }
         .sheet(item: $schedule) { item in
             ReminderSheet(reminder: reminders?.first { $0.id == item.id } ?? item, agentName: agents.agents[agentId]?.name ?? agentId) {
                 try await cancelReminder(item.id)
@@ -132,10 +132,10 @@ struct AgentSheet: View {
         }
     }
 
-    /// Reads the agent's latest run for Last active.
+    /// Reads the newest page of the agent's thread for Last active.
     private func loadLastActive() async {
         do {
-            lastActive = LastActive(latest: try await agents.runs(agentId: agentId, limit: 1).runs.first)
+            lastActive = LastActive(newest: try await agents.thread(agentId: agentId, limit: 1))
             AgentSheetCache.shared.lastActive[agentId] = lastActive
         } catch is CancellationError {
             return

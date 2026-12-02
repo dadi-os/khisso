@@ -1,7 +1,7 @@
 import Foundation
 
-/// When an agent was last active, read from its latest run (GET /agents/:id/runs?limit=1): not read yet, unreadable, no run
-/// ever, a run in progress, or when the latest run ended.
+/// When an agent was last active, read from the newest page of its thread (GET /agents/:id/thread?limit=1): not read yet,
+/// unreadable, never, working now, or when it last worked.
 enum LastActive: Equatable {
     case reading
     case failed
@@ -9,10 +9,17 @@ enum LastActive: Equatable {
     case working
     case ended(Date)
 
-    /// The latest run of a page of one, newest first.
-    init(latest run: RunSummary?) {
-        guard let run else { self = .never; return }
-        self = run.endedAt.map(LastActive.ended) ?? .working
+    /// From the newest page of the thread: the newest work block's end, or working now while the agent works in it; with no
+    /// work on the page, when the agent last wrote to Ankur; else never.
+    init(newest page: ThreadPage) {
+        let blocks = page.items.compactMap { if case .work(let block) = $0 { block } else { nil } }
+        if let block = blocks.last {
+            self = block.running ? .working : .ended(block.toAt ?? block.fromAt)
+        } else if let sent = page.items.compactMap({ if case .message(let message) = $0, !message.fromUser { message } else { nil } }).last {
+            self = .ended(sent.createdAt)
+        } else {
+            self = .never
+        }
     }
 }
 
@@ -29,7 +36,7 @@ struct AgentFact: Equatable, Identifiable {
 /// The agent sheet's facts, as Thaali's popover keeps them (b72923d): the same few for every agent, static. What an agent is
 /// doing is read from its presence, not from facts.
 enum AgentFacts {
-    /// Reports to (when the agent has a parent), Last active from its latest run ("Working now", a compact age such as
+    /// Reports to (when the agent has a parent), Last active from its newest work ("Working now", a compact age such as
     /// "13d ago", "Never", "—" while it is read, "Unknown" when it could not be) and Created as the date alone.
     static func facts(_ agent: AgentRecord, parent: (id: String, name: String)?, lastActive: LastActive, now: Date) -> [AgentFact] {
         var facts: [AgentFact] = []

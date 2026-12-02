@@ -68,7 +68,7 @@ struct PhoneHome: View {
             .toasts(toaster, inset: Spacing.x2)
             .sensoryFeedback(.done, trigger: router.handedOff)
             .onChange(of: planner.view) { _, view in UserDefaults.standard.set(view.rawValue, forKey: Self.plannerViewKey) }
-            .homeToasts(toaster, routerSending: router.sending, openAgent: { agentSheet = $0 })
+            .homeToasts(toaster, routerSending: router.sending)
             .environment(dockStage)
     }
 

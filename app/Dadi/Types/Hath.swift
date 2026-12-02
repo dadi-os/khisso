@@ -125,27 +125,6 @@ struct MessageRequest: Encodable, Sendable {
     let content: String
 }
 
-/// Where a run stands. `waiting` appears only on an agent's latest run, when the agent watches a task or agent.
-enum RunOutcome: String, Decodable, Sendable, Hashable {
-    case running
-    case waiting
-    case yielded
-    case failed
-}
-
-/// What a run did, counted.
-struct RunCounts: Decodable, Sendable, Hashable {
-    let toolCalls: Int
-    let messagesSent: Int
-    let messagesReceived: Int
-
-    private enum CodingKeys: String, CodingKey {
-        case toolCalls = "tool_calls"
-        case messagesSent = "messages_sent"
-        case messagesReceived = "messages_received"
-    }
-}
-
 extension Date {
     /// A time as Hath writes it: an ISO 8601 instant with or without fractional seconds. Some payloads and
     /// some carry whole seconds with an offset, the rest of Hath's payloads milliseconds.
@@ -171,20 +150,14 @@ extension KeyedDecodingContainer {
     }
 }
 
-/// One `agent_thought` from Hath about a running run's step in flight, in either shape: today's `text`, the TAIL of the
-/// step's thinking so far (at most 280 characters, a leading `…` when anything before it was left out), or the whole-text
-/// contract (Thaali's README): `thinking`, the step's FULL thinking so far (newest 32 KB), with `seq` per step and `reset`
-/// when a retried call starts again. `ThoughtStitcher` turns either into the text held.
-struct RunThought: Sendable, Equatable, Hashable {
-    let runId: String
+/// One `agent_thought` from Hath: the live thinking of the agent's model call in flight. `step` numbers the agent's model
+/// calls, `thinking` is the whole thinking so far (newest 32 KB), `seq` counts the step's events and `reset` marks a retried
+/// call starting again (hath docs/thread-api.md, Live thinking).
+struct AgentThought: Sendable, Equatable, Hashable {
     let step: Int
     let at: Date
-    /// The tail of the step's thinking so far, when Hath sends one.
-    var text: String?
-    /// The step's whole thinking so far, when Hath sends it.
-    var thinking: String?
-    /// 1, 2, 3 per step, when Hath numbers its events.
-    var seq: Int?
+    let thinking: String
+    let seq: Int
     /// True when a retried call starts the step's thinking again.
     var reset = false
 }
@@ -194,12 +167,9 @@ struct RunThought: Sendable, Equatable, Hashable {
 enum HathEvent: Decodable, Sendable, Equatable {
     /// A message entered a human thread.
     case message(agentId: String, message: DurableMessage)
-    /// A run began: the agent's loop is working.
-    case runStarted(agentId: String, runId: String)
-    /// A running run did more (Hath sends its counts so far, which the thread reads again with the run).
-    case runActivity(agentId: String, runId: String)
-    /// A run ended; the agent is no longer working, and a failed one has a reason in its timeline.
-    case runEnded(agentId: String, runId: String, outcome: RunOutcome)
+    /// The agent's work changed (a turn or tool result written, something reached it, work began, or it went idle): its
+    /// thread's newest page and its open trailing block read again. At most once a second while it works.
+    case workChanged(agentId: String)
     /// A reminder was set, changed, cancelled or fired; the lists read again.
     case schedulesChanged
     /// A router run began; its `runId` ties it to its finish or failure, and runs can overlap.
@@ -210,15 +180,13 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case threadRead(agentId: String, readSeq: Int, unread: Int)
     /// Hath recomputed what an agent is doing; sent only when it changed, at most once a second per agent.
     case agentPresence(agentId: String, presence: Presence)
-    /// The tail of the thinking of a running run's step in flight, as Dwar streams it; `step` is the step's number.
-    case agentThought(agentId: String, thought: RunThought)
+    /// The live thinking of the agent's model call in flight.
+    case agentThought(agentId: String, thought: AgentThought)
     case unhandled(type: String)
 
     private enum Keys: String, CodingKey {
-        case type, agentId, fromAgentId, toAgentId, content, seq, kind, at, message, readSeq, unread, runId, outcome, presence, step, text, thinking, reset
+        case type, agentId, fromAgentId, toAgentId, content, seq, kind, at, message, readSeq, unread, runId, presence, step, thinking, reset
     }
-
-    /// The counts as the stream's snake-case decoder hands them over.
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -235,14 +203,8 @@ enum HathEvent: Decodable, Sendable, Equatable {
                 kind: try c.decodeIfPresent(MessageKind.self, forKey: .kind),
                 createdAt: try c.decode(Date.self, forKey: .at)
             ))
-        case "run_started":
-            self = .runStarted(agentId: try c.decode(String.self, forKey: .agentId), runId: try c.decode(String.self, forKey: .runId))
-        case "run_activity":
-            self = .runActivity(agentId: try c.decode(String.self, forKey: .agentId), runId: try c.decode(String.self, forKey: .runId))
-        case "run_ended":
-            self = .runEnded(agentId: try c.decode(String.self, forKey: .agentId), runId: try c.decode(String.self, forKey: .runId), outcome: try c.decode(RunOutcome.self, forKey: .outcome))
-        case "schedules_changed":
-            self = .schedulesChanged
+        case "work_changed":
+            self = .workChanged(agentId: try c.decode(String.self, forKey: .agentId))
         case "router_started":
             self = .routerStarted(runId: try c.decode(String.self, forKey: .runId))
         case "router_finished":
@@ -258,13 +220,11 @@ enum HathEvent: Decodable, Sendable, Equatable {
         case "agent_presence":
             self = .agentPresence(agentId: try c.decode(String.self, forKey: .agentId), presence: try c.decode(Presence.self, forKey: .presence))
         case "agent_thought":
-            self = .agentThought(agentId: try c.decode(String.self, forKey: .agentId), thought: RunThought(
-                runId: try c.decode(String.self, forKey: .runId),
+            self = .agentThought(agentId: try c.decode(String.self, forKey: .agentId), thought: AgentThought(
                 step: try c.decode(Int.self, forKey: .step),
                 at: try c.decode(Date.self, forKey: .at),
-                text: try c.decodeIfPresent(String.self, forKey: .text),
-                thinking: try c.decodeIfPresent(String.self, forKey: .thinking),
-                seq: try c.decodeIfPresent(Int.self, forKey: .seq),
+                thinking: try c.decode(String.self, forKey: .thinking),
+                seq: try c.decode(Int.self, forKey: .seq),
                 reset: try c.decodeIfPresent(Bool.self, forKey: .reset) ?? false
             ))
         default:

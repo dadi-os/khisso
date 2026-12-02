@@ -65,7 +65,7 @@ final class ThreadScroller: NSObject {
 
     /// Brings a block that just opened into view, as the scroll to the end moves (`animated`), when its foot lies below what
     /// is visible: just far enough to show all of it, or, when it is taller than the screen, its top under the bar. A block
-    /// already in view (an older run opened mid-thread) leaves the list where it is. `frame` is in the scroll view's own
+    /// already in view (an older work block opened mid-thread) leaves the list where it is. `frame` is in the scroll view's own
     /// coordinates (`.scrollView`).
     func show(_ frame: CGRect, animated: Bool) {
         guard let view = scrollView, link == nil, !view.isTracking, !view.isDecelerating else { return }

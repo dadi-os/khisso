@@ -55,17 +55,17 @@ struct HathEventTests {
         return out
     }
 
-    @Test func parsesMessagesAndRuns() async throws {
+    @Test func parsesMessagesAndWorkChanges() async throws {
         let got = try await events([
             ": connected",
             "",
-            #"data: {"type":"run_started","agent_id":"finance-specialist","run_id":"w1","at":"2026-10-21T16:00:00.000Z"}"#,
+            #"data: {"type":"work_changed","agent_id":"finance-specialist","at":"2026-10-21T16:00:00.000Z"}"#,
             #"data: {"type":"message","agent_id":"finance-specialist","from_agent_id":"finance-specialist","to_agent_id":null,"content":"$412 left","seq":42,"at":"2026-10-21T16:00:01.250Z"}"#,
             #"data: {"type":"agent_spawned","agent_id":"x","parent_agent_id":null,"name":"x","at":"2026-10-21T16:00:02.000Z"}"#,
             ": ping",
         ])
         #expect(got.count == 3)
-        #expect(got[0] == .runStarted(agentId: "finance-specialist", runId: "w1"))
+        #expect(got[0] == .workChanged(agentId: "finance-specialist"))
         guard case .message(let agentId, let message) = got[1] else {
             Issue.record("second event is \(got[1])")
             return

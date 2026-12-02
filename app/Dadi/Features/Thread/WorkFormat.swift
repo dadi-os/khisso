@@ -1,17 +1,7 @@
 import Foundation
 
-extension RunEntry {
-    /// When the entry happened.
-    var at: Date {
-        switch self {
-        case .message(let entry): entry.at
-        case .turn(let turn): turn.at
-        }
-    }
-}
-
-/// The words a thread's run rows and their entries use, and what they derive from a run.
-enum RunFormat {
+/// The words a thread's work blocks and their entries use.
+enum WorkFormat {
     /// How long a turn thought, from when its step began (the entry before it) to when it was written: "Thought for 12s",
     /// "Thought for 2m 5s", or "Thought" when the start is unknown or under a second; `spoken` says it in words.
     static func thoughtFor(_ startedAt: Date?, _ endedAt: Date, spoken: Bool = false) -> String {
@@ -24,41 +14,34 @@ enum RunFormat {
         return seconds < 60 ? "Thought for \(seconds)s" : "Thought for \(seconds / 60)m \(seconds % 60)s"
     }
 
-    /// What a run's row leads with: "Working for 40s" while it runs, "Failed after 3m" when it failed, else "Worked for 3m".
-    static func worked(_ run: RunSummary, now: Date) -> String {
-        let span = duration(run, now: now)
-        if run.endedAt == nil { return "Working for \(span)" }
-        return run.outcome == .failed ? "Failed after \(span)" : "Worked for \(span)"
+    /// What a work block's button leads with: "Working for 40s" while the agent works in it, "Failed after 3m" when its latest
+    /// stretch failed, else "Worked for 3m". `seconds` is the time it spent working.
+    static func worked(_ block: WorkBlock, seconds: TimeInterval) -> String {
+        let span = RelativeAge.span(seconds)
+        if block.running { return "Working for \(span)" }
+        return block.failed ? "Failed after \(span)" : "Worked for \(span)"
     }
 
-    /// A run's button: the lead, how many tools it called (left out when none) and its tokens, "Worked for 3m · 6 tool calls ·
-    /// 24k tokens".
-    static func label(_ run: RunSummary, now: Date, entries: [RunEntry]? = nil) -> String {
-        let calls = toolCalls(run, entries: entries)
-        let parts = [worked(run, now: now), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")", run.usage.total == 0 ? nil : "\(tokens(run.usage.total)) tokens"]
+    /// The time a block spent working as of `now`: Hath's `active_ms` as of `readAt`, plus the time since while it runs.
+    static func seconds(_ block: WorkBlock, readAt: Date, now: Date) -> TimeInterval {
+        Double(block.activeMs) / 1000 + (block.running ? max(0, now.timeIntervalSince(readAt)) : 0)
+    }
+
+    /// A block's button: the lead, its tool calls (left out when none) and its tokens: "Worked for 3m · 6 tool calls · 24k
+    /// tokens".
+    static func label(_ block: WorkBlock, seconds: TimeInterval) -> String {
+        let calls = block.toolCalls, total = block.usage.total
+        let parts = [worked(block, seconds: seconds), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")", total == 0 ? nil : "\(tokens(total)) tokens"]
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 
     /// The button as VoiceOver reads it: "Worked for 3 minutes, 6 tool calls, 24 thousand tokens".
-    static func spoken(_ run: RunSummary, now: Date, entries: [RunEntry]? = nil) -> String {
-        let calls = toolCalls(run, entries: entries)
-        let parts = [RelativeAge.spoken(worked(run, now: now)), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")",
-                     run.usage.total == 0 ? nil : "\(tokens(run.usage.total, spoken: true)) tokens"]
+    static func spoken(_ block: WorkBlock, seconds: TimeInterval) -> String {
+        let calls = block.toolCalls, total = block.usage.total
+        let parts = [RelativeAge.spoken(worked(block, seconds: seconds)), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")",
+                     total == 0 ? nil : "\(tokens(total, spoken: true)) tokens"]
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
-
-    /// The tool calls a run made, leaving out `yield` (the end of a turn, not work): counted from its entries once they are
-    /// read, else Hath's count, which includes it.
-    static func toolCalls(_ run: RunSummary, entries: [RunEntry]?) -> Int {
-        guard let entries else { return run.counts.toolCalls }
-        return entries.reduce(0) { total, entry in
-            guard case .turn(let turn) = entry else { return total }
-            return total + turn.calls.filter { !isEndOfTurn($0) }.count
-        }
-    }
-
-    /// Whether a call is the turn's `yield`, the marker that it ended, which the run never shows as a tool call.
-    static func isEndOfTurn(_ call: RunToolCall) -> Bool { call.name == "yield" }
 
     /// A token count in a few figures: "820", "2.4k", "24k", "1.2M"; `spoken` says it in words ("24 thousand").
     static func tokens(_ n: Int, spoken: Bool = false) -> String {
@@ -68,11 +51,6 @@ enum RunFormat {
         if Double(n) >= 999_500 { return figure(Double(n) / 1_000_000) + (spoken ? " million" : "M") }
         if n >= 1000 { return figure(Double(n) / 1000) + (spoken ? " thousand" : "k") }
         return String(n)
-    }
-
-    /// How long a run took, or has taken as of `now` when it still runs.
-    static func duration(_ run: RunSummary, now: Date) -> String {
-        RelativeAge.span((run.endedAt ?? now).timeIntervalSince(run.startedAt))
     }
 
     /// Input keys that name what a tool call acts on, most telling first.

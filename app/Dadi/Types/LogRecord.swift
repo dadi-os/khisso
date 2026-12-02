@@ -14,14 +14,11 @@ struct LogRecord: Decodable, Sendable, Hashable, Identifiable {
     let agentId: String
     let event: LogEvent
     let payload: [String: JSONValue]
-    /// The run that wrote the row; nil for rows from before run ids.
-    let runId: String?
     let createdAt: Date
 
     private enum CodingKeys: String, CodingKey {
         case id, event, payload
         case agentId = "agent_id"
-        case runId = "run_id"
         case createdAt = "created_at"
     }
 }

@@ -17,6 +17,7 @@ final class EventRouter {
     /// Follows Hath's events until cancelled.
     func follow() async {
         await ReconnectingStream(name: "Hath", open: hath.events).run(connected: {
+            agents.dropThoughts()
             try await agents.loadRoster()
             await threads.reconnected()
         }, received: { event in

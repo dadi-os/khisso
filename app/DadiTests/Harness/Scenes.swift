@@ -102,7 +102,7 @@ enum Scenes {
             Scene(name: "threadPin", view: AnyView(ScenarioHost(scenario: "normal") { ShellHost(services: services, page: .thread("finance-specialist")) }), wait: 8),
             Scene(name: "agentSheetDark", view: AnyView(AgentSheetHost(services: services).preferredColorScheme(.dark)), wait: 4),
             Scene(name: "agentSheetFullDark", view: AnyView(AgentSheetHost(services: services, tall: true).preferredColorScheme(.dark)), wait: 5),
-            Scene(name: "threadRunOpen", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Worked for 30 seconds · 3 tool calls", shot: "threadRunOpened", wait: 3)]),
+            Scene(name: "threadWorkOpen", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Worked for 30 seconds, 3 tool calls, 72 thousand tokens", shot: "threadWorkOpened", wait: 3)]),
             Scene(name: "threadEdges", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7),
             Scene(name: "threadEdgesDark", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist")).preferredColorScheme(.dark)), wait: 7),
             Scene(name: "agentsOpen", view: AnyView(ShellHost(services: services, page: .dadi)), wait: 6, steps: [Step(tap: "finance-specialist", shot: "agentsOpened", wait: 3)]),
