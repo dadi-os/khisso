@@ -34,7 +34,7 @@ struct ThreadView: View {
     @ReducedMotion private var reduceMotion
     /// Carries the list to its newest message as a finger would, frame by frame (see ThreadScroller for why not `scrollTo`).
     @State private var scroller = ThreadScroller()
-    @State private var runs = ThreadRuns()
+    @State private var work = ThreadWork()
     /// True while the newest message is more than a screen away, which brings the scroll-to-newest button.
     @State private var farFromBottom = false
     /// True once Ankur has scrolled this thread with his finger. Until then the button never shows: opening, loading, the
@@ -93,11 +93,11 @@ struct ThreadView: View {
                     if loaded && messages.isEmpty && loadError == nil {
                         empty
                     }
-                    let placement = ThreadRuns.placed(runs.runs, in: messages)
+                    WorkBlockRow(model: work, agentId: agentId, block: work.blocks[WorkBlock.id(after: nil)], resizing: scroller.hold) { scroller.show($0, animated: !reduceMotion) }
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                         let previous = index > 0 && Calendar.current.isDate(messages[index - 1].createdAt, inSameDayAs: message.createdAt) ? messages[index - 1] : nil
                         if previous == nil { DayMark(date: message.createdAt).padding(.top, index == 0 ? 0 : ThreadSpacing.gap) }
-                        ThreadMessage(message: message, opening: ThreadSpacing.opening(of: message, after: placement[previous?.seq ?? -1] == nil ? previous : nil), query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: { details(agentId) })
+                        ThreadMessage(message: message, opening: ThreadSpacing.opening(of: message, after: previous.flatMap { work.blocks[WorkBlock.id(after: $0.seq)] == nil ? $0 : nil }), query: searching ? query.trimmingCharacters(in: .whitespaces) : "", current: found == message.seq, reveal: { reveal($0, before: message.seq) }, reply: { reply(to: message) }, details: { details(agentId) })
                             .id(message.seq)
                             .background {
                                 if wash(message.seq) > 0 {
@@ -111,9 +111,9 @@ struct ThreadView: View {
                             .padding(.top, ThreadSpacing.above(message, after: previous))
                             // No insertion transition: rows a scroll realises in the lazy stack would play it and ghost over the rows on screen.
                             .transition(.identity)
-                        ThreadRunRows(model: runs, runs: placement[message.seq] ?? [], selectAgent: details, resizing: scroller.hold) { scroller.show($0, animated: !reduceMotion) }
+                        WorkBlockRow(model: work, agentId: agentId, block: work.blocks[WorkBlock.id(after: message.seq)], resizing: scroller.hold) { scroller.show($0, animated: !reduceMotion) }
                     }
-                    if let problem = runs.problem { ProblemLabel("Could not read the runs: \(problem)").padding(.top, ThreadSpacing.gap) }
+                    if let problem = work.problem { ProblemLabel("Could not read the work: \(problem)").padding(.top, ThreadSpacing.gap) }
                     Color.clear
                         .frame(height: ThreadSpacing.end + (ActivityChip.label(presence.state) != nil ? ActivityChip.height + Spacing.x2 : 0)).id(ThreadScroller.end)
                 }
@@ -178,7 +178,7 @@ struct ThreadView: View {
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)
         .task(id: connections) { await load() }
-        .task(id: [connections, agents.runChanges[agentId] ?? 0, agents.runLive[agentId] ?? 0, messages.first?.seq ?? 0]) { await runs.load(agentId: agentId, since: messages.first?.createdAt, agents: agents) }
+        .task(id: [connections, agents.workChanges[agentId] ?? 0, messages.first?.seq ?? 0]) { await work.load(agentId: agentId, since: messages.first?.seq, agents: agents) }
         .onChange(of: threads.live) { _, event in
             guard case .message(let id, let message)? = event, id == agentId, message.inHumanThread else { return }
             if insert(message), !message.fromUser { received += 1 }

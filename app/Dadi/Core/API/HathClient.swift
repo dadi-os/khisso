@@ -70,23 +70,23 @@ struct HathClient: Sendable {
     /// The agents Hath last listed on this phone, nil before the first answer.
     static func cachedAgents() -> [AgentRecord]? { HathCache.read(HathCache.agents).flatMap { try? agents(from: $0) } }
 
-    /// GET /agents/:id/runs: one page of the agent's runs, newest first; pass the previous page's `nextBefore` as `before` for
-    /// the page after it.
-    func runs(agentId: String, limit: Int, before: RunCursor? = nil) async throws -> RunPage {
+    /// GET /agents/:id/thread: a page of the agent's thread (messages and the work blocks between them), the newest when
+    /// `before` is nil; pass a page's `nextBefore` for the page before it.
+    func thread(agentId: String, limit: Int, before: String? = nil) async throws -> ThreadPage {
         var query = [URLQueryItem(name: "limit", value: String(limit))]
-        if let before {
-            query.append(URLQueryItem(name: "before_started_at", value: before.startedAt))
-            query.append(URLQueryItem(name: "before_id", value: before.id))
-        }
-        return try await client.get("/agents/\(agentId)/runs", query: query, decoder: ServiceJSON.verbatim)
+        if let before { query.append(URLQueryItem(name: "before", value: before)) }
+        return try await client.get("/agents/\(agentId)/thread", query: query, decoder: ServiceJSON.decoder)
     }
 
-    /// GET /agents/:id/runs/:run_id: one run with its messages and model turns in order.
-    func run(agentId: String, runId: String) async throws -> RunDetail {
-        try await client.get("/agents/\(agentId)/runs/\(runId)", decoder: ServiceJSON.verbatim)
+    /// GET /agents/:id/work/:work_id: a page of a work block's newest entries before the entry `before` (an `ord`), the newest
+    /// when nil. Tool inputs keep the agent's own keys, so it is read verbatim.
+    func work(agentId: String, workId: String, limit: Int, before: Int? = nil) async throws -> WorkPage {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let before { query.append(URLQueryItem(name: "before", value: String(before))) }
+        return try await client.get("/agents/\(agentId)/work/\(workId)", query: query, decoder: ServiceJSON.verbatim)
     }
 
-    /// GET /agents/:id/logs/:log_id: one raw log row, for a tool result a run cut short.
+    /// GET /agents/:id/logs/:log_id: one raw log row, for a tool result a work block cut short.
     func log(agentId: String, logId: String) async throws -> LogRecord {
         let response: LogResponse = try await client.get("/agents/\(agentId)/logs/\(logId)", timeout: Self.logTimeout, decoder: ServiceJSON.verbatim)
         return response.log
@@ -111,7 +111,7 @@ struct HathClient: Sendable {
         try await client.delete("/reminders/\(id)")
     }
 
-    /// POST /agents/:id/stop: ends the agent's run and halts the helper tasks it started.
+    /// POST /agents/:id/stop: ends the agent's work in progress and halts the helper tasks it started.
     func stop(agentId: String) async throws -> StopResult {
         struct Body: Encodable {}
         return try await client.post("/agents/\(agentId)/stop", body: Body())

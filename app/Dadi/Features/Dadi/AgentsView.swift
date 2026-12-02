@@ -88,7 +88,7 @@ struct AgentsView: View {
             }
             Button("Keep going", role: .cancel) { stopping = nil }
         } message: {
-            Text("Ends the run and its helper tasks.")
+            Text("Stops its work and its helper tasks.")
         }
         .sensoryFeedback(.caution, trigger: stopping?.id)
     }

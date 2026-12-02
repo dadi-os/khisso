@@ -8,7 +8,7 @@ struct AgentHoldMenu: View {
     let open: (String) -> Void
     let details: (String) -> Void
     let markRead: (String) -> Void
-    /// Asks to stop the agent's run; shown only while it works or waits.
+    /// Asks to stop the agent's work; shown only while it works or waits.
     let stop: (AgentEntry) -> Void
 
     var body: some View {

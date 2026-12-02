@@ -9,6 +9,6 @@ final class AgentSheetCache {
 
     /// Each agent's reminders, by agent id.
     var reminders: [String: [Reminder]] = [:]
-    /// Each agent's last activity, from its latest run, by agent id.
+    /// Each agent's last activity, from its newest work, by agent id.
     var lastActive: [String: LastActive] = [:]
 }

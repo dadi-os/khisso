@@ -45,7 +45,7 @@ struct PresenceTests {
     @Test func readsPresenceAndThoughtEvents() async throws {
         let lines = AsyncStream<String> { continuation in
             continuation.yield(#"data: {"type":"agent_presence","agent_id":"a","presence":{"state":"working","activity":"Thinking","waiting_on":[],"since":"2026-11-29T18:00:02.114Z"},"at":"2026-11-29T18:00:02.200Z"}"#)
-            continuation.yield(#"data: {"type":"agent_thought","agent_id":"a","run_id":"w1","step":2,"text":"…the quiz is Thursday","at":"2026-11-29T18:00:03.000Z"}"#)
+            continuation.yield(#"data: {"type":"agent_thought","agent_id":"a","run_id":"w1","step":2,"text":"…the quiz is Thursday","thinking":"the quiz is Thursday","seq":1,"at":"2026-11-29T18:00:03.000Z"}"#)
             continuation.yield(#"data: {"type":"agent_spawned","agent_id":"b","at":"2026-11-29T18:00:03.000Z"}"#)
             continuation.finish()
         }
@@ -54,7 +54,7 @@ struct PresenceTests {
         guard case .agentPresence("a", let presence) = got[0] else { Issue.record("not a presence: \(got[0])"); return }
         #expect(presence.state == .working && presence.activity == "Thinking")
         guard case .agentThought("a", let thought) = got[1] else { Issue.record("not a thought: \(got[1])"); return }
-        #expect(thought.runId == "w1" && thought.step == 2)
+        #expect(thought.step == 2 && thought.thinking == "the quiz is Thursday")
         #expect(got[2] == .unhandled(type: "agent_spawned"))
     }
 
@@ -81,10 +81,10 @@ struct PresenceTests {
         #expect(agents.presence(of: "efficiency-specialist") == .quiet)
     }
 
-    @Test func runEventsLeaveTheStateToPresence() async throws {
+    @Test func workEventsLeaveTheStateToPresence() async throws {
         let agents = try await store()
-        await agents.apply(.runStarted(agentId: "efficiency-specialist", runId: "w"))
-        #expect(agents.presence(of: "efficiency-specialist").state == .waiting, "a run event does not flip the state; presence does")
-        #expect(agents.runChanges["efficiency-specialist"] == 1)
+        await agents.apply(.workChanged(agentId: "efficiency-specialist"))
+        #expect(agents.presence(of: "efficiency-specialist").state == .waiting, "a work event does not flip the state; presence does")
+        #expect(agents.workChanges["efficiency-specialist"] == 1)
     }
 }

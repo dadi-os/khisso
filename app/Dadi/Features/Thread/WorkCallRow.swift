@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// One tool call of a run as a flat disclosure row: the tool's name, a one-line summary of what it acted on (its most telling
+/// One tool call of a work block as a flat disclosure row: the tool's name, a one-line summary of what it acted on (its most telling
 /// argument, cut in the middle) and a quiet result state (the working mark while it runs, a check when done, error or cut
 /// short). Opened, its input as label and value rows and its result in a monospaced block that scrolls inside a bounded
 /// height, with a note when Hath cut it short and the full result fetched on request; errors read in the late tone. A long
 /// press copies the input or the result.
-struct RunCallRow: View {
+struct WorkCallRow: View {
     /// The agent whose log holds the full result.
     let agentId: String
-    let call: RunToolCall
+    let call: WorkToolCall
 
     @Environment(AgentsStore.self) private var agents
 
@@ -31,17 +31,17 @@ struct RunCallRow: View {
         SheetDisclosure(open: open, toggle: { open.toggle() }, compact: true) {
             HStack(alignment: .center, spacing: Spacing.x2) {
                 Text(call.name).font(.caption.monospaced().weight(.semibold)).foregroundStyle(failed ? Color.lateInk : .ink).lineLimit(1).fixedSize()
-                Text(RunFormat.target(call.input)).font(.caption).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.middle)
+                Text(WorkFormat.target(call.input)).font(.caption).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
                 state
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(call.name), \(RunFormat.target(call.input)), \(stateWords)")
+            .accessibilityLabel("\(call.name), \(WorkFormat.target(call.input)), \(stateWords)")
         } content: {
             details
         }
         .contextMenu {
-            Button("Copy input", systemImage: "doc.on.doc") { UIPasteboard.general.string = RunFormat.pretty(call.input) }
+            Button("Copy input", systemImage: "doc.on.doc") { UIPasteboard.general.string = WorkFormat.pretty(call.input) }
             if let result = call.result {
                 Button("Copy result", systemImage: "doc.on.doc") { UIPasteboard.general.string = loadedText ?? result.content }
             }
@@ -74,7 +74,7 @@ struct RunCallRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: Spacing.x3) {
-            let fields = RunFormat.fields(call.input)
+            let fields = WorkFormat.fields(call.input)
             if !fields.isEmpty {
                 VStack(alignment: .leading, spacing: Spacing.x1) {
                     ForEach(fields, id: \.label) { field in
@@ -90,7 +90,7 @@ struct RunCallRow: View {
                     Text(result.truncated ? "Result, first \(result.content.count) of \(result.chars) characters" : "Result")
                         .font(.caption2).foregroundStyle(.inkFaint)
                     ScrollView {
-                        Text(loadedText ?? RunFormat.pretty(text: result.content))
+                        Text(loadedText ?? WorkFormat.pretty(text: result.content))
                             .font(.caption2.monospaced())
                             .foregroundStyle(failed ? Color.lateInk : .ink)
                             .textSelection(.enabled)
@@ -118,7 +118,7 @@ struct RunCallRow: View {
     private func load(_ logId: String) async {
         full = .loading
         do {
-            full = .loaded(RunFormat.pretty(text: RunFormat.rawContent(try await agents.log(agentId: agentId, logId: logId))))
+            full = .loaded(WorkFormat.pretty(text: WorkFormat.rawContent(try await agents.log(agentId: agentId, logId: logId))))
         } catch is CancellationError {
             full = .idle
         } catch {

@@ -69,8 +69,11 @@ enum Fixtures {
         case ("hath.dadi", "DELETE", _): return ["cancelled": true]
         case ("hath.dadi", "GET", let p) where p.hasSuffix("/messages"): return ["messages": messages]
         case ("hath.dadi", "GET", let p) where p.hasSuffix("/reminders"): return hathMode == "noreminders" ? ["reminders": [Any]()] : reminders
-        case ("hath.dadi", "GET", let p) where p.hasSuffix("/runs"): return ["runs": runs, "next_before": NSNull()]
-        case ("hath.dadi", "GET", let p) where p.contains("/runs/"): return ["run": runs.first { p.hasSuffix(($0["id"] as? String) ?? "") } ?? runs[0], "entries": p.hasSuffix("/w1") ? runEntries : runEntriesPast, "in_flight": p.hasSuffix("/w1") ? ["step": 3, "thinking": "The course page lists the quiz; next I check the lab slot.", "started_at": ago(2.9)] : NSNull()]
+        case ("hath.dadi", "GET", let p) where p.hasSuffix("/thread"): return ["items": threadItems, "next_before": NSNull()]
+        case ("hath.dadi", "GET", let p) where p.contains("/work/"):
+            let trailing = p.hasSuffix("/work-9")
+            return ["entries": trailing ? workEntries : workEntriesPast, "next_before": NSNull(),
+                    "in_flight": trailing ? ["step": 3, "thinking": "The course page lists the quiz; next I check the lab slot.", "started_at": ago(2.9)] : NSNull()]
         case ("hath.dadi", "GET", let p) where p.hasPrefix("/agents/"):
             return agents[0]
         case ("hath.dadi", "POST", let p) where p.hasSuffix("/read"): return ["agent_id": p.split(separator: "/").dropLast().last.map(String.init) ?? "x", "read_seq": 10_000, "unread": 0]
@@ -185,48 +188,42 @@ enum Fixtures {
         ]
     }
 
-    static func run(_ id: String, started: Double, ended: Double?, outcome: String, error: Any = NSNull(), counts: [Int], opener: Any = NSNull(), trimmed: Bool = false) -> [String: Any] {
-        ["id": id, "agent_id": "cse-431-specialist", "opened_by": opener, "started_at": ago(started), "ended_at": ended.map { ago($0) } ?? NSNull(), "outcome": outcome, "error": error,
-         "usage": ["calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_write": 0, "cache_read": 0],
-         "counts": ["tool_calls": counts[0], "messages_sent": counts[1], "messages_received": counts[2]], "activity_trimmed": trimmed]
+    static func workBlock(_ id: String, from: Double, to: Double?, activeSeconds: Int, toolCalls: Int, running: Bool = false, failed: Bool = false) -> [String: Any] {
+        ["type": "work", "id": id, "from_at": ago(from), "to_at": to.map { ago($0) } ?? NSNull(), "active_ms": activeSeconds * 1000, "tool_calls": toolCalls,
+         "usage": ["calls": 3, "input_tokens": 1200, "output_tokens": 2400, "cache_write": 8000, "cache_read": 60000], "running": running, "failed": failed]
     }
 
-    static func runMessage(_ id: String, seq: Int, kind: String = "message", from: Any, to: Any, _ content: String, at minutes: Double) -> [String: Any] {
-        ["id": id, "seq": seq, "kind": kind, "from_agent_id": from, "to_agent_id": to, "content": content, "created_at": ago(minutes), "attachments": [Any]()]
+    static func workMessage(_ id: String, seq: Int, kind: String, from: Any, to: Any, _ content: String, at minutes: Double) -> [String: Any] {
+        ["id": id, "seq": seq, "kind": kind, "from_agent_id": from, "to_agent_id": to, "content": content, "created_at": ago(minutes)]
     }
 
-    /// The agent's runs, newest first: one running since Ankur's last message, one that answered his question (between his
-    /// first message and its reply), a failed one a reminder started, and one another agent started; the last two are older
-    /// than the thread's messages.
-    static var runs: [[String: Any]] {
-        [
-            run("w1", started: 4, ended: nil, outcome: "running", counts: [22, 1, 1],
-                opener: runMessage("m1", seq: 9, from: NSNull(), to: "cse-431-specialist", "Put 3 hours of prep on my week", at: 4)),
-            run("w4", started: 9, ended: 8.5, outcome: "yielded", counts: [3, 1, 1],
-                opener: runMessage("m0", seq: 7, from: NSNull(), to: "cse-431-specialist", "When is my next CSE 431 quiz?", at: 9)),
-            run("w2", started: 60 * 30, ended: 60 * 30 - 7, outcome: "failed", error: "The prompt reached the 96000-token ceiling", counts: [44, 0, 0],
-                opener: runMessage("r", seq: 6, kind: "reminder", from: "cse-431-specialist", to: "cse-431-specialist", "Weekly course review", at: 60 * 30)),
-            run("w3", started: 60 * 52, ended: 60 * 52 - 14, outcome: "yielded", counts: [0, 2, 1],
-                opener: runMessage("m3", seq: 5, from: "efficiency-specialist", to: "cse-431-specialist", "Review this month's card statements.", at: 60 * 52), trimmed: true),
-        ]
+    /// The thread as /thread groups it: each thread message, the finished work that answered Ankur's question (after his first
+    /// message), and the trailing block the agent works in since his last.
+    static var threadItems: [[String: Any]] {
+        messages.flatMap { message -> [[String: Any]] in
+            let item: [String: Any] = ["type": "message", "message": message.merging(["id": "m\(message["seq"] ?? 0)"]) { first, _ in first }]
+            switch message["seq"] as? Int {
+            case 7: return [item, workBlock("work-7", from: 9, to: 8.5, activeSeconds: 30, toolCalls: 3)]
+            case 9: return [item, workBlock("work-9", from: 4, to: nil, activeSeconds: 240, toolCalls: 22, running: true)]
+            default: return [item]
+            }
+        }
     }
 
-    static var runEntries: [[String: Any]] {
+    static var workEntries: [[String: Any]] {
         let result: [String: Any] = ["content": "{\"queued\":true,\"running\":false}", "is_error": false, "truncated": false, "chars": 31]
         return [
-            ["ord": 0, "at": ago(4), "type": "message", "direction": "received", "message": runMessage("m1", seq: 9, from: NSNull(), to: "cse-431-specialist", "When is my next CSE 431 quiz?", at: 4)],
             ["ord": 1, "at": ago(3.9), "type": "turn", "thinking": "Ankur wants the quiz date.", "text": NSNull(), "calls": [["id": "c1", "name": "steer_work", "input": ["instruction": "Find the next quiz date"], "log_id": "g1", "result": result]]],
-            ["ord": 2, "at": ago(3.8), "type": "message", "direction": "sent", "message": runMessage("m2", seq: 10, from: "cse-431-specialist", to: NSNull(), "Checking the course page now.", at: 3.8)],
             ["ord": 3, "at": ago(3), "type": "turn", "thinking": NSNull(), "text": "Opening the course page.", "calls": [["id": "c2", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431"], "log_id": "g2", "result": NSNull()]]],
         ]
     }
 
-    static var runEntriesPast: [[String: Any]] {
-        let notice = runMessage("n1", seq: 6, kind: "reminder", from: "cse-431-specialist", to: "cse-431-specialist", "Weekly course review", at: 60 * 22)
+    static var workEntriesPast: [[String: Any]] {
+        let firing = workMessage("n1", seq: 6, kind: "reminder", from: "cse-431-specialist", to: "cse-431-specialist", "Weekly course review", at: 60 * 22)
         let cut: [String: Any] = ["content": "{\"rows\":[1,2,3]", "is_error": false, "truncated": true, "chars": 9000]
         let failed: [String: Any] = ["content": "login required", "is_error": true, "truncated": false, "chars": 14]
         return [
-            ["ord": 0, "at": ago(60 * 22), "type": "message", "direction": "received", "message": notice],
+            ["ord": 0, "at": ago(60 * 22), "type": "message", "message": firing],
             ["ord": 1, "at": ago(60 * 22 - 0.2), "type": "turn", "thinking": "Read the course page, then compare the due dates.\nNothing else is open.", "text": "Reading the course page.", "calls": [["id": "p1", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431/schedule"], "log_id": "g3", "result": cut], ["id": "p2", "name": "memory_read", "input": ["query": "due dates"], "log_id": "g4", "result": failed]]],
             ["ord": 2, "at": ago(60 * 22 - 2), "type": "turn", "thinking": NSNull(), "text": "No changes since last week.", "calls": [Any]()],
         ]
