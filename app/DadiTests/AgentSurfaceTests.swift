@@ -56,6 +56,24 @@ struct AgentSurfaceTests {
         #expect(ReminderFormat.spoken(reminders[0]) == "repeats daily at 9:20 AM, 1:10 PM, 7:40 PM")
     }
 
+    @Test func wordsWhenACadenceEnds() throws {
+        func reminder(_ recurrence: String) throws -> Reminder {
+            let json = #"{"id":"r","agent_id":"a","title":null,"note":"n","next_run_at":"2026-12-02T14:20:00.000Z","recurrence":\#(recurrence),"runs":0,"last_run_at":null,"active":true,"created_at":"2026-12-01T00:00:00.000Z"}"#
+            return try ServiceJSON.decoder.decode(Reminder.self, from: Data(json.utf8))
+        }
+        let now = try #require(Date.hathInstant("2026-12-01T12:00:00.000Z"))
+        let daily = try reminder(#"{"kind":"daily","at_local":["09:20"],"days":null,"every_minutes":null,"max_runs":null,"until":"2026-12-20T17:00:00.000Z"}"#)
+        #expect(ReminderFormat.cadence(daily, now: now) == "Daily 9:20 AM, until Dec 20")
+        #expect(ReminderFormat.spoken(daily, now: now) == "repeats daily at 9:20 AM until December 20")
+        let counted = try reminder(#"{"kind":"interval","at_local":null,"days":null,"every_minutes":20,"max_runs":3,"until":"2026-12-20T17:00:00.000Z"}"#)
+        #expect(ReminderFormat.cadence(counted, now: now) == "Every 20 min, 3 times, until Dec 20")
+        let nextYear = try reminder(#"{"kind":"weekly","at_local":["08:00"],"days":["mon"],"every_minutes":null,"max_runs":null,"until":"2027-01-15T17:00:00.000Z"}"#)
+        #expect(ReminderFormat.cadence(nextYear, now: now) == "Mon 8:00 AM, until Jan 15, 2027")
+        let open = try reminder(#"{"kind":"interval","at_local":null,"days":null,"every_minutes":20,"max_runs":3,"until":null}"#)
+        #expect(open.recurrence?.until == nil && ReminderFormat.cadence(open, now: now) == "Every 20 min, 3 times")
+        #expect(ReminderFormat.spoken(open, now: now) == "repeats every 20 min")
+    }
+
     @MainActor @Test func hidesTheRemindersCardWhenNothingIsListed() {
         #expect(ReminderSection.shown(.loading) && ReminderSection.shown(.failed("x")))
         #expect(!ReminderSection.shown(.ready([])))

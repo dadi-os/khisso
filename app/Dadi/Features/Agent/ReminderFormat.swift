@@ -15,8 +15,8 @@ enum ReminderFormat {
     static func repeats(_ reminder: Reminder) -> Bool { reminder.recurrence != nil }
 
     /// How it repeats, in one short phrase: "Daily 9:20 AM, 1:10 PM", "Weekdays 8:00 AM", "Mon, Thu 6:00 PM", "Every 20 min,
-    /// 3 times", or "Once" for a one-shot.
-    static func cadence(_ reminder: Reminder) -> String {
+    /// 3 times, until Dec 20", or "Once" for a one-shot.
+    static func cadence(_ reminder: Reminder, now: Date = .now) -> String {
         guard let recurrence = reminder.recurrence else { return "Once" }
         var words: String
         if let minutes = recurrence.everyMinutes {
@@ -26,15 +26,24 @@ enum ReminderFormat {
             words = [days(recurrence.days), times].filter { !$0.isEmpty }.joined(separator: " ")
         }
         if let runs = recurrence.maxRuns { words += ", \(runs) \(runs == 1 ? "time" : "times")" }
+        if let until = recurrence.until { words += ", until \(day(until, now: now))" }
         return words
     }
 
-    /// The cadence as VoiceOver reads it: "repeats weekdays at 8:00 AM", or "once".
-    static func spoken(_ reminder: Reminder) -> String {
+    /// The day a cadence ends: "Dec 20", with the year when it is not this year's; `spoken` names the month in full.
+    static func day(_ date: Date, now: Date, spoken: Bool = false) -> String {
+        let style = spoken ? Date.FormatStyle.dateTime.month(.wide).day() : .dateTime.month(.abbreviated).day()
+        return date.formatted(Calendar.current.isDate(date, equalTo: now, toGranularity: .year) ? style : style.year())
+    }
+
+    /// The cadence as VoiceOver reads it: "repeats weekdays at 8:00 AM", "repeats daily at 9:20 AM until December 20", or
+    /// "once".
+    static func spoken(_ reminder: Reminder, now: Date = .now) -> String {
         guard let recurrence = reminder.recurrence else { return "once" }
-        if let minutes = recurrence.everyMinutes { return "repeats every \(span(minutes))" }
+        let ends = recurrence.until.map { " until \(day($0, now: now, spoken: true))" } ?? ""
+        if let minutes = recurrence.everyMinutes { return "repeats every \(span(minutes))\(ends)" }
         let times = (recurrence.atLocal ?? []).compactMap(time).joined(separator: ", ")
-        return "repeats \(days(recurrence.days).lowercased()) at \(times)"
+        return "repeats \(days(recurrence.days).lowercased()) at \(times)\(ends)"
     }
 
     /// Days in words: "Daily", "Weekdays", "Weekends", or the named days in week order.

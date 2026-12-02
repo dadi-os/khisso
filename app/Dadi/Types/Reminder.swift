@@ -9,7 +9,7 @@ enum Weekday: String, Decodable, Sendable, Hashable, CaseIterable {
 /// agent sets and changes it (`set_reminder`); Ankur can only cancel it (DELETE /reminders/:id).
 struct Reminder: Decodable, Sendable, Hashable, Identifiable {
     /// How a reminder repeats: at set local times (several share one note), on some weekdays or every day, or every so many
-    /// minutes, optionally for a number of runs.
+    /// minutes, optionally for a number of runs and until a time.
     struct Recurrence: Decodable, Sendable, Hashable {
         /// `daily`, `weekly` or `interval`.
         let kind: String
@@ -21,6 +21,8 @@ struct Reminder: Decodable, Sendable, Hashable, Identifiable {
         let everyMinutes: Int?
         /// How many runs it is set for; nil runs on.
         let maxRuns: Int?
+        /// When the cadence ends: it goes inactive once its next run would pass this; nil runs on.
+        var until: Date?
     }
 
     let id: String

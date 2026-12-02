@@ -65,7 +65,7 @@ struct ReminderSection: View {
     }
 
     private func row(_ reminder: Reminder) -> some View {
-        let when = "\(RelativeAge.text(reminder.nextRunAt, now: now)) · \(ReminderFormat.cadence(reminder))"
+        let when = "\(RelativeAge.text(reminder.nextRunAt, now: now)) · \(ReminderFormat.cadence(reminder, now: now))"
         return Button { open(reminder) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                 Group {
@@ -86,7 +86,7 @@ struct ReminderSection: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(ReminderFormat.name(reminder))
-        .accessibilityValue("\(RelativeAge.spoken(RelativeAge.text(reminder.nextRunAt, now: now))), \(ReminderFormat.spoken(reminder))")
+        .accessibilityValue("\(RelativeAge.spoken(RelativeAge.text(reminder.nextRunAt, now: now))), \(ReminderFormat.spoken(reminder, now: now))")
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens the reminder")
         .accessibilityIdentifier("reminder-row")
