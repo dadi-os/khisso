@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The entries of an open run, oldest to newest, under the clock time of each minute they share: messages as bubbles aligned
-/// by direction, model turns as quiet blocks behind a rule, and Hath's own notes to the agent as dashed bubbles.
+/// The entries of an open run, oldest to newest, as simple rows on one leading edge: messages as bubbles aligned by direction,
+/// each model turn as its "Thought for Ns" row, what it said and its tool-call rows, and Hath's own notes to the agent as
+/// dashed bubbles. No clock column: the run's button says how long it took.
 struct RunEntryList: View {
     /// The agent whose run it is; a truncated result is fetched under its id.
     let agentId: String
@@ -22,19 +23,14 @@ struct RunEntryList: View {
     var body: some View {
         let started = started
         VStack(alignment: .leading, spacing: Spacing.x3) {
-            ForEach(RunFormat.inMinutes(entries)) { group in
-                VStack(alignment: .leading, spacing: Spacing.x2) {
-                    Text(group.clock).font(.caption2).monospacedDigit().foregroundStyle(.inkFaint)
-                    ForEach(group.entries) { entry in
-                        Group {
-                            switch entry {
-                            case .message(let message): MessageBubble(entry: message, names: names, selectAgent: selectAgent)
-                            case .turn(let turn): TurnBlock(agentId: agentId, key: "\(runId)/\(turn.ord)", turn: turn, startedAt: started[turn.ord])
-                            }
-                        }
-                        .transition(.opacity)
+            ForEach(entries) { entry in
+                Group {
+                    switch entry {
+                    case .message(let message): MessageBubble(entry: message, names: names, selectAgent: selectAgent)
+                    case .turn(let turn): TurnBlock(agentId: agentId, key: "\(runId)/\(turn.ord)", turn: turn, startedAt: started[turn.ord])
                     }
                 }
+                .transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.25), value: entries.count)
@@ -99,8 +95,8 @@ private struct MessageBubble: View {
     }
 }
 
-/// One model turn behind a rule, in the order it happened: its thinking as one collapsed row ("Thought for 12s", opened to read
-/// it all), what it said, then a row per tool call (several when it called them at once).
+/// One model turn on the entries' leading edge, in the order it happened: its thinking as one collapsed row ("Thought for
+/// 12s", opened to read it all), what it said, then a row per tool call (several when it called them at once).
 private struct TurnBlock: View {
     let agentId: String
     /// What the turn's parsed text is kept under.
@@ -112,24 +108,21 @@ private struct TurnBlock: View {
     @State private var thinkingOpen = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.x3) {
-            Hairline(axis: .vertical)
-            VStack(alignment: .leading, spacing: Spacing.x1) {
-                if let thinking = turn.thinking {
-                    let label = RunFormat.thoughtFor(startedAt, turn.at)
-                    SheetDisclosure(open: thinkingOpen, toggle: { thinkingOpen.toggle() }, compact: true) {
-                        Text(label).font(.caption.weight(.semibold)).foregroundStyle(.ink)
-                            .accessibilityLabel(RunFormat.thoughtFor(startedAt, turn.at, spoken: true))
-                    } content: {
-                        Text(thinking).font(.caption).foregroundStyle(.inkMuted).textSelection(.enabled)
-                    }
+        VStack(alignment: .leading, spacing: Spacing.x1) {
+            if let thinking = turn.thinking {
+                let label = RunFormat.thoughtFor(startedAt, turn.at)
+                SheetDisclosure(open: thinkingOpen, toggle: { thinkingOpen.toggle() }, compact: true) {
+                    Text(label).font(.caption.weight(.semibold)).foregroundStyle(.ink)
+                        .accessibilityLabel(RunFormat.thoughtFor(startedAt, turn.at, spoken: true))
+                } content: {
+                    Text(thinking).font(.caption).foregroundStyle(.inkMuted).textSelection(.enabled)
                 }
-                if let text = turn.text {
-                    AgentProse(key: key, source: text)
-                }
-                ForEach(turn.calls) { call in
-                    RunCallRow(agentId: agentId, call: call)
-                }
+            }
+            if let text = turn.text {
+                AgentProse(key: key, source: text)
+            }
+            ForEach(turn.calls) { call in
+                RunCallRow(agentId: agentId, call: call)
             }
         }
     }

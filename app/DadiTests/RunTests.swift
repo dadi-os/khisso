@@ -80,15 +80,17 @@ struct RunDecodingTests {
         #expect(turn.calls[0].result == nil && turn.calls[0].logId == "a1f0c0de-0000-4000-8000-000000000012")
     }
 
-    @Test func wordsHowLongItWorkedAndItsCalls() throws {
+    @Test func labelsTheRunButton() throws {
         let running = try RunExamples.decode(RunDetail.self, RunExamples.running).run
-        #expect(RunFormat.worked(running, now: running.startedAt.addingTimeInterval(40)) == "Working for 40s · 22 tool calls")
+        let now = running.startedAt.addingTimeInterval(40)
+        #expect(RunFormat.label(running, now: now) == "Working for 40s · 22 tool calls · 1.1M tokens")
+        #expect(RunFormat.spoken(running, now: now) == "Working for 40 seconds, 22 tool calls, 1.1 million tokens")
         let failed = try RunExamples.decode(RunSummary.self, RunExamples.failed)
-        #expect(RunFormat.worked(failed, now: .now) == "Failed after 7m · 44 tool calls")
+        #expect(RunFormat.label(failed, now: .now) == "Failed after 7m · 44 tool calls · 3.7M tokens")
         let quiet = try RunExamples.decode(RunSummary.self, RunExamples.trimmed)
-        #expect(RunFormat.worked(quiet, now: .now) == "Worked for 14m")
-        let one = try RunExamples.decode(RunSummary.self, RunExamples.failed.replacingOccurrences(of: #""tool_calls":44"#, with: #""tool_calls":1"#))
-        #expect(RunFormat.worked(one, now: .now).hasSuffix(" · 1 tool call"))
+        #expect(RunFormat.label(quiet, now: .now) == "Worked for 14m")
+        #expect([820, 2_440, 24_400, 999_400, 999_600, 1_240_000].map { RunFormat.tokens($0) } == ["820", "2.4k", "24k", "999k", "1M", "1.2M"])
+        #expect(RunFormat.tokens(24_400, spoken: true) == "24 thousand")
     }
 
     @Test func measuresHowLongItRan() throws {
@@ -114,7 +116,7 @@ struct RunEntriesTests {
         let input = JSONValue.object(["note": .string("x"), "message": .string("later"), "url": .string("  https://a.test/\n  page ")])
         #expect(RunFormat.target(input) == "https://a.test/ page")
         #expect(RunFormat.target(.object(["n": .number(1)])) == "")
-        #expect(RunFormat.target(.object(["query": .string(String(repeating: "a", count: 100))])).count == 72)
+        #expect(RunFormat.target(.object(["query": .string(String(repeating: "a", count: 100))])).count == 100, "the row cuts it in the middle")
     }
 
     @Test func showsInputsAndResultsIndented() {
@@ -202,17 +204,15 @@ struct HaltTests {
     }
 }
 
-/// The minute groups a run's entries are drawn under.
+/// A tool call's input as label and value rows.
 struct RunCopyTests {
-    @Test func groupsEntriesUnderOneClockPerMinute() throws {
-        let entries = try RunExamples.decode(RunDetail.self, RunExamples.running).entries
-        let groups = RunFormat.inMinutes(entries)
-        #expect(groups.flatMap { $0.entries.map(\.ord) } == entries.map(\.ord))
-        #expect(groups.allSatisfy { group in group.entries.allSatisfy { AgentTime.clock($0.at) == group.clock } })
-        #expect(zip(groups, groups.dropFirst()).allSatisfy { $0.clock != $1.clock })
-        #expect(groups.count < entries.count || entries.count <= 1)
+    @Test func listsAToolInputAsLabelledValues() {
+        let input = JSONValue.object(["file_path": .string("/a.md"), "limit": .number(3), "tags": .array([.string("x")])])
+        let fields = RunFormat.fields(input)
+        #expect(fields.map(\.label) == ["file path", "limit", "tags"])
+        #expect(fields[0].value == "/a.md" && fields[1].value == "3")
+        #expect(RunFormat.fields(.null).isEmpty && RunFormat.fields(.string("go")).map(\.value) == ["go"])
     }
-
 }
 
 /// The live thinking of a step in flight: tails stitched append-only, the whole-text contract, resets and the size cap.

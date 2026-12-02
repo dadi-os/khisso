@@ -1,10 +1,14 @@
 import SwiftUI
 
-/// Runs as rows of a thread: one quiet line each, "Worked for 3m" ("Failed after 3m" in the late colour, "Working for 40s"
-/// ticking each second while it runs), with how many tools it called, that opens in place on the run's thinking,
-/// tool calls and words, in time order, with the whole live thought while it runs. Ordinary rows with no insertion transition, so the lazy list and its scrolling stay as they are.
+/// Runs as rows of a thread: each a compact glass button centred between the messages, "Worked for 3m · 6 tool calls · 24k
+/// tokens" with a chevron that turns when it is open; while it runs, the working mark and "Working for 40s" ticking each
+/// second; a failed one in the late tone. Runs between two messages stack as one tight group, and the buttons carry no time.
+/// A long press lists what the run used (model calls, input, output, cache read and written). Opening fades in the run's
+/// thinking, tool calls and words in time order on the messages' leading edge, with the whole live thought
+/// while it runs. Ordinary rows with no insertion transition, so the lazy list and its scrolling stay as they are.
 struct ThreadRunRows: View {
     @Environment(AgentsStore.self) private var agents
+    @ReducedMotion private var reduced
     let model: ThreadRuns
     let runs: [RunSummary]
     /// Opens the sheet of an agent a run names.
@@ -12,18 +16,22 @@ struct ThreadRunRows: View {
 
     var body: some View {
         ForEach(runs) { run in
+            let open = model.open.contains(run.id)
             VStack(alignment: .leading, spacing: Spacing.x3) {
-                Button { Task { await model.toggle(run, agents: agents) } } label: { line(run) }
-                    .buttonStyle(.plain)
-                    .accessibilityValue(model.open.contains(run.id) ? "Open" : "Closed")
+                Button { toggle(run) } label: { line(run, open: open) }
+                    .buttonStyle(.glass)
+                    .frame(maxWidth: .infinity)
+                    .contextMenu { usage(run.usage) }
+                    .accessibilityValue(open ? "Expanded" : "Collapsed")
                     .accessibilityHint("Shows what the agent did")
                     .accessibilityIdentifier("thread-run")
-                if model.open.contains(run.id) {
+                if open {
                     let detail = model.details[run.id]
                     RunBody(run: detail?.run ?? run, entries: detail?.entries, error: model.detailErrors[run.id], names: agents.agents.mapValues(\.name), thought: thought(run), selectAgent: selectAgent) {
                         Task { await model.read(run.id, agentId: run.agentId, agents: agents) }
                     }
                     .equatable()
+                    .modifier(FadeIn(reduced: reduced))
                 }
             }
             .padding(.top, run.id == runs.first?.id ? ThreadSpacing.gap : ThreadSpacing.runs)
@@ -31,27 +39,64 @@ struct ThreadRunRows: View {
         }
     }
 
+    /// Opens or closes a run, reading it on opening. The height changes at once: easing it kept the bottom-anchored list
+    /// re-laying out without end (the app never idled); the entries fade in instead.
+    private func toggle(_ run: RunSummary) {
+        let opened = model.flip(run)
+        if opened { Task { await model.readOpened(run, agents: agents) } }
+    }
+
     @ViewBuilder
-    private func line(_ run: RunSummary) -> some View {
+    private func line(_ run: RunSummary, open: Bool) -> some View {
         if run.endedAt == nil {
-            TimelineView(.periodic(from: .now, by: 1)) { context in words(run, now: context.date) }
+            TimelineView(.periodic(from: .now, by: 1)) { context in label(run, open: open, now: context.date) }
         } else {
-            words(run, now: .now)
+            label(run, open: open, now: .now)
         }
     }
 
-    private func words(_ run: RunSummary, now: Date) -> some View {
-        let words = RunFormat.worked(run, now: now)
-        return Text(words)
-            .font(.subtext)
-            .foregroundStyle(run.outcome == .failed ? Color.lateInk : .inkMuted)
-            .frame(minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
-            .accessibilityLabel(RelativeAge.spoken(words))
+    private func label(_ run: RunSummary, open: Bool, now: Date) -> some View {
+        HStack(spacing: Spacing.x2) {
+            if run.endedAt == nil { ProcessingMark(scale: 0.7) }
+            Text(RunFormat.label(run, now: now))
+                .font(.footnote.weight(.medium))
+                .monospacedDigit()
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+            Image(systemName: "chevron.right")
+                .font(.caption2.weight(.semibold))
+                .rotationEffect(.degrees(open ? 90 : 0))
+                .animation(reduced ? nil : Motion.snap, value: open)
+        }
+        .foregroundStyle(run.outcome == .failed ? Color.lateInk : .inkMuted)
+        .padding(.vertical, Spacing.x2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(RunFormat.spoken(run, now: now))
+    }
+
+    /// What the run used, for the button's long-press menu.
+    @ViewBuilder
+    private func usage(_ usage: RunUsage) -> some View {
+        Text("\(usage.calls) model \(usage.calls == 1 ? "call" : "calls")")
+        Text("Input \(RunFormat.tokens(usage.inputTokens)) · Output \(RunFormat.tokens(usage.outputTokens))")
+        Text("Cache read \(RunFormat.tokens(usage.cacheRead)) · written \(RunFormat.tokens(usage.cacheWrite))")
     }
 
     /// The agent's live thought, while it belongs to this run.
     private func thought(_ run: RunSummary) -> HeldThought? {
         agents.thoughts[run.agentId].flatMap { $0.runId == run.id ? $0 : nil }
+    }
+}
+
+/// Fades an opened run's entries in over a quarter second as they appear, without animating the list's layout; at once under
+/// Reduce Motion.
+private struct FadeIn: ViewModifier {
+    let reduced: Bool
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduced ? 1 : 0)
+            .onAppear { withAnimation(.easeOut(duration: 0.25)) { shown = true } }
     }
 }

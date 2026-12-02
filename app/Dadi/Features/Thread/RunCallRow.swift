@@ -1,7 +1,10 @@
 import SwiftUI
 
-/// One tool call of a run as a compact line (its name, its target, and running, error or cut short at the end) that opens on
-/// its own to its input and result, and fetches the full result of a cut-short one when asked.
+/// One tool call of a run as a flat disclosure row: the tool's name, a one-line summary of what it acted on (its most telling
+/// argument, cut in the middle) and a quiet result state (the working mark while it runs, a check when done, error or cut
+/// short). Opened, its input as label and value rows and its result in a monospaced block that scrolls inside a bounded
+/// height, with a note when Hath cut it short and the full result fetched on request; errors read in the late tone. A long
+/// press copies the input or the result.
 struct RunCallRow: View {
     /// The agent whose log holds the full result.
     let agentId: String
@@ -16,62 +19,99 @@ struct RunCallRow: View {
         case failed(String)
     }
 
+    /// The tallest a result block grows before it scrolls inside.
+    private static let resultHeight: CGFloat = 220
+
     @State private var open = false
     @State private var full = Full.idle
 
+    private var failed: Bool { call.result?.isError == true }
+
     var body: some View {
         SheetDisclosure(open: open, toggle: { open.toggle() }, compact: true) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
-                Text(call.name).font(.caption.monospaced()).foregroundStyle(call.result?.isError == true ? Color.lateInk : .ink).lineLimit(1).fixedSize()
-                Text(RunFormat.target(call.input)).font(.caption2.monospaced()).foregroundStyle(.inkMuted).lineLimit(1)
+            HStack(alignment: .center, spacing: Spacing.x2) {
+                Text(call.name).font(.caption.monospaced().weight(.semibold)).foregroundStyle(failed ? Color.lateInk : .ink).lineLimit(1).fixedSize()
+                Text(RunFormat.target(call.input)).font(.caption).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
-                state.font(.caption2)
+                state
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(call.name), \(RunFormat.target(call.input)), \(stateWords)")
         } content: {
             details
+        }
+        .contextMenu {
+            Button("Copy input", systemImage: "doc.on.doc") { UIPasteboard.general.string = RunFormat.pretty(call.input) }
+            if let result = call.result {
+                Button("Copy result", systemImage: "doc.on.doc") { UIPasteboard.general.string = loadedText ?? result.content }
+            }
         }
     }
 
     @ViewBuilder
     private var state: some View {
         if call.result == nil {
-            Text("running").foregroundStyle(.sageText)
-        } else if call.result?.isError == true {
-            Text("error").foregroundStyle(.lateInk)
+            ProcessingMark(scale: 0.55)
+        } else if failed {
+            Text("error").font(.caption2).foregroundStyle(.lateInk)
         } else if call.result?.truncated == true {
-            Text("cut short").foregroundStyle(.inkFaint)
+            Text("cut short").font(.caption2).foregroundStyle(.inkFaint)
+        } else {
+            Image(systemName: "checkmark").font(.caption2.weight(.semibold)).foregroundStyle(.inkFaint)
         }
+    }
+
+    private var stateWords: String {
+        if call.result == nil { return "running" }
+        if failed { return "error" }
+        return call.result?.truncated == true ? "done, cut short" : "done"
+    }
+
+    private var loadedText: String? {
+        if case .loaded(let text) = full { return text }
+        return nil
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: Spacing.x2) {
-            block("Input", text: RunFormat.pretty(call.input))
-            if let result = call.result {
-                block(result.truncated ? "Result (first \(result.content.count) of \(result.chars) characters)" : "Result", text: RunFormat.pretty(text: result.content), failed: result.isError)
-                if result.truncated, let logId = call.logId, case .idle = full {
-                    Button("Show full result") { Task { await load(logId) } }
-                        .buttonStyle(.plain)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.sageDeep)
-                        .frame(minHeight: 32)
+        VStack(alignment: .leading, spacing: Spacing.x3) {
+            let fields = RunFormat.fields(call.input)
+            if !fields.isEmpty {
+                VStack(alignment: .leading, spacing: Spacing.x1) {
+                    ForEach(fields, id: \.label) { field in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(field.label).font(.caption2).foregroundStyle(.inkFaint)
+                            Text(field.value).font(.caption).foregroundStyle(.ink).textSelection(.enabled)
+                        }
+                    }
                 }
             }
-            switch full {
-            case .idle: EmptyView()
-            case .loading: ProgressView().controlSize(.small)
-            case .loaded(let text): block("Full result", text: text)
-            case .failed(let message): ProblemLabel(message, font: .caption)
+            if let result = call.result {
+                VStack(alignment: .leading, spacing: Spacing.x1) {
+                    Text(result.truncated ? "Result, first \(result.content.count) of \(result.chars) characters" : "Result")
+                        .font(.caption2).foregroundStyle(.inkFaint)
+                    ScrollView {
+                        Text(loadedText ?? RunFormat.pretty(text: result.content))
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(failed ? Color.lateInk : .ink)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(Spacing.x2)
+                    }
+                    .frame(maxHeight: Self.resultHeight)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(Color.ink.opacity(0.04), in: .rect(cornerRadius: Radius.chip, style: .continuous))
+                    if result.truncated, let logId = call.logId {
+                        switch full {
+                        case .idle:
+                            Button("Show full result") { Task { await load(logId) } }
+                                .buttonStyle(.plain).font(.caption.weight(.semibold)).foregroundStyle(.sageDeep).frame(minHeight: 32)
+                        case .loading: ProgressView().controlSize(.small)
+                        case .loaded: EmptyView()
+                        case .failed(let message): ProblemLabel(message, font: .caption)
+                        }
+                    }
+                }
             }
-        }
-    }
-
-    private func block(_ title: String, text: String, failed: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.subtext.weight(.semibold)).foregroundStyle(.inkMuted)
-            Text(text)
-                .font(.caption2.monospaced())
-                .foregroundStyle(failed ? Color.lateInk : .ink)
-                .textSelection(.enabled)
         }
     }
 

@@ -21,6 +21,27 @@ struct RunMessage: Decodable, Sendable, Hashable {
     }
 }
 
+/// Model usage summed over a run's model calls.
+struct RunUsage: Decodable, Sendable, Hashable {
+    /// How many model calls it made.
+    let calls: Int
+    let inputTokens: Int
+    let outputTokens: Int
+    let cacheWrite: Int
+    let cacheRead: Int
+
+    /// Every token the run's calls moved through the model: input, output, and the cache written and read.
+    var total: Int { inputTokens + outputTokens + cacheWrite + cacheRead }
+
+    private enum CodingKeys: String, CodingKey {
+        case calls
+        case inputTokens = "input_tokens"
+        case outputTokens = "output_tokens"
+        case cacheWrite = "cache_write"
+        case cacheRead = "cache_read"
+    }
+}
+
 /// One run of an agent (a stretch of work from what started it to where it stopped), as GET /agents/:id/runs lists it and
 /// GET /agents/:id/runs/:run_id opens it.
 struct RunSummary: Decodable, Sendable, Hashable, Identifiable {
@@ -33,11 +54,12 @@ struct RunSummary: Decodable, Sendable, Hashable, Identifiable {
     /// Set when the outcome is `failed`.
     let error: String?
     let counts: RunCounts
+    let usage: RunUsage
     /// True when the run's activity aged out; its messages remain.
     let activityTrimmed: Bool
 
     private enum CodingKeys: String, CodingKey {
-        case id, outcome, error, counts
+        case id, outcome, error, counts, usage
         case agentId = "agent_id"
         case startedAt = "started_at"
         case endedAt = "ended_at"

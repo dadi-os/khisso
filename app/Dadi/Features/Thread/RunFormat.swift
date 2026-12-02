@@ -1,13 +1,5 @@
 import Foundation
 
-/// The entries of one clock minute.
-struct MinuteGroup: Identifiable, Equatable {
-    let clock: String
-    var entries: [RunEntry]
-
-    var id: String { clock + String(entries.first?.ord ?? 0) }
-}
-
 extension RunEntry {
     /// When the entry happened.
     var at: Date {
@@ -32,27 +24,37 @@ enum RunFormat {
         return seconds < 60 ? "Thought for \(seconds)s" : "Thought for \(seconds / 60)m \(seconds % 60)s"
     }
 
-    /// The entries in groups that share a minute, each group with the one clock time it is drawn under.
-    static func inMinutes(_ entries: [RunEntry]) -> [MinuteGroup] {
-        var groups: [MinuteGroup] = []
-        for entry in entries {
-            let clock = AgentTime.clock(entry.at)
-            if let last = groups.last, last.clock == clock {
-                groups[groups.count - 1].entries.append(entry)
-            } else {
-                groups.append(MinuteGroup(clock: clock, entries: [entry]))
-            }
-        }
-        return groups
-    }
-
-    /// A run as one line of a thread: how long it worked ("Working for 40s" while it runs, "Failed after 3m" when it failed,
-    /// else "Worked for 3m") and how many tools it called, left out when none: "Worked for 3m · 6 tool calls".
+    /// What a run's row leads with: "Working for 40s" while it runs, "Failed after 3m" when it failed, else "Worked for 3m".
     static func worked(_ run: RunSummary, now: Date) -> String {
         let span = duration(run, now: now)
-        let words = run.endedAt == nil ? "Working for \(span)" : run.outcome == .failed ? "Failed after \(span)" : "Worked for \(span)"
+        if run.endedAt == nil { return "Working for \(span)" }
+        return run.outcome == .failed ? "Failed after \(span)" : "Worked for \(span)"
+    }
+
+    /// A run's button: the lead, how many tools it called (left out when none) and its tokens, "Worked for 3m · 6 tool calls ·
+    /// 24k tokens".
+    static func label(_ run: RunSummary, now: Date) -> String {
         let calls = run.counts.toolCalls
-        return calls == 0 ? words : "\(words) · \(calls) tool \(calls == 1 ? "call" : "calls")"
+        let parts = [worked(run, now: now), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")", run.usage.total == 0 ? nil : "\(tokens(run.usage.total)) tokens"]
+        return parts.compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The button as VoiceOver reads it: "Worked for 3 minutes, 6 tool calls, 24 thousand tokens".
+    static func spoken(_ run: RunSummary, now: Date) -> String {
+        let calls = run.counts.toolCalls
+        let parts = [RelativeAge.spoken(worked(run, now: now)), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")",
+                     run.usage.total == 0 ? nil : "\(tokens(run.usage.total, spoken: true)) tokens"]
+        return parts.compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// A token count in a few figures: "820", "2.4k", "24k", "1.2M"; `spoken` says it in words ("24 thousand").
+    static func tokens(_ n: Int, spoken: Bool = false) -> String {
+        func figure(_ value: Double) -> String {
+            value < 9.95 ? String(format: "%.1f", value).replacingOccurrences(of: ".0", with: "") : String(Int(value.rounded()))
+        }
+        if Double(n) >= 999_500 { return figure(Double(n) / 1_000_000) + (spoken ? " million" : "M") }
+        if n >= 1000 { return figure(Double(n) / 1000) + (spoken ? " thousand" : "k") }
+        return String(n)
     }
 
     /// How long a run took, or has taken as of `now` when it still runs.
@@ -63,17 +65,25 @@ enum RunFormat {
     /// Input keys that name what a tool call acts on, most telling first.
     private static let targetKeys = ["url", "path", "file_path", "id", "to", "to_agent_id", "query", "command", "name", "instruction", "message", "content"]
 
-    /// The longest a call's target is drawn before it is cut, in characters.
-    private static let targetMax = 72
-
     /// What a tool call acts on, read from its input: the first of the well-known keys with text, else the first text value by key, else empty.
     static func target(_ input: JSONValue) -> String {
         guard let fields = input.object else { return "" }
         let text = targetKeys.lazy.compactMap { fields[$0]?.string }.first { !$0.isEmpty }
             ?? fields.keys.sorted().lazy.compactMap { fields[$0]?.string }.first { !$0.isEmpty }
         guard let text else { return "" }
-        let oneLine = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return oneLine.count > targetMax ? String(oneLine.prefix(targetMax - 1)) + "…" : oneLine
+        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// A tool input as label and value rows: an object's keys in order with each value as text (a string as it is, anything
+    /// else as compact JSON); any other input as one Input row.
+    static func fields(_ input: JSONValue) -> [(label: String, value: String)] {
+        guard let object = input.object else {
+            return input == .null ? [] : [("Input", pretty(input))]
+        }
+        return object.keys.sorted().map { key in
+            let value = object[key] ?? .null
+            return (key.replacingOccurrences(of: "_", with: " "), value.string ?? pretty(value))
+        }
     }
 
     /// A tool input as display text: objects and arrays indented with sorted keys, a string as it is.
