@@ -62,7 +62,7 @@ struct GharPage: View {
             TagPage(store: store, tagId: tag.id)
                 .navigationTransition(.zoom(sourceID: tag.id, in: zoom))
         }
-        .navigationTitle("Ghar")
+        .pinnedLeadingTitle("Ghar")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { GharMenu(store: store, filter: $filter) { naming = true } }
         }

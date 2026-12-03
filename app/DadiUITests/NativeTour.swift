@@ -191,6 +191,7 @@ final class NativeTour: XCTestCase {
         settle()
         tab("Planner")
         shot("planner\(suffix)")
+        openMenu("View", shot: "planner-menu\(suffix)")
         tab("Ghar")
         shot("ghar\(suffix)")
         openMenu("Show", shot: "ghar-menu\(suffix)")

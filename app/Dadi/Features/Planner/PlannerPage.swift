@@ -169,17 +169,9 @@ struct PlannerPage: View {
         }
         .sensoryFeedback(.pick, trigger: route)
         .task(id: planner.changes) { somedayCount = try? await SomedayCount.of(planner) }
-        .navigationTitle(route.section == .checklist ? "Checklist" : label)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarTitleMenu { titleMenu }
+        .pinnedLeadingTitle(route.section == .checklist ? "Checklist" : label)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Today") {
-                    withAnimation(Motion.settle) { route.show(route.section == .timeline && !route.week ? route.mode : .day) }
-                    scrollNow += 1
-                }
-                .disabled(route.section == .checklist)
-            }
+            ToolbarItem(placement: .topBarTrailing) { viewMenu }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { goingTo = true } label: { Label("Go to date", systemImage: "calendar") }
             }
@@ -191,12 +183,22 @@ struct PlannerPage: View {
         }
     }
 
-    /// The title's menu: Day, Week (landscape), Month or Checklist, the one place views are chosen.
-    @ViewBuilder
-    private var titleMenu: some View {
-        Picker("View", selection: Binding(get: { route.week && !landscape ? .day : route.view }, set: { next in withAnimation(Motion.settle) { route.choose(next) } })) {
-            ForEach(PlannerView.allCases.filter { landscape || $0 != .week }, id: \.self) { view in
-                Label(view.rawValue, systemImage: view.symbol).tag(view)
+    /// The bar's view menu, the one place views are chosen: Today, then Day, Week (landscape), Month or Checklist. The page's
+    /// period is its pinned title, as Agents, Chaavi and System pin theirs.
+    private var viewMenu: some View {
+        let current = route.week && !landscape ? PlannerView.day : route.view
+        return GlassMenu(title: "View", symbol: current.symbol) {
+            Section {
+                Button("Today", systemImage: "calendar.badge.clock") {
+                    withAnimation(Motion.settle) { route.show(route.section == .timeline && !route.week ? route.mode : .day) }
+                    scrollNow += 1
+                }
+                .disabled(route.section == .checklist)
+            }
+            Picker("View", selection: Binding(get: { current }, set: { next in withAnimation(Motion.settle) { route.choose(next) } })) {
+                ForEach(PlannerView.allCases.filter { landscape || $0 != .week }, id: \.self) { view in
+                    Label(view.rawValue, systemImage: view.symbol).tag(view)
+                }
             }
         }
     }
