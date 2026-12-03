@@ -11,7 +11,14 @@ struct MessageDecodingTests {
         struct Response: Decodable { let messages: [DurableMessage] }
         let message = try ServiceJSON.verbatim.decode(Response.self, from: Data(json.utf8)).messages[0]
         #expect(message.seq == 26272)
-        #expect(!message.fromUser)
+        #expect(!message.fromUser && message.reminderTitle == nil)
+    }
+
+    /// A reminder firing carries its plain title as `reminder_title`.
+    @Test func decodesAReminderTitle() throws {
+        let json = #"{"seq":3,"from_agent_id":"a","to_agent_id":"a","content":"note","kind":"reminder","reminder_title":"Weekly content batch","created_at":"2026-11-17T19:14:55.568Z"}"#
+        let message = try ServiceJSON.verbatim.decode(DurableMessage.self, from: Data(json.utf8))
+        #expect(message.kind == .reminder && message.reminderTitle == "Weekly content batch")
     }
 
     @Test func namesTheMissingKey() {

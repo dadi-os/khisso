@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// ThoughtRow is one thought of a finished work block at the thread's root, on the messages' leading edge rather than in a
-/// folder: a quiet italic passage on a sage rule, cut to three lines with Read more, which opens it where it stands (Show less
-/// closes it). A block's thoughts sit in time order above its pill, which holds the calls and what reached the agent.
+/// ThoughtRow is one thought inside a work block's open body, in order between the calls around it, never at the thread's
+/// root or folded into a group: a quiet italic passage on a sage rule, its surrounding blank lines trimmed, cut to three lines
+/// with Read more, which opens it where it stands (Show less closes it). `quiet` draws an arrival's excerpt the same way in
+/// plain faint text on a plain rule, so it never reads as the agent's own thinking.
 struct ThoughtRow: View {
     let text: String
+    /// An arrival's excerpt: plain faint text on the plain rule, not an italic thought.
+    var quiet = false
 
     @ReducedMotion private var reduced
     @State private var open = false
@@ -36,17 +39,20 @@ struct ThoughtRow: View {
             }
         }
         .padding(.leading, Spacing.x3)
-        .overlay(alignment: .leading) { Capsule().fill(Color.sageLine).frame(width: 2) }
+        .overlay(alignment: .leading) { Capsule().fill(quiet ? Color.rule : Color.sageLine).frame(width: 2) }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Thought")
+        .accessibilityLabel(quiet ? "Message" : "Thought")
     }
 
+    /// A thought without the blank lines models leave around it, which would draw as an empty line under it.
+    static func tidy(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var passage: some View {
-        Text(text)
+        Text(Self.tidy(text))
             .font(.footnote)
-            .italic()
-            .foregroundStyle(.inkMuted)
+            .italic(!quiet)
+            .foregroundStyle(quiet ? Color.inkFaint : Color.inkMuted)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -2,11 +2,11 @@ import SwiftUI
 
 /// What a status pill opens onto: everything its block's pages carried, its entries oldest first, and, in the live pill, the
 /// model call in flight with all its thinking so far. A finished block opens in the thread and the running one in the live
-/// pill; both draw this. Equatable on what it draws, so the thread's live updates do not rebuild entries that have not changed.
+/// pill; both draw this, thoughts inline between the calls. Equatable on what it draws, so the thread's live updates do not rebuild entries that have not changed.
 struct WorkBody: View, Equatable {
     let block: WorkBlock
     let agentId: String
-    /// True in the live pill: each turn's thinking is a collapsed row and the thought in flight follows the entries.
+    /// True in the live pill: the thought in flight follows the entries.
     var live = false
     /// The agent's model call in flight while it works in this block.
     var thought: HeldThought?
@@ -46,7 +46,7 @@ struct WorkBody: View, Equatable {
             if block.entries.isEmpty && thought == nil {
                 Text(block.running ? "Starting…" : "Nothing recorded.").font(.footnote).foregroundStyle(.inkMuted)
             } else {
-                WorkEntryList(agentId: agentId, workId: block.id, entries: block.entries, thinking: live)
+                WorkEntryList(agentId: agentId, workId: block.id, entries: block.entries)
             }
             if live { LiveThinking(thought: thought) }
         }

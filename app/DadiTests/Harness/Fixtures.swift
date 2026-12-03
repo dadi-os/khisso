@@ -203,8 +203,9 @@ enum Fixtures {
     }
 
     /// The thread as /thread groups it, each block with its entries: each thread message, the finished work that answered
-    /// Ankur's question (after his message 7), and the trailing block after the newest message, which the agent works in
-    /// (`working`, its call in flight on it) or finished (`idle`).
+    /// Ankur's question (after his message 7), the work a reminder started after the agent's answer (after 8; another agent
+    /// started it in `woken`), and the trailing block after the newest message, which the agent works in (`working`, its
+    /// call in flight on it) or finished (`idle`).
     static var threadItems: [[String: Any]] {
         let newest = messages.compactMap { $0["seq"] as? Int }.max()
         let running = hathMode != "idle"
@@ -215,7 +216,11 @@ enum Fixtures {
             if seq == newest {
                 return [item, workBlock("work-\(seq ?? 0)", from: 4, to: running ? nil : 0.5, activeSeconds: 240, toolCalls: 22, running: running, entries: workEntries, inFlight: inFlight)]
             }
-            return seq == 7 ? [item, workBlock("work-7", from: 9, to: 8.5, activeSeconds: 30, toolCalls: 3, entries: workEntriesPast)] : [item]
+            switch seq {
+            case 7: return [item, workBlock("work-7", from: 9, to: 8.5, activeSeconds: 30, toolCalls: 3, entries: workEntriesPast)]
+            case 8: return [item, workBlock("work-8", from: 6, to: 5.5, activeSeconds: 20, toolCalls: 0, entries: workEntriesWoken)]
+            default: return [item]
+            }
         }
     }
 
@@ -228,16 +233,25 @@ enum Fixtures {
     }
 
     static var workEntriesPast: [[String: Any]] {
-        let firing = workMessage("n1", seq: 6, kind: "reminder", from: "cse-431-specialist", to: "cse-431-specialist", "Weekly course review", at: 60 * 22)
         let cut: [String: Any] = ["content": "{\"rows\":[1,2,3]", "is_error": false, "truncated": true, "chars": 9000]
         let failed: [String: Any] = ["content": "login required", "is_error": true, "truncated": false, "chars": 14]
         return [
-            ["ord": 0, "at": ago(60 * 22), "type": "message", "message": firing],
-            ["ord": 1, "at": ago(60 * 22 - 0.2), "type": "turn", "thinking": "Read the course page, then compare the due dates.\nNothing else is open.", "text": "Reading the course page.", "calls": [["id": "p1", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431/schedule"], "log_id": "g3", "result": cut], ["id": "p2", "name": "memory_read", "input": ["query": "due dates"], "log_id": "g4", "result": failed]]],
-            ["ord": 2, "at": ago(60 * 22 - 2), "type": "turn", "thinking": NSNull(), "text": "No changes since last week.", "calls": [Any]()],
-            ["ord": 3, "at": ago(60 * 22 - 3), "type": "message", "message": workMessage("n2", seq: 10, kind: "message", from: "efficiency-specialist", to: "cse-431-specialist",
+            ["ord": 0, "at": ago(60 * 22 - 0.2), "type": "turn", "thinking": "Read the course page, then compare the due dates.\nNothing else is open.\n\n", "text": "Reading the course page.", "calls": [["id": "p1", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431/schedule"], "log_id": "g3", "result": cut], ["id": "p2", "name": "memory_read", "input": ["query": "due dates"], "log_id": "g4", "result": failed]]],
+            ["ord": 1, "at": ago(60 * 22 - 2), "type": "turn", "thinking": NSNull(), "text": "No changes since last week.", "calls": [Any]()],
+            ["ord": 2, "at": ago(60 * 22 - 3), "type": "message", "message": workMessage("n2", seq: 10, kind: "message", from: "efficiency-specialist", to: "cse-431-specialist",
                                                                                           "Ankur's Thursday is full after 3 PM; keep prep before noon.", at: 60 * 22 - 3)],
-            ["ord": 4, "at": ago(60 * 22 - 4), "type": "turn", "thinking": "Prep fits Thursday morning, so the plan stands.", "text": "Noted the morning window.", "calls": [Any]()],
+            ["ord": 3, "at": ago(60 * 22 - 4), "type": "turn", "thinking": "Prep fits Thursday morning, so the plan stands.", "text": "Noted the morning window.", "calls": [Any]()],
+        ]
+    }
+
+    /// The work after the agent's answer: a reminder firing started it (another agent's message in `woken`), then one turn.
+    static var workEntriesWoken: [[String: Any]] {
+        var firing = workMessage("n3", seq: 11, kind: "reminder", from: "cse-431-specialist", to: "cse-431-specialist", "Weekly course review: check the due dates on the course page and note any change.", at: 6)
+        firing["reminder_title"] = "Weekly course review"
+        let note = workMessage("n4", seq: 11, kind: "message", from: "efficiency-specialist", to: "cse-431-specialist", "Ankur moved his Thursday lab to Friday; check the quiz prep still fits.", at: 6)
+        return [
+            ["ord": 0, "at": ago(6), "type": "message", "message": hathMode == "woken" ? note : firing],
+            ["ord": 1, "at": ago(5.6), "type": "turn", "thinking": "The due dates match last week's.", "text": "No changes this week.", "calls": [Any]()],
         ]
     }
 

@@ -2,18 +2,6 @@ import Foundation
 
 /// The words a thread's work blocks and their entries use.
 enum WorkFormat {
-    /// How long a turn thought, from when its step began (the entry before it) to when it was written: "Thought for 12s",
-    /// "Thought for 2m 5s", or "Thought" when the start is unknown or under a second; `spoken` says it in words.
-    static func thoughtFor(_ startedAt: Date?, _ endedAt: Date, spoken: Bool = false) -> String {
-        guard let startedAt else { return "Thought" }
-        let seconds = Int(endedAt.timeIntervalSince(startedAt).rounded())
-        guard seconds >= 1 else { return "Thought" }
-        if spoken {
-            return seconds < 60 ? "Thought for \(seconds) seconds" : "Thought for \(seconds / 60) minutes \(seconds % 60) seconds"
-        }
-        return seconds < 60 ? "Thought for \(seconds)s" : "Thought for \(seconds / 60)m \(seconds % 60)s"
-    }
-
     /// What a finished block's pill leads with: "Failed after 3m" when its newest entry is a failure, else "Worked for 3m",
     /// from the time it spent working (Hath's `active_ms`, gaps left out).
     static func worked(_ block: WorkBlock) -> String {
@@ -48,12 +36,13 @@ enum WorkFormat {
         ])
     }
 
-    /// Who an arrival in a block is from, in words: "Reminder", "Hath's notice", or the sending agent's name (`name` of its id).
+    /// Who an arrival in a block is from, in words: "Reminder", "Hath's notice", or "Planner sent a message" (`name` of the
+    /// sending agent's id).
     static func arrival(_ message: DurableMessage, name: (String) -> String) -> String {
         switch message.kind {
         case .reminder: "Reminder"
         case .notice: "Hath's notice"
-        default: message.fromAgentId.map(name) ?? "A message"
+        default: message.fromAgentId.map { "\(name($0)) sent a message" } ?? "A message arrived"
         }
     }
 

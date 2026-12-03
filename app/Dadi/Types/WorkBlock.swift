@@ -34,11 +34,6 @@ struct WorkBlock: Decodable, Sendable, Hashable, Identifiable {
 
     /// The id of the block that follows the message `seq`, or the one before the first message when nil.
     static func id(after seq: Int?) -> String { seq.map { "work-\($0)" } ?? "work-start" }
-
-    /// The thinking of each of its turns that thought, oldest first, keyed by the turn's `ord`.
-    var thoughts: [(ord: Int, text: String)] {
-        entries.compactMap { if case .turn(let turn) = $0, let thinking = turn.thinking, !thinking.isEmpty { (turn.ord, thinking) } else { nil } }
-    }
 }
 
 /// Model usage summed over a block's model turns.

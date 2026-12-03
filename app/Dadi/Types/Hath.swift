@@ -55,6 +55,8 @@ struct DurableMessage: Decodable, Sendable, Hashable, Identifiable {
     let content: String
     /// Hath's own notes and reminder firings are not part of the thread; a message is `message` or absent.
     let kind: MessageKind?
+    /// A reminder firing's plain title ("Weekly content batch"); nil when it has none and on every other kind.
+    var reminderTitle: String? = nil
     let createdAt: Date
 
     var id: Int { seq }
@@ -69,7 +71,7 @@ struct DurableMessage: Decodable, Sendable, Hashable, Identifiable {
 extension DurableMessage {
     private enum CodingKeys: String, CodingKey {
         case seq, content, kind
-        case fromAgentId = "from_agent_id", toAgentId = "to_agent_id", createdAt = "created_at"
+        case fromAgentId = "from_agent_id", toAgentId = "to_agent_id", createdAt = "created_at", reminderTitle = "reminder_title"
     }
 
     init(from decoder: Decoder) throws {
@@ -79,6 +81,7 @@ extension DurableMessage {
         toAgentId = try c.decodeIfPresent(String.self, forKey: .toAgentId)
         content = try c.decode(String.self, forKey: .content)
         kind = try c.decodeIfPresent(MessageKind.self, forKey: .kind)
+        reminderTitle = try c.decodeIfPresent(String.self, forKey: .reminderTitle)
         createdAt = try c.decode(Date.self, forKey: .createdAt)
     }
 }

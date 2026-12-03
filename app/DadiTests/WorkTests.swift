@@ -44,7 +44,7 @@ struct WorkDecodingTests {
         guard case .arrival(let arrival) = trailing.entries[0], case .turn(let turn) = trailing.entries[1] else { Issue.record("entries out of shape"); return }
         #expect(arrival.message.fromAgentId == "b" && arrival.message.content == "note")
         #expect(turn.calls[0].input.object?["file_path"]?.string == "/a.md", "tool inputs keep the agent's own keys")
-        #expect(trailing.thoughts.map(\.text) == ["Reading the page."])
+        #expect(turn.thinking == "Reading the page.")
     }
 
     @Test func labelsTheBlockPill() throws {
@@ -58,7 +58,7 @@ struct WorkDecodingTests {
         let names = ["b": "Planner"]
         let other = DurableMessage(seq: 1, fromAgentId: "b", toAgentId: "a", content: "x", kind: .message, createdAt: .now)
         let reminder = DurableMessage(seq: 2, fromAgentId: "a", toAgentId: "a", content: "x", kind: .reminder, createdAt: .now)
-        #expect(WorkFormat.arrival(other) { names[$0] ?? $0 } == "Planner" && WorkFormat.arrival(reminder) { $0 } == "Reminder")
+        #expect(WorkFormat.arrival(other) { names[$0] ?? $0 } == "Planner sent a message" && WorkFormat.arrival(reminder) { $0 } == "Reminder")
     }
 
     @Test func lastActiveComesFromTheNewestWork() throws {
@@ -163,12 +163,28 @@ struct WorkEntriesTests {
         #expect(WorkFormat.fields(.null).isEmpty && WorkFormat.fields(.string("go")).map(\.value) == ["go"])
     }
 
-    @Test func aTurnSaysHowLongItThought() {
-        let start = Date(timeIntervalSince1970: 1_000_000)
-        #expect(WorkFormat.thoughtFor(start, start.addingTimeInterval(12)) == "Thought for 12s")
-        #expect(WorkFormat.thoughtFor(start, start.addingTimeInterval(125)) == "Thought for 2m 5s")
-        #expect(WorkFormat.thoughtFor(nil, start) == "Thought" && WorkFormat.thoughtFor(start, start) == "Thought")
-        #expect(WorkFormat.thoughtFor(start, start.addingTimeInterval(12), spoken: true) == "Thought for 12 seconds")
+    @Test func aThoughtDropsTheBlankLinesAroundIt() {
+        #expect(ThoughtRow.tidy("\n\nCompare the dates.\nThen plan.\n\n") == "Compare the dates.\nThen plan.")
+    }
+
+    /// A block whose first entry is `message`, the agent's work after it.
+    private func woken(by message: DurableMessage, ord: Int = 0) throws -> WorkBlock {
+        var block = try #require(try WorkExamples.page().items.compactMap { if case .work(let block) = $0 { block } else { nil } }.first)
+        block.entries = [.arrival(WorkArrival(ord: ord, at: .now, message: message))]
+        return block
+    }
+
+    @Test func aBlockSaysWhatWokeIt() throws {
+        func arrival(_ kind: MessageKind, from: String? = "statement-helper", title: String? = nil) -> DurableMessage {
+            DurableMessage(seq: 1, fromAgentId: from, toAgentId: "a", content: "Pay rent: the note", kind: kind, reminderTitle: title, createdAt: .now)
+        }
+        #expect(WorkWake.of(try woken(by: arrival(.reminder, title: " Pay rent ")), afterAnkur: false)?.marker == "Pay rent")
+        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.marker == "Reminder")
+        #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: false)?.line { $0 == "statement-helper" ? "Statements" : $0 } == "Woken by Statements")
+        #expect(WorkWake.of(try woken(by: arrival(.notice, from: nil)), afterAnkur: false)?.line { $0 } == "Woken by Hath")
+        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.line { $0 } == nil)
+        #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: true) == nil, "Ankur's message woke it")
+        #expect(WorkWake.of(try woken(by: arrival(.message), ord: 3), afterAnkur: false) == nil, "its first entries are not read yet")
     }
 }
 

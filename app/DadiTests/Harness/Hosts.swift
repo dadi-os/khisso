@@ -12,6 +12,8 @@ struct ScenarioHost<Content: View>: View {
     var ghar = "ok"
     /// How many agents are live in Now, from a roster modelled on the real one (see `Fixtures+Roster.swift`); nil keeps the default agents.
     var roster: String?
+    /// How Hath answers in place of hath.txt (`woken`: another agent started the work after the agent's answer); nil reads the file.
+    var hath: String?
     @ViewBuilder let content: () -> Content
     @State private var ready = false
     var body: some View {
@@ -24,6 +26,7 @@ struct ScenarioHost<Content: View>: View {
             try? planner.write(toFile: "\(shotsDir)/../planner.txt", atomically: true, encoding: .utf8)
             try? ghar.write(toFile: "\(shotsDir)/../ghar.txt", atomically: true, encoding: .utf8)
             try? (roster ?? "").write(toFile: "\(shotsDir)/../roster.txt", atomically: true, encoding: .utf8)
+            HarnessState.hathOverride = hath
             HarnessState.paused = false
             HarnessState.statusReads = 0
             ready = true
@@ -508,6 +511,36 @@ struct ActivityPillsHost: View {
         .dynamicTypeSize(size)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.bone.ignoresSafeArea())
+    }
+}
+
+/// The thread's finished blocks open in place, as a tap leaves them (the harness cannot reach a pill inside its HoldCell):
+/// the answer's block with thoughts inline and another agent's arrival, and the reminder-woken block with its marker.
+struct WorkBlocksOpenHost: View {
+    let services: Services
+    @Namespace private var flight
+
+    var body: some View {
+        StoreHost(services: services) { _, _ in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(blocks) { block in
+                        WorkBlockRow(agentId: "cse-431-specialist", block: block, open: true, toggle: {}, flight: flight)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 60)
+            }
+            .background(Color.bone.ignoresSafeArea())
+        }
+    }
+
+    private var blocks: [WorkBlock] {
+        let items = [Fixtures.workBlock("work-7", from: 9, to: 8.5, activeSeconds: 30, toolCalls: 3, entries: Fixtures.workEntriesPast),
+                     Fixtures.workBlock("work-8", from: 6, to: 5.5, activeSeconds: 20, toolCalls: 0, entries: Fixtures.workEntriesWoken)]
+        return items.compactMap { item in
+            (try? JSONSerialization.data(withJSONObject: item)).flatMap { try? ServiceJSON.verbatim.decode(WorkBlock.self, from: $0) }
+        }
     }
 }
 
