@@ -205,6 +205,8 @@ enum HathEvent: Decodable, Sendable, Equatable {
             ))
         case "work_changed":
             self = .workChanged(agentId: try c.decode(String.self, forKey: .agentId))
+        case "schedules_changed":
+            self = .schedulesChanged
         case "router_started":
             self = .routerStarted(runId: try c.decode(String.self, forKey: .runId))
         case "router_finished":

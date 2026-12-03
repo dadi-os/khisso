@@ -18,7 +18,7 @@ import Testing
     // MARK: Documentation
 
     private static var declaration: Regex<(Substring, Substring, Substring, Substring)> { #/^\s*(?:@\w+(?:\([^)]*\))?\s+)*((?:[a-z]+\s+)*?)(struct|class|enum|actor|protocol|typealias|func)\s+([^\s(<:{=]+)/# }
-    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "photoOutput", "numberOfPreviewItems", "previewController", "gestureRecognizer", "application", "encode", "init"]
+    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "photoOutput", "numberOfPreviewItems", "previewController", "gestureRecognizer", "application", "encode", "init", "reduce"]
 
     /// Whether the declaration on `lines[index]` sits inside a function's body, where it is not an export.
     private static func isLocal(_ line: String, at index: Int, in lines: [String]) -> Bool {

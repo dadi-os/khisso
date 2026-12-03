@@ -227,8 +227,8 @@ struct TimeStateTests {
             return TaskStatus(label: plain(found.label), tone: found.tone)
         }
         #expect(status(Day.task("a", closes: Day.at("12:17"))) == TaskStatus(label: "Closes today 12:17 PM · in 17m", tone: .soon))
-        #expect(status(Day.task("b", closes: Day.at("23:59", "2026-11-20"))) == TaskStatus(label: "Closes Fri 11:59 PM · in 5 days", tone: .open))
-        #expect(status(Day.task("c", closes: Day.at("23:59", "2026-11-10"))) == TaskStatus(label: "Past due by 5 days", tone: .late))
+        #expect(status(Day.task("b", closes: Day.at("23:59", "2026-11-20"))) == TaskStatus(label: "Closes Fri 11:59 PM · in 5d", tone: .open))
+        #expect(status(Day.task("c", closes: Day.at("23:59", "2026-11-10"))) == TaskStatus(label: "Past due by 4d", tone: .late))
         #expect(status(Day.task("d")) == TaskStatus(label: "No close date", tone: .none))
         #expect(status(Day.task("e", done: true)) == TaskStatus(label: "Done", tone: .done))
     }
@@ -259,10 +259,10 @@ struct TaskLogicTests {
         func task(_ title: String, hub: Hub?) -> PlanTask {
             PlanTask(id: "t", title: title, body: nil, opensOn: "2026-11-01", closesAt: Day.at("23:59", "2026-11-03"), done: false, verifiedAt: nil, createdAt: Day.noon, updatedAt: Day.noon, pastDue: true, hub: hub, owner: "manual")
         }
-        #expect(TaskLogic.meta(task("Codon survey due", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 12 days · IBIO 150 class")
-        #expect(TaskLogic.meta(task("IBIO 150 — Codon survey", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 12 days")
-        #expect(TaskLogic.meta(task("Read IBIO 150 class notes", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 12 days")
-        #expect(TaskLogic.meta(task("Pay rent", hub: nil), now: Day.noon, calendar: calendar) == "Past due by 12 days")
+        #expect(TaskLogic.meta(task("Codon survey due", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d · IBIO 150 class")
+        #expect(TaskLogic.meta(task("IBIO 150 — Codon survey", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d")
+        #expect(TaskLogic.meta(task("Read IBIO 150 class notes", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d")
+        #expect(TaskLogic.meta(task("Pay rent", hub: nil), now: Day.noon, calendar: calendar) == "Past due by 11d")
     }
 
     @Test func repeatedTitlesGroupUnderOneLabelWithoutTheirNumber() {
