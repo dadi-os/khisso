@@ -1,33 +1,40 @@
 import Foundation
 
-/// A router run that failed, with its own message.
+/// An utterance the router failed to route, with its own message.
 struct RouterFailure: Identifiable, Equatable {
     let id = UUID()
     let message: String
 }
 
-/// The agent threads and the router for Home and every thread, from GET /threads and Hath's events: each thread's summary and
-/// unread count, the messages a thread opens on, the router runs in flight, and Ankur's words sent to an agent or the router.
+/// The agent threads and the router for Home and every thread, from GET /threads, GET /agents/:id/thread and Hath's events:
+/// each thread's summary and unread count, the history each thread holds (its pages merged by key, ThreadHistory), whether the
+/// router is routing, and Ankur's words sent to an agent or the router.
 @MainActor
 @Observable
 final class ThreadsStore {
     private let hath: HathClient
 
     private(set) var threads: [ThreadSummary] = []
-    /// Each agent's messages as last read, so a thread opens already laid out instead of filling in during its push.
-    private(set) var history: [String: [DurableMessage]] = [:]
-    /// The router runs in flight, by id: runs overlap, so the router is active while any is.
-    private(set) var routerRuns: Set<String> = []
+    /// Each agent's thread as held: the newest page and the older pages read since, so a thread opens already laid out
+    /// instead of filling in during its push.
+    private(set) var history: [String: ThreadHistory] = [:]
+    /// Per agent, the page before its oldest held is being read.
+    private(set) var readingOlder: Set<String> = []
+    /// Per agent, why the page before its oldest held could not be read.
+    private(set) var olderErrors: [String: String] = [:]
+    /// True while the router is choosing whom Ankur's words go to: from `router_started` (or GET /router) until the next
+    /// router event.
+    private(set) var routing = false
     /// The newest router failure, so a device that did not send the words can say so.
     private(set) var routerFailure: RouterFailure?
-    /// The newest message from the event stream, for the open thread to pick up.
-    private(set) var live: HathEvent?
+    /// Per agent, bumped on each thread message in its thread from the event stream, so an open thread reads its newest page.
+    private(set) var messageChanges: [String: Int] = [:]
     /// Bumped each time the event stream connects. The stream does not replay what happened while it was down, so the open
     /// thread reloads on it.
     private(set) var connections = 0
     /// Why the threads could not be read.
     private(set) var error: String?
-    /// Why the router's runs or a read mark could not be handled; shown as a toast, not as the agents' error.
+    /// Why the router or a read mark could not be handled; shown as a toast, not as the agents' error.
     private(set) var sideProblem: String?
     /// True once the threads have been read at least once.
     private(set) var loaded = false
@@ -44,8 +51,8 @@ final class ThreadsStore {
     /// What the agent list shows before it has rows.
     var phase: LoadPhase { LoadPhase(loaded: loaded, error: error, isEmpty: threads.isEmpty) }
 
-    /// True while the router is choosing whom Ankur's words go to.
-    var routing: Bool { !routerRuns.isEmpty }
+    /// Units of history one page of a thread holds (Hath's default: each message and each work entry counts one).
+    static let page = 100
 
     /// Ankur's unread replies across every thread.
     var unread: Int { threads.reduce(0) { $0 + $1.unread } }
@@ -66,38 +73,65 @@ final class ThreadsStore {
         }
     }
 
-    /// Loads the router runs already in flight, for a connection that opens mid-run.
+    /// Reads whether the router is routing, for a connection that opens while it routes.
     func loadRouter() async {
         do {
-            routerRuns = Set(try await hath.routerRuns().map(\.runId))
+            routing = try await hath.routing()
         } catch {
             sideProblem = "Couldn't read the router: \(error.localizedDescription)"
         }
     }
 
-    /// Reads `agentId`'s messages ahead of its thread opening. A failure is left to the thread, which reads again and shows why.
-    func preloadThread(agentId: String) async {
-        if let messages = try? await hath.messages(agentId: agentId) {
-            history[agentId] = messages.shown
+    /// Counts the reads of each agent's newest page; a read whose number is no longer the newest drops its answer, since
+    /// reads overlap (an event starts one before the last returns).
+    private var newestReads: [String: Int] = [:]
+
+    /// Reads the newest page of `agentId`'s thread and merges it into what is held (ThreadHistory.newest). Returns the page,
+    /// whose running block's `in_flight` sets the live thought, or nil when a newer read started meanwhile.
+    @discardableResult
+    func readNewest(agentId: String) async throws -> ThreadPage? {
+        let ticket = (newestReads[agentId] ?? 0) + 1
+        newestReads[agentId] = ticket
+        let page = try await hath.thread(agentId: agentId, limit: Self.page)
+        guard newestReads[agentId] == ticket else { return nil }
+        history[agentId] = ThreadHistory.newest(page, over: history[agentId])
+        return page
+    }
+
+    /// Reads the page before the oldest held of `agentId`'s thread and merges it in. One read at a time; a page read while
+    /// the held history was replaced (a newest page that lost track of it) is dropped.
+    func readOlder(agentId: String) async {
+        guard let cursor = history[agentId]?.nextBefore, readingOlder.insert(agentId).inserted else { return }
+        defer { readingOlder.remove(agentId) }
+        do {
+            let page = try await hath.thread(agentId: agentId, limit: Self.page, before: cursor)
+            guard let held = history[agentId], held.nextBefore == cursor else { return }
+            history[agentId] = held.older(page)
+            olderErrors[agentId] = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            olderErrors[agentId] = error.localizedDescription
         }
+    }
+
+    /// Reads `agentId`'s newest page ahead of its thread opening. A failure is left to the thread, which reads again and shows
+    /// why.
+    func preloadThread(agentId: String) async {
+        _ = try? await readNewest(agentId: agentId)
     }
 
     /// How many of the newest threads keep their messages read ahead, so tapping one pushes at once.
     static let warmThreads = 8
 
-    /// Reads ahead the messages of the newest `warmThreads` threads that have none held yet, one at a time, so opening any of
-    /// them pushes a thread that is already laid out. Live messages keep them current (`apply`); the thread reads again as
-    /// it opens. A failed read is left for the tap, which reads before it pushes.
+    /// Reads ahead the newest page of the newest `warmThreads` threads that have none held yet, one at a time, so opening any
+    /// of them pushes a thread that is already laid out; the thread reads again as it opens. A failed read is left for the
+    /// tap, which reads before it pushes.
     func warmHistories() async {
         for thread in threads.prefix(Self.warmThreads) where history[thread.agentId] == nil {
             guard !Task.isCancelled else { return }
             await preloadThread(agentId: thread.agentId)
         }
-    }
-
-    /// `agentId`'s messages, oldest first.
-    func messages(agentId: String) async throws -> [DurableMessage] {
-        try await hath.messages(agentId: agentId)
     }
 
     /// Tells Hath that Ankur has read `agentId`'s thread through `seq`, so every device clears it, and clears it here at
@@ -114,13 +148,11 @@ final class ThreadsStore {
         }
     }
 
-    /// Marks `agentId`'s thread read through its newest message, as opening it would, from the list's hold menu. The messages
-    /// are read first, since the list knows only the unread count; a failure is a side problem, like any read mark's.
+    /// Marks `agentId`'s thread read through its newest message, as opening it would, from the list's hold menu. The newest
+    /// message is read first, since the list knows only the unread count; a failure is a side problem, like any read mark's.
     func markAllRead(agentId: String) async {
         do {
-            let messages = try await hath.messages(agentId: agentId).shown
-            history[agentId] = messages
-            guard let newest = messages.last?.seq else { return }
+            guard let newest = try await hath.messages(agentId: agentId, limit: 20).shown.last?.seq else { return }
             await markRead(agentId: agentId, through: newest)
         } catch is CancellationError {
             return
@@ -150,20 +182,16 @@ final class ThreadsStore {
     func apply(_ event: HathEvent) async {
         switch event {
         case .message(let agentId, let message):
-            live = event
-            if message.inHumanThread, message.conversational, var held = history[agentId], !held.contains(where: { $0.seq == message.seq }) {
-                held.append(message)
-                history[agentId] = held.sorted { $0.seq < $1.seq }
-            }
+            if message.inHumanThread { messageChanges[agentId, default: 0] += 1 }
             await load()
         case .threadRead(let agentId, let readSeq, let unread):
             setRead(agentId, readSeq: readSeq, unread: unread)
-        case .routerStarted(let runId):
-            routerRuns.insert(runId)
-        case .routerFinished(let runId):
-            routerRuns.remove(runId)
-        case .routerFailed(let runId, let message):
-            routerRuns.remove(runId)
+        case .routerStarted:
+            routing = true
+        case .routerFinished:
+            routing = false
+        case .routerFailed(let message):
+            routing = false
             routerFailure = RouterFailure(message: message)
         case .workChanged, .schedulesChanged, .agentPresence, .agentThought, .unhandled:
             break

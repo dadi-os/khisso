@@ -1,14 +1,22 @@
 import SwiftUI
 import UIKit
 
-/// HoldItem is one action of a hold menu: drawn by UIKit in the context menu and offered to VoiceOver as the cell's actions.
+/// HoldItem is one line of a hold menu: an action, drawn by UIKit in the context menu and offered to VoiceOver as the cell's
+/// actions, or, with no `perform`, a line of detail the menu shows and nothing runs (a status pill's usage).
 struct HoldItem: Identifiable {
     let title: String
-    let symbol: String
+    var symbol: String?
     /// Drawn in red and placed as the menu asks (Stop).
     var destructive = false
-    /// Runs the action once the menu has closed.
-    let perform: () -> Void
+    /// Runs the action once the menu has closed; nil for a line of detail.
+    let perform: (() -> Void)?
+
+    init(title: String, symbol: String? = nil, destructive: Bool = false, perform: (() -> Void)? = nil) {
+        self.title = title
+        self.symbol = symbol
+        self.destructive = destructive
+        self.perform = perform
+    }
 
     var id: String { title }
 }
@@ -20,9 +28,16 @@ struct HoldItem: Identifiable {
 /// dismiss; the card fades out once the cell is set back, or 0.25 s after a tap, a cancel or a scroll. Chosen on the phone from
 /// HoldLab's variants (V7, Ankur, 2026-12-03). UIKit because SwiftUI's `.contextMenu` cannot set the preview's platter or
 /// show a touch-down state that is not captured inside the lift. The cell is hosted, so SwiftUI's environment is passed in.
+/// A capsule (the status pill) passes half its height as `corner`, so the card and the platter are its shape.
 struct HoldCell<Content: View>: UIViewRepresentable {
     /// What a tap does.
     let action: () -> Void
+    /// The menu's title, over its sections; nil for none.
+    var title: String?
+    /// The card's and the platter's corner radius.
+    var corner: CGFloat = Radius.card
+    /// Takes its content's width, up to the width offered, instead of the whole width (a shut status pill).
+    var hugs = false
     /// The menu's sections, divided by separators; empty sections are left out.
     let menu: [[HoldItem]]
     @ViewBuilder let content: Content
@@ -34,21 +49,25 @@ struct HoldCell<Content: View>: UIViewRepresentable {
     func updateUIView(_ view: HoldCellView, context: Context) {
         view.host.rootView = root(context)
         view.menu = menu.filter { !$0.isEmpty }
+        view.title = title
+        view.corner = corner
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: HoldCellView, context: Context) -> CGSize? {
         let fit = uiView.host.sizeThatFits(in: CGSize(width: proposal.width ?? .greatestFiniteMagnitude, height: .greatestFiniteMagnitude))
-        return CGSize(width: proposal.width ?? fit.width, height: fit.height)
+        return CGSize(width: hugs ? min(fit.width, proposal.width ?? fit.width) : proposal.width ?? fit.width, height: fit.height)
     }
 
     private func root(_ context: Context) -> AnyView {
-        let items = menu.flatMap { $0 }
+        let items = menu.flatMap { $0 }.filter { $0.perform != nil }
         return AnyView(
-            Button(action: action) { content.contentShape(.rect(cornerRadius: Radius.card, style: .continuous)) }
+            Button(action: action) { content.contentShape(.rect(cornerRadius: corner, style: .continuous)) }
                 .buttonStyle(Unpressed())
                 .accessibilityActions {
                     ForEach(items) { item in
-                        Button(item.title, systemImage: item.symbol, role: item.destructive ? .destructive : nil, action: item.perform)
+                        Button(role: item.destructive ? .destructive : nil) { item.perform?() } label: {
+                            if let symbol = item.symbol { Label(item.title, systemImage: symbol) } else { Text(item.title) }
+                        }
                     }
                 }
                 .environment(\.self, context.environment)
@@ -67,6 +86,12 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     let host: UIHostingController<AnyView>
     /// The menu's sections, already without empty ones.
     var menu: [[HoldItem]] = []
+    /// The menu's title.
+    var title: String?
+    /// The card's and the platter's corner radius.
+    var corner: CGFloat = Radius.card {
+        didSet { card.layer.cornerRadius = corner }
+    }
     private let card = UIView()
     /// True from the lift until the menu has closed, so the end of the touch leaves the card up under the lifted cell.
     private var lifted = false
@@ -116,11 +141,12 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
 
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
         guard !menu.isEmpty else { return nil }
-        let sections = menu
+        let sections = menu, title = title ?? ""
         return UIContextMenuConfiguration(identifier: "hold" as NSString, previewProvider: nil) { _ in
-            UIMenu(children: sections.map { section in
+            UIMenu(title: title, children: sections.map { section in
                 UIMenu(options: .displayInline, children: section.map { item in
-                    UIAction(title: item.title, image: UIImage(systemName: item.symbol), attributes: item.destructive ? .destructive : []) { _ in item.perform() }
+                    let attributes: UIMenuElement.Attributes = item.perform == nil ? .disabled : item.destructive ? .destructive : []
+                    return UIAction(title: item.title, image: item.symbol.flatMap { UIImage(systemName: $0) }, attributes: attributes) { _ in item.perform?() }
                 })
             })
         }
@@ -143,7 +169,7 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
 
     private func preview() -> UITargetedPreview {
         let parameters = UIPreviewParameters()
-        parameters.visiblePath = UIBezierPath(roundedRect: bounds, cornerRadius: Radius.card)
+        parameters.visiblePath = UIBezierPath(roundedRect: bounds, cornerRadius: corner)
         parameters.backgroundColor = .boneRaised
         return UITargetedPreview(view: self, parameters: parameters)
     }

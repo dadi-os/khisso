@@ -11,8 +11,8 @@ struct HeldThought: Sendable, Equatable, Hashable {
 
 /// ThoughtStitcher keeps at most one thought per agent, as hath docs/thread-api.md (Live thinking) says: an `agent_thought`
 /// with another step, or with `reset`, replaces what is held; one with the same step replaces it when its `seq` is higher.
-/// `thinking` is the whole thinking so far, so any one event is enough. A block's `in_flight`, read on `work_changed`, sets
-/// what is held (`seeded`), and none drops it.
+/// `thinking` is the whole thinking so far, so any one event is enough. The running block's `in_flight`, read with the newest
+/// page of the thread, sets what is held (`seeded`), and none drops it.
 enum ThoughtStitcher {
     /// What is held after `event`.
     static func next(_ held: HeldThought?, _ event: AgentThought) -> HeldThought {
@@ -21,8 +21,12 @@ enum ThoughtStitcher {
         return HeldThought(step: event.step, text: event.thinking, startedAt: startedAt, seq: event.seq)
     }
 
-    /// What is held once a block's `in_flight` is read: the call in flight as Hath has it, or nothing when none is.
-    static func seeded(_ inFlight: WorkPage.InFlight?) -> HeldThought? {
-        inFlight.map { HeldThought(step: $0.step, text: $0.thinking, startedAt: $0.startedAt, seq: nil) }
+    /// What is held once the running block's `in_flight` is read: the call in flight as Hath has it, or nothing when none is
+    /// (which is how a written step stops showing as live). A held thought of the same call that has streamed further than
+    /// the read is kept.
+    static func seeded(_ held: HeldThought?, _ inFlight: WorkInFlight?) -> HeldThought? {
+        guard let inFlight else { return nil }
+        if let held, held.step == inFlight.step, held.text.count >= inFlight.thinking.count { return held }
+        return HeldThought(step: inFlight.step, text: inFlight.thinking, startedAt: inFlight.startedAt, seq: nil)
     }
 }

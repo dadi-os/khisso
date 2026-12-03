@@ -14,33 +14,47 @@ enum WorkFormat {
         return seconds < 60 ? "Thought for \(seconds)s" : "Thought for \(seconds / 60)m \(seconds % 60)s"
     }
 
-    /// What a work block's button leads with: "Working for 40s" while the agent works in it, "Failed after 3m" when its latest
-    /// stretch failed, else "Worked for 3m". `seconds` is the time it spent working.
-    static func worked(_ block: WorkBlock, seconds: TimeInterval) -> String {
-        let span = RelativeAge.span(seconds)
-        if block.running { return "Working for \(span)" }
+    /// What a finished block's pill leads with: "Failed after 3m" when its newest entry is a failure, else "Worked for 3m",
+    /// from the time it spent working (Hath's `active_ms`, gaps left out).
+    static func worked(_ block: WorkBlock) -> String {
+        let span = RelativeAge.span(Double(block.activeMs) / 1000)
         return block.failed ? "Failed after \(span)" : "Worked for \(span)"
     }
 
-    /// The time a block spent working as of `now`: Hath's `active_ms` as of `readAt`, plus the time since while it runs.
-    static func seconds(_ block: WorkBlock, readAt: Date, now: Date) -> TimeInterval {
-        Double(block.activeMs) / 1000 + (block.running ? max(0, now.timeIntervalSince(readAt)) : 0)
+    /// The quieter facts after the lead: its tool calls (left out when none) and every token its calls moved: " · 6 tool calls
+    /// · 24k tokens".
+    static func facts(_ block: WorkBlock) -> String {
+        let calls = block.toolCalls, total = block.usage.total
+        let parts = [calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")", total == 0 ? nil : "\(tokens(total)) tokens"]
+        return parts.compactMap { $0 }.map { " · \($0)" }.joined()
     }
 
-    /// A block's button: the lead, its tool calls (left out when none) and its tokens: "Worked for 3m · 6 tool calls · 24k
-    /// tokens".
-    static func label(_ block: WorkBlock, seconds: TimeInterval) -> String {
+    /// The pill as VoiceOver reads it: "Worked for 3 minutes, 6 tool calls, 24 thousand tokens".
+    static func spoken(_ block: WorkBlock) -> String {
         let calls = block.toolCalls, total = block.usage.total
-        let parts = [worked(block, seconds: seconds), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")", total == 0 ? nil : "\(tokens(total)) tokens"]
-        return parts.compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// The button as VoiceOver reads it: "Worked for 3 minutes, 6 tool calls, 24 thousand tokens".
-    static func spoken(_ block: WorkBlock, seconds: TimeInterval) -> String {
-        let calls = block.toolCalls, total = block.usage.total
-        let parts = [RelativeAge.spoken(worked(block, seconds: seconds)), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")",
+        let parts = [RelativeAge.spoken(worked(block)), calls == 0 ? nil : "\(calls) tool \(calls == 1 ? "call" : "calls")",
                      total == 0 ? nil : "\(tokens(total, spoken: true)) tokens"]
         return parts.compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The usage a pill's hold menu lists, as Thaali's tooltip does: the tokens processed as its title, each part, then plainly
+    /// how many model calls and how many tool calls.
+    static func usage(_ block: WorkBlock) -> (title: String, lines: [[String]]) {
+        let usage = block.usage
+        return ("\(usage.total.formatted()) tokens processed", [
+            ["Read from cache \(usage.cacheRead.formatted())", "Written to cache \(usage.cacheWrite.formatted())",
+             "Read fresh \(usage.inputTokens.formatted())", "Written \(usage.outputTokens.formatted())"],
+            ["\(usage.calls.formatted()) model \(usage.calls == 1 ? "call" : "calls")", "\(block.toolCalls.formatted()) tool \(block.toolCalls == 1 ? "call" : "calls")"],
+        ])
+    }
+
+    /// Who an arrival in a block is from, in words: "Reminder", "Hath's notice", or the sending agent's name (`name` of its id).
+    static func arrival(_ message: DurableMessage, name: (String) -> String) -> String {
+        switch message.kind {
+        case .reminder: "Reminder"
+        case .notice: "Hath's notice"
+        default: message.fromAgentId.map(name) ?? "A message"
+        }
     }
 
     /// A token count in a few figures: "820", "2.4k", "24k", "1.2M"; `spoken` says it in words ("24 thousand").

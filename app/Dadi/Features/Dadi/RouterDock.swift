@@ -21,7 +21,7 @@ final class RouterDock {
     }
 
     /// Uploads the staged files to the month's Inbox through `store`, then hands the router one link per file and the
-    /// draft. `sent` runs with each message the router sent, once it is done; a run that sent nothing is a valid outcome
+    /// draft. `sent` runs with each message the router sent, once it is done; routing that sent nothing is a valid outcome
     /// and leaves the dock quiet. `failed` runs with the reason after the draft is back in the composer, the files
     /// with their own upload states so a retry skips those already on the box.
     func send(threads: ThreadsStore, files store: FilesStore, sent: @escaping @MainActor ([RoutedMessage]) -> Void, failed: @escaping @MainActor (String) -> Void) {
@@ -51,10 +51,10 @@ final class RouterDock {
 
 /// The dock: a glass capsule above the tab bar that opens the composer. It says
 /// what the router is doing, whichever device started it: Talk to Dadi at rest, "Dadi is routing…" with the mark's arc
-/// turning while a run is in flight (until Hath's `router_finished`).
+/// turning while the router routes (from `router_started` until its next event).
 struct RouterDockBar: View {
     let dock: RouterDock
-    /// True while any router run is in flight, here or on another device.
+    /// True while the router is routing, here or on another device.
     let active: Bool
     /// False while dadi is out of reach: the dock dims and cannot be opened.
     let online: Bool

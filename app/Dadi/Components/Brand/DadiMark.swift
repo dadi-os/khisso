@@ -4,7 +4,7 @@ import SwiftUI
 /// the dock bar's, the landscape bar button's and the thread bar's routing mark. The arc stops under Reduce Motion.
 struct DadiMark: View {
     var size: CGFloat = 26
-    /// True while a router run is in flight: the arc turns.
+    /// True while the router is routing: the arc turns.
     var active = false
     var tint: Color = .sageDeep
     @State private var turn = false

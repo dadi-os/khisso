@@ -12,7 +12,7 @@ private final class FakeNode: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         Self.seen.append("\(request.value(forHTTPHeaderField: "X-Node") ?? "?") \(request.url?.path ?? "")")
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(#"{"threads":[],"running":[]}"#.utf8))
+        client?.urlProtocol(self, didLoad: Data(#"{"threads":[],"routing":false}"#.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 

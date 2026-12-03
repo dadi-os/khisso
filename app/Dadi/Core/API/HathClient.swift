@@ -7,7 +7,7 @@ struct HathClient: Sendable {
     /// DNS records, not configuration.
     static let baseURL = URL(string: "http://hath.dadi")!
 
-    /// The router runs every agent it hands work to before answering.
+    /// The router waits on every agent it hands work to before answering.
     static let routerTimeout: TimeInterval = 300
 
     /// A raw log row can run to megabytes.
@@ -46,10 +46,11 @@ struct HathClient: Sendable {
     /// The threads Hath last listed on this phone, nil before the first answer.
     static func cachedThreads() -> [ThreadSummary]? { HathCache.read(HathCache.threads).flatMap { try? threads(from: $0) } }
 
-    /// GET /agents/:id/messages: a thread's history, oldest first; `limit` keeps only the newest messages.
+    /// GET /agents/:id/messages: a thread's messages, oldest first; `limit` keeps only the newest. Read verbatim, as /thread
+    /// is, since DurableMessage names its wire keys.
     func messages(agentId: String, limit: Int? = nil) async throws -> [DurableMessage] {
         struct Response: Decodable { let messages: [DurableMessage] }
-        let response: Response = try await client.get("/agents/\(agentId)/messages", query: limit.map { [URLQueryItem(name: "limit", value: String($0))] } ?? [])
+        let response: Response = try await client.get("/agents/\(agentId)/messages", query: limit.map { [URLQueryItem(name: "limit", value: String($0))] } ?? [], decoder: ServiceJSON.verbatim)
         return response.messages
     }
 
@@ -70,20 +71,13 @@ struct HathClient: Sendable {
     /// The agents Hath last listed on this phone, nil before the first answer.
     static func cachedAgents() -> [AgentRecord]? { HathCache.read(HathCache.agents).flatMap { try? agents(from: $0) } }
 
-    /// GET /agents/:id/thread: a page of the agent's thread (messages and the work blocks between them), the newest when
-    /// `before` is nil; pass a page's `nextBefore` for the page before it.
+    /// GET /agents/:id/thread: a page of the agent's thread (messages and the work blocks between them, each with its entries
+    /// on the page), the newest `limit` units when `before` is nil; pass a page's `nextBefore` for the page before it. Tool
+    /// inputs keep the agent's own keys, so it is read verbatim.
     func thread(agentId: String, limit: Int, before: String? = nil) async throws -> ThreadPage {
         var query = [URLQueryItem(name: "limit", value: String(limit))]
         if let before { query.append(URLQueryItem(name: "before", value: before)) }
-        return try await client.get("/agents/\(agentId)/thread", query: query, decoder: ServiceJSON.decoder)
-    }
-
-    /// GET /agents/:id/work/:work_id: a page of a work block's newest entries before the entry `before` (an `ord`), the newest
-    /// when nil. Tool inputs keep the agent's own keys, so it is read verbatim.
-    func work(agentId: String, workId: String, limit: Int, before: Int? = nil) async throws -> WorkPage {
-        var query = [URLQueryItem(name: "limit", value: String(limit))]
-        if let before { query.append(URLQueryItem(name: "before", value: String(before))) }
-        return try await client.get("/agents/\(agentId)/work/\(workId)", query: query, decoder: ServiceJSON.verbatim)
+        return try await client.get("/agents/\(agentId)/thread", query: query, decoder: ServiceJSON.verbatim)
     }
 
     /// GET /agents/:id/logs/:log_id: one raw log row, for a tool result a work block cut short.
@@ -122,10 +116,10 @@ struct HathClient: Sendable {
         try await client.post("/agents/\(agentId)/read", body: ThreadReadRequest(seq: seq))
     }
 
-    /// GET /router: the router runs in flight, for a device that connects mid-run.
-    func routerRuns() async throws -> [RouterRuns.Run] {
-        let response: RouterRuns = try await client.get("/router")
-        return response.running
+    /// GET /router: whether the router is routing now, for a device that connects while it routes.
+    func routing() async throws -> Bool {
+        let response: RouterState = try await client.get("/router")
+        return response.routing
     }
 
     /// POST /router: hand words to the router, which sends them on as Ankur. Files go as `box://` links in `content`.

@@ -27,6 +27,11 @@ struct HomeView: View {
         var isThread: Bool {
             if case .thread = self { true } else { false }
         }
+
+        /// Whether going from this page to `next` swaps one thread for another (the split view's detail, a toast's thread):
+        /// the new thread takes the old one's place at once, so nothing of the old one (its helper pins, its status pill)
+        /// lingers on screen while it fades out.
+        func swapsThread(for next: Page) -> Bool { isThread && next.isThread && self != next }
     }
 
     /// The dock's five tabs.

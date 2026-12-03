@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// SheetDisclosure is the one disclosure of sheets and thread runs (the charter, a tool call, a thought): a full-width
+/// SheetDisclosure is the one disclosure of sheets and work blocks (the charter, a tool call, an arrival): a full-width
 /// plain button row, its label beside a chevron that turns, over content that is built only while it is open. Opening grows
 /// the row under a clip, so the content is uncovered as the rows below move down rather than faded in over them; under Reduce
 /// Motion it opens at once. Its owner holds whether it is open, so every row opens and closes on its own.
@@ -9,9 +9,9 @@ struct SheetDisclosure<Label: View, Content: View>: View {
     let open: Bool
     /// Opens or closes the row; called inside the opening animation.
     let toggle: () -> Void
-    /// A smaller row, for a tool call or a thought inside an open run.
+    /// A smaller row, for a tool call or a thought inside an open work block.
     var compact = false
-    /// The row's UI-test identifier ("run-row").
+    /// The row's UI-test identifier.
     var identifier = ""
     @ViewBuilder let label: () -> Label
     @ViewBuilder let content: () -> Content

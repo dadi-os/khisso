@@ -30,9 +30,13 @@ struct AgentSurfaceTests {
         #expect(facts[0].agentId == "b" && facts[1].value == "13d ago")
         #expect([LastActive.reading, .failed, .never, .working].map { AgentFacts.lastActiveText($0, now: now) } == ["—", "Unknown", "Never", "Working now"])
     }
-    @Test func theActivityChipSaysOnlyWorkingOrWaiting() {
-        #expect(ActivityChip.label(.working) == "working" && ActivityChip.label(.waiting) == "waiting")
-        #expect(ActivityChip.label(.idle) == nil)
+    @Test func theLivePillSaysOnlyWorkingOrWaitingAndStaysWhileItsBlockRuns() {
+        #expect(ThreadFloat.kind(state: .working, running: false, landed: false) == .working)
+        #expect(ThreadFloat.kind(state: .waiting, running: false, landed: false) == .waiting)
+        #expect(ThreadFloat.kind(state: .idle, running: false, landed: false) == nil)
+        #expect(ThreadFloat.kind(state: .idle, running: true, landed: false) == .working, "presence went idle before the newest page")
+        #expect(ThreadFloat.kind(state: .working, running: false, landed: true) == nil, "its block landed before presence moved on")
+        #expect(ThreadFloat.kind(state: .waiting, running: false, landed: true) == .waiting)
     }
 
     @Test func tilesSayWhatPresenceSays() throws {
@@ -122,7 +126,7 @@ struct AgentSurfaceTests {
             override func startLoading() {
                 Catcher.seen.append("\(request.httpMethod!) \(request.url!.path)")
                 client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
-                client?.urlProtocol(self, didLoad: Data(#"{"agent_id":"a","ended_run":true,"stopped_tasks":["task/browser/1"],"halt_failed":[{"task":"task/browser/2","error":"nas"}]}"#.utf8))
+                client?.urlProtocol(self, didLoad: Data(#"{"stopped_tasks":["task/browser/1"],"halt_failed":[{"task":"task/browser/2","error":"nas"}]}"#.utf8))
                 client?.urlProtocolDidFinishLoading(self)
             }
             override func stopLoading() {}
@@ -133,6 +137,6 @@ struct AgentSurfaceTests {
         try await hath.cancelReminder("m1")
         let result = try await hath.stop(agentId: "a")
         #expect(Catcher.seen == ["DELETE /reminders/m1", "POST /agents/a/stop"])
-        #expect(result.endedRun && result.haltFailed.first?.task == "task/browser/2")
+        #expect(result.stoppedTasks == ["task/browser/1"] && result.haltFailed.first?.task == "task/browser/2")
     }
 }

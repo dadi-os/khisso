@@ -19,6 +19,10 @@ enum Motion {
     static let fast = Animation.easeOut(duration: 0.18)
     /// A ticked row leaving its group.
     static let exit = Animation.smooth(duration: 0.32)
+    /// The status pill growing open or shut (Thaali's WorkPill: width and corners over 280 ms).
+    static let grow = Animation.smooth(duration: 0.28)
+    /// The live status pill leaving the composer and landing in the thread as its block (Thaali's 420 ms flight).
+    static let flight = Animation.smooth(duration: 0.42)
     /// How long a ticked row waits before it changes group, so the tick is seen first.
     static let exitDelay: Duration = .milliseconds(380)
 }

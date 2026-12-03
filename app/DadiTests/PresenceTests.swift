@@ -45,7 +45,7 @@ struct PresenceTests {
     @Test func readsPresenceAndThoughtEvents() async throws {
         let lines = AsyncStream<String> { continuation in
             continuation.yield(#"data: {"type":"agent_presence","agent_id":"a","presence":{"state":"working","activity":"Thinking","waiting_on":[],"since":"2026-11-29T18:00:02.114Z"},"at":"2026-11-29T18:00:02.200Z"}"#)
-            continuation.yield(#"data: {"type":"agent_thought","agent_id":"a","run_id":"w1","step":2,"text":"…the quiz is Thursday","thinking":"the quiz is Thursday","seq":1,"at":"2026-11-29T18:00:03.000Z"}"#)
+            continuation.yield(#"data: {"type":"agent_thought","agent_id":"a","step":2,"text":"…the quiz is Thursday","thinking":"the quiz is Thursday","seq":1,"at":"2026-11-29T18:00:03.000Z"}"#)
             continuation.yield(#"data: {"type":"agent_spawned","agent_id":"b","at":"2026-11-29T18:00:03.000Z"}"#)
             continuation.finish()
         }

@@ -48,13 +48,14 @@ import Testing
         return (ThreadsStore(hath: hath), AgentsStore(hath: hath))
     }
 
-    @Test func routerRunsOverlapAndTheRouterIsBusyWhileAnyIsInFlight() async {
+    @Test func theRouterRoutesFromItsStartToItsNextEvent() async {
         let (threads, _) = stores()
-        await threads.apply(.routerStarted(runId: "a"))
-        await threads.apply(.routerStarted(runId: "b"))
-        await threads.apply(.routerFinished(runId: "a"))
+        await threads.apply(.routerStarted)
         #expect(threads.routing)
-        await threads.apply(.routerFailed(runId: "b", message: "no agent"))
+        await threads.apply(.routerFinished)
+        #expect(!threads.routing)
+        await threads.apply(.routerStarted)
+        await threads.apply(.routerFailed(message: "no agent"))
         #expect(!threads.routing)
         #expect(threads.routerFailure?.message == "no agent")
     }
@@ -71,7 +72,7 @@ import Testing
     @Test func eachDomainIgnoresTheOthersEvents() async {
         let (threads, agents) = stores()
         await threads.apply(.schedulesChanged)
-        await agents.apply(.routerStarted(runId: "a"))
+        await agents.apply(.routerStarted)
         #expect(!threads.routing)
         #expect(agents.scheduleChanges == 0)
     }

@@ -62,18 +62,14 @@ enum Fixtures {
         case ("hath.dadi", "POST", "/router"): return ["messages": [["to_agent_id": "finance-specialist", "content": "Move the rent reminder to the 28th.", "seq": 3, "created_at": ago(0)]]]
         case ("hath.dadi", "GET", "/router"):
             let mode = (try? String(contentsOfFile: "\(shotsDir)/../router.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return ["running": mode == "running" ? [["run_id": "r1", "at": ago(0)]] : [Any]()]
+            return ["routing": mode == "running"]
         case ("hath.dadi", "GET", "/threads"): return ["threads": threads]
         case ("hath.dadi", "GET", "/agents"): return ["agents": agents]
-        case ("hath.dadi", "POST", let p) where p.hasSuffix("/stop"): return ["agent_id": "x", "ended_run": true, "stopped_tasks": [Any](), "halt_failed": [Any]()]
+        case ("hath.dadi", "POST", let p) where p.hasSuffix("/stop"): return ["stopped_tasks": [Any](), "halt_failed": [Any]()]
         case ("hath.dadi", "DELETE", _): return ["cancelled": true]
         case ("hath.dadi", "GET", let p) where p.hasSuffix("/messages"): return ["messages": messages]
         case ("hath.dadi", "GET", let p) where p.hasSuffix("/reminders"): return hathMode == "noreminders" ? ["reminders": [Any]()] : reminders
-        case ("hath.dadi", "GET", let p) where p.hasSuffix("/thread"): return ["items": threadItems, "next_before": NSNull()]
-        case ("hath.dadi", "GET", let p) where p.contains("/work/"):
-            let trailing = p.hasSuffix("/work-9")
-            return ["entries": trailing ? workEntries : workEntriesPast, "next_before": NSNull(),
-                    "in_flight": trailing ? ["step": 3, "thinking": "The course page lists the quiz; next I check the lab slot.", "started_at": ago(2.9)] : NSNull()]
+        case ("hath.dadi", "GET", let p) where p.hasSuffix("/thread"): return threadPage(before: body["before"] as? String)
         case ("hath.dadi", "GET", let p) where p.hasPrefix("/agents/"):
             return agents[0]
         case ("hath.dadi", "POST", let p) where p.hasSuffix("/read"): return ["agent_id": p.split(separator: "/").dropLast().last.map(String.init) ?? "x", "read_seq": 10_000, "unread": 0]
@@ -121,7 +117,7 @@ enum Fixtures {
     }
 
     /// The scene's agent state: working, waiting, idle or long (a long thread) (file `hath.txt`).
-    static var hathMode: String { (try? String(contentsOfFile: "\(shotsDir)/../hath.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "working" }
+    static var hathMode: String { HarnessState.hathOverride ?? (try? String(contentsOfFile: "\(shotsDir)/../hath.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "working" }
 
     /// Hath writes whole seconds with an offset.
     static func iso(_ fractional: String) -> String { fractional.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression) }
@@ -188,33 +184,46 @@ enum Fixtures {
         ]
     }
 
-    static func workBlock(_ id: String, from: Double, to: Double?, activeSeconds: Int, toolCalls: Int, running: Bool = false, failed: Bool = false) -> [String: Any] {
+    static func workBlock(_ id: String, from: Double, to: Double?, activeSeconds: Int, toolCalls: Int, running: Bool = false, failed: Bool = false,
+                          entries: [[String: Any]] = [], inFlight: Any = NSNull()) -> [String: Any] {
         ["type": "work", "id": id, "from_at": ago(from), "to_at": to.map { ago($0) } ?? NSNull(), "active_ms": activeSeconds * 1000, "tool_calls": toolCalls,
-         "usage": ["calls": 3, "input_tokens": 1200, "output_tokens": 2400, "cache_write": 8000, "cache_read": 60000], "running": running, "failed": failed]
+         "usage": ["calls": 3, "input_tokens": 1200, "output_tokens": 2400, "cache_write": 8000, "cache_read": 60000], "running": running, "failed": failed,
+         "entries": entries, "in_flight": inFlight]
+    }
+
+    /// A page of /thread: everything, or in the long thread the newest dozen items with a cursor to the rest (View more).
+    static func threadPage(before: String?) -> [String: Any] {
+        let items = threadItems
+        guard hathMode == "long", items.count > 12 else { return ["items": items, "next_before": NSNull()] }
+        return before == nil ? ["items": Array(items.suffix(12)), "next_before": "c1"] : ["items": Array(items.dropLast(12)), "next_before": NSNull()]
     }
 
     static func workMessage(_ id: String, seq: Int, kind: String, from: Any, to: Any, _ content: String, at minutes: Double) -> [String: Any] {
         ["id": id, "seq": seq, "kind": kind, "from_agent_id": from, "to_agent_id": to, "content": content, "created_at": ago(minutes)]
     }
 
-    /// The thread as /thread groups it: each thread message, the finished work that answered Ankur's question (after his first
-    /// message), and the trailing block the agent works in since his last.
+    /// The thread as /thread groups it, each block with its entries: each thread message, the finished work that answered
+    /// Ankur's question (after his message 7), and the trailing block after the newest message, which the agent works in
+    /// (`working`, its call in flight on it) or finished (`idle`).
     static var threadItems: [[String: Any]] {
-        messages.flatMap { message -> [[String: Any]] in
-            let item: [String: Any] = ["type": "message", "message": message.merging(["id": "m\(message["seq"] ?? 0)"]) { first, _ in first }]
-            switch message["seq"] as? Int {
-            case 7: return [item, workBlock("work-7", from: 9, to: 8.5, activeSeconds: 30, toolCalls: 3)]
-            case 9: return [item, workBlock("work-9", from: 4, to: nil, activeSeconds: 240, toolCalls: 22, running: true)]
-            default: return [item]
+        let newest = messages.compactMap { $0["seq"] as? Int }.max()
+        let running = hathMode != "idle"
+        let inFlight: Any = running ? ["step": 3, "thinking": "The course page lists the quiz; next I check the lab slot.", "started_at": ago(2.9)] : NSNull()
+        return messages.flatMap { message -> [[String: Any]] in
+            let seq = message["seq"] as? Int
+            let item: [String: Any] = ["type": "message", "message": message.merging(["id": "m\(seq ?? 0)"]) { first, _ in first }]
+            if seq == newest {
+                return [item, workBlock("work-\(seq ?? 0)", from: 4, to: running ? nil : 0.5, activeSeconds: 240, toolCalls: 22, running: running, entries: workEntries, inFlight: inFlight)]
             }
+            return seq == 7 ? [item, workBlock("work-7", from: 9, to: 8.5, activeSeconds: 30, toolCalls: 3, entries: workEntriesPast)] : [item]
         }
     }
 
     static var workEntries: [[String: Any]] {
         let result: [String: Any] = ["content": "{\"queued\":true,\"running\":false}", "is_error": false, "truncated": false, "chars": 31]
         return [
-            ["ord": 1, "at": ago(3.9), "type": "turn", "thinking": "Ankur wants the quiz date.", "text": NSNull(), "calls": [["id": "c1", "name": "steer_work", "input": ["instruction": "Find the next quiz date"], "log_id": "g1", "result": result]]],
-            ["ord": 3, "at": ago(3), "type": "turn", "thinking": NSNull(), "text": "Opening the course page.", "calls": [["id": "c2", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431"], "log_id": "g2", "result": NSNull()]]],
+            ["ord": 0, "at": ago(3.9), "type": "turn", "thinking": "Ankur wants the quiz date.", "text": NSNull(), "calls": [["id": "c1", "name": "steer_work", "input": ["instruction": "Find the next quiz date"], "log_id": "g1", "result": result]]],
+            ["ord": 1, "at": ago(3), "type": "turn", "thinking": NSNull(), "text": "Opening the course page.", "calls": [["id": "c2", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431"], "log_id": "g2", "result": NSNull()]]],
         ]
     }
 
@@ -226,6 +235,9 @@ enum Fixtures {
             ["ord": 0, "at": ago(60 * 22), "type": "message", "message": firing],
             ["ord": 1, "at": ago(60 * 22 - 0.2), "type": "turn", "thinking": "Read the course page, then compare the due dates.\nNothing else is open.", "text": "Reading the course page.", "calls": [["id": "p1", "name": "browser_open", "input": ["url": "https://cse.msu.edu/431/schedule"], "log_id": "g3", "result": cut], ["id": "p2", "name": "memory_read", "input": ["query": "due dates"], "log_id": "g4", "result": failed]]],
             ["ord": 2, "at": ago(60 * 22 - 2), "type": "turn", "thinking": NSNull(), "text": "No changes since last week.", "calls": [Any]()],
+            ["ord": 3, "at": ago(60 * 22 - 3), "type": "message", "message": workMessage("n2", seq: 10, kind: "message", from: "efficiency-specialist", to: "cse-431-specialist",
+                                                                                          "Ankur's Thursday is full after 3 PM; keep prep before noon.", at: 60 * 22 - 3)],
+            ["ord": 4, "at": ago(60 * 22 - 4), "type": "turn", "thinking": "Prep fits Thursday morning, so the plan stands.", "text": "Noted the morning window.", "calls": [Any]()],
         ]
     }
 

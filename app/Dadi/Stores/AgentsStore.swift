@@ -10,8 +10,8 @@ struct StopNotice: Identifiable, Equatable {
 }
 
 /// The agents as Hath lists them, and what each is doing: the roster with its `presence` moved by `agent_presence` between
-/// reads, the live thought of each working agent, and what a thread and an agent's sheet read (its thread, its work blocks,
-/// logs and reminders) or do (stop it, halt a session, cancel a reminder).
+/// reads, the live thought of each working agent, and what an agent's sheet and a thread's work read (the newest page of its
+/// thread, logs and reminders) or do (stop it, halt a session, cancel a reminder).
 @MainActor
 @Observable
 final class AgentsStore {
@@ -20,7 +20,7 @@ final class AgentsStore {
     /// Every agent as Hath last listed it, its `presence` moved by `agent_presence` between reads.
     private(set) var agents: [String: AgentRecord] = [:]
     /// Per agent, bumped on each `work_changed` (at most once a second while it works, and once as it goes idle), so an open
-    /// thread reads its newest page and its open trailing block again.
+    /// thread reads its newest page again.
     private(set) var workChanges: [String: Int] = [:]
     /// Per agent, the thinking of its model call in flight (ThoughtStitcher), until a read of its block drops it.
     private(set) var thoughts: [String: HeldThought] = [:]
@@ -91,11 +91,6 @@ final class AgentsStore {
         try await hath.thread(agentId: agentId, limit: limit, before: before)
     }
 
-    /// A page of a work block's newest entries before `before` (an `ord`), the newest when nil.
-    func work(agentId: String, workId: String, limit: Int, before: Int? = nil) async throws -> WorkPage {
-        try await hath.work(agentId: agentId, workId: workId, limit: limit, before: before)
-    }
-
     /// One activity log entry.
     func log(agentId: String, logId: String) async throws -> LogRecord {
         try await hath.log(agentId: agentId, logId: logId)
@@ -121,10 +116,10 @@ final class AgentsStore {
         }
     }
 
-    /// Takes the call in flight as a read of the agent's running block has it (`in_flight`), so a written step stops showing as
-    /// live (none drops what is held) and a block opened mid-thought shows all of it.
-    func seedThought(agentId: String, inFlight: WorkPage.InFlight?) {
-        thoughts[agentId] = ThoughtStitcher.seeded(inFlight)
+    /// Takes the call in flight as the newest page of the agent's thread has it (its running block's `in_flight`), so a
+    /// written step stops showing as live (none drops what is held) and a pill opened mid-thought shows all of it.
+    func seedThought(agentId: String, inFlight: WorkInFlight?) {
+        thoughts[agentId] = ThoughtStitcher.seeded(thoughts[agentId], inFlight)
     }
 
     /// Forgets every held thought, as a reconnected stream must (Hath's step numbers start again after a restart).

@@ -9,7 +9,7 @@ struct MessageDecodingTests {
         {"messages":[{"id":"6d5b2030","seq":26272,"from_agent_id":"finance-specialist","to_agent_id":null,"content":"Venmo: kept.","kind":"message","created_at":"2026-11-17T19:14:55.568Z"}]}
         """
         struct Response: Decodable { let messages: [DurableMessage] }
-        let message = try ServiceJSON.decoder.decode(Response.self, from: Data(json.utf8)).messages[0]
+        let message = try ServiceJSON.verbatim.decode(Response.self, from: Data(json.utf8)).messages[0]
         #expect(message.seq == 26272)
         #expect(!message.fromUser)
     }

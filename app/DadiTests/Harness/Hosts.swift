@@ -151,6 +151,30 @@ struct PreloadedThreadHost: View {
     }
 }
 
+/// A thread whose running block finishes mid-scene, so the live pill leaves the composer and lands in the thread as its
+/// block: after `after` seconds Hath answers as idle, a `work_changed` reads the newest page again, then the roster follows.
+struct PillLandingHost: View {
+    let services: Services
+    var after: Double = 4
+    @State private var page: HomeView.Page = .thread("cse-431-specialist")
+
+    var body: some View {
+        StoreHost(services: services) { stores, toaster in
+            PhoneHome(toaster: toaster, online: true, page: $page)
+                .task { await stores.threads.load() }
+                .task {
+                    HarnessState.hathOverride = nil
+                    try? await Task.sleep(for: .seconds(after))
+                    HarnessState.hathOverride = "idle"
+                    await stores.agents.apply(.workChanged(agentId: "cse-431-specialist"))
+                    try? await Task.sleep(for: .seconds(0.8))
+                    await stores.agents.refresh()
+                }
+                .onDisappear { HarnessState.hathOverride = nil }
+        }
+    }
+}
+
 /// Mounts the phone shell on one page, as HomeView does, with its stores.
 struct ShellHost: View {
     let services: Services
@@ -436,14 +460,20 @@ struct LinksHost: View {
     }
 }
 
-/// The thread's activity chip in each of its two states, one above the other.
+/// The status pill in each of its looks, one above the other: the live pill working and waiting, a finished block and a
+/// failed one shut, and a finished block open.
 struct ActivityPillsHost: View {
     /// A larger text size for the accessibility scene.
     var size: DynamicTypeSize = .large
     var body: some View {
         VStack(spacing: 28) {
-            ActivityChip(state: .working)
-            ActivityChip(state: .waiting)
+            StatusPill(kind: .working, label: "working") { EmptyView() }
+            StatusPill(kind: .waiting, label: "waiting") { EmptyView() }
+            StatusPill(kind: .worked, label: "Worked for 3m", quiet: " · 6 tool calls · 24k tokens", toggle: {}) { EmptyView() }
+            StatusPill(kind: .failed, label: "Failed after 40s", quiet: " · 2 tool calls", toggle: {}) { EmptyView() }
+            StatusPill(kind: .worked, label: "Worked for 3m", quiet: " · 6 tool calls · 24k tokens", open: true, toggle: {}) {
+                Text("Reading the course page.").font(.footnote).foregroundStyle(.ink)
+            }
         }
         .padding(.horizontal, 16)
         .dynamicTypeSize(size)

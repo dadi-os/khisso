@@ -1,6 +1,7 @@
 import Foundation
 
-/// POST /agents/:id/stop: what Hath ended. `haltFailed` names each helper task it could not halt.
+/// POST /agents/:id/stop: the helper tasks Hath stopped, and each one it could not halt (`haltFailed`), which the stop toast
+/// names.
 struct StopResult: Decodable, Sendable, Hashable {
     /// A helper task Hath could not halt, and why.
     struct HaltFailure: Decodable, Sendable, Hashable {
@@ -8,7 +9,6 @@ struct StopResult: Decodable, Sendable, Hashable {
         let error: String
     }
 
-    let endedRun: Bool
     let stoppedTasks: [String]
     let haltFailed: [HaltFailure]
 }

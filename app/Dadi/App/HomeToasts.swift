@@ -40,7 +40,7 @@ private struct HomeToasts: ViewModifier {
 
 extension View {
     /// Toasts what the stores report on the page: a stale agent list, what a Stop came to (its failures stay
-    /// until tapped) and a router run that failed on another device.
+    /// until tapped) and an utterance the router failed to route on another device.
     func homeToasts(_ toaster: Toaster, routerSending: Bool) -> some View {
         modifier(HomeToasts(toaster: toaster, routerSending: routerSending))
     }

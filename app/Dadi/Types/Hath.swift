@@ -68,7 +68,8 @@ struct DurableMessage: Decodable, Sendable, Hashable, Identifiable {
 
 extension DurableMessage {
     private enum CodingKeys: String, CodingKey {
-        case seq, fromAgentId, toAgentId, content, kind, createdAt
+        case seq, content, kind
+        case fromAgentId = "from_agent_id", toAgentId = "to_agent_id", createdAt = "created_at"
     }
 
     init(from decoder: Decoder) throws {
@@ -95,15 +96,9 @@ struct PostRouterResponse: Decodable, Sendable {
     let messages: [RoutedMessage]
 }
 
-/// GET /router: the router runs in flight, none when it is idle.
-struct RouterRuns: Decodable, Sendable {
-    /// One router run in flight and when it began.
-    struct Run: Decodable, Sendable, Hashable {
-        let runId: String
-        let at: Date
-    }
-
-    let running: [Run]
+/// GET /router: whether the router is routing an utterance now (it routes one at a time).
+struct RouterState: Decodable, Sendable {
+    let routing: Bool
 }
 
 /// POST /messages: the delivered message.
@@ -172,10 +167,10 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case workChanged(agentId: String)
     /// A reminder was set, changed, cancelled or fired; the lists read again.
     case schedulesChanged
-    /// A router run began; its `runId` ties it to its finish or failure, and runs can overlap.
-    case routerStarted(runId: String)
-    case routerFinished(runId: String)
-    case routerFailed(runId: String, message: String)
+    /// The router began routing an utterance; it routes until the next router event.
+    case routerStarted
+    case routerFinished
+    case routerFailed(message: String)
     /// Ankur read an agent's thread through `readSeq`, on this device or another.
     case threadRead(agentId: String, readSeq: Int, unread: Int)
     /// Hath recomputed what an agent is doing; sent only when it changed, at most once a second per agent.
@@ -185,7 +180,7 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case unhandled(type: String)
 
     private enum Keys: String, CodingKey {
-        case type, agentId, fromAgentId, toAgentId, content, seq, kind, at, message, readSeq, unread, runId, presence, step, thinking, reset
+        case type, agentId, fromAgentId, toAgentId, content, seq, kind, at, message, readSeq, unread, presence, step, thinking, reset
     }
 
     init(from decoder: Decoder) throws {
@@ -208,11 +203,11 @@ enum HathEvent: Decodable, Sendable, Equatable {
         case "schedules_changed":
             self = .schedulesChanged
         case "router_started":
-            self = .routerStarted(runId: try c.decode(String.self, forKey: .runId))
+            self = .routerStarted
         case "router_finished":
-            self = .routerFinished(runId: try c.decode(String.self, forKey: .runId))
+            self = .routerFinished
         case "router_failed":
-            self = .routerFailed(runId: try c.decode(String.self, forKey: .runId), message: try c.decode(String.self, forKey: .message))
+            self = .routerFailed(message: try c.decode(String.self, forKey: .message))
         case "thread_read":
             self = .threadRead(
                 agentId: try c.decode(String.self, forKey: .agentId),

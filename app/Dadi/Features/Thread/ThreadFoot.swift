@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The foot of a thread, above the dock (which stays on screen in a thread; its bar says "Message <agent>…" and a tap focuses
 /// the draft): only while composing, or while a quote, staged files, a failed send or the camera wait, or while searching,
-/// it holds what a send needs (the chip and the scroll-to-newest button float above it as an overlay, ThreadFloat, so they never change this
+/// it holds what a send needs (the status pill and the scroll-to-newest button float above it as an overlay, ThreadFloat, so they never change this
 /// bar's height): what a send waits on (a problem, the quote, staged files, the
 /// viewfinder), then the floating composer riding the keyboard, which comes out of the dock's thread bar and goes back into
 /// it through ComposerHost, the mechanism Talk to Dadi's composer shares (while closed it stays mounted on the bar, unseen, and

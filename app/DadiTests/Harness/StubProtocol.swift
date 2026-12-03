@@ -22,6 +22,8 @@ enum HarnessState {
     /// `ok`, `flaky` (the first read answers, the rest time out) or `dead` (none answers).
     /// True when `live.txt` says `1`: yaad and hath reads pass through to the real services, writes are refused.
     static var live: Bool { (try? String(contentsOfFile: "\(shotsDir)/../live.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) == "1" }
+    /// Hath's agent state for the rest of the scene, over `hath.txt`: a scene flips it to finish the running block mid-scene.
+    nonisolated(unsafe) static var hathOverride: String?
     static var nasMode: String { (try? String(contentsOfFile: "\(shotsDir)/../nas.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "ok" }
 }
 

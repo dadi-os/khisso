@@ -160,8 +160,8 @@ struct PhoneHome: View {
 
     /// Hands the composer's words to the router and, once it has sent them, opens the thread it chose when the Agents list is
     /// open; from any other page it toasts where they went instead (tap opens the thread), so the page is never taken away. A
-    /// failed run keeps the draft, copies it to the clipboard and toasts the
-    /// router's own words; tapping the toast reopens the composer.
+    /// failed send keeps the draft, copies it to the clipboard and toasts the router's own words; tapping the toast reopens
+    /// the composer.
     private func sendToRouter() {
         router.send(threads: threads, files: fileStore) { messages in
             guard let first = messages.first else { return }
@@ -199,8 +199,9 @@ struct PhoneHome: View {
     }
 
     private func show(_ next: HomeView.Page) {
-        if case .thread(let agentId) = next, threads.history[agentId] == nil { Task { await threads.preloadThread(agentId: agentId); withAnimation(Motion.settle) { (dadiPage, page) = (next, next) } }; return }
-        withAnimation(Motion.settle) {
+        let animation = dadiPage.swapsThread(for: next) ? nil : Motion.settle
+        if case .thread(let agentId) = next, threads.history[agentId] == nil { Task { await threads.preloadThread(agentId: agentId); withAnimation(animation) { (dadiPage, page) = (next, next) } }; return }
+        withAnimation(animation) {
             if next.tab == .dadi { dadiPage = next }
             page = next
         }

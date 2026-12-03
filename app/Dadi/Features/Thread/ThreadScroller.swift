@@ -99,6 +99,10 @@ final class ThreadScroller: NSObject {
     /// end at once, as a plain offset (no animation, so rows measured on the way never slide). While the list is held or still
     /// moving (the dock expands during the scroll back down), it waits until the list comes to rest (`settled`).
     func keepEnd(from old: ScrollGeometry, to new: ScrollGeometry) {
+        if let place, let view = scrollView, old.contentSize.height != new.contentSize.height {
+            view.contentOffset.y = place.offset + (new.contentSize.height - place.height)
+            return
+        }
         let moved = old.contentSize.height != new.contentSize.height || old.contentInsets.bottom != new.contentInsets.bottom || old.containerSize.height != new.containerSize.height
         guard moved, link == nil, holds == 0, let view = scrollView else { return }
         if view.isTracking || view.isDecelerating {
@@ -107,6 +111,21 @@ final class ThreadScroller: NSObject {
         }
         guard Self.distanceToEnd(old) <= Self.slack else { return }
         land(view)
+    }
+
+    /// Where the list was, and how tall its content, when older history began to be put above it (`keepPlace`).
+    private var place: (height: CGFloat, offset: CGFloat)?
+
+    /// Keeps what is on screen where it is while an older page is put above it (View more, a block's earlier steps): until
+    /// `releasePlace`, each change of the content's height moves the list by as much, so the rows read stay under the eye.
+    func keepPlace() {
+        guard let view = scrollView else { return }
+        place = (view.contentSize.height, view.contentOffset.y)
+    }
+
+    /// Stops keeping the place once the older page is laid out (its rows are measured over the next frames).
+    func releasePlace() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.place = nil }
     }
 
     /// Leaves the list where it is for `duration` while a row eases its height open or closed. Following the end on every frame

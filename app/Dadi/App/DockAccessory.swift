@@ -7,7 +7,7 @@ import SwiftUI
 /// reports where it is (DockStage) so a composer can come out of it and land back on it, and fades while one is out.
 struct DockAccessory: View {
     let router: RouterDock
-    /// True while any router run is in flight.
+    /// True while the router is routing.
     let active: Bool
     /// False while dadi is out of reach.
     let online: Bool

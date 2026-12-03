@@ -74,7 +74,7 @@ import Testing
         let draft = ThreadDraft()
         #expect(draft.quote == nil)
         let json = #"{"seq":4,"from_agent_id":"career","to_agent_id":null,"content":"hello","created_at":"2026-11-09T10:00:00.000Z"}"#
-        draft.reply(to: try ServiceJSON.decoder.decode(DurableMessage.self, from: Data(json.utf8)))
+        draft.reply(to: try ServiceJSON.verbatim.decode(DurableMessage.self, from: Data(json.utf8)))
         #expect(draft.quote?.seq == 4)
     }
 }
@@ -121,6 +121,12 @@ import Testing
     @MainActor @Test func aThreadGoesBackToTheAgentsListAndRootsStay() {
         #expect(TabReselect.root(for: .thread("a")) == .dadi)
         for page in [HomeView.Page.dadi, .planner, .ghar, .chaavi, .system] { #expect(TabReselect.root(for: page) == nil) }
+    }
+
+    @MainActor @Test func aThreadSwapsForAnotherAtOnceSoItsHelpersDoNotLinger() {
+        #expect(HomeView.Page.thread("a").swapsThread(for: .thread("b")))
+        #expect(!HomeView.Page.thread("a").swapsThread(for: .thread("a")))
+        #expect(!HomeView.Page.dadi.swapsThread(for: .thread("b")) && !HomeView.Page.thread("a").swapsThread(for: .dadi))
     }
 
     @MainActor @Test func everyTabHasASlotInTheDock() {

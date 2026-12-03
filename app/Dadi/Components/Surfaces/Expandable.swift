@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How an `Expandable` reads: a `card` at body size (a run, a charter, a group of tasks); a `row` as a compact line (a tool
+/// How an `Expandable` reads: a `card` at body size (a charter, a group of tasks); a `row` as a compact line (a tool
 /// call, a thought).
 enum ExpandableLook {
     case card
@@ -8,7 +8,7 @@ enum ExpandableLook {
 }
 
 /// The one disclosure of the app: a system `DisclosureGroup` whose label is a title, a quieter secondary line and a trailing
-/// value, opening inline to its content. A `card` (a run, a charter, a group of tasks) reads at body size, a `row` (a tool
+/// value, opening inline to its content. A `card` (a charter, a group of tasks) reads at body size, a `row` (a tool
 /// call, a thought) at caption size; a failed card (`late`) reads in the late colour.
 struct Expandable<Title: View, Secondary: View, Trailing: View, Content: View>: View {
     @Binding var isOpen: Bool
