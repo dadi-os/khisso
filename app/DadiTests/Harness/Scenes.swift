@@ -116,6 +116,8 @@ enum Scenes {
             Scene(name: "agentSheetXXL", view: AnyView(AgentSheetHost(services: services).dynamicTypeSize(.accessibility2)), wait: 5),
             Scene(name: "activityPills", view: AnyView(ActivityPillsHost()), wait: 2, steps: [Step(tap: "", shot: "activityPillsB", wait: 0.35), Step(tap: "", shot: "activityPillsC", wait: 0.35)]),
             Scene(name: "activityPillsXXL", view: AnyView(ActivityPillsHost(size: .accessibility3)), wait: 2),
+            Scene(name: "activityPillsXL", view: AnyView(ActivityPillsHost(size: .xxxLarge)), wait: 2),
+            Scene(name: "activityPillsNarrow", view: AnyView(ActivityPillsHost(width: 260)), wait: 2),
             Scene(name: "activityPillsDark", view: AnyView(ActivityPillsHost().preferredColorScheme(.dark)), wait: 2),
             Scene(name: "agentTiles", view: AnyView(AgentTilesHost()), wait: 1),
             Scene(name: "agentTilesDark", view: AnyView(AgentTilesHost().preferredColorScheme(.dark)), wait: 1),

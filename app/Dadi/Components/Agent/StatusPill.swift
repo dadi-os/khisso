@@ -12,9 +12,10 @@ enum StatusPillKind: Equatable {
 /// StatusPill is the one status pill, in two places: the live pill above a thread's composer (`working`, `waiting`) and every
 /// finished "Worked for" or "Failed after" block in the thread (Thaali's WorkPill, its spec in thaali
 /// src/features/chat/work/WorkPill.md). Khisso's status pill is the reference look and the blocks take it: a soft glass capsule
-/// 32 pt tall (it grows with the text size), a 1 pt rim, one line of the subheadline size with its glyph (the three flowing
+/// 32 pt tall (it grows with the text size), a 1 pt rim, one line of 13 pt (footnote) with its glyph (the three flowing
 /// dots working, none waiting, a sage bolt worked, a warning in the late tone failed), its words and quieter facts, and a
-/// chevron when it opens. A tap opens it: a block grows out to the sides and down to the column's width, the live pill grows
+/// chevron when it opens; where the line does not fit, the facts drop before the words cut. Shut, it takes a tap across
+/// 44 pt though it is drawn 32. A tap opens it: a block grows out to the sides and down to the column's width, the live pill grows
 /// up over the thread with its face staying where it was; corners ease from the capsule to 18 pt and the content fades in
 /// under (or over) a hairline. Holding it lifts it on its own capsule (HoldCell) with its usage. Custom because Apple has no
 /// status pill; the glass is the system's.
@@ -49,7 +50,7 @@ struct StatusPill<Content: View>: View {
     /// The open pill's corner radius.
     static var openRadius: CGFloat { 18 }
 
-    @ScaledMetric(relativeTo: .subheadline) private var height = StatusPillKind.height
+    @ScaledMetric(relativeTo: .footnote) private var height = StatusPillKind.height
     @ScaledMetric(relativeTo: .footnote) private var markScale = 1.0
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: open ? Self.openRadius : height / 2, style: .continuous) }
@@ -57,7 +58,11 @@ struct StatusPill<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             if open && grow == .up { panel; Hairline() }
-            head
+            // The facts drop before the words cut: the face with them when it fits, else the words alone.
+            ViewThatFits(in: .horizontal) {
+                head(facts: true)
+                head(facts: false)
+            }
             if open && grow == .down { Hairline(); panel }
         }
         .frame(maxWidth: open ? (maxOpen ?? .infinity) : nil)
@@ -65,28 +70,42 @@ struct StatusPill<Content: View>: View {
         .overlay(shape.strokeBorder(rim, lineWidth: 1))
         .glassEffect(.regular.tint(Color.bone.opacity(open ? 0.92 : 0.6)), in: shape)
         .shadow(color: .black.opacity(kind == .waiting ? 0.04 : 0.08), radius: kind == .waiting ? 2 : 8, y: kind == .waiting ? 1 : 3)
+        .background {
+            // The shut capsule is drawn 32 pt tall but takes a tap across 44: the bands above and below it open it too.
+            if let toggle, !open {
+                Color.clear
+                    .padding(.vertical, -max(0, (Self.target - height) / 2))
+                    .contentShape(.rect)
+                    .onTapGesture(perform: toggle)
+                    .accessibilityHidden(true)
+            }
+        }
     }
+
+    /// The least a touch target is tall.
+    private static var target: CGFloat { 44 }
 
     /// The face, a button with its hold menu when the pill opens; a status otherwise.
     @ViewBuilder
-    private var head: some View {
+    private func head(facts: Bool) -> some View {
         if let toggle {
             HoldCell(action: toggle, title: holdTitle, corner: height / 2, hugs: !open, menu: hold) {
-                face.accessibilityValue(open ? "Expanded" : "Collapsed").accessibilityIdentifier(identifier)
+                face(facts: facts).accessibilityValue(open ? "Expanded" : "Collapsed").accessibilityIdentifier(identifier)
             }
             .fixedSize(horizontal: false, vertical: true)
         } else {
-            face
+            face(facts: facts)
                 .accessibilityAddTraits(.updatesFrequently)
                 .accessibilityIdentifier(identifier)
         }
     }
 
-    private var face: some View {
-        HStack(spacing: Spacing.x2) {
+    private func face(facts: Bool) -> some View {
+        // Thaali's face: 13 pt medium words, 7 pt between glyph, words and caret, 14 pt sides (10 pt before the dots).
+        HStack(spacing: Spacing.x2 - 1) {
             glyph
-            (Text(label).fontWeight(.medium).foregroundStyle(ink) + Text(quiet).foregroundStyle(Color.inkMuted.opacity(0.85)))
-                .font(.subheadline)
+            (Text(label).fontWeight(.medium).foregroundStyle(ink) + Text(facts ? quiet : "").foregroundStyle(Color.inkMuted.opacity(0.85)))
+                .font(.footnote)
                 .tracking(kind == .working || kind == .waiting ? 0.4 : 0)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -94,14 +113,14 @@ struct StatusPill<Content: View>: View {
                 .transition(.opacity)
             if toggle != nil {
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.inkMuted)
                     .rotationEffect(.degrees(open ? 90 : grow == .up ? -90 : 0))
                     .accessibilityHidden(true)
             }
         }
-        .padding(.leading, kind == .working ? Spacing.x3 : Spacing.x4)
-        .padding(.trailing, Spacing.x4)
+        .padding(.leading, kind == .working ? Spacing.x2 + 2 : Spacing.x3 + 2)
+        .padding(.trailing, Spacing.x3 + 2)
         .frame(height: height)
         .frame(maxWidth: open ? .infinity : nil)
         .contentShape(.rect)

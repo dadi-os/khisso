@@ -491,6 +491,8 @@ struct LinksHost: View {
 struct ActivityPillsHost: View {
     /// A larger text size for the accessibility scene.
     var size: DynamicTypeSize = .large
+    /// A narrower column, where the facts drop before the words cut.
+    var width: CGFloat?
     var body: some View {
         VStack(spacing: 28) {
             StatusPill(kind: .working, label: "working") { EmptyView() }
@@ -502,6 +504,7 @@ struct ActivityPillsHost: View {
             }
         }
         .padding(.horizontal, 16)
+        .frame(width: width)
         .dynamicTypeSize(size)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.bone.ignoresSafeArea())

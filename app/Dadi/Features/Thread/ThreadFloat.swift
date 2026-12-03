@@ -33,7 +33,7 @@ struct ThreadFloat: View {
 
     @Environment(AgentsStore.self) private var agents
     @ReducedMotion private var reduced
-    @ScaledMetric(relativeTo: .subheadline) private var side = StatusPillKind.height
+    @ScaledMetric(relativeTo: .footnote) private var side = StatusPillKind.height
     /// The open pill's body, measured, so it is as tall as what it holds up to its limit.
     @State private var bodyHeight: CGFloat = 0
 
