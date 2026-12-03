@@ -4,8 +4,9 @@ import SwiftUI
 /// centred in the gap: a lightning bolt, then "Worked for 3m · 6 tool calls · 24k tokens" (the time it spent working, gaps
 /// left out; tool calls without `yield`; every token its calls moved) and a chevron that turns when it is open. While the agent
 /// works in it, the working mark and "Working for 40s" ticking each second; when its latest stretch failed, the late tone.
-/// A long press lists its usage. Opening eases its height and fades in its thinking, tool calls and words in time order on
-/// the messages' leading edge (its newest page, earlier ones on request), with the live thought while the agent works in it;
+/// A long press lists its usage. A tap reads its newest entries first when none are held (a small spinner in place of the
+/// chevron), so it opens on them and never on a placeholder; opening eases its height and fades in its thinking, tool calls
+/// and words in time order on the messages' leading edge (its newest page, earlier ones on request), with the live thought while the agent works in it;
 /// once laid out, it comes into view if it reaches below the fold. An ordinary row with no insertion transition, so the lazy
 /// list and its scrolling stay as they are.
 struct WorkBlockRow: View {
@@ -31,7 +32,7 @@ struct WorkBlockRow: View {
                     .buttonStyle(.glass)
                     .contentShape(.rect.inset(by: -4))
                     .frame(maxWidth: .infinity)
-                    .contextMenu { usage(block.usage) }
+                    .contextMenu { usage(block) }
                     .accessibilityValue(open ? "Expanded" : "Collapsed")
                     .accessibilityHint("Shows what the agent did")
                     .accessibilityIdentifier("thread-work")
@@ -54,22 +55,28 @@ struct WorkBlockRow: View {
         }
     }
 
-    /// Opens or closes the block in one bounded transaction (its height eases over a quarter second and its entries fade, at
-    /// once under Reduce Motion), holding the list's scroll position meanwhile; on opening it reads the block's newest entries,
-    /// then, once laid out, brings it into view if it reaches below the fold.
+    /// Closes the block at once, or opens it on its entries: read first when none are held (else read again behind the open
+    /// block), then, once laid out, brought into view if it reaches below the fold.
     private func toggle(_ block: WorkBlock) {
-        let opened: Bool
-        if reduced {
-            opened = model.flip(block.id)
-        } else {
-            resizing(Self.opening + 0.1)
-            opened = withAnimation(.easeInOut(duration: Self.opening)) { model.flip(block.id) }
-        }
-        guard opened else { return }
+        guard !model.open.contains(block.id) else { flip(block.id); return }
+        let held = model.entries[block.id] != nil
         Task {
-            await model.read(block.id, agentId: agentId, agents: agents)
+            guard await model.prepare(block.id, agentId: agentId, agents: agents), !model.open.contains(block.id) else { return }
+            flip(block.id)
+            if held { await model.read(block.id, agentId: agentId, agents: agents) }
             try? await Task.sleep(for: .seconds(Self.opening + 0.12))
             if model.open.contains(block.id), let frame = model.frames[block.id] { reveal(frame) }
+        }
+    }
+
+    /// Opens or closes the block in one bounded transaction (its height eases over a quarter second and its entries fade, at
+    /// once under Reduce Motion), holding the list's scroll position meanwhile.
+    private func flip(_ id: String) {
+        if reduced {
+            _ = model.flip(id)
+        } else {
+            resizing(Self.opening + 0.1)
+            _ = withAnimation(.easeInOut(duration: Self.opening)) { model.flip(id) }
         }
     }
 
@@ -95,9 +102,13 @@ struct WorkBlockRow: View {
                 .monospacedDigit()
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.semibold))
-                .rotationEffect(.degrees(open ? 90 : 0))
+            if model.reading.contains(block.id) {
+                ProgressView().controlSize(.mini)
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(.degrees(open ? 90 : 0))
+            }
         }
         .foregroundStyle(block.failed ? Color.lateInk : .inkMuted)
         .padding(.vertical, Spacing.x1)
@@ -105,11 +116,20 @@ struct WorkBlockRow: View {
         .accessibilityLabel(WorkFormat.spoken(block, seconds: seconds))
     }
 
-    /// What the block used, for the button's long-press menu.
+    /// What the block used, for the button's long-press menu, as Thaali's tooltip: the tokens processed, each part, then plainly
+    /// how many model calls and how many tool calls.
     @ViewBuilder
-    private func usage(_ usage: WorkUsage) -> some View {
-        Text("\(usage.calls) model \(usage.calls == 1 ? "call" : "calls")")
-        Text("Input \(WorkFormat.tokens(usage.inputTokens)) · Output \(WorkFormat.tokens(usage.outputTokens))")
-        Text("Cache read \(WorkFormat.tokens(usage.cacheRead)) · written \(WorkFormat.tokens(usage.cacheWrite))")
+    private func usage(_ block: WorkBlock) -> some View {
+        let usage = block.usage
+        Section("\(usage.total.formatted()) tokens processed") {
+            Text("Read from cache \(usage.cacheRead.formatted())")
+            Text("Written to cache \(usage.cacheWrite.formatted())")
+            Text("Read fresh \(usage.inputTokens.formatted())")
+            Text("Written \(usage.outputTokens.formatted())")
+        }
+        Section {
+            Text("\(usage.calls.formatted()) model \(usage.calls == 1 ? "call" : "calls")")
+            Text("\(block.toolCalls.formatted()) tool \(block.toolCalls == 1 ? "call" : "calls")")
+        }
     }
 }

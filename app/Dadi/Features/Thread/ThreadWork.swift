@@ -27,6 +27,8 @@ final class ThreadWork {
     private(set) var earlier: [String: Int] = [:]
     /// Why a block's entries could not be read, by block id.
     private(set) var workErrors: [String: String] = [:]
+    /// The closed blocks whose entries are being read so they open on them, by id.
+    private(set) var reading: Set<String> = []
     /// Where each open block (its button and entries) sits in the thread's scroll view, by id, as last laid out; read only when
     /// a block opens, so writing it on every scroll frame redraws nothing.
     @ObservationIgnored var frames: [String: CGRect] = [:]
@@ -94,6 +96,16 @@ final class ThreadWork {
         guard open.remove(id) == nil else { return false }
         open.insert(id)
         return true
+    }
+
+    /// Reads a closed block's newest entries when none are held, so it opens on them rather than on a placeholder: true when it
+    /// can open (its entries or why they could not be read are held), false while another tap is already reading it.
+    func prepare(_ id: String, agentId: String, agents: AgentsStore) async -> Bool {
+        if entries[id] != nil { return true }
+        guard reading.insert(id).inserted else { return false }
+        await read(id, agentId: agentId, agents: agents)
+        reading.remove(id)
+        return entries[id] != nil || workErrors[id] != nil
     }
 
     /// Reads a block's newest entries over the older ones held, or, with `earlier`, the page before the oldest held. Reading a

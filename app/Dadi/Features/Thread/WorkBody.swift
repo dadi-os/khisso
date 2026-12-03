@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What an open work block shows: its entries once read, oldest first, with Load earlier when Hath holds older ones; a still
-/// placeholder shaped like them while they load; or why they could not be read, with Try again. While the agent works in it,
+/// What an open work block shows: its entries, oldest first, with Load earlier when Hath holds older ones, or why they could
+/// not be read, with Try again (a block opens only once one of the two is held: WorkBlockRow). While the agent works in it,
 /// the live thought of the call in flight follows the entries. Equatable on what it draws, so the thread's live updates and
 /// other blocks opening do not rebuild entries that have not changed.
 struct WorkBody: View, Equatable {
@@ -31,7 +31,8 @@ struct WorkBody: View, Equatable {
                 ProblemLabel("Could not read this work: \(error)")
                 Button("Try again", action: retry).buttonStyle(.plain).font(.footnote.weight(.semibold)).foregroundStyle(.sageDeep).frame(minHeight: 44)
             }
-        } else if let entries {
+        } else {
+            let entries = entries ?? []
             VStack(alignment: .leading, spacing: Spacing.x3) {
                 if hasEarlier {
                     Button("Load earlier", action: loadEarlier).buttonStyle(.plain).font(.footnote.weight(.semibold)).foregroundStyle(.sageDeep).frame(minHeight: 44)
@@ -43,8 +44,6 @@ struct WorkBody: View, Equatable {
                 }
                 LiveThinking(thought: block.running ? thought : nil)
             }
-        } else {
-            WorkSkeleton(blocks: min(4, max(1, block.usage.calls)))
         }
     }
 }
