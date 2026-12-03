@@ -5,7 +5,9 @@ extension View {
     /// Presents this as one of Khisso's popovers (the agent, a reminder, a helper task): sized to its content, the
     /// grabber and the app's field held still behind it, so it never brightens the screen; no Done (the grabber, a swipe down
     /// or the VoiceOver escape closes it). The popover's content stack (marked with `popoverContent`) is measured: content that fits in nine tenths of the
-    /// screen gets one detent exactly its height (no empty field under the last element); taller content gets the medium and
+    /// screen gets a sheet exactly its height, so the stack's own 24 pt above and below are the only whitespace (the sheet adds
+    /// the bottom safe area to a detent's height, so the detent is the content less that inset, and the content runs over the
+    /// inset rather than stopping above it, which had left about 64 pt of empty field under the last card); taller content gets the medium and
     /// large detents and scrolls (growing past the cap moves to large rather than back to medium). Until the first measure it opens
     /// at medium.
     func popoverPresentation() -> some View {
@@ -37,12 +39,11 @@ private struct FittedPopover: ViewModifier {
     private static let cap = 0.9
 
     @State private var needed: CGFloat?
-    @State private var bottomInset: CGFloat = 0
     @State private var selected = PresentationDetent.medium
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+            .ignoresSafeArea(.container, edges: .bottom)
             .onPreferenceChange(PopoverContentHeight.self) { content in
                 MainActor.assumeIsolated { measured(content) }
             }
@@ -51,10 +52,10 @@ private struct FittedPopover: ViewModifier {
             .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
     }
 
-    /// Fits the sheet to content `content` tall, with the home indicator's inset under it.
+    /// Fits the sheet to content `content` tall: the detent is the content less the bottom inset the sheet adds to it.
     private func measured(_ content: CGFloat) {
         guard content > 0 else { return }
-        let height = (content + bottomInset).rounded(.up)
+        let height = (content - Self.bottomInset).rounded(.up)
         needed = height
         if fits(height) {
             selected = .height(height)
@@ -71,6 +72,11 @@ private struct FittedPopover: ViewModifier {
     /// Whether content `height` tall fits in a fitted popover.
     private func fits(_ height: CGFloat) -> Bool {
         height > 0 && height <= Self.screenHeight * Self.cap
+    }
+
+    /// The bottom safe area of the app's window (the home indicator's), which a sheet adds under its detent.
+    private static var bottomInset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom }.max() ?? 0
     }
 
     /// The height of the screen the app's window is on.

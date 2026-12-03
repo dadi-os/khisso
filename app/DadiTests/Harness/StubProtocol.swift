@@ -4,9 +4,11 @@ import UIKit
 
 /// Where the harness writes its PNGs and reads its control files (`scenes.txt`, `scenario.txt`, `snapshot.txt`, `live.txt`, `nas.txt`,
 /// `router.txt`, `hath.txt`, `planner.txt`), one folder above. `khisso-tools/shots.sh` sets `KHISSO_SHOTS`; without it the folder is
-/// in the temporary directory, which is where the smoke scenes of CI write.
+/// in the temporary directory, which is where the smoke scenes of CI write. A relative `KHISSO_SHOTS` is taken inside the temporary
+/// directory, for a run on the phone, whose files `khisso-tools/shots-phone.sh` copies in and out of the app's container.
 let shotsDir: String = {
-    let dir = ProcessInfo.processInfo.environment["KHISSO_SHOTS"] ?? NSTemporaryDirectory() + "khisso-harness/shots"
+    let set = ProcessInfo.processInfo.environment["KHISSO_SHOTS"]
+    let dir = set.map { $0.hasPrefix("/") ? $0 : NSTemporaryDirectory() + $0 } ?? NSTemporaryDirectory() + "khisso-harness/shots"
     try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
     return dir
 }()

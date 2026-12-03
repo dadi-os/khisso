@@ -25,13 +25,14 @@ import UIKit
         return URLSession(configuration: config)
     }
 
-    /// Photographs each of `scenes` (only those named in `scenes.txt` when it is not empty) and returns each scene's image.
+    /// Photographs each of `scenes` (only those named in `KHISSO_SCENES`, else in `scenes.txt`, when either is not empty) and returns
+    /// each scene's image.
     @discardableResult
     func shoot(_ scenes: [Scene], wait: TimeInterval = 14, only chosen: Set<String>? = nil, writing: Bool = true) async throws -> [String: UIImage] {
         let found = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
         let window = try #require(found)
         var taken: [String: UIImage] = [:]
-        let only = (try? String(contentsOfFile: "\(shotsDir)/../scenes.txt", encoding: .utf8)).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : Set($0.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ",").map(String.init)) }
+        let only = (ProcessInfo.processInfo.environment["KHISSO_SCENES"] ?? (try? String(contentsOfFile: "\(shotsDir)/../scenes.txt", encoding: .utf8))).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : Set($0.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ",").map(String.init)) }
         let homeZone = NSTimeZone.default
         for scene in scenes where chosen?.contains(scene.name) ?? only?.contains(scene.name) ?? true {
             NSTimeZone.default = homeZone
