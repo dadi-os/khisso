@@ -67,8 +67,10 @@ final class WatchRelay: NSObject {
         switch connection.state {
         case .needsSetup:
             throw Refused(message: "Your iPhone hasn't joined dadi.")
+        case .off:
+            throw Refused(message: "dadi is powered off on your iPhone.")
         case .failed:
-            connection.retry()
+            connection.reconnect()
         case .connecting, .online:
             if connection.services == nil { connection.start() } else { connection.refresh() }
         }

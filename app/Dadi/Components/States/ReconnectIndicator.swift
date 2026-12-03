@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Dims what is on screen a little and adds the quiet reconnecting state over it: a pulsing mark, then a "Reconnecting…" line with
-/// Retry, both in the strip between the status bar and the top bar, then the failure card. Neither the mark nor the line moves or covers content.
+/// Dims what is on screen a little and adds the quiet reconnecting state over it: a pulsing mark, then a "Reconnecting…" line, both
+/// in the strip between the status bar and the top bar. The app keeps trying by itself; tapping the line asks for a fresh attempt
+/// at once, with no visible hint. Neither the mark nor the line moves or covers content.
 private struct ReconnectIndicator: ViewModifier {
     let presentation: ReconnectPresentation
-    let retry: () -> Void
+    let reconnect: () -> Void
 
     @State private var beat = false
 
@@ -27,18 +28,14 @@ private struct ReconnectIndicator: ViewModifier {
                         .accessibilityLabel("Reconnecting to dadi")
                         .accessibilityAddTraits(.updatesFrequently)
                         .transition(.opacity)
-                case .failure(let message):
-                    ErrorCard(service: "dadi", status: nil, message: message, retry: retry)
-                        .padding(.horizontal, Spacing.x4)
-                        .padding(.top, Spacing.x2)
-                        .transition(.opacity)
                 case .line:
-                    HStack(spacing: Spacing.x2) {
-                        Text("Reconnecting…").foregroundStyle(.inkMuted)
-                        Button("Retry", action: retry).fontWeight(.semibold).tint(.sageDeep)
+                    Button(action: reconnect) {
+                        Text("Reconnecting…").font(.caption2).foregroundStyle(.inkMuted)
+                            .padding(.vertical, Spacing.x2).padding(.horizontal, Spacing.x4)
+                            .contentShape(.rect)
                     }
-                    .font(.caption2)
-                    .padding(.vertical, Spacing.x2)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Reconnect")
                     .offset(y: -Spacing.x6)
                     .transition(.opacity)
                 case .none, .splash:
@@ -51,8 +48,8 @@ private struct ReconnectIndicator: ViewModifier {
 
 extension View {
     /// Shows `presentation` over this view: nothing for `.none`, else the view dimmed slightly with the quiet reconnecting state,
-    /// and `retry` for its Retry and Try again.
-    func reconnecting(_ presentation: ReconnectPresentation, retry: @escaping () -> Void) -> some View {
-        modifier(ReconnectIndicator(presentation: presentation, retry: retry))
+    /// and `reconnect` for a tap on its Reconnecting line.
+    func reconnecting(_ presentation: ReconnectPresentation, reconnect: @escaping () -> Void) -> some View {
+        modifier(ReconnectIndicator(presentation: presentation, reconnect: reconnect))
     }
 }

@@ -12,8 +12,9 @@ struct DadiApp: App {
     @State private var relay: WatchRelay
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var wordmark
-    /// An unstarted connection that `-holdConnecting` (debug builds) shows the Connecting screen for.
-    @State private var held = Connection()
+    /// An unstarted connection that `-holdConnecting` (debug builds) shows the Connecting screen for; with `-holdFailed`, a
+    /// failed attempt's screen.
+    @State private var held = Connection(showing: CommandLine.arguments.contains("-holdFailed") ? .failed : .connecting(detail: nil))
     private var holding: Bool {
         #if DEBUG
         CommandLine.arguments.contains("-holdConnecting")
@@ -44,7 +45,8 @@ struct DadiApp: App {
             } else if let services = connection.services {
                 HomeView(services: services, online: presentation == .none)
                     .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .home)) }
-                    .reconnecting(presentation, retry: connection.retry)
+                    .reconnecting(presentation, reconnect: connection.reconnect)
+                    .environment(connection)
                     .transition(.opacity)
             }
         }

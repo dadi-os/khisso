@@ -71,15 +71,19 @@ final class ScreenshotTour: XCTestCase {
         app.launchArguments = ["-holdConnecting"]
         app.launch()
         settle(2)
-        let mark = app.staticTexts["connecting-wordmark"]
+        let mark = app.buttons["connecting-wordmark"]
         need(mark, "connecting wordmark", timeout: 10)
         shot("connecting")
+        XCTAssertFalse(app.buttons["connecting-power"].isHittable, "power shows only once an attempt failed")
+        app.terminate()
+        app.launchArguments = ["-holdConnecting", "-holdFailed"]
+        app.launch()
         let forget = app.buttons["connecting-forget"]
         need(forget, "Forget this device button", timeout: 15)
-        let shown = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: forget)
-        wait(for: [shown], timeout: 20)
+        let shown = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: app.buttons["connecting-power"])
+        wait(for: [shown], timeout: 10)
         settle(1)
-        shot("connecting-forget")
+        shot("connecting-failed")
         let note = XCTAttachment(string: "screen=\(app.windows.firstMatch.frame) mark=\(mark.frame) forget=\(forget.frame) hittable=\(forget.isHittable)")
         note.name = "connecting-frames"
         note.lifetime = .keepAlways

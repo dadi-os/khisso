@@ -2,10 +2,12 @@ import Foundation
 import Observation
 import os
 
-/// This device's connection to dadi: its setup code, the in-app node, and
-/// whether Hath answers through it. While the app is in front, `watch` keeps
-/// asking, so a box that restarts or a node that wakes from suspension comes
-/// back online without a tap.
+/// This device's connection to dadi, the one model every screen reads: its setup code, the in-app node, and whether Hath
+/// answers through it. At launch a device with a saved setup code joins by itself; an attempt that has not reached dadi
+/// within `attemptLimit` stops as `failed`, and the mark offers power and Forget. Once online, a drop is retried quietly
+/// for as long as it lasts. Power off stops the node and is remembered across launches; a failed attempt is not. While the
+/// app is in front, `watch` keeps asking, so a box that restarts or a node that wakes from suspension comes back without a
+/// tap. The node is the only part that knows how dadi is reached: a device-level VPN that replaces it drives these states.
 @MainActor
 @Observable
 final class Connection {
@@ -13,13 +15,15 @@ final class Connection {
     enum State: Equatable {
         /// No setup code saved; the Join screen asks for one.
         case needsSetup
-        /// The node is logging in or Hath has not answered yet. `detail` is the
-        /// node's last error while it retries.
+        /// The node is starting or logging in, or Hath has not answered yet. `detail` is the last error while it retries,
+        /// for the log, never a screen.
         case connecting(detail: String?)
         /// Hath answered `/health` through the node.
         case online
-        /// The node could not start; `message` says why. It is retried.
-        case failed(message: String)
+        /// An attempt did not reach dadi within `attemptLimit`; the node is stopped until power or the mark asks again.
+        case failed
+        /// Ankur powered dadi off on this device; the node stays stopped, across launches, until he powers it on.
+        case off
     }
 
     private(set) var state: State = .connecting(detail: nil) {
@@ -35,6 +39,12 @@ final class Connection {
     private(set) var interruptedAt: Date?
 
     private var node: InAppNode?
+    /// When the attempt in progress began; nil once it reached dadi, so a later drop is retried without a bound.
+    private var attemptStarted: ContinuousClock.Instant?
+    /// The node could not start and is started again after `startWait`, which grows with each failure.
+    private var startFailed = false
+    private var startWait = Connection.firstStartWait
+    private var nextStart: ContinuousClock.Instant?
     private var checking = false
     /// The node changed while a check was running, so another follows it.
     private var recheck = false
@@ -55,17 +65,36 @@ final class Connection {
     /// app is online, not one backoff later.
     private static let connectingEvery: Duration = .seconds(1)
     private static let connectingTimeout: TimeInterval = 3
-    /// How often a node that failed to start is started again.
-    private static let failedEvery: Duration = .seconds(5)
+    /// The first wait before a node that failed to start is started again, doubled after each failure up to `longestStartWait`.
+    static let firstStartWait: Duration = .seconds(1)
+    static let longestStartWait: Duration = .seconds(15)
     /// Checks missed in a row before an online connection says it is reconnecting.
     private static let allowedMisses = 2
     /// How long Hath may be quiet while connecting before the screen says so.
     private static let quietBeforeSaying: Duration = .seconds(5)
     /// How long Hath may be quiet before the node is restarted.
     private static let restartAfter: Duration = .seconds(60)
+    /// How long one attempt to reach dadi lasts before it stops as `failed`.
+    static let attemptLimit: Duration = .seconds(20)
+    /// Where power off is remembered.
+    private static let poweredOffKey = "connection.poweredOff"
     private let log = Logger(subsystem: "com.dadi.khisso", category: "connection")
 
-    /// Loads the saved setup code and starts the node, or asks for a code.
+    /// A connection that is started by `start`.
+    init() {}
+
+    /// A connection that only shows `state` until started, for the screenshot tour's held screens.
+    init(showing state: State) {
+        self.state = state
+    }
+
+    /// Whether Ankur powered dadi off on this device.
+    static var poweredOff: Bool {
+        get { UserDefaults.standard.bool(forKey: poweredOffKey) }
+        set { UserDefaults.standard.set(newValue, forKey: poweredOffKey) }
+    }
+
+    /// Loads the saved setup code and starts the node, or asks for a code; stays off while powered off.
     func start() {
         #if DEBUG && targetEnvironment(simulator)
         if LiveReadOnly.active {
@@ -80,9 +109,17 @@ final class Connection {
                 state = .needsSetup
                 return
             }
+            guard !Self.poweredOff else {
+                state = .off
+                return
+            }
+            if attemptStarted == nil && state != .online { attemptStarted = .now }
             try run(code)
+            startFailed = false
+            startWait = Self.firstStartWait
+            nextStart = nil
         } catch {
-            fail(error)
+            startFailedNow(error)
         }
     }
 
@@ -95,46 +132,105 @@ final class Connection {
         dropServices()
         try FileManager.default.removeItemIfPresent(at: try Self.stateDirectory())
         try SetupStore.save(code)
-        try run(code)
+        Self.poweredOff = false
+        attemptStarted = .now
+        do {
+            try run(code)
+        } catch {
+            startFailedNow(error)
+        }
     }
 
     /// Stops the node and deletes this device's setup code and node state.
     func forget() {
+        Self.poweredOff = false
+        attemptStarted = nil
         stopNode()
         dropServices()
         do {
             try SetupStore.delete()
             try FileManager.default.removeItemIfPresent(at: try Self.stateDirectory())
+            startFailed = false
+            nextStart = nil
             state = .needsSetup
         } catch {
-            fail(error)
+            log.error("forgetting this device failed, joining again with the saved code: \(error.localizedDescription, privacy: .public)")
+            start()
         }
     }
 
-    /// Restarts the node after a failure.
-    func retry() {
+    /// Takes the node down and brings it back up on the saved setup code: the minute-long silence restart, a node that failed
+    /// to start, and a fresh request (`reconnect`) all go through here. A node that reports running can still hold a dead
+    /// path to the box after it restarts, and only a new node finds the box again.
+    func restartNode() {
         stopNode()
         start()
     }
 
+    /// A fresh attempt to join dadi, from the power button, the દાદી mark or the Reconnecting line: the waits start over and
+    /// the node is taken down and up at once. Nothing while powered off: only power brings it back.
+    func reconnect() {
+        guard state != .needsSetup, state != .online, state != .off else { return }
+        log.info("reconnecting on request")
+        attemptStarted = .now
+        startWait = Self.firstStartWait
+        nextStart = nil
+        unansweredSince = nil
+        misses = 0
+        restartNode()
+    }
+
+    /// Powers dadi on from the mark: forgets power off and starts a fresh attempt.
+    func powerOn() {
+        Self.poweredOff = false
+        log.info("powered on")
+        attemptStarted = nil
+        if state == .off { state = .connecting(detail: nil) }
+        reconnect()
+    }
+
+    /// Powers dadi off on this device: stops the node and remembers it across launches.
+    func powerOff() {
+        Self.poweredOff = true
+        log.info("powered off")
+        stopNode()
+        attemptStarted = nil
+        startFailed = false
+        nextStart = nil
+        state = .off
+    }
+
+    /// The wait before the next start after one that failed after `wait`: twice as long, up to `longestStartWait`.
+    static func startWait(after wait: Duration) -> Duration {
+        min(wait * 2, longestStartWait)
+    }
+
     /// Checks Hath until cancelled: every ten seconds while online and every
-    /// second while not, restarting a node that failed to start, or one Hath
-    /// has not answered through for a minute.
+    /// second while not, starting again a node that failed to start (after its
+    /// growing wait), and taking down and up one Hath has not answered through
+    /// for a minute.
     func watch() async {
         while !Task.isCancelled {
             let wait: Duration
             switch state {
-            case .needsSetup:
+            case .needsSetup, .failed, .off:
                 wait = Self.connectingEvery
-            case .failed:
-                retry()
-                wait = Self.failedEvery
             case .connecting, .online:
+                if state != .online, let attemptStarted, ContinuousClock.now - attemptStarted >= Self.attemptLimit {
+                    attemptFailed()
+                    wait = Self.connectingEvery
+                    break
+                }
+                if startFailed {
+                    if let nextStart, ContinuousClock.now >= nextStart { restartNode() }
+                    wait = Self.connectingEvery
+                    break
+                }
                 if let since = unansweredSince, ContinuousClock.now - since >= Self.restartAfter {
                     log.info("restarting the node after a minute without an answer from Hath")
                     unansweredSince = nil
                     misses = 0
-                    retry()
+                    restartNode()
                 }
                 await check()
                 wait = state == .online ? Self.onlineEvery : Self.connectingEvery
@@ -180,7 +276,8 @@ final class Connection {
             }
             checkHath()
         } catch {
-            fail(error)
+            state = .connecting(detail: error.localizedDescription)
+            log.error("node status: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -210,6 +307,7 @@ final class Connection {
                 misses = 0
                 unansweredSince = nil
                 awaitingFirstAnswerAfterForeground = false
+                attemptStarted = nil
                 if state != .online { state = .online }
             } catch is CancellationError {
                 return
@@ -217,7 +315,7 @@ final class Connection {
                 if awaitingFirstAnswerAfterForeground {
                     awaitingFirstAnswerAfterForeground = false
                     log.info("restarting the node: Hath did not answer after the app returned to the foreground")
-                    retry()
+                    restartNode()
                     return
                 }
                 misses += 1
@@ -244,8 +342,11 @@ final class Connection {
         case .needsSetup:
             everOnline = false
             interruptedAt = nil
-        case .connecting, .failed:
+        case .connecting:
             if old == .online { interruptedAt = .now }
+        case .failed, .off:
+            everOnline = false
+            interruptedAt = nil
         }
     }
 
@@ -261,9 +362,24 @@ final class Connection {
         services = nil
     }
 
-    private func fail(_ error: Error) {
-        log.error("\(error.localizedDescription, privacy: .public)")
-        state = .failed(message: error.localizedDescription)
+    /// The attempt ran out of time: the node stops and the mark offers power and Forget.
+    private func attemptFailed() {
+        log.error("dadi did not answer within \(Self.attemptLimit.components.seconds, privacy: .public) s; stopping until asked again")
+        stopNode()
+        attemptStarted = nil
+        startFailed = false
+        nextStart = nil
+        state = .failed
+    }
+
+    /// The node did not start: it stays connecting and is started again after a wait that doubles each time, logged.
+    private func startFailedNow(_ error: Error) {
+        let wait = startFailed ? Self.startWait(after: startWait) : Self.firstStartWait
+        startFailed = true
+        startWait = wait
+        nextStart = .now + wait
+        log.error("the node did not start (again in \(wait.components.seconds, privacy: .public) s): \(error.localizedDescription, privacy: .public)")
+        state = .connecting(detail: error.localizedDescription)
     }
 
     /// Where the node keeps its identity: Application Support/dadi/node.

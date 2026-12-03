@@ -459,6 +459,20 @@ struct PresentedHost<Content: View>: View {
             .task { shown = true }
     }
 }
+/// The mark screen of a connection held at `state` (failed, off), with its power and Forget.
+struct MarkHost: View {
+    let state: Connection.State
+    @State private var connection: Connection
+    @Namespace private var wordmark
+
+    init(state: Connection.State) {
+        self.state = state
+        _connection = State(initialValue: Connection(showing: state))
+    }
+
+    var body: some View { ConnectingView(connection: connection, wordmark: wordmark) }
+}
+
 
 /// Messages with links of every shape, as a thread draws them.
 struct LinksHost: View {
@@ -623,7 +637,7 @@ struct RestoreHost: View {
 
     var body: some View {
         ShellHost(services: services, page: .thread("cse-431-specialist"), online: presentation == .none, drafts: drafts)
-            .reconnecting(presentation, retry: {})
+            .reconnecting(presentation, reconnect: {})
             .task {
                 try? await Task.sleep(for: .seconds(4))
                 presentation = .pulse

@@ -6,14 +6,13 @@ import Foundation
 enum ReconnectPresentation: Equatable {
     /// Online, or not joined yet (Join owns the screen): nothing to add.
     case none
-    /// Never online since launch: the full-screen connecting view, with its failure card.
+    /// Never online since launch, an attempt that failed, or powered off: the full-screen mark, with power and Forget when
+    /// failed or off.
     case splash
     /// Reconnecting for less than `quietFor`: a small pulsing mark, no words, no button.
     case pulse
-    /// Still not back after `quietFor`: a quiet "Reconnecting…" line with Retry.
+    /// Still not back after `quietFor`: a quiet "Reconnecting…" line, which asks for a fresh attempt when tapped.
     case line
-    /// The node could not start: the failure card over Home.
-    case failure(String)
 
     /// How long the pulse alone is shown before the line says so.
     static let quietFor: TimeInterval = 8
@@ -25,8 +24,8 @@ enum ReconnectPresentation: Equatable {
             .none
         case .connecting:
             everOnline ? (elapsed < quietFor ? .pulse : .line) : .splash
-        case .failed(let message):
-            everOnline ? .failure(message) : .splash
+        case .failed, .off:
+            .splash
         }
     }
 }
