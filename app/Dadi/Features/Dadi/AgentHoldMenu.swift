@@ -1,30 +1,18 @@
-import SwiftUI
+import Foundation
 
-/// AgentHoldMenu is the system context menu a hold on a Now tile or a list row opens, the same for both: the thread and the
-/// agent's details first, then Mark read while replies wait, then Stop while the agent works or waits (it asks first). This
-/// is the only place Stop lives: never in the agent's sheet.
-struct AgentHoldMenu: View {
-    let entry: AgentEntry
-    let open: (String) -> Void
-    let details: (String) -> Void
-    let markRead: (String) -> Void
-    /// Asks to stop the agent's work; shown only while it works or waits.
-    let stop: (AgentEntry) -> Void
-
-    var body: some View {
-        Section {
-            Button { open(entry.id) } label: { Label("Open Thread", systemImage: "bubble.left.and.text.bubble.right") }
-            Button { details(entry.id) } label: { Label("Agent Details", systemImage: "info.circle") }
-        }
-        if entry.unread > 0 {
-            Section {
-                Button { markRead(entry.id) } label: { Label("Mark as Read", systemImage: "envelope.open") }
-            }
-        }
-        if entry.presence.state != .idle {
-            Section {
-                Button(role: .destructive) { stop(entry) } label: { Label("Stop", systemImage: "stop.circle") }
-            }
-        }
+/// AgentHoldMenu is the menu a hold on a Now tile or a list row opens, the same for both: the thread and the agent's details
+/// first, then Mark as Read while replies wait, then Stop while the agent works or waits (it asks first). This is the only place
+/// Stop lives: never in the agent's sheet.
+enum AgentHoldMenu {
+    /// The menu's sections for `entry`, for a HoldCell.
+    static func sections(_ entry: AgentEntry, open: @escaping (String) -> Void, details: @escaping (String) -> Void, markRead: @escaping (String) -> Void, stop: @escaping (AgentEntry) -> Void) -> [[HoldItem]] {
+        [
+            [
+                HoldItem(title: "Open Thread", symbol: "bubble.left.and.text.bubble.right") { open(entry.id) },
+                HoldItem(title: "Agent Details", symbol: "info.circle") { details(entry.id) },
+            ],
+            entry.unread > 0 ? [HoldItem(title: "Mark as Read", symbol: "envelope.open") { markRead(entry.id) }] : [],
+            entry.presence.state != .idle ? [HoldItem(title: "Stop", symbol: "stop.circle", destructive: true) { stop(entry) }] : [],
+        ]
     }
 }
