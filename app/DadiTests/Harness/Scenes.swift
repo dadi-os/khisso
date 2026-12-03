@@ -121,6 +121,10 @@ enum Scenes {
             Scene(name: "agentTilesDark", view: AnyView(AgentTilesHost().preferredColorScheme(.dark)), wait: 1),
             Scene(name: "breadcrumbs", view: AnyView(BreadcrumbsHost()), wait: 2),
             Scene(name: "chaaviScoped", view: AnyView(ChaaviScopedHost(services: services)), wait: 4),
+            Scene(name: "agentPopover", view: AnyView(StoreHost(services: services) { stores, _ in
+                PresentedHost { AgentSheet(agentId: "cse-431-specialist", selectAgent: { _ in }, openThread: { _ in }).task { await stores.agents.refresh() } }
+            }), wait: 5),
+            Scene(name: "chaaviItemPopover", view: AnyView(PresentedHost { ChaaviItemHost(services: services) }), wait: 5),
             Scene(name: "chaaviItem", view: AnyView(ChaaviItemHost(services: services).background(Color.boneRaised)), wait: 4),
             Scene(name: "fileFolder", view: AnyView(StoreHost(services: services, follow: false) { _, _ in FileViewer(link: BoxLink(path: "/var/home/dadi/Inbox/2026-11", folder: true)) }), wait: 4),
             Scene(name: "reconnectPulse", view: AnyView(ShellHost(services: services, page: .dadi, online: false).reconnecting(.pulse, retry: {})), wait: 4),

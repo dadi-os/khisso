@@ -17,12 +17,12 @@ struct VaultGate: View {
                 changes += 1
                 if left == nil { unlock() } else { vault.lock() }
             } label: {
-                if let left {
-                    Label("\(Int((left / 60).rounded(.up))) min", systemImage: "lock.open.fill")
-                        .foregroundStyle(Color.sageDeep)
-                } else {
-                    Label("Locked", systemImage: "lock.fill")
+                // Glyph and words side by side: a Label in a list section takes the list's wide icon column.
+                HStack(spacing: Spacing.x1) {
+                    Image(systemName: left == nil ? "lock.fill" : "lock.open.fill")
+                    Text(left.map { "\(Int(($0 / 60).rounded(.up))) min" } ?? "Locked")
                 }
+                .foregroundStyle(left == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.sageDeep))
             }
             .font(.subheadline.weight(.semibold))
             .buttonStyle(.glass)

@@ -448,6 +448,18 @@ struct AgentSheetHost: View {
     }
 }
 
+/// `content` presented as a real sheet over the bone field, as a page presents a popover, so its detent and whitespace show.
+struct PresentedHost<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var shown = false
+
+    var body: some View {
+        Color.bone.ignoresSafeArea()
+            .sheet(isPresented: $shown, content: content)
+            .task { shown = true }
+    }
+}
+
 /// Messages with links of every shape, as a thread draws them.
 struct LinksHost: View {
     var body: some View {
