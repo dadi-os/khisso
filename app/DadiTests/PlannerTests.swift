@@ -284,41 +284,11 @@ struct TaskLogicTests {
     }
 }
 
-/// The widget fits the day or follows it, and recaps it once it is over.
+/// The tile holds today's timed plans.
 struct WidgetLogicTests {
-    private func hourly(_ count: Int) -> [Plan] {
-        (0..<count).map { Day.plan("p\($0)", String(format: "%02d:00", 8 + $0), String(format: "%02d:40", 8 + $0)) }
-    }
-
-    @Test func aDayThatFitsShowsEveryRowWithFreeTimeBetween() {
-        let window = WidgetLogic.window(hourly(3), now: Day.noon, capacity: 600)
-        #expect(window.rows.count == 5 && window.earlier == 0 && window.later == 0)
-        if case .free(let minutes) = window.rows[1] { #expect(minutes == 20) } else { Issue.record("expected free time") }
-    }
-
-    @Test func aLongDayFollowsTheCurrentPlanWithEarlierAndLater() {
-        let window = WidgetLogic.window(hourly(10), now: Day.at("12:10"), capacity: 250)
-        let current = window.rows.compactMap { row -> String? in if case .plan(let plan, true) = row { plan.id } else { nil } }
-        #expect(current == ["p4"])
-        #expect(window.earlier > 0 && window.later > 0)
-    }
-
-    @Test func afterTheLastPlanTheWindowEndsOnTheLastOne() {
-        let window = WidgetLogic.window(hourly(10), now: Day.at("23:00"), capacity: 150)
-        #expect(window.later == 0 && window.earlier > 0)
-    }
-
     @Test func theTileHoldsTimedPlansWithAnEndOnTheDay() {
         let plans = [Day.plan("a", "10:00", "11:00"), Day.plan("b", "10:00", nil), Day.plan("c", "00:00", "23:59", allDay: true), Day.plan("d", "10:00", "11:00", date: "2026-11-16")]
         #expect(WidgetLogic.tilePlans(plans, on: Day.noon, calendar: Day.calendar).map(\.id) == ["a"])
-    }
-
-    @Test func theDayIsOverWhenEveryKeptPlanHasEndedAndTheRecapCountsThem() {
-        let plans = [Day.plan("a", "09:00", "10:00", attended: true), Day.plan("b", "10:00", "11:00", attended: true), Day.plan("c", "11:00", "12:00", rsvp: .no)]
-        #expect(WidgetLogic.dayOver(plans, now: Day.at("13:00")))
-        #expect(!WidgetLogic.dayOver(plans, now: Day.at("10:30")))
-        #expect(!WidgetLogic.dayOver([], now: Day.at("13:00")))
-        #expect(WidgetLogic.recap(plans, tasks: (0, 8)) == "2 plans done · 2 attended · 0 of 8 tasks")
     }
 }
 

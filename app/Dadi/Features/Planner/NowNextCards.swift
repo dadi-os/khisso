@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// What is on now and what is next today side by side in one slim panel (a caption with the timing over the title), each half
+/// What is on now and what is next today side by side in one slim panel (Now or Next in the shared compact section title, the
+/// timing beside it as subtext, over the plan's title), each half
 /// opening its plan's sheet; a half with nothing says so.
 struct NowNextCards: View {
     @Environment(PlannerStore.self) private var planner
@@ -30,9 +31,9 @@ struct NowNextCards: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Spacing.x1) {
-                    Text(label).font(.caption.weight(.semibold)).foregroundStyle(plan == nil ? Color.inkFaint : .sageDeep)
+                    Text(label).font(.sectionTitleCompact).foregroundStyle(plan == nil ? Color.inkMuted : .primary)
                     Spacer(minLength: 0)
-                    if let detail { Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.inkMuted).minimumScaleFactor(0.8) }
+                    if let detail { Text(detail).font(.subtext.monospacedDigit()).foregroundStyle(.inkMuted).minimumScaleFactor(0.8) }
                 }
                 .lineLimit(1)
                 Text(plan?.title ?? empty)
