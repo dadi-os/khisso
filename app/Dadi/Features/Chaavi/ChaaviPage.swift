@@ -6,7 +6,7 @@ import UIKit
 /// item asks for Face ID (or the passcode, as the system falls back) and opens it only on success, which then holds for five
 /// minutes so its reveals and copies do not ask again; a cancelled, failed or unavailable Face ID each says so above the
 /// list and the item stays closed. Copies stay on this device and clear after 90 seconds. Holding a row offers the same
-/// smart copy, reveal, site, star and delete, a copy from there saying so briefly at the foot. The bar's plus makes a new
+/// smart copy, reveal, site, star and delete, a copy from there confirmed by a success haptic. The bar's plus makes a new
 /// login or note.
 struct ChaaviPage: View {
     let store: ChaaviStore
@@ -22,7 +22,6 @@ struct ChaaviPage: View {
     /// The item whose sheet opens with its password revealed, from the hold menu.
     @State private var revealing: String?
     @State private var deleting: ChaaviItem?
-    @State private var copied: String?
     @State private var copies = 0
     @State private var problem: String?
     @Environment(\.landscape) private var landscape
@@ -37,19 +36,7 @@ struct ChaaviPage: View {
             }
         }
         .animation(Motion.settle, value: opened?.id)
-        .overlay(alignment: .bottom) {
-            if let copied {
-                Label(copied, systemImage: "checkmark.circle.fill")
-                    .font(.callout.weight(.semibold))
-                    .padding(.horizontal, Spacing.x4)
-                    .padding(.vertical, Spacing.x3)
-                    .glassEffect(.regular, in: .capsule)
-                    .padding(.bottom, Spacing.x6)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(Motion.snap, value: copied)
-        .sensoryFeedback(.done, trigger: copies)
+        .sensoryFeedback(.success, trigger: copies)
         .refreshable { await store.load() }
         .sheet(item: Binding(get: { landscape ? nil : opened }, set: { opened = $0 })) { item in
             detail(item)
@@ -101,11 +88,11 @@ struct ChaaviPage: View {
         })
     }
 
-    /// Copies one value of an item for the hold menu: Face ID first for a secret, then a note that it is on the clipboard.
+    /// Copies one value of an item for the hold menu: Face ID first for a secret, then the success haptic.
     private func perform(_ item: ChaaviItem, _ field: ChaaviCopyField) {
         Task {
             do {
-                copy(try await store.value(of: field, in: item), "\(field.title) copied")
+                copy(try await store.value(of: field, in: item))
                 problem = nil
             } catch {
                 problem = error.localizedDescription
@@ -132,14 +119,9 @@ struct ChaaviPage: View {
         UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: value]], options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(90)])
     }
 
-    /// Copies for a hold menu, where no field can answer in place: on the clipboard, and a brief note at the foot.
-    private func copy(_ value: String, _ note: String) {
+    /// Copies for a hold menu, where no field can answer in place: on the clipboard, with the success haptic.
+    private func copy(_ value: String) {
         clip(value)
         copies += 1
-        copied = note
-        Task {
-            do { try await Task.sleep(for: .seconds(2)) } catch { return }
-            if copied == note { copied = nil }
-        }
     }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 /// Ghar's devices and their tags for the Ghar pages, and every change made to them.
 /// A command changes what the pages show at once and is put back, with Ghar's
 /// reason, if Ghar refuses it; a rename or retag waits for Ghar's
-/// answer. Every failure of a change is a toast on the app's one `toaster`.
+/// answer. Every failure of a change is posted to the app's one `notices` and kept as `problem` for the page to say.
 @Observable @MainActor
 final class GharStore {
     private let ghar: GharClient
@@ -14,15 +14,18 @@ final class GharStore {
     private(set) var loaded = false
     /// Why the last read of Ghar failed.
     private(set) var error: String?
-    /// Where the failures of changes appear, which fade by themselves.
-    let toaster: Toaster
+    /// The app's notice stream, where each failed change is posted.
+    let notices: Notices
+    /// What the last failed change came to ("Desk lamp is unreachable"), said on the page and the light's sheet until a
+    /// change next goes through.
+    private(set) var problem: String?
     /// Commands in flight per device. A read keeps the page's version of these
     /// devices so a light does not flicker back while Ghar is still switching it.
     private var inFlight: [String: Int] = [:]
 
-    init(ghar: GharClient, toaster: Toaster) {
+    init(ghar: GharClient, notices: Notices) {
         self.ghar = ghar
-        self.toaster = toaster
+        self.notices = notices
     }
 
     /// What the device list shows before it has rows.
@@ -166,13 +169,14 @@ final class GharStore {
         }
     }
 
-    /// Runs a registry change and toasts why it failed, under `label`.
+    /// Runs a registry change and says why it failed, under `label`.
     private func edit(_ label: String, _ change: () async throws -> Void) async -> Bool {
         do {
             try await change()
+            problem = nil
             return true
         } catch {
-            toaster.show(Toast(key: "ghar-edit", title: label, detail: error.localizedDescription, symbol: ToastModule.ghar.symbol, failure: true))
+            fail(Notice(key: "ghar-edit", title: label, detail: error.localizedDescription, symbol: NoticeModule.ghar.symbol, failure: true))
             return false
         }
     }
@@ -192,20 +196,26 @@ final class GharStore {
         }
     }
 
-    /// The toast for devices that did not take a change, with Ghar's reason when one answered.
-    nonisolated static func refusedToast(_ failures: [(name: String, reason: String)]) -> Toast {
+    /// The notice for devices that did not take a change, with Ghar's reason when one answered.
+    nonisolated static func refused(_ failures: [(name: String, reason: String)]) -> Notice {
         let names = failures.map(\.name)
-        return Toast(
+        return Notice(
             key: "ghar-refused",
             title: names.count == 1 ? "Couldn't change \(names[0])" : "Couldn't change \(names.count) devices",
             detail: failures.map { names.count == 1 ? $0.reason : "\($0.name): \($0.reason)" }.joined(separator: "\n"),
-            symbol: ToastModule.ghar.symbol,
+            symbol: NoticeModule.ghar.symbol,
             failure: true
         )
     }
 
     private func showUnreachable(_ names: [String]) {
-        toaster.show(Toast(key: "ghar-unreachable", title: Self.unreachableTitle(names), symbol: ToastModule.ghar.symbol, failure: true))
+        fail(Notice(key: "ghar-unreachable", title: Self.unreachableTitle(names), symbol: NoticeModule.ghar.symbol, failure: true))
+    }
+
+    /// Posts a failed change and keeps it as the page's `problem`.
+    private func fail(_ notice: Notice) {
+        problem = [notice.title, notice.detail].compactMap(\.self).joined(separator: ": ")
+        notices.post(notice)
     }
 
     /// The part of `targets` that answers. When none does, the person is told who is unreachable, because
@@ -255,10 +265,11 @@ final class GharStore {
             withAnimation(Motion.snap) {
                 for failure in failures { replace(failure.device) }
             }
+            if failures.isEmpty { problem = nil }
             let silent = failures.filter(\.failure.unreachable)
             if !silent.isEmpty { showUnreachable(silent.map(\.device.name)) }
             let refused = failures.filter { !$0.failure.unreachable }
-            if !refused.isEmpty { toaster.show(Self.refusedToast(refused.map { ($0.device.name, $0.failure.reason) })) }
+            if !refused.isEmpty { fail(Self.refused(refused.map { ($0.device.name, $0.failure.reason) })) }
             await load()
         }
     }

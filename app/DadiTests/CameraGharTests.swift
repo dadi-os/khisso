@@ -57,27 +57,21 @@ struct AddMenuTests {
     }
 }
 
-/// A command to a device that does not answer is a toast naming it, not content on the page.
+/// A command to a device that does not answer is a notice naming it, and the page's problem line until a change goes through.
 @MainActor
-struct GharToastTests {
+struct GharNoticeTests {
     private func device(_ name: String, online: Bool) throws -> GharDevice {
         let json = #"{"id":"\#(name)","name":"\#(name)","kind":"light","tags":[],"capabilities":[{"capability":"on_off","config":{}}],"online":\#(online),"state":{}}"#
         return try JSONDecoder().decode(GharDevice.self, from: Data(json.utf8))
     }
 
-    @Test func switchingAnUnreachableDeviceToastsItsName() throws {
-        let store = GharStore(ghar: GharClient(session: .shared), toaster: Toaster())
+    @Test func switchingAnUnreachableDeviceNamesIt() throws {
+        let store = GharStore(ghar: GharClient(session: .shared), notices: Notices())
         store.setOn(true, [try device("Desk lamp", online: false)])
-        let toast = try #require(store.toaster.toasts.first)
-        #expect(toast.failure)
-        #expect(toast.title == "Desk lamp is unreachable")
-    }
-
-    @Test func aGroupWithOneDeviceAnsweringIsLeftQuiet() throws {
-        let store = GharStore(ghar: GharClient(session: .shared), toaster: Toaster())
-        store.setOn(false, [try device("Desk lamp", online: false)])
-        store.toaster.dismiss("ghar-unreachable")
-        #expect(store.toaster.toasts.isEmpty)
+        let notice = try #require(store.notices.recent.first)
+        #expect(notice.failure)
+        #expect(notice.title == "Desk lamp is unreachable")
+        #expect(store.problem == "Desk lamp is unreachable")
     }
 
     @Test func namesWhoIsUnreachable() {
@@ -87,9 +81,9 @@ struct GharToastTests {
     }
 
     @Test func aRefusalCarriesGharsReason() {
-        let toast = GharStore.refusedToast([(name: "Hall", reason: "Matter said no")])
-        #expect(toast.failure)
-        #expect(toast.detail == "Matter said no")
+        let notice = GharStore.refused([(name: "Hall", reason: "Matter said no")])
+        #expect(notice.failure)
+        #expect(notice.detail == "Matter said no")
     }
 }
 

@@ -22,6 +22,7 @@ struct TagPage: View {
         let devices = store.devices(tagged: tagId)
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x5) {
+                if let problem = store.problem { ProblemLabel(problem, font: .callout) }
                 if !devices.isEmpty {
                     BrightnessSlab(devices: devices) { on in
                         store.setOn(on, devices)
@@ -33,7 +34,7 @@ struct TagPage: View {
                 split {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                         Text("Lights").font(.title3.weight(.bold))
-                        Text("\(devices.count)").font(.subheadline).foregroundStyle(.secondary)
+                        if !devices.isEmpty { Text("\(devices.count)").font(.subheadline).foregroundStyle(.secondary) }
                     }
                     if !dynamicType.isAccessibilitySize { Spacer(minLength: 0) }
                     alsoTagged(devices)

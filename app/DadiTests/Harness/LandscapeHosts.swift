@@ -14,8 +14,8 @@ struct LandscapeShellHost: View {
     var route = PlannerRoute()
 
     var body: some View {
-        StoreHost(services: services) { stores, toaster in
-            PhoneHome(toaster: toaster, online: true, page: $page, route: route)
+        StoreHost(services: services) { stores, notices in
+            PhoneHome(toaster: notices, online: true, page: $page, route: route)
                 .task { await stores.threads.load() }
         }
     }
@@ -27,7 +27,7 @@ struct GharLandscapeHost: View {
     var inspect = true
 
     var body: some View {
-        GharHost(store: GharStore(ghar: services.ghar, toaster: Toaster())) { store in
+        GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
             GharLandscapeScene(store: store, inspect: inspect)
         }
     }

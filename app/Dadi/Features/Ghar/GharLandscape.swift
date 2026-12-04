@@ -56,6 +56,7 @@ struct GharLandscape: View {
                     }
                 }
                 if let error = store.error, !store.devices.isEmpty { ProblemLabel(error, font: .callout) }
+                if let problem = store.problem { ProblemLabel(problem, font: .callout) }
                 if !shown.isEmpty {
                     GharPebbles(store: store, devices: shown, tag: set?.tag, focused: focused, cell: 116, columns: max(1, min(7, shown.count + (set?.tag == nil ? 0 : 1))), open: { focused = $0 }, addLights: addLights)
                 }

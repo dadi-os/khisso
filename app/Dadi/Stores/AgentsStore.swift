@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a Stop is, for the page's toast: in flight (neither set), Hath's answer (whose `haltFailed` is never hidden) or why
+/// Where a Stop is, for the Agents page and the notice stream: in flight (neither set), Hath's answer (whose `haltFailed` is never hidden) or why
 /// it failed.
 struct StopNotice: Identifiable, Equatable {
     let id = UUID()
@@ -26,9 +26,9 @@ final class AgentsStore {
     private(set) var thoughts: [String: HeldThought] = [:]
     /// Bumped when a reminder changes, so an open agent sheet reads them again.
     private(set) var scheduleChanges = 0
-    /// What the last Stop came to; shown as a toast.
+    /// What the last Stop came to; a failure shows on the Agents page until the page is refreshed or another Stop starts.
     private(set) var stopNotice: StopNotice?
-    /// Why the roster could not be read; shown as a toast.
+    /// Why the roster could not be read; shown on the Agents page until a read succeeds.
     private(set) var sideProblem: String?
 
     /// A store over `hath`; `seeded` starts it from the agents Hath last listed on this phone.
@@ -58,6 +58,7 @@ final class AgentsStore {
     func refresh() async {
         do {
             try await loadRoster()
+            sideProblem = nil
         } catch is CancellationError {
             return
         } catch {
@@ -71,7 +72,10 @@ final class AgentsStore {
     /// Cancels a reminder.
     func cancelReminder(_ id: String) async throws { try await hath.cancelReminder(id) }
 
-    /// Stops the agent's work and the helper tasks it started, keeping where the stop is for the toast (in flight, then what Hath
+    /// Forgets what the last Stop came to, once the page that said so is refreshed.
+    func forgetStop() { stopNotice = nil }
+
+    /// Stops the agent's work and the helper tasks it started, keeping where the stop is for the page (in flight, then what Hath
     /// answered or why it failed), and reads the roster again.
     func stop(agentId: String) async {
         stopNotice = StopNotice(agentId: agentId, result: nil, error: nil)

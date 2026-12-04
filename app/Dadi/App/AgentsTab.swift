@@ -66,7 +66,10 @@ struct AgentsTab: View {
 
     /// The agents, with Talk to Dadi in the bar while the accessory is off.
     private var list: some View {
-        AgentsView(entries: AgentEntry.all(agents: agents, threads: threads), error: threads.error, loading: !threads.loaded, reload: { await threads.load() }, selection: selection, details: openDetails, markRead: { agentId in
+        AgentsView(entries: AgentEntry.all(agents: agents, threads: threads), error: threads.error, problems: HomeProblems.lines(threads: threads, agents: agents), loading: !threads.loaded, reload: {
+            agents.forgetStop()
+            await threads.load()
+        }, selection: selection, details: openDetails, markRead: { agentId in
             Task { await threads.markAllRead(agentId: agentId) }
         })
         .task(id: threads.threads.prefix(ThreadsStore.warmThreads).map(\.agentId)) { await threads.warmHistories() }

@@ -28,7 +28,7 @@ struct HomeView: View {
             if case .thread = self { true } else { false }
         }
 
-        /// Whether going from this page to `next` swaps one thread for another (the split view's detail, a toast's thread):
+        /// Whether going from this page to `next` swaps one thread for another (the split view's detail, a notice's thread):
         /// the new thread takes the old one's place at once, so nothing of the old one (its helper pins, its status pill)
         /// lingers on screen while it fades out.
         func swapsThread(for next: Page) -> Bool { isThread && next.isThread && self != next }
@@ -53,7 +53,7 @@ struct HomeView: View {
     /// False while dadi is out of reach and Home shows what it last reported.
     let online: Bool
     @State private var stores: DomainStores
-    @State private var toaster: Toaster
+    @State private var notices: Notices
 
     @State private var page: Page = .dadi
     /// Bumped each time the app comes forward, which reopens the event streams
@@ -62,14 +62,14 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init(services: Services, online: Bool) {
-        let toaster = Toaster()
+        let notices = Notices()
         self.online = online
-        _toaster = State(initialValue: toaster)
-        _stores = State(initialValue: DomainStores(services: services, toaster: toaster))
+        _notices = State(initialValue: notices)
+        _stores = State(initialValue: DomainStores(services: services, notices: notices))
     }
 
     var body: some View {
-        PhoneHome(toaster: toaster, online: online, page: $page)
+        PhoneHome(toaster: notices, online: online, page: $page)
             .domainStores(stores)
             .task { await stores.threads.load() }
             .task(id: stream) { await stores.follow() }

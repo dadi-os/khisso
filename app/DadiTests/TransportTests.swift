@@ -30,7 +30,7 @@ private final class FakeNode: URLProtocol, @unchecked Sendable {
     @Test func aNodeReplacementKeepsTheStoresAndReloadsThroughTheNewNode() async {
         FakeNode.seen = []
         let transport = Transport(session: FakeNode.session("a"))
-        let stores = DomainStores(services: Services(transport: transport), toaster: Toaster())
+        let stores = DomainStores(services: Services(transport: transport), notices: Notices())
         let (threads, planner, chaavi) = (stores.threads, stores.planner, stores.chaavi)
         await threads.load()
         #expect(threads.loaded && FakeNode.seen == ["a /threads"])

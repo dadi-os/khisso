@@ -82,6 +82,7 @@ struct GharPage: View {
             VStack(alignment: .leading, spacing: Spacing.x5) {
                 if store.loaded, !store.devices.isEmpty { GharScenes(store: store) }
                 if let error = store.error, !store.devices.isEmpty { ProblemLabel(error, font: .callout) }
+                if let problem = store.problem { ProblemLabel(problem, font: .callout) }
                 if !shown.isEmpty {
                     GharScopeHeader(title: set?.name ?? "Everywhere", summary: summary, tag: set?.tag, zoom: zoom, openTag: { opened = $0 }) { store.setOn($0, shown) }
                     if shown.contains(where: { $0.has("level") }) {

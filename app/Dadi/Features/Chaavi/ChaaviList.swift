@@ -31,7 +31,8 @@ struct ChaaviList: View {
             if !store.loaded && store.error == nil {
                 // Light stand-in rows while the vault is read.
                 Section {
-                    ForEach(Self.placeholders) { ItemRow(item: $0) }
+                    ForEach(Self.placeholders) { ItemRow(item: $0).padding(.vertical, Spacing.x3).padding(.horizontal, Spacing.x4) }
+                        .listRowInsets(EdgeInsets())
                         .redacted(reason: .placeholder)
                         .opacity(0.45)
                         .allowsHitTesting(false)
@@ -45,15 +46,23 @@ struct ChaaviList: View {
         }
         .listStyle(.insetGrouped)
         .listSectionMargins(.horizontal, Spacing.x5)
+        // The first row sits a section's gap under the title, as Agents' and System's first cards do; the list's own top
+        // margin is a grouped table's header room, which a list with no headers leaves as a blank band.
+        .contentMargins(.top, Spacing.x4, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListHeaderHeight, 0)
+        // Each row is its HoldCell's height, so the held card is the whole row, not a card inside a taller row.
+        .environment(\.defaultMinListRowHeight, 0)
         .overlay { unavailable(shown) }
         .animation(Motion.settle, value: shown)
     }
 
     private func row(_ item: ChaaviItem) -> some View {
         let menu = ItemMenu.sections(item, perform: { perform(item, $0) }, reveal: { reveal(item) }, openSite: { openURL($0) }, toggleFavorite: { favorite(item) }, delete: { deleting = item })
-        return HoldCell(action: { open(item) }, menu: menu) { ItemRow(item: item) }
+        return HoldCell(action: { open(item) }, corner: Radius.control, menu: menu) {
+            ItemRow(item: item).padding(.vertical, Spacing.x3).padding(.horizontal, Spacing.x4)
+        }
+            .listRowInsets(EdgeInsets())
             .listRowBackground(Rectangle().fill(landscape && opened?.id == item.id ? AnyShapeStyle(Color(.systemGray5)) : AnyShapeStyle(.thinMaterial)))
             .swipeActions(edge: .trailing) {
                 Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }

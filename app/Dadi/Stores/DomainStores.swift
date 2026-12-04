@@ -11,22 +11,22 @@ final class DomainStores {
     let chaavi: ChaaviStore
     let system: SystemStore
     let files: FilesStore
-    let toaster: Toaster
+    let notices: Notices
     /// The asks to schedule a Someday task, kept for the app so a guard outlives the sheet.
     let somedayAsks: SomedayAsks
     private let events: EventRouter
 
-    /// - Parameter toaster: where Ghar's refused commands appear.
-    init(services: Services, toaster: Toaster) {
+    /// - Parameter notices: where Ghar's refused commands appear.
+    init(services: Services, notices: Notices) {
         threads = ThreadsStore(hath: services.hath, seeded: true)
         agents = AgentsStore(hath: services.hath, seeded: true)
         planner = PlannerStore(yaad: services.yaad)
-        ghar = GharStore(ghar: services.ghar, toaster: toaster)
+        ghar = GharStore(ghar: services.ghar, notices: notices)
         chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard)
         system = SystemStore(nas: services.nas)
         files = FilesStore(nas: services.nas)
-        self.toaster = toaster
-        somedayAsks = SomedayAsks(threads: threads, toaster: toaster)
+        self.notices = notices
+        somedayAsks = SomedayAsks(threads: threads, notices: notices)
         events = EventRouter(hath: services.hath, threads: threads, agents: agents)
     }
 
@@ -53,7 +53,7 @@ extension View {
             .environment(stores.chaavi)
             .environment(stores.system)
             .environment(stores.files)
-            .environment(stores.toaster)
+            .environment(stores.notices)
             .environment(stores.somedayAsks)
     }
 }

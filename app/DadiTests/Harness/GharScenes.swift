@@ -20,7 +20,7 @@ struct GharSheetHost: View {
     let services: Services
     let deviceId: String
     var body: some View {
-        GharHost(store: GharStore(ghar: services.ghar, toaster: Toaster())) { store in
+        GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
             Color.clear.sheet(isPresented: .constant(true)) {
                 LightSheet(store: store, deviceId: deviceId).presentationDetents([.medium, .large])
             }
@@ -33,7 +33,7 @@ struct GharMotionHost: View {
     let services: Services
     @State private var filter = GharPage.Filter.everywhere
     var body: some View {
-        GharHost(store: GharStore(ghar: services.ghar, toaster: Toaster())) { store in
+        GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
             NavigationStack { GharPage(store: store, filter: $filter).fieldGround() }
                 .task {
                     try? await Task.sleep(for: .seconds(5))
@@ -48,7 +48,7 @@ struct GharTagHost: View {
     let services: Services
     let tagId: String
     var body: some View {
-        GharHost(store: GharStore(ghar: services.ghar, toaster: Toaster())) { store in
+        GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
             NavigationStack { TagPage(store: store, tagId: tagId) }
         }
     }
@@ -70,6 +70,7 @@ extension Scenes {
             shot("ghar") { page() },
             shot("gharDark", wait: 8, dark: true) { page() },
             shot("gharColors") { page("colors") },
+            shot("gharPressed") { page("colors").environment(\.holdCardShown, true) },
             shot("gharColorsDark", wait: 8, dark: true) { page("colors") },
             shot("gharXXL", type: .accessibility2) { page("colors") },
             shot("gharMotion", wait: 4, steps: [Step(tap: "", shot: "gharMotionA", wait: 1.15), Step(tap: "", shot: "gharMotionB", wait: 0.3), Step(tap: "", shot: "gharMotionC", wait: 1.6)]) { ScenarioHost(scenario: "normal", ghar: "colors") { GharMotionHost(services: services) } },

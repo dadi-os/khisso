@@ -825,7 +825,7 @@ struct SomedayAskRecordedTests {
     @Test func oneAskPostsTheExactWordsToTheOwnerAsAMessage() async {
         let hath = HathClient(session: Recording.session(reply: #"{"to_agent_id":"schedule-specialist","content":"x","seq":4,"created_at":"2026-11-27T10:00:00.000Z"}"#))
         let threads = ThreadsStore(hath: hath)
-        let asks = SomedayAsks(threads: threads, toaster: Toaster())
+        let asks = SomedayAsks(threads: threads, notices: Notices())
         await asks.ask(task: "t1", title: "Plan a weekend trip to Detroit", agentId: "schedule-specialist", agentName: "schedule-specialist", day: friday, calendar: calendar)
         #expect(Recording.seen.count == 1 && Recording.seen[0].method == "POST" && Recording.seen[0].path == "/messages")
         let body = try? JSONSerialization.jsonObject(with: Data(Recording.seen[0].body.utf8)) as? [String: String]
@@ -835,14 +835,15 @@ struct SomedayAskRecordedTests {
         #expect(Recording.seen.count == 1)
     }
 
-    @Test func aFailedSendPutsTheTaskBackWithARetryToast() async {
+    @Test func aFailedSendPutsTheTaskBackWithARetryNotice() async {
         let hath = HathClient(session: Recording.session(status: 502, reply: #"{"error":{"type":"upstream","message":"Hath is down"}}"#))
-        let toaster = Toaster()
-        let asks = SomedayAsks(threads: ThreadsStore(hath: hath), toaster: toaster)
+        let notices = Notices()
+        let asks = SomedayAsks(threads: ThreadsStore(hath: hath), notices: notices)
         await asks.ask(task: "t1", title: "Fix the gate", agentId: "a", agentName: "a", day: friday, now: friday, calendar: calendar)
         #expect(asks.pending(for: "t1", at: friday) == nil && asks.failed == 1)
-        let toast = toaster.toasts.first
-        #expect(toast?.failure == true && toast?.title == "Couldn't send to a" && toast?.action?.title == "Retry")
+        let notice = notices.recent.first
+        #expect(notice?.failure == true && notice?.title == "Couldn't send to a" && notice?.action?.title == "Retry")
+        #expect(asks.problem?.hasPrefix("Couldn't send to a: ") == true)
         await asks.ask(task: "t1", title: "Fix the gate", agentId: "a", agentName: "a", day: friday, now: friday, calendar: calendar)
         #expect(Recording.seen.count == 2)
     }

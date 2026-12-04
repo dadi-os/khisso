@@ -101,7 +101,7 @@ private struct TapRow: View {
     @State private var copied = false
 
     var body: some View {
-        HoldCell(action: open.map { url in { openURL(url) } }, menu: [copy.map { text in [HoldItem(title: copyTitle, symbol: "doc.on.doc") { copyToPasteboard(text) }] } ?? []]) {
+        HoldCell(action: open.map { url in { openURL(url) } }, corner: Radius.control, menu: [copy.map { text in [HoldItem(title: copyTitle, symbol: "doc.on.doc") { copyToPasteboard(text) }] } ?? []]) {
             HStack(alignment: .top, spacing: Spacing.x2) {
                 FactRow(label: label, value: value, wrap: wrap, long: wrap)
                 if open != nil {
@@ -112,9 +112,12 @@ private struct TapRow: View {
                     .frame(minWidth: 24, minHeight: 32)
                 }
             }
+            .padding(.vertical, Spacing.x3)
+            .padding(.horizontal, Spacing.x4)
             .contentShape(.rect)
             .accessibilityHint(open == nil ? "" : hint)
         }
+        .listRowInsets(EdgeInsets())
     }
 
     /// Puts `text` on the pasteboard and says Copied in the glyph's place for a moment.

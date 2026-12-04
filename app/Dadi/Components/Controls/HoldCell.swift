@@ -82,6 +82,7 @@ struct HoldCell<Content: View>: UIViewRepresentable {
         view.host.rootView = root(context)
         view.menu = menu.filter { !$0.isEmpty }
         view.answers = action != nil || !view.menu.isEmpty
+        view.pressed = context.environment.holdCardShown
         view.title = title
         view.corner = corner
     }
@@ -131,6 +132,10 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     var title: String?
     /// A tap or a hold does something, so the card rises under the finger; a cell with neither stays flat.
     var answers = true
+    /// Holds the touch-down card up at rest (the harness's pressed-state shots).
+    var pressed = false {
+        didSet { if pressed { card.alpha = 1 } }
+    }
     /// The card's and the platter's corner radius.
     var corner: CGFloat = Radius.card {
         didSet { card.layer.cornerRadius = corner }
@@ -178,7 +183,7 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
         }
     }
 
-    private func settle() { UIView.animate(withDuration: 0.25) { self.card.alpha = 0 } }
+    private func settle() { if !pressed { UIView.animate(withDuration: 0.25) { self.card.alpha = 0 } } }
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
@@ -213,6 +218,11 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
         parameters.backgroundColor = .boneRaised
         return UITargetedPreview(view: self, parameters: parameters)
     }
+}
+
+extension EnvironmentValues {
+    /// Shows every HoldCell's touch-down card at rest, so a harness shot shows the pressed shape of each cell on a page.
+    @Entry var holdCardShown = false
 }
 
 extension HoldItem {

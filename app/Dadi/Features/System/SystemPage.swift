@@ -46,14 +46,15 @@ struct SystemPage: View {
                         SystemOverview(status: status, healthy: store.healthy).id(Section.overview)
                         section(.services, summary: Self.modules(status)) {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.x2)], spacing: Spacing.x2) {
+                                let erring = Set(NasLogGroup.grouped(store.errors).map(\.entry.service))
                                 ForEach(status.services, id: \.name) { service in
-                                    HoldCell(menu: [[
-                                        HoldItem(title: "Show its errors", symbol: "exclamationmark.bubble") {
+                                    HoldCell(corner: ServiceTile.corner, menu: [
+                                        erring.contains(service.name) ? [HoldItem(title: "Show its errors", symbol: "exclamationmark.bubble") {
                                             withAnimation(Motion.settle) { errorsFrom = service.name }
                                             focus = .errors
-                                        },
-                                        HoldItem(title: "Copy status", symbol: "doc.on.doc") { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") },
-                                    ]]) {
+                                        }] : [],
+                                        [HoldItem(title: "Copy status", symbol: "doc.on.doc") { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") }],
+                                    ]) {
                                         ServiceTile(service: service)
                                     }
                                 }
@@ -69,26 +70,25 @@ struct SystemPage: View {
                     } else if store.problem == nil {
                         SkeletonRows(count: 4, height: 64)
                     }
-                    if let helpers = HelperRow.summary(store.tasks) {
-                        section(.tasks, summary: helpers) {
-                            rows(HelperRow.listed(store.tasks)) { task in
-                                HelperRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
+                    ListedSection(title: Section.tasks.rawValue, items: HelperRow.listed(store.tasks), summary: HelperRow.summary(store.tasks)) { tasks in
+                        rows(tasks) { task in
+                            HelperRow(task: task, owner: nameOf(task.owner), showsOwner: true) { await store.load() }
+                                .padding(.horizontal, Spacing.x4)
+                        }
+                    }
+                    .id(Section.tasks)
+                    ListedSection(title: Section.devices.rawValue, items: store.devices, summary: "\(store.devices.filter(\.online).count) online") { devices in
+                        rows(devices) { device in
+                            HoldCell(corner: Radius.control, menu: [
+                                device.ipAddresses.first.map { address in [HoldItem(title: "Copy address", symbol: "doc.on.doc") { copy(address) }] } ?? [],
+                                [HoldItem(title: "Copy name", symbol: "textformat") { copy(device.nodeName) }],
+                            ]) {
+                                DeviceRow(device: device).padding(.vertical, Spacing.x3).padding(.horizontal, Spacing.x4)
                             }
                         }
                     }
-                    if !store.devices.isEmpty {
-                        section(.devices, summary: "\(store.devices.filter(\.online).count) online") {
-                            rows(store.devices) { device in
-                                HoldCell(menu: [
-                                    device.ipAddresses.first.map { address in [HoldItem(title: "Copy address", symbol: "doc.on.doc") { copy(address) }] } ?? [],
-                                    [HoldItem(title: "Copy name", symbol: "textformat") { copy(device.nodeName) }],
-                                ]) {
-                                    DeviceRow(device: device).padding(.vertical, Spacing.x3)
-                                }
-                            }
-                        }
-                    }
-                    if store.status != nil || !store.errors.isEmpty { errors }
+                    .id(Section.devices)
+                    errors
                 }
                 .padding(.horizontal, Spacing.x5)
                 .padding(.top, Spacing.x2)
@@ -110,6 +110,7 @@ struct SystemPage: View {
             }
         }
         .refreshable { await store.load() }
+        .onChange(of: shownErrors.isEmpty) { _, none in if none && errorsFrom != nil { errorsFrom = nil } }
         .sensoryFeedback(.done, trigger: copies)
         .sheet(item: Binding(get: { opened.map(LogSheetItem.init) }, set: { opened = $0?.entry })) { item in
             LogDetail(entry: item.entry)
@@ -152,28 +153,33 @@ struct SystemPage: View {
         }
     }
 
-    /// The latest errors, every module's or the chosen one's, on one card; Show all clears the choice.
+    /// The latest errors, every module's or the chosen one's, on one card; Show all clears the choice. With none, no section.
     private var errors: some View {
-        section(.errors, summary: shownErrors.isEmpty ? "None" : "\(shownErrors.count)", clear: errorsFrom == nil ? nil : { withAnimation(Motion.settle) { errorsFrom = nil } }) {
-            if shownErrors.isEmpty, let errorsFrom {
-                Text("No recent errors from \(errorsFrom.capitalized).").font(.footnote).foregroundStyle(.inkMuted)
-            } else if !shownErrors.isEmpty {
-                rows(shownErrors) { group in
-                    HoldCell(menu: [[HoldItem(title: "Copy line", symbol: "doc.on.doc") { copy(group.entry.raw) }]]) {
-                        ErrorRow(group: group) { opened = $0 }.padding(.vertical, Spacing.x3)
-                    }
+        ListedSection(title: Section.errors.rawValue, items: shownErrors, summary: "\(shownErrors.count)") {
+            if errorsFrom != nil {
+                Button("Show all") { withAnimation(Motion.settle) { errorsFrom = nil } }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.sageDeep)
+                    .accessibilityLabel("Show errors from every module")
+            }
+        } rows: { groups in
+            rows(groups) { group in
+                HoldCell(corner: Radius.control, menu: [[HoldItem(title: "Copy line", symbol: "doc.on.doc") { copy(group.entry.raw) }]]) {
+                    ErrorRow(group: group) { opened = $0 }.padding(.vertical, Spacing.x3).padding(.horizontal, Spacing.x4)
                 }
             }
         }
+        .id(Section.errors)
     }
 
-    /// `items` as rows of one near-white card, a hairline between each.
+    /// `items` as rows of one flush near-white card, each reaching its sides (a held row lifts as the card's full width), a
+    /// hairline between each at the words' inset.
     private func rows<Item: Identifiable, Row: View>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) -> some View {
-        PopoverCard {
+        PopoverCard(flush: true) {
             VStack(spacing: 0) {
                 ForEach(items) { item in
                     row(item)
-                    if item.id != items.last?.id { Hairline() }
+                    if item.id != items.last?.id { Hairline().padding(.horizontal, Spacing.x4) }
                 }
             }
         }
@@ -191,18 +197,11 @@ struct SystemPage: View {
         Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide, maximumUnitCount: 2))
     }
 
-    /// A section: the shared SectionHeader with its one-phrase summary (and Show all while the errors are narrowed), then its
-    /// content.
-    private func section<Content: View>(_ section: Section, summary: String?, clear: (() -> Void)? = nil, @ViewBuilder content: () -> Content) -> some View {
+    /// A section that always shows (the modules and drives of a box that answered): the shared SectionHeader with its
+    /// one-phrase summary, then its content.
+    private func section<Content: View>(_ section: Section, summary: String?, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: section.rawValue, count: summary) {
-                if let clear {
-                    Button("Show all", action: clear)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.sageDeep)
-                        .accessibilityLabel("Show errors from every module")
-                }
-            }
+            SectionHeader(title: section.rawValue, count: summary)
             content()
         }
         .id(section)

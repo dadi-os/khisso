@@ -19,7 +19,7 @@ enum HarnessState {
     nonisolated(unsafe) static var paused = false
     /// How many times GET /status has been answered since the scene began.
     nonisolated(unsafe) static var statusReads = 0
-    /// `ok`, `flaky` (the first read answers, the rest time out) or `dead` (none answers).
+    /// `ok`, `flaky` (the first read answers, the rest time out), `dead` (none answers) or `quiet` (no errors, no devices).
     /// True when `live.txt` says `1`: yaad and hath reads pass through to the real services, writes are refused.
     static var live: Bool { (try? String(contentsOfFile: "\(shotsDir)/../live.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) == "1" }
     /// Hath's agent state for the rest of the scene, over `hath.txt`: a scene flips it to finish the running block mid-scene.
@@ -50,7 +50,7 @@ final class StubProtocol: URLProtocol {
                 return
             }
         }
-        if host == "nas.dadi", path == "/status", HarnessState.nasMode != "ok" {
+        if host == "nas.dadi", path == "/status", ["flaky", "dead"].contains(HarnessState.nasMode) {
             HarnessState.statusReads += 1
             if HarnessState.nasMode == "dead" || HarnessState.statusReads > 1 {
                 client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 504, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)

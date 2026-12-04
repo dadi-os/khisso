@@ -5,6 +5,9 @@ import SwiftUI
 struct ServiceTile: View {
     let service: NasStatus.Service
 
+    /// The tile's corner radius, which the HoldCell around it takes so the lifted shape is the tile.
+    static let corner = Radius.control
+
     var body: some View {
         HStack(spacing: Spacing.x2) {
             Circle()
@@ -18,9 +21,9 @@ struct ServiceTile: View {
         }
         .padding(.horizontal, Spacing.x4)
         .frame(minHeight: 48)
-        .background(.thinMaterial, in: .rect(cornerRadius: Radius.control, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.rule, lineWidth: 0.5) }
-        .contentShape(.rect(cornerRadius: Radius.control, style: .continuous))
+        .background(.thinMaterial, in: .rect(cornerRadius: Self.corner, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Self.corner, style: .continuous).strokeBorder(Color.rule, lineWidth: 0.5) }
+        .contentShape(.rect(cornerRadius: Self.corner, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

@@ -105,6 +105,25 @@ import Testing
         #expect(offenders.isEmpty, "use HoldCell with HoldItem sections for a hold menu:\n    \(offenders.joined(separator: "\n    "))")
     }
 
+    /// Nothing draws a toast: outcomes go to the one notice stream (Notices) and the place of action says them inline.
+    /// PhoneHome still names the old overlay through Toaster.swift (BRIDGE) until the composer work lets it change.
+    @Test func thereAreNoToasts() {
+        let bridged: Set<String> = ["App/PhoneHome.swift", "App/Toaster.swift"]
+        let offenders = SourceTree.files.filter { !bridged.contains($0.path) }.flatMap { file in
+            file.code.enumerated().filter { line in ["Toast(", "Toaster", ".toasts(", "ToastStack"].contains { line.element.contains($0) } }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "post a Notice and say the outcome inline instead of a toast:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
+    /// No row or section says None: an empty section is left out (ListedSection), and a picker's own "None" choice is a tag.
+    /// The Planner waits for its redesign.
+    @Test func noSectionSaysNone() {
+        let offenders = SourceTree.files.filter { $0.domain != "Planner" }.flatMap { file in
+            file.lines.enumerated().filter { $0.element.contains("\"None\"") && !$0.element.contains(".tag(") }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "leave an empty section or row out instead of saying None:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
     @Test func reduceMotionIsReadOnlyInDesign() {
         let offenders = SourceTree.files.filter { $0.layer != "Design" }.flatMap { file in
             file.code.enumerated().filter { $0.element.contains("accessibilityReduceMotion") }.map { "\(file.path):\($0.offset + 1)" }

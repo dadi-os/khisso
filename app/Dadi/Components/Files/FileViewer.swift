@@ -114,7 +114,10 @@ private struct FileScreen: View {
                     if entries.isEmpty {
                         ContentUnavailableView("Empty folder", systemImage: "folder").frame(maxHeight: .infinity)
                     } else {
-                        List(entries) { entry in row(entry) }.scrollContentBackground(.hidden)
+                        List(entries) { entry in row(entry) }
+                            .scrollContentBackground(.hidden)
+                            // Each row is its HoldCell's height, so the held card is the whole row.
+                            .environment(\.defaultMinListRowHeight, 0)
                     }
                 }
             }
@@ -152,7 +155,7 @@ private struct FileScreen: View {
     private func row(_ entry: NasFileEntry) -> some View {
         let target = BoxLink(path: entry.path, folder: entry.kind == .folder)
         let menu = entry.kind == .symlink ? [] : [[HoldItem(title: "Open", symbol: "arrow.up.forward.app") { open(target) }], BoxLinkCopies.items(target)]
-        HoldCell(menu: menu) {
+        HoldCell(corner: Radius.control, menu: menu) {
         HStack(spacing: Spacing.x3) {
             if let picked, entry.kind != .symlink {
                 let chosen = picked.wrappedValue.contains(target)
@@ -185,8 +188,11 @@ private struct FileScreen: View {
             .buttonStyle(.borderless)
             .disabled(entry.kind == .symlink)
         }
+        .frame(minHeight: 44)
+        .padding(.horizontal, Spacing.x4)
         .opacity(entry.kind == .symlink ? 0.5 : 1)
         }
+        .listRowInsets(EdgeInsets())
     }
 
     private func toggle(_ target: BoxLink, in picked: Binding<[BoxLink]>) {

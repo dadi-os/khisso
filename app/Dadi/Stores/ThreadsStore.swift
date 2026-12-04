@@ -34,7 +34,8 @@ final class ThreadsStore {
     private(set) var connections = 0
     /// Why the threads could not be read.
     private(set) var error: String?
-    /// Why the router or a read mark could not be handled; shown as a toast, not as the agents' error.
+    /// Why the router or a read mark could not be handled; shown on the Agents page as a line over the list, not as the
+    /// agents' error, until the router or a read mark next answers.
     private(set) var sideProblem: String?
     /// True once the threads have been read at least once.
     private(set) var loaded = false
@@ -77,6 +78,7 @@ final class ThreadsStore {
     func loadRouter() async {
         do {
             routing = try await hath.routing()
+            sideProblem = nil
         } catch {
             sideProblem = "Couldn't read the router: \(error.localizedDescription)"
         }
@@ -135,12 +137,13 @@ final class ThreadsStore {
     }
 
     /// Tells Hath that Ankur has read `agentId`'s thread through `seq`, so every device clears it, and clears it here at
-    /// once. A refusal is a side problem, shown as a toast: it must not replace the agents list with an error.
+    /// once. A refusal is a side problem, a line over the list: it must not replace the agents list with an error.
     func markRead(agentId: String, through seq: Int) async {
         guard let thread = threads.first(where: { $0.agentId == agentId }), thread.readSeq.map({ $0 < seq }) ?? true else { return }
         do {
             let mark = try await hath.markRead(agentId, through: seq)
             setRead(agentId, readSeq: mark.readSeq, unread: mark.unread)
+            sideProblem = nil
         } catch is CancellationError {
             return
         } catch {
@@ -188,6 +191,7 @@ final class ThreadsStore {
             setRead(agentId, readSeq: readSeq, unread: unread)
         case .routerStarted:
             routing = true
+            routerFailure = nil
         case .routerFinished:
             routing = false
         case .routerFailed(let message):

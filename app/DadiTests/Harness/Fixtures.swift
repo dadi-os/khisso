@@ -95,6 +95,8 @@ enum Fixtures {
                 ["name": entry[0], "path": "\(path)/\(entry[0])", "kind": entry[1], "size": entry[2], "modified": ago(60 * 30), "mediaType": ""] as [String: Any]
             }]
         case ("nas.dadi", "GET", "/status"): return status
+        case ("nas.dadi", "GET", "/clients") where HarnessState.nasMode == "quiet": return ["clients": [Any]()]
+        case ("nas.dadi", "GET", "/logs") where HarnessState.nasMode == "quiet": return ["entries": [Any]()]
         case ("nas.dadi", "GET", "/clients"): return ["clients": [["node_name": "ankurs-iphone", "online": true, "pending": false, "ip_addresses": ["100.64.0.4"]], ["node_name": "ankurs-macbook", "online": true, "pending": false, "ip_addresses": ["100.64.0.3"]]]]
         case ("nas.dadi", "GET", "/logs"): return ["entries": [["time": ago(42), "service": "hath", "level": "error", "msg": "lane failed: credit balance too low", "code": "lane_failed", "raw": "{}"]]]
         case ("nas.dadi", "GET", "/browsers"): return [["id": 4, "healthy": true]]

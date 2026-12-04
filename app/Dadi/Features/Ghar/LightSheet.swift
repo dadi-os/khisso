@@ -14,7 +14,6 @@ struct LightSheet: View {
     var body: some View {
         if let device = store.device(deviceId) {
             content(device)
-                .toasts(store.toaster)
         }
     }
 
@@ -27,7 +26,7 @@ struct LightSheet: View {
             }
         }
         let situation = Self.situation(device)
-        return DetailSheet(title: device.name) {
+        return DetailSheet(title: device.name, problem: store.problem) {
             SituationLine(tone: situation.tone, text: situation.text)
         } accessory: {
             if device.has("on_off") {
@@ -146,7 +145,11 @@ struct LightSheet: View {
             Divider()
             Button("New tag…", systemImage: "plus") { naming = true }
         } label: {
-            Text("\(device.tagNames.isEmpty ? "None" : device.tagNames.joined(separator: ", ")) ›").foregroundStyle(.ink)
+            if device.tagNames.isEmpty {
+                Text("Add tag").foregroundStyle(.sageDeep)
+            } else {
+                Text("\(device.tagNames.joined(separator: ", ")) ›").foregroundStyle(.ink)
+            }
         }
         .accessibilityLabel("Tags")
     }

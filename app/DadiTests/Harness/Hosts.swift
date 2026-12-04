@@ -37,20 +37,20 @@ struct ScenarioHost<Content: View>: View {
 /// Builds the domain stores for a scene over `services`, as Home does, and places them in the environment.
 struct StoreHost<Content: View>: View {
     @State private var stores: DomainStores
-    @State private var toaster: Toaster
+    @State private var notices: Notices
     var follow = true
-    @ViewBuilder let content: (DomainStores, Toaster) -> Content
+    @ViewBuilder let content: (DomainStores, Notices) -> Content
 
-    init(services: Services, follow: Bool = true, @ViewBuilder content: @escaping (DomainStores, Toaster) -> Content) {
-        let toaster = Toaster()
-        _toaster = State(initialValue: toaster)
-        _stores = State(initialValue: DomainStores(services: services, toaster: toaster))
+    init(services: Services, follow: Bool = true, @ViewBuilder content: @escaping (DomainStores, Notices) -> Content) {
+        let notices = Notices()
+        _notices = State(initialValue: notices)
+        _stores = State(initialValue: DomainStores(services: services, notices: notices))
         self.follow = follow
         self.content = content
     }
 
     var body: some View {
-        content(stores, toaster)
+        content(stores, notices)
             .domainStores(stores)
             .task { if follow { await stores.follow() } }
     }
@@ -91,29 +91,26 @@ struct RouterHost: View {
     let words: String
     let send: Bool
     let compose: Bool
-    var toast: Toast?
     var mode = "ok"
     @State private var dock = RouterDock()
     @State private var stage = ComposerStage()
     var body: some View {
-        StoreHost(services: services, follow: false) { stores, toaster in
-            scene(stores, toaster)
+        StoreHost(services: services, follow: false) { stores, notices in
+            scene(stores, notices)
         }
     }
 
-    private func scene(_ stores: DomainStores, _ toaster: Toaster) -> some View {
+    private func scene(_ stores: DomainStores, _ notices: Notices) -> some View {
         ZStack(alignment: .bottom) {
             FieldBloom()
             DockAccessory(stage: stage).frame(height: 48).glassEffect(.regular, in: .capsule).padding(.horizontal, 16).padding(.bottom, 100)
-            ToastStack(toaster: toaster).frame(maxHeight: .infinity, alignment: .top).padding(.top, 64)
         }
         .overlay { HomeComposer(stage: stage, router: dock, thread: nil, routing: dock.sending, online: true, sendToRouter: {}) }
         .task {
             try? mode.write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
             dock.draft = words
             if compose { dock.compose() }
-            if send { dock.send(threads: stores.threads, files: stores.files, sent: { _ in }, failed: { message in toaster.show(Toast(key: "f", title: "Not sent, copied to your clipboard", detail: message, symbol: "exclamationmark.triangle.fill", failure: true)) }) }
-            if let toast { toaster.show(toast) }
+            if send { dock.send(threads: stores.threads, files: stores.files, sent: { _ in }, failed: { message in notices.post(Notice(key: "f", title: "Not sent, copied to your clipboard", detail: message, symbol: "exclamationmark.triangle.fill", failure: true)) }) }
         }
     }
 }
@@ -154,8 +151,8 @@ struct PreloadedThreadHost: View {
     @State private var page: HomeView.Page = .dadi
 
     var body: some View {
-        StoreHost(services: services) { stores, toaster in
-            PhoneHome(toaster: toaster, online: true, page: $page)
+        StoreHost(services: services) { stores, notices in
+            PhoneHome(toaster: notices, online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
                     await stores.threads.preloadThread(agentId: agentId)
@@ -173,8 +170,8 @@ struct PillLandingHost: View {
     @State private var page: HomeView.Page = .thread("cse-431-specialist")
 
     var body: some View {
-        StoreHost(services: services) { stores, toaster in
-            PhoneHome(toaster: toaster, online: true, page: $page)
+        StoreHost(services: services) { stores, notices in
+            PhoneHome(toaster: notices, online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
                     HarnessState.hathOverride = nil
@@ -199,8 +196,8 @@ struct ShellHost: View {
     var drafts = ThreadDrafts()
 
     var body: some View {
-        StoreHost(services: services) { stores, toaster in
-            PhoneHome(toaster: toaster, online: online, page: $page, drafts: drafts)
+        StoreHost(services: services) { stores, notices in
+            PhoneHome(toaster: notices, online: online, page: $page, drafts: drafts)
                 .task {
                     try? (routing ? "running" : "ok").write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
                     await stores.threads.loadRouter()
@@ -399,6 +396,8 @@ struct ChaaviHost<Content: View>: View {
 /// The System page on its own, scrolled to its tasks once it has loaded.
 struct SystemFocusHost: View {
     let services: Services
+    /// The section scrolled to the top.
+    var to: SystemPage.Section = .tasks
     @State private var focus: SystemPage.Section?
 
     var body: some View {
@@ -408,7 +407,7 @@ struct SystemFocusHost: View {
                 .background { FieldBloom() }
                 .task {
                     try? await Task.sleep(for: .seconds(3))
-                    focus = .tasks
+                    focus = to
                 }
         }
     }
@@ -437,8 +436,8 @@ struct ComposeHost: View {
     let online: Bool
     @State private var page = HomeView.Page.dadi
     var body: some View {
-        StoreHost(services: services) { stores, toaster in
-            PhoneHome(toaster: toaster, online: online, page: $page)
+        StoreHost(services: services) { stores, notices in
+            PhoneHome(toaster: notices, online: online, page: $page)
                 .task { await stores.threads.load() }
         }
     }

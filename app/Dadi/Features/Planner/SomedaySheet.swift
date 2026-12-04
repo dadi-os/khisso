@@ -19,7 +19,7 @@ enum SomedayCount {
 struct SomedaySheet: View {
     @Environment(PlannerStore.self) private var planner
     @Environment(SomedayAsks.self) private var asks
-    @Environment(Toaster.self) private var toaster
+    @Environment(Notices.self) private var notices
     @Environment(AgentsStore.self) private var agentRoster
     let actions: PlannerActions
     /// False while dadi is out of reach: what is shown is the last answer and no ask can be sent.
@@ -54,7 +54,6 @@ struct SomedaySheet: View {
             }
         }
         .task(id: planner.changes) { await model.load(planner, ticker: actions.ticker) }
-        .toasts(toaster, inset: Spacing.x3)
         .sensoryFeedback(.pick, trigger: model.armed)
         .sensoryFeedback(.done, trigger: asks.sent)
         .sensoryFeedback(.fail, trigger: asks.failed)
@@ -98,6 +97,7 @@ struct SomedaySheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SheetLayout.inner) {
                 if !online, let readAt = model.readAt { StaleBanner(since: readAt) }
+                if let problem = asks.problem { ProblemLabel(problem) }
                 list(tasks: tasks, plans: plans, now: now)
             }
             .padding(.horizontal, SheetLayout.inset)
@@ -191,17 +191,17 @@ struct SomedaySheet: View {
     private func schedule(_ task: PlanTask, on day: Date) -> Bool {
         model.armed = nil
         guard let agent = actions.agent(for: task.owner) else {
-            toaster.show(Toast(key: "someday-nobody", title: "No agent keeps this task", detail: task.title, symbol: "person.slash"))
+            notices.post(Notice(key: "someday-nobody", title: "No agent keeps this task", detail: task.title, symbol: "person.slash"))
             return false
         }
         Task { await asks.ask(task: task.id, title: task.title, agentId: agent, agentName: actions.name(of: agent), day: day) }
         return true
     }
 
-    /// Ticks the task: struck through for 700 ms, then its row collapses, with an Undo toast that brings it back.
+    /// Ticks the task: struck through for 700 ms, then its row collapses, with an Undo notice that brings it back.
     private func tick(_ task: PlanTask) {
         actions.ticker.tick(id: task.id, title: task.title, done: true)
-        toaster.show(Toast(key: "someday-done-\(task.id)", title: "Checked off", detail: task.title, symbol: "checkmark.circle.fill", action: ToastAction(title: "Undo") {
+        notices.post(Notice(key: "someday-done-\(task.id)", title: "Checked off", detail: task.title, symbol: "checkmark.circle.fill", action: NoticeAction(title: "Undo") {
             actions.ticker.tick(id: task.id, title: task.title, done: false)
             withAnimation(Motion.exit) { model.restore(task.id) }
         }))

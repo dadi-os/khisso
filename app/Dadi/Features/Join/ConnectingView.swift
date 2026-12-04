@@ -5,7 +5,8 @@ import SwiftUI
 /// powered off) the breath finishes at its rest, never cut short; then the mark glides up as the power button, the hero
 /// (PowerButton, 112 pt, clear glass), fades in 24 pt beneath it, so mark and button end centred together, and a quiet
 /// "Forget this device" fades in at the bottom edge, apart from them (Thaali's PowerButton.md). Power hides them and the mark breathes again while
-/// an attempt runs; a failed attempt toasts "Unable to establish connection". Tapping the mark does what power does, with no
+/// an attempt runs; after a failed attempt "Unable to establish connection" sits under the button until the next one (the
+/// connection logs each change of state). Tapping the mark does what power does, with no
 /// visible hint. Home fades in over it when dadi answers. Reduce Motion: no breath, and every change is instant.
 struct ConnectingView: View {
     let connection: Connection
@@ -31,7 +32,6 @@ struct ConnectingView: View {
     /// The breath has come to rest after the connection stopped reaching, so the controls may show.
     @State private var settled = false
     @State private var confirmingForget = false
-    @State private var toaster = Toaster()
 
     /// The connection is checking or reaching for dadi: the mark breathes.
     private var reaching: Bool {
@@ -51,16 +51,10 @@ struct ConnectingView: View {
                 mark
             }
         }
-        .toasts(toaster)
         .confirmationDialog("Forget this device?", isPresented: $confirmingForget, titleVisibility: .visible) {
             Button("Forget this device", role: .destructive) { connection.forget() }
         } message: {
             Text("dadi will need a new setup code to join again.")
-        }
-
-        .onChange(of: connection.state) { _, state in
-            guard state == .failed else { return }
-            toaster.show(Toast(key: "connection-failed", title: "Unable to establish connection", symbol: "power", failure: true))
         }
         .task { await breathe() }
     }
@@ -99,6 +93,16 @@ struct ConnectingView: View {
             // Hung under the mark's ink, which sits at its frame's centre, so the two move as one.
             PowerButton(lit: false, label: "Connect to dadi", size: Self.powerSize, tinted: true) { connection.connect() }
                 .accessibilityIdentifier("connecting-power")
+                .overlay(alignment: .top) {
+                    if connection.state == .failed {
+                        Text("Unable to establish connection")
+                            .font(.footnote)
+                            .foregroundStyle(.inkMuted)
+                            .fixedSize()
+                            .offset(y: Self.powerSize + Spacing.x4)
+                            .accessibilityIdentifier("connecting-failed")
+                    }
+                }
                 .offset(y: Self.wordmarkSize * Self.markInk / 2 + Self.powerGap + Self.powerSize / 2 + (offering ? 0 : Self.powerRise))
                 .opacity(offering ? 1 : 0)
                 .animation(reduced ? nil : offering ? .easeOut(duration: 0.4).delay(0.35) : .easeIn(duration: 0.12), value: offering)

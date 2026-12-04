@@ -21,6 +21,7 @@ struct DevicePicker: View {
         let ready = !chosen.isEmpty && (naming == nil || !trimmed.isEmpty) && !working
         NavigationStack {
             List {
+                if let problem = store.problem { Section { ProblemLabel(problem) } }
                 if let naming {
                     Section { TextField(naming, text: $name) }
                 }
@@ -76,7 +77,6 @@ struct DevicePicker: View {
                 }
             }
         }
-        .toasts(store.toaster)
     }
 
     /// The list's footer: how many lights are chosen.

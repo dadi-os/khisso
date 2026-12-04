@@ -14,6 +14,8 @@ struct AgentsView: View {
     let entries: [AgentEntry]
     /// Why the threads could not be read, if they could not.
     let error: String?
+    /// The stores' other failures, one line each over the list (HomeProblems): a stale list, a router failure, a failed Stop.
+    var problems: [String] = []
     /// True until the first answer on a phone that has never listed its agents (a kept list paints at once instead).
     let loading: Bool
     /// Reads the threads again, from Try again or a pull.
@@ -57,6 +59,7 @@ struct AgentsView: View {
                 if let error, !entries.isEmpty {
                     ProblemLabel(error).padding(.bottom, Spacing.x3)
                 }
+                ForEach(problems, id: \.self) { ProblemLabel($0).padding(.bottom, Spacing.x3) }
                 if !split.now.isEmpty {
                     NowGrid(tiles: split.now, selected: widthClass == .regular ? selection : nil, pins: pins, moves: !reduceMotion, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
                         .transition(.opacity)
