@@ -97,8 +97,10 @@ struct FieldBloom: View {
         }
     }
 
-    /// Dark mode draws the same pools at 0.8 of their strength.
-    private var gain: Double { scheme == .dark ? 0.8 : 1 }
+    /// Dark mode draws the same pools at 0.48 of their strength, so each sets off the dark base by as much as it sets off
+    /// bone in light (their mean CIELAB difference from the ground, about 7, the same in both); a pool lifts a dark ground
+    /// far more visibly than it tints a light one.
+    private var gain: Double { scheme == .dark ? 0.48 : 1 }
 
     private func color(_ hue: Hue) -> Color {
         switch (hue, scheme == .dark) {
