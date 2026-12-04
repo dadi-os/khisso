@@ -101,7 +101,7 @@ private struct TapRow: View {
     @State private var copied = false
 
     var body: some View {
-        Button { if let open { openURL(open) } } label: {
+        HoldCell(action: open.map { url in { openURL(url) } }, menu: [copy.map { text in [HoldItem(title: copyTitle, symbol: "doc.on.doc") { copyToPasteboard(text) }] } ?? []]) {
             HStack(alignment: .top, spacing: Spacing.x2) {
                 FactRow(label: label, value: value, wrap: wrap, long: wrap)
                 if open != nil {
@@ -113,21 +113,17 @@ private struct TapRow: View {
                 }
             }
             .contentShape(.rect)
+            .accessibilityHint(open == nil ? "" : hint)
         }
-        .buttonStyle(.plain)
-        .allowsHitTesting(open != nil)
-        .contextMenu {
-            if let copy {
-                Button {
-                    UIPasteboard.general.string = copy
-                    withAnimation(Motion.snap) { copied = true }
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        withAnimation(Motion.snap) { copied = false }
-                    }
-                } label: { Label(copyTitle, systemImage: "doc.on.doc") }
-            }
+    }
+
+    /// Puts `text` on the pasteboard and says Copied in the glyph's place for a moment.
+    private func copyToPasteboard(_ text: String) {
+        UIPasteboard.general.string = text
+        withAnimation(Motion.snap) { copied = true }
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation(Motion.snap) { copied = false }
         }
-        .accessibilityHint(open == nil ? "" : hint)
     }
 }

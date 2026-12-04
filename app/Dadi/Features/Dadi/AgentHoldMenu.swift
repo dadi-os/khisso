@@ -5,7 +5,7 @@ import Foundation
 /// Stop lives: never in the agent's sheet.
 enum AgentHoldMenu {
     /// The menu's sections for `entry`, for a HoldCell.
-    static func sections(_ entry: AgentEntry, open: @escaping (String) -> Void, details: @escaping (String) -> Void, markRead: @escaping (String) -> Void, stop: @escaping (AgentEntry) -> Void) -> [[HoldItem]] {
+    @MainActor static func sections(_ entry: AgentEntry, open: @escaping (String) -> Void, details: @escaping (String) -> Void, markRead: @escaping (String) -> Void, stop: @escaping (AgentEntry) -> Void) -> [[HoldItem]] {
         [
             [
                 HoldItem(title: "Open Thread", symbol: "bubble.left.and.text.bubble.right") { open(entry.id) },

@@ -25,16 +25,10 @@ struct DayDue: View {
                     }
                 }
                 ForEach(groups.open) { task in
-                    ChecklistRow(task: task, done: actions.ticker.isDone(task), now: .now) {
-                        actions.ticker.tick(id: task.id, title: task.title, done: !actions.ticker.isDone(task))
+                    let done = actions.ticker.isDone(task)
+                    ChecklistRow(task: task, done: done, now: .now, menu: TaskMenu.sections(task, done: done, actions: actions)) {
+                        actions.ticker.tick(id: task.id, title: task.title, done: !done)
                     } open: { actions.sheet = .task(task) }
-                    .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-                    .contextMenu {
-                        Button { actions.ticker.tick(id: task.id, title: task.title, done: true) } label: { Label("Check off", systemImage: "checkmark.circle") }
-                        if actions.agent(for: task.owner) != nil {
-                            Button { actions.messageOwner(task.owner) } label: { Label("Message agent", systemImage: "bubble.left") }
-                        }
-                    }
                 }
             }
             .padding(Spacing.x4)

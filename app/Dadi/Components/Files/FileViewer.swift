@@ -151,6 +151,8 @@ private struct FileScreen: View {
     @ViewBuilder
     private func row(_ entry: NasFileEntry) -> some View {
         let target = BoxLink(path: entry.path, folder: entry.kind == .folder)
+        let menu = entry.kind == .symlink ? [] : [[HoldItem(title: "Open", symbol: "arrow.up.forward.app") { open(target) }], BoxLinkCopies.items(target)]
+        HoldCell(menu: menu) {
         HStack(spacing: Spacing.x3) {
             if let picked, entry.kind != .symlink {
                 let chosen = picked.wrappedValue.contains(target)
@@ -184,11 +186,6 @@ private struct FileScreen: View {
             .disabled(entry.kind == .symlink)
         }
         .opacity(entry.kind == .symlink ? 0.5 : 1)
-        .contextMenu {
-            if entry.kind != .symlink {
-                Button { open(target) } label: { Label("Open", systemImage: "arrow.up.forward.app") }
-                BoxLinkCopies(link: target)
-            }
         }
     }
 

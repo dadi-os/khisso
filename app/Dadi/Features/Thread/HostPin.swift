@@ -79,20 +79,16 @@ private struct PinCard: View {
     @State private var acting = false
 
     var body: some View {
-        Button { acting = true } label: {
+        HoldCell(action: { acting = true }, menu: [
+            [HoldItem(title: task.kind == "browser" ? "Open browser" : "Open terminal", symbol: "rectangle.portrait.and.arrow.forward") { acting = true }],
+            task.activeUrl.map { address in [HoldItem(title: "Copy address", symbol: "link") { UIPasteboard.general.string = address }] } ?? [],
+        ]) {
             preview
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(task.kind == "browser" ? "Open the browser" : "Open the terminal")
         }
-        .buttonStyle(.plain)
-        .aspectRatio(16 / 9, contentMode: .fit)
         .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
-        .accessibilityLabel(task.kind == "browser" ? "Open the browser" : "Open the terminal")
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-        .contextMenu {
-            Button { acting = true } label: { Label(task.kind == "browser" ? "Open browser" : "Open terminal", systemImage: "rectangle.portrait.and.arrow.forward") }
-            if let address = task.activeUrl {
-                Button { UIPasteboard.general.string = address } label: { Label("Copy address", systemImage: "link") }
-            }
-        }
         .taskSheet(isPresented: $acting, task: task, owner: owner, changed: changed)
     }
 

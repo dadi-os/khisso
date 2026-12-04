@@ -11,14 +11,18 @@ struct PlanRow: View {
     let actions: PlannerActions
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let end = plan.endAt ?? plan.startAt
         let look = PlanCardLook(plan, state: state)
-        if typeSize.isAccessibilitySize {
-            stacked(end: end, look: look)
-        } else {
-            row(end: end, look: look)
+        let accessible = typeSize.isAccessibilitySize
+        HoldCell(action: { actions.sheet = .plan(plan) }, corner: accessible ? 16 : Radius.chip, menu: PlanMenu.sections(plan, actions: actions, openURL: openURL)) {
+            if accessible {
+                stacked(end: end, look: look)
+            } else {
+                row(end: end, look: look)
+            }
         }
     }
 
@@ -33,8 +37,6 @@ struct PlanRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .planCardSurface(look, radius: 16)
         .contentShape(.rect)
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: 16, style: .continuous))
-        .contextMenu { PlanMenu(plan: plan, actions: actions) }
     }
 
     private func row(end: Date, look: PlanCardLook) -> some View {
@@ -79,8 +81,6 @@ struct PlanRow: View {
         .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
         .planCardSurface(rowLook(look), radius: 12)
         .contentShape(.rect)
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-        .contextMenu { PlanMenu(plan: plan, actions: actions) }
         .accessibilityElement(children: .combine)
     }
 

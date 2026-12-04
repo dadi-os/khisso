@@ -78,8 +78,9 @@ struct NewItemSheet: View {
 
     @ViewBuilder
     private func form(_ type: String) -> some View {
-        PopoverHeader(symbol: ChaaviTypeIcon.symbol(type), title: "New \(ChaaviItem.kindName(type).lowercased())")
-            .contextMenu { Button { choose(nil) } label: { Label("Choose another type", systemImage: "square.grid.2x2") } }
+        HoldCell(menu: [[HoldItem(title: "Choose another type", symbol: "square.grid.2x2") { choose(nil) }]]) {
+            PopoverHeader(symbol: ChaaviTypeIcon.symbol(type), title: "New \(ChaaviItem.kindName(type).lowercased())")
+        }
         PopoverCard { NewItemFieldRow(label: "Name", value: $name, problem: name.count > 200 ? "At most 200 characters." : nil) }
         switch type {
         case "login":

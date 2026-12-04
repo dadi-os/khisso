@@ -1,34 +1,29 @@
 import SwiftUI
-import UIKit
 
-/// The long-press menu every plan offers, here, in Week and in the widget: its details, Attended or Didn't attend
-/// once it has started, Going or Not going (which opens the agent's chat), Message agent and Directions.
-struct PlanMenu: View {
-    let plan: Plan
-    let actions: PlannerActions
-
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        let now = Date.now
+/// PlanMenu is the hold menu every plan offers, in Day and in Week, for a HoldCell: its details; Attended or Didn't attend
+/// once it has started; Going or Not going (which opens the agent's chat); Message agent; Join call and Directions.
+enum PlanMenu {
+    /// The menu's sections for `plan`, opening links with `openURL`.
+    @MainActor static func sections(_ plan: Plan, actions: PlannerActions, openURL: OpenURLAction, now: Date = .now) -> [[HoldItem]] {
         let agent = actions.agent(for: plan.owner)
-        Button { actions.sheet = .plan(plan) } label: { Label("Details", systemImage: "info.circle") }
+        var attendance: [HoldItem] = []
         if !plan.declined, !plan.allDay, plan.startAt <= now {
-            Button { actions.setAttended(plan.attended == true ? nil : true, on: plan) } label: { Label("Attended", systemImage: plan.attended == true ? "checkmark.circle.fill" : "checkmark.circle") }
-            Button { actions.setAttended(plan.attended == false ? nil : false, on: plan) } label: { Label("Didn’t attend", systemImage: plan.attended == false ? "xmark.circle.fill" : "xmark.circle") }
+            attendance = [
+                HoldItem(title: "Attended", symbol: "checkmark.circle", checked: plan.attended == true) { actions.setAttended(plan.attended == true ? nil : true, on: plan) },
+                HoldItem(title: "Didn’t attend", symbol: "xmark.circle", checked: plan.attended == false) { actions.setAttended(plan.attended == false ? nil : false, on: plan) },
+            ]
         }
+        var answer: [HoldItem] = []
         if agent != nil, !(plan.endAt.map { $0 <= now } ?? false) {
-            Button { actions.tell(plan, going: true) } label: { Label("Going", systemImage: "hand.thumbsup") }
-            Button { actions.tell(plan, going: false) } label: { Label("Not going", systemImage: "hand.thumbsdown") }
+            answer = [
+                HoldItem(title: "Going", symbol: "hand.thumbsup") { actions.tell(plan, going: true) },
+                HoldItem(title: "Not going", symbol: "hand.thumbsdown") { actions.tell(plan, going: false) },
+            ]
         }
-        if agent != nil {
-            Button { actions.messageOwner(plan.owner) } label: { Label("Message agent", systemImage: "bubble.left") }
-        }
-        if let call = meetingLink(plan) {
-            Button { openURL(call.url) } label: { Label("Join call", systemImage: "video") }
-        }
-        if let url = Directions.url(to: plan.place) {
-            Button { openURL(url) } label: { Label("Directions", systemImage: "map") }
-        }
+        var reach: [HoldItem] = []
+        if agent != nil { reach.append(HoldItem(title: "Message agent", symbol: "bubble.left") { actions.messageOwner(plan.owner) }) }
+        if let call = meetingLink(plan) { reach.append(HoldItem(title: "Join call", symbol: "video") { openURL(call.url) }) }
+        if let url = Directions.url(to: plan.place) { reach.append(HoldItem(title: "Directions", symbol: "map") { openURL(url) }) }
+        return [[HoldItem(title: "Details", symbol: "info.circle") { actions.sheet = .plan(plan) }], attendance, answer, reach]
     }
 }

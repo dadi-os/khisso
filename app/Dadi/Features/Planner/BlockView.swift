@@ -15,13 +15,14 @@ struct BlockView: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.landscape) private var landscape
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let plan = segment.block
         let look = PlanCardLook(plan, state: state)
         let compact = height < 58
         let narrow = segment.lanes > 1 || width < 120
-        Button { actions.sheet = .plan(plan) } label: {
+        HoldCell(action: { actions.sheet = .plan(plan) }, corner: Radius.chip, menu: PlanMenu.sections(plan, actions: actions, openURL: openURL)) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                     if look.check {
@@ -62,11 +63,9 @@ struct BlockView: View {
             .clipShape(.rect(cornerRadius: Radius.chip, style: .continuous))
             .planCardSurface(look, radius: 12)
             .contentShape(.rect)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(plan.title), \(planWhen(plan)), \(PlanTime.situation(plan, now: now, state: state))")
         }
-        .buttonStyle(.plain)
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
-        .contextMenu { PlanMenu(plan: plan, actions: actions) }
-        .accessibilityLabel("\(plan.title), \(planWhen(plan)), \(PlanTime.situation(plan, now: now, state: state))")
     }
 
     /// The situation line: Ankur's answer first when he gave one ("Attended · Ended 8h ago"), else the plan's own.

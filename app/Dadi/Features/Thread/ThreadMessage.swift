@@ -2,8 +2,8 @@ import SwiftUI
 
 /// One message in a thread: Ankur's words in a soft sage bubble, opening with the box links and the quote they carry, with
 /// its time under it; or the agent's text running the full width as markdown, opened by its time (on a fading line, midway
-/// from the agent message before it: ThreadSpacing). No names: it is a 1:1 chat. Holding either lifts it in place with its
-/// actions in the system context menu.
+/// from the agent message before it: ThreadSpacing). No names: it is a 1:1 chat. Holding either lifts it in place on its
+/// card with its actions (a HoldCell).
 struct ThreadMessage: View {
     let message: DurableMessage
     /// How an agent message opens (its time, alone or on the separator line); nil for Ankur's bubbles.
@@ -19,30 +19,20 @@ struct ThreadMessage: View {
     /// Opens the agent's sheet, where its activity is.
     let details: () -> Void
 
-    /// The agent text's width, which its lifted preview keeps.
-    @State private var width: CGFloat = 360
-
-    /// The agent's message as holding it lifts it: on the page's own surface (plain text lifted alone shows the thread through
-    /// it), at its width in the thread, its first screenful when it is long, as Messages lifts a long bubble.
-    private var preview: some View {
-        AgentMarkdown(source: message.content, selectable: false)
-            .frame(width: width, alignment: .leading)
-            .padding(Spacing.x4)
-            .frame(maxHeight: 460, alignment: .top)
-            .clipped()
-            .background(Color(.systemBackground))
-    }
+    /// How far the card a hold raises under an agent message reaches past its text.
+    private static let liftMargin = Spacing.x3
 
     /// What holding a message offers.
-    @ViewBuilder
-    private var actions: some View {
-        Button { UIPasteboard.general.string = plainText(message.content) } label: { Label("Copy", systemImage: "doc.on.doc") }
-        Button { UIPasteboard.general.string = message.content } label: { Label("Copy as Markdown", systemImage: "doc.on.doc.fill") }
-        Button { reply() } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
-        ShareLink(item: message.content) { Label("Share", systemImage: "square.and.arrow.up") }
-        if !message.fromUser {
-            Button(action: details) { Label("Show activity", systemImage: "clock.arrow.circlepath") }
-        }
+    private var actions: [[HoldItem]] {
+        let content = message.content
+        return [
+            [
+                HoldItem(title: "Copy", symbol: "doc.on.doc") { UIPasteboard.general.string = plainText(content) },
+                HoldItem(title: "Copy as Markdown", symbol: "doc.on.doc.fill") { UIPasteboard.general.string = content },
+            ],
+            [HoldItem(title: "Reply", symbol: "arrowshape.turn.up.left", perform: reply), .share([content])],
+            message.fromUser ? [] : [HoldItem(title: "Show activity", symbol: "clock.arrow.circlepath", perform: details)],
+        ]
     }
 
     @ViewBuilder
@@ -52,6 +42,7 @@ struct ThreadMessage: View {
             let opening = BoxLink.leading(in: parts.body)
             VStack(alignment: .trailing, spacing: Spacing.x1) {
                 if !opening.links.isEmpty || parts.quote != nil || !opening.rest.isEmpty {
+                    HoldCell(corner: Radius.panel, hugs: true, menu: actions) {
                     VStack(alignment: .leading, spacing: Spacing.x2) {
                         if !opening.links.isEmpty {
                             VStack(alignment: .leading, spacing: Spacing.x1) {
@@ -73,8 +64,7 @@ struct ThreadMessage: View {
                     .padding(.horizontal, Spacing.x4)
                     .padding(.vertical, Spacing.x3)
                     .background(Color.sage.opacity(0.24), in: .rect(cornerRadius: Radius.panel, style: .continuous))
-                    .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.panel, style: .continuous))
-                    .contextMenu { actions }
+                    }
                 }
                 time(message)
             }
@@ -83,12 +73,18 @@ struct ThreadMessage: View {
         } else {
             VStack(alignment: .leading, spacing: opening.map { if case .line(let gap) = $0 { gap } else { ThreadSpacing.gap } } ?? 0) {
                 if let opening { head(opening) }
-                Group {
-                    if searched { Text(ThreadMessage.marked(Self.searchable(message.content), query, current)).font(.body).foregroundStyle(.ink) }
-                    else { AgentMarkdown(source: message.content, selectable: false) }
+                // The card a hold raises sits a little outside the text, so the lifted message has a margin.
+                HoldCell(menu: actions) {
+                    Group {
+                        if searched { Text(ThreadMessage.marked(Self.searchable(message.content), query, current)).font(.body).foregroundStyle(.ink) }
+                        else { AgentMarkdown(source: message.content, selectable: false) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Self.liftMargin)
+                    .padding(.vertical, Self.liftMargin / 2)
                 }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                    .contextMenu { actions } preview: { preview }
+                .padding(.horizontal, -Self.liftMargin)
+                .padding(.vertical, -Self.liftMargin / 2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

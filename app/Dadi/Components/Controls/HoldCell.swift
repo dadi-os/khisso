@@ -1,24 +1,55 @@
 import SwiftUI
 import UIKit
 
-/// HoldItem is one line of a hold menu: an action, drawn by UIKit in the context menu and offered to VoiceOver as the cell's
-/// actions, or, with no `perform`, a line of detail the menu shows and nothing runs (a status pill's usage).
-struct HoldItem: Identifiable {
+/// HoldItem is one line of a hold menu: an action, drawn by UIKit in the context menu and offered to VoiceOver as one of the
+/// cell's actions; or a submenu of such lines (a light's Brightness), which VoiceOver offers as "Brightness, 75%" and so on.
+@MainActor struct HoldItem: @MainActor Identifiable {
     let title: String
     var symbol: String?
     /// Drawn in red and placed as the menu asks (Stop).
     var destructive = false
-    /// Runs the action once the menu has closed; nil for a line of detail.
+    /// Drawn with a checkmark: the state the line sets is the current one (a tag the light carries).
+    var checked = false
+    /// Runs the action once the menu has closed; nil for a submenu.
     let perform: (() -> Void)?
+    /// A submenu's lines; empty for an action.
+    var children: [HoldItem] = []
 
-    init(title: String, symbol: String? = nil, destructive: Bool = false, perform: (() -> Void)? = nil) {
+    init(title: String, symbol: String? = nil, destructive: Bool = false, checked: Bool = false, perform: @escaping () -> Void) {
         self.title = title
         self.symbol = symbol
         self.destructive = destructive
+        self.checked = checked
         self.perform = perform
     }
 
+    /// A submenu of `children`.
+    init(title: String, symbol: String? = nil, children: [HoldItem]) {
+        self.title = title
+        self.symbol = symbol
+        self.perform = nil
+        self.children = children
+    }
+
     var id: String { title }
+
+    /// Every action under `sections` as VoiceOver offers it: a submenu's lines named "<submenu>, <line>".
+    static func actions(_ sections: [[HoldItem]]) -> [HoldItem] {
+        sections.flatMap { $0 }.flatMap { item -> [HoldItem] in
+            guard item.perform == nil else { return [item] }
+            return item.children.compactMap { child in
+                child.perform.map { HoldItem(title: "\(item.title), \(child.title)", symbol: child.symbol, destructive: child.destructive, checked: child.checked, perform: $0) }
+            }
+        }
+    }
+
+    /// The UIKit element this line draws as.
+    func element() -> UIMenuElement {
+        guard let perform else {
+            return UIMenu(title: title, image: symbol.flatMap { UIImage(systemName: $0) }, children: children.map { $0.element() })
+        }
+        return UIAction(title: title, image: symbol.flatMap { UIImage(systemName: $0) }, attributes: destructive ? .destructive : [], state: checked ? .on : .off) { _ in perform() }
+    }
 }
 
 /// HoldCell is a tappable cell that a hold lifts with its menu, as a list cell does in UIKit: flat on the page at rest; at
@@ -28,10 +59,11 @@ struct HoldItem: Identifiable {
 /// dismiss; the card fades out once the cell is set back, or 0.25 s after a tap, a cancel or a scroll. Chosen on the phone from
 /// HoldLab's variants (V7, Ankur, 2026-12-03). UIKit because SwiftUI's `.contextMenu` cannot set the preview's platter or
 /// show a touch-down state that is not captured inside the lift. The cell is hosted, so SwiftUI's environment is passed in.
-/// A capsule (the status pill) passes half its height as `corner`, so the card and the platter are its shape.
+/// A capsule passes half its height as `corner`, so the card and the platter are its shape. Every hold menu in the app is a
+/// HoldCell; a cell with nothing to do on a tap (a message, a service tile) passes no `action`.
 struct HoldCell<Content: View>: UIViewRepresentable {
-    /// What a tap does.
-    let action: () -> Void
+    /// What a tap does; nil when a tap does nothing (the content's own buttons still work).
+    var action: (() -> Void)?
     /// The menu's title, over its sections; nil for none.
     var title: String?
     /// The card's and the platter's corner radius.
@@ -49,6 +81,7 @@ struct HoldCell<Content: View>: UIViewRepresentable {
     func updateUIView(_ view: HoldCellView, context: Context) {
         view.host.rootView = root(context)
         view.menu = menu.filter { !$0.isEmpty }
+        view.answers = action != nil || !view.menu.isEmpty
         view.title = title
         view.corner = corner
     }
@@ -59,10 +92,9 @@ struct HoldCell<Content: View>: UIViewRepresentable {
     }
 
     private func root(_ context: Context) -> AnyView {
-        let items = menu.flatMap { $0 }.filter { $0.perform != nil }
+        let items = HoldItem.actions(menu)
         return AnyView(
-            Button(action: action) { content.contentShape(.rect(cornerRadius: corner, style: .continuous)) }
-                .buttonStyle(Unpressed())
+            tappable
                 .accessibilityActions {
                     ForEach(items) { item in
                         Button(role: item.destructive ? .destructive : nil) { item.perform?() } label: {
@@ -72,6 +104,15 @@ struct HoldCell<Content: View>: UIViewRepresentable {
                 }
                 .environment(\.self, context.environment)
         )
+    }
+
+    @ViewBuilder private var tappable: some View {
+        if let action {
+            Button(action: action) { content.contentShape(.rect(cornerRadius: corner, style: .continuous)) }
+                .buttonStyle(Unpressed())
+        } else {
+            content.contentShape(.rect(cornerRadius: corner, style: .continuous))
+        }
     }
 }
 
@@ -88,6 +129,8 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     var menu: [[HoldItem]] = []
     /// The menu's title.
     var title: String?
+    /// A tap or a hold does something, so the card rises under the finger; a cell with neither stays flat.
+    var answers = true
     /// The card's and the platter's corner radius.
     var corner: CGFloat = Radius.card {
         didSet { card.layer.cornerRadius = corner }
@@ -129,7 +172,7 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
 
     @objc private func touched(_ gesture: UILongPressGestureRecognizer) {
         switch gesture.state {
-        case .began: UIView.animate(withDuration: 0.12) { self.card.alpha = 1 }
+        case .began: if answers { UIView.animate(withDuration: 0.12) { self.card.alpha = 1 } }
         case .ended, .cancelled, .failed: if !lifted { settle() }
         default: break
         }
@@ -144,10 +187,7 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
         let sections = menu, title = title ?? ""
         return UIContextMenuConfiguration(identifier: "hold" as NSString, previewProvider: nil) { _ in
             UIMenu(title: title, children: sections.map { section in
-                UIMenu(options: .displayInline, children: section.map { item in
-                    let attributes: UIMenuElement.Attributes = item.perform == nil ? .disabled : item.destructive ? .destructive : []
-                    return UIAction(title: item.title, image: item.symbol.flatMap { UIImage(systemName: $0) }, attributes: attributes) { _ in item.perform?() }
-                })
+                UIMenu(options: .displayInline, children: section.map { $0.element() })
             })
         }
     }
@@ -172,5 +212,19 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
         parameters.visiblePath = UIBezierPath(roundedRect: bounds, cornerRadius: corner)
         parameters.backgroundColor = .boneRaised
         return UITargetedPreview(view: self, parameters: parameters)
+    }
+}
+
+extension HoldItem {
+    /// A Share line: the system share sheet for `items`, over whatever the window shows once the menu has closed.
+    static func share(_ items: [Any]) -> HoldItem {
+        HoldItem(title: "Share", symbol: "square.and.arrow.up") {
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+            guard var top = scene?.keyWindow?.rootViewController else { return }
+            while let next = top.presentedViewController { top = next }
+            let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = top.view
+            top.present(sheet, animated: true)
+        }
     }
 }

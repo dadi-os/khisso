@@ -50,13 +50,23 @@ enum BoxFiles {
     }
 }
 
-/// The copy actions every box link offers wherever it is held: its `box://` link and its path on the box.
+/// The copy actions every box link offers wherever it is held or its More menu opens: its `box://` link and its path on
+/// the box.
 struct BoxLinkCopies: View {
     let link: BoxLink
 
+    /// The copies as hold menu lines.
+    static func items(_ link: BoxLink) -> [HoldItem] {
+        [
+            HoldItem(title: "Copy link", symbol: "link") { UIPasteboard.general.string = link.href },
+            HoldItem(title: "Copy path", symbol: "doc.on.doc") { UIPasteboard.general.string = link.path },
+        ]
+    }
+
     var body: some View {
-        Button { UIPasteboard.general.string = link.href } label: { Label("Copy link", systemImage: "link") }
-        Button { UIPasteboard.general.string = link.path } label: { Label("Copy path", systemImage: "doc.on.doc") }
+        ForEach(Self.items(link)) { item in
+            Button(item.title, systemImage: item.symbol ?? "doc.on.doc") { item.perform?() }
+        }
     }
 }
 
@@ -74,7 +84,7 @@ struct FileLink<Words: View>: View {
     @State private var gone = false
 
     var body: some View {
-        Button(action: open) {
+        HoldCell(action: open, corner: Radius.chip, hugs: true, menu: [[HoldItem(title: "Open", symbol: "arrow.up.forward.app", perform: open)], BoxLinkCopies.items(link)]) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.x1) {
                 Image(systemName: FileSymbol.of(path: link.path, folder: link.folder)).font(.footnote).imageScale(.medium)
                 label.strikethrough(gone).opacity(gone ? 0.7 : 1).lineLimit(2).truncationMode(.middle)
@@ -84,21 +94,15 @@ struct FileLink<Words: View>: View {
             }
             .foregroundStyle(ink)
             .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
-        .contextMenu {
-            Button(action: open) { Label("Open", systemImage: "arrow.up.forward.app") }
-            BoxLinkCopies(link: link)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(gone ? "\(link.name), removed" : link.name)
+            .accessibilityHint(link.folder ? "Opens the folder" : "Opens the file")
+            .accessibilityAddTraits(.isLink)
         }
         .task(id: link.path) {
             guard let files else { return }
             gone = await BoxFiles.gone(link.path, files: files)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(gone ? "\(link.name), removed" : link.name)
-        .accessibilityHint(link.folder ? "Opens the folder" : "Opens the file")
-        .accessibilityAddTraits(.isLink)
     }
 
     private func open() {

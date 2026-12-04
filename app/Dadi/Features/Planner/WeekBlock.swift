@@ -14,6 +14,7 @@ struct WeekBlock: View {
     private typealias M = WeekMetrics
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let narrow = lanes > 1 || width < 96
@@ -25,7 +26,7 @@ struct WeekBlock: View {
         let lines = TitleFit.lines(plan.title, width: textWidth, weight: .semibold, size: typeSize, maxLines: max(1, Int((height - 2 * padY - (timed ? lineHeight : 0)) / lineHeight)))
         let look = PlanCardLook(plan, state: state)
         let captioned = look.caption != nil && !narrow && height >= M.captionMinHeight
-        Button { actions.sheet = .plan(plan) } label: {
+        HoldCell(action: { actions.sheet = .plan(plan) }, corner: Radius.chip, menu: PlanMenu.sections(plan, actions: actions, openURL: openURL)) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .top, spacing: M.dotGap) {
                     if look.check {
@@ -65,10 +66,8 @@ struct WeekBlock: View {
             .planCardSurface(look, radius: M.blockRadius)
             .shadow(color: .black.opacity(look.opacity < 1 ? 0 : 0.06), radius: 1, y: 1)
             .contentShape(.rect)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(plan.title), \(planWhen(plan))")
         }
-        .buttonStyle(.plain)
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
-        .contextMenu { PlanMenu(plan: plan, actions: actions) }
-        .accessibilityLabel("\(plan.title), \(planWhen(plan))")
     }
 }

@@ -54,14 +54,11 @@ struct ChaaviList: View {
     }
 
     private func row(_ item: ChaaviItem) -> some View {
-        let menu = ItemMenu(item: item, perform: { perform(item, $0) }, reveal: { reveal(item) }, openSite: { openURL($0) }, toggleFavorite: { favorite(item) }, delete: { deleting = item })
-        return Button { opened = item } label: { ItemRow(item: item) }
+        let menu = ItemMenu.sections(item, perform: { perform(item, $0) }, reveal: { reveal(item) }, openSite: { openURL($0) }, toggleFavorite: { favorite(item) }, delete: { deleting = item })
+        return HoldCell(action: { opened = item }, menu: menu) { ItemRow(item: item) }
             .listRowBackground(Rectangle().fill(landscape && opened?.id == item.id ? AnyShapeStyle(Color(.systemGray5)) : AnyShapeStyle(.thinMaterial)))
             .swipeActions(edge: .trailing) {
                 Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }
-            }
-            .contextMenu { menu } preview: {
-                ItemRow(item: item).padding(Spacing.x4).frame(width: 320, alignment: .leading)
             }
     }
 

@@ -47,14 +47,15 @@ struct SystemPage: View {
                         section(.services, summary: Self.modules(status)) {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.x2)], spacing: Spacing.x2) {
                                 ForEach(status.services, id: \.name) { service in
-                                    ServiceTile(service: service)
-                                        .contextMenu {
-                                            Button {
-                                                withAnimation(Motion.settle) { errorsFrom = service.name }
-                                                focus = .errors
-                                            } label: { Label("Show its errors", systemImage: "exclamationmark.bubble") }
-                                            Button { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") } label: { Label("Copy status", systemImage: "doc.on.doc") }
-                                        }
+                                    HoldCell(menu: [[
+                                        HoldItem(title: "Show its errors", symbol: "exclamationmark.bubble") {
+                                            withAnimation(Motion.settle) { errorsFrom = service.name }
+                                            focus = .errors
+                                        },
+                                        HoldItem(title: "Copy status", symbol: "doc.on.doc") { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") },
+                                    ]]) {
+                                        ServiceTile(service: service)
+                                    }
                                 }
                             }
                         }
@@ -78,14 +79,12 @@ struct SystemPage: View {
                     if !store.devices.isEmpty {
                         section(.devices, summary: "\(store.devices.filter(\.online).count) online") {
                             rows(store.devices) { device in
-                                DeviceRow(device: device)
-                                    .padding(.vertical, Spacing.x3)
-                                    .contextMenu {
-                                        if let address = device.ipAddresses.first {
-                                            Button { copy(address) } label: { Label("Copy address", systemImage: "doc.on.doc") }
-                                        }
-                                        Button { copy(device.nodeName) } label: { Label("Copy name", systemImage: "textformat") }
-                                    }
+                                HoldCell(menu: [
+                                    device.ipAddresses.first.map { address in [HoldItem(title: "Copy address", symbol: "doc.on.doc") { copy(address) }] } ?? [],
+                                    [HoldItem(title: "Copy name", symbol: "textformat") { copy(device.nodeName) }],
+                                ]) {
+                                    DeviceRow(device: device).padding(.vertical, Spacing.x3)
+                                }
                             }
                         }
                     }
@@ -160,11 +159,9 @@ struct SystemPage: View {
                 Text("No recent errors from \(errorsFrom.capitalized).").font(.footnote).foregroundStyle(.inkMuted)
             } else if !shownErrors.isEmpty {
                 rows(shownErrors) { group in
-                    ErrorRow(group: group) { opened = $0 }
-                        .padding(.vertical, Spacing.x3)
-                        .contextMenu {
-                            Button { copy(group.entry.raw) } label: { Label("Copy line", systemImage: "doc.on.doc") }
-                        }
+                    HoldCell(menu: [[HoldItem(title: "Copy line", symbol: "doc.on.doc") { copy(group.entry.raw) }]]) {
+                        ErrorRow(group: group) { opened = $0 }.padding(.vertical, Spacing.x3)
+                    }
                 }
             }
         }

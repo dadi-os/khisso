@@ -40,15 +40,10 @@ struct GharPebbles: View {
     var body: some View {
         LazyVGrid(columns: gridColumns, spacing: Spacing.x5) {
             ForEach(devices) { device in
-                Button { tap(device) } label: {
+                HoldCell(action: { tap(device) }, menu: menu(device)) {
                     LightPebble(device: device, size: cell * 0.9, selected: focused?.id == device.id)
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("light-pebble")
-                .contextMenu { menu(device) } preview: {
-                    LightPebble(device: device, size: 120).padding(Spacing.x6)
-                }
-                
             }
             if let tag {
                 Button { addLights(tag) } label: { addPebble }
@@ -75,31 +70,34 @@ struct GharPebbles: View {
         store.toggle(device)
     }
 
-    @ViewBuilder private func menu(_ device: GharDevice) -> some View {
-        Button("Light settings", systemImage: "slider.horizontal.3") { open(device) }
+    /// A light's hold menu: its settings; on or off; a Brightness submenu; and its tags, each ticked where the light carries it.
+    private func menu(_ device: GharDevice) -> [[HoldItem]] {
+        var control: [HoldItem] = []
         if device.online, device.has("on_off") {
-            Button(device.isOn == true ? "Turn off" : "Turn on", systemImage: device.isOn == true ? "lightbulb.slash" : "lightbulb.fill") {
+            control.append(HoldItem(title: device.isOn == true ? "Turn off" : "Turn on", symbol: device.isOn == true ? "lightbulb.slash" : "lightbulb.fill") {
                 switched += 1
                 store.toggle(device)
-            }
+            })
         }
         if device.online, device.has("level") {
-            Menu("Brightness", systemImage: "sun.max") {
-                ForEach([100, 75, 50, 25], id: \.self) { level in
-                    Button("\(level)%") {
-                        switched += 1
-                        store.setLevel(level, [device])
-                    }
+            control.append(HoldItem(title: "Brightness", symbol: "sun.max", children: [100, 75, 50, 25].map { level in
+                HoldItem(title: "\(level)%") {
+                    switched += 1
+                    store.setLevel(level, [device])
                 }
+            }))
+        }
+        let tags = GharLayout.tags(store.devices).map { candidate in
+            let carried = device.tagNames.contains(candidate.name)
+            return HoldItem(title: candidate.name, checked: carried) {
+                let next = carried ? device.tagNames.filter { $0 != candidate.name } : device.tagNames + [candidate.name]
+                Task { await store.setTags(next, on: device) }
             }
         }
-        Menu("Tags", systemImage: "tag") {
-            ForEach(GharLayout.tags(store.devices)) { candidate in
-                Toggle(candidate.name, isOn: Binding(get: { device.tagNames.contains(candidate.name) }, set: { joined in
-                    let next = joined ? device.tagNames + [candidate.name] : device.tagNames.filter { $0 != candidate.name }
-                    Task { await store.setTags(next, on: device) }
-                }))
-            }
-        }
+        return [
+            [HoldItem(title: "Light settings", symbol: "slider.horizontal.3") { open(device) }],
+            control,
+            tags.isEmpty ? [] : [HoldItem(title: "Tags", symbol: "tag", children: tags)],
+        ]
     }
 }

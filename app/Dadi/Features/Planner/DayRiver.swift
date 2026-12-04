@@ -10,6 +10,8 @@ struct DayRiver: View {
     let now: Date
     let actions: PlannerActions
 
+    @Environment(\.openURL) private var openURL
+
     var body: some View {
         let nextID = today ? PlanTime.nextPlanID(PlanFilter.grid(plans), now: now) : nil
         let nowMinute = PlannerLayout.minute(of: now)
@@ -41,7 +43,7 @@ struct DayRiver: View {
     private func card(_ segment: PlannerLayout.Segment, state: TimeState) -> some View {
         let plan = segment.block
         let look = PlanCardLook(plan, state: state)
-        return Button { actions.sheet = .plan(plan) } label: {
+        return HoldCell(action: { actions.sheet = .plan(plan) }, corner: 16, menu: PlanMenu.sections(plan, actions: actions, openURL: openURL)) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(plan.endAt.map { "\(Phrase.clock(plan.startAt)) – \(Phrase.clock($0))" } ?? Phrase.clock(plan.startAt)).font(.caption.monospacedDigit()).foregroundStyle(.inkMuted)
                 Text(plan.title).font(.headline).foregroundStyle(plan.declined || look.struck ? Color.inkMuted : .ink).strikethrough(look.struck).multilineTextAlignment(.leading)
@@ -52,8 +54,5 @@ struct DayRiver: View {
             .planCardSurface(look, radius: 16)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: 16, style: .continuous))
-        .contextMenu { PlanMenu(plan: plan, actions: actions) }
     }
 }

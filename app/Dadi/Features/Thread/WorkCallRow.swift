@@ -30,7 +30,7 @@ struct WorkCallRow: View {
     private var failed: Bool { call.result?.isError == true }
 
     var body: some View {
-        SheetDisclosure(open: open, toggle: { open.toggle() }, compact: true) {
+        SheetDisclosure(open: open, toggle: { open.toggle() }, compact: true, menu: menu) {
             // The target shows only while a few characters of it fit; at the largest sizes the row keeps name and state.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: Spacing.x2) {
@@ -50,12 +50,14 @@ struct WorkCallRow: View {
         } content: {
             details
         }
-        .contextMenu {
-            Button("Copy input", systemImage: "doc.on.doc") { UIPasteboard.general.string = WorkFormat.pretty(call.input) }
-            if let result = call.result {
-                Button("Copy result", systemImage: "doc.on.doc") { UIPasteboard.general.string = loadedText ?? result.content }
-            }
-        }
+    }
+
+    /// Holding the row offers its input and, once it has one, its result (the full one when fetched).
+    private var menu: [[HoldItem]] {
+        let input = WorkFormat.pretty(call.input)
+        let result = call.result.map { loadedText ?? $0.content }
+        return [[HoldItem(title: "Copy input", symbol: "doc.on.doc") { UIPasteboard.general.string = input }]
+            + (result.map { text in [HoldItem(title: "Copy result", symbol: "doc.on.doc") { UIPasteboard.general.string = text }] } ?? [])]
     }
 
     private var name: some View {

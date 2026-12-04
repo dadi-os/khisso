@@ -200,16 +200,13 @@ struct MonthView: View {
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: WidgetLogic.gap) {
                 ForEach(own) { plan in
-                    Button { actions.sheet = .plan(plan) } label: {
-                        PlanRow(plan: plan, current: PlanFilter.isCurrent(plan, now: now), state: PlanTime.state(plan, now: now, nextID: nextID), now: now, timeColumn: 68, actions: actions)
-                    }
-                    .buttonStyle(.plain)
+                    PlanRow(plan: plan, current: PlanFilter.isCurrent(plan, now: now), state: PlanTime.state(plan, now: now, nextID: nextID), now: now, timeColumn: 68, actions: actions)
                 }
             }
             if !tasks.isEmpty {
                 Text("Tasks").font(.caption.weight(.semibold)).foregroundStyle(.inkFaint).padding(.top, Spacing.x4).padding(.bottom, Spacing.x1)
                 ForEach(tasks) { task in
-                    ChecklistRow(task: task, done: actions.ticker.isDone(task), now: now) {
+                    ChecklistRow(task: task, done: actions.ticker.isDone(task), now: now, menu: TaskMenu.sections(task, done: actions.ticker.isDone(task), actions: actions)) {
                         actions.ticker.tick(id: task.id, title: task.title, done: !actions.ticker.isDone(task))
                     } open: { actions.sheet = .task(task) }
                 }

@@ -20,6 +20,7 @@ struct AllDayBand: View {
     private static let moreHeight: CGFloat = 24
 
     @State private var expandedHere = false
+    @Environment(\.openURL) private var openURL
 
     private var expanded: Bool { expandedHere }
 
@@ -71,7 +72,7 @@ struct AllDayBand: View {
         let look = BarLook(plan)
         let range = PlanFilter.spanRange(plan)
         let shape = UnevenRoundedRectangle(topLeadingRadius: first.before ? 3 : 10, bottomLeadingRadius: first.before ? 3 : 10, bottomTrailingRadius: last.after ? 3 : 10, topTrailingRadius: last.after ? 3 : 10, style: .continuous)
-        return Button { actions.sheet = .plan(plan) } label: {
+        return HoldCell(action: { actions.sheet = .plan(plan) }, corner: Radius.chip, hugs: true, menu: PlanMenu.sections(plan, actions: actions, openURL: openURL)) {
             HStack(spacing: Spacing.x1) {
                 if first.before { Text("‹") }
                 Text(plan.title).lineLimit(1).layoutPriority(1)
@@ -89,10 +90,8 @@ struct AllDayBand: View {
             .overlay { shape.strokeBorder(look.line, style: StrokeStyle(lineWidth: 1, dash: look.dashed ? [4, 3] : [])) }
             .padding(.leading, 3)
             .contentShape(.rect)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(range.map { "\(plan.title), \($0)" } ?? plan.title)
         }
-        .buttonStyle(.plain)
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.chip, style: .continuous))
-        .contextMenu { PlanMenu(plan: plan, actions: actions) }
-        .accessibilityLabel(range.map { "\(plan.title), \($0)" } ?? plan.title)
     }
 }

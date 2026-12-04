@@ -116,7 +116,7 @@ struct ChecklistView: View {
                     } content: {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(groups.done) { task in
-                                ChecklistRow(task: task, done: actions.ticker.isDone(task), now: now) {
+                                ChecklistRow(task: task, done: actions.ticker.isDone(task), now: now, menu: TaskMenu.sections(task, done: actions.ticker.isDone(task), actions: actions)) {
                                     actions.ticker.tick(id: task.id, title: task.title, done: !actions.ticker.isDone(task))
                                 } open: { actions.sheet = .task(task) }
                             }
@@ -155,7 +155,7 @@ struct ChecklistView: View {
     private func taskRow(_ task: PlanTask, now: Date) -> some View {
         let done = actions.ticker.isDone(task)
         let agent = actions.agent(for: task.owner)
-        return ChecklistRow(task: task, done: done, now: now) {
+        return ChecklistRow(task: task, done: done, now: now, menu: TaskMenu.sections(task, done: done, actions: actions)) {
             actions.ticker.tick(id: task.id, title: task.title, done: !done)
         } open: {
             actions.sheet = .task(task)
@@ -171,16 +171,6 @@ struct ChecklistView: View {
                 Button { actions.messageOwner(task.owner) } label: { Label("Message agent", systemImage: "bubble.left") }
                     .tint(.tide)
             }
-        }
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card, style: .continuous))
-        .contextMenu {
-            Button { actions.ticker.tick(id: task.id, title: task.title, done: !done) } label: {
-                Label(done ? "Take back" : "Check off", systemImage: done ? "arrow.uturn.backward" : "checkmark.circle")
-            }
-            if agent != nil {
-                Button { actions.messageOwner(task.owner) } label: { Label("Message agent", systemImage: "bubble.left") }
-            }
-            Button { UIPasteboard.general.string = task.title } label: { Label("Copy title", systemImage: "doc.on.doc") }
         }
     }
 
