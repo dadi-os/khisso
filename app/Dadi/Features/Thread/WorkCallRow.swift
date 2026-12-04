@@ -21,6 +21,8 @@ struct WorkCallRow: View {
 
     /// The tallest a result block grows before it scrolls inside.
     private static let resultHeight: CGFloat = 220
+    /// The narrowest the call's target may be and still show; any narrower and the row leaves it out.
+    private static let targetMinimum: CGFloat = 56
 
     @State private var open = false
     @State private var full = Full.idle
@@ -29,11 +31,19 @@ struct WorkCallRow: View {
 
     var body: some View {
         SheetDisclosure(open: open, toggle: { open.toggle() }, compact: true) {
-            HStack(alignment: .center, spacing: Spacing.x2) {
-                Text(call.name).font(.caption.monospaced().weight(.semibold)).foregroundStyle(failed ? Color.lateInk : .ink).lineLimit(1).fixedSize()
-                Text(WorkFormat.target(call.input)).font(.caption).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 0)
-                state.lineLimit(1).fixedSize()
+            // The target shows only while a few characters of it fit; at the largest sizes the row keeps name and state.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: Spacing.x2) {
+                    name
+                    Text(WorkFormat.target(call.input)).font(.caption).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.middle)
+                        .frame(minWidth: Self.targetMinimum, idealWidth: Self.targetMinimum, maxWidth: .infinity, alignment: .leading)
+                    state.lineLimit(1).fixedSize()
+                }
+                HStack(alignment: .center, spacing: Spacing.x2) {
+                    name
+                    Spacer(minLength: 0)
+                    state.lineLimit(1).fixedSize()
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(call.name), \(WorkFormat.target(call.input)), \(stateWords)")
@@ -46,6 +56,10 @@ struct WorkCallRow: View {
                 Button("Copy result", systemImage: "doc.on.doc") { UIPasteboard.general.string = loadedText ?? result.content }
             }
         }
+    }
+
+    private var name: some View {
+        Text(call.name).font(.caption.monospaced().weight(.semibold)).foregroundStyle(failed ? Color.lateInk : .ink).lineLimit(1).fixedSize()
     }
 
     @ViewBuilder

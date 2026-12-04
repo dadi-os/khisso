@@ -53,7 +53,7 @@ import Testing
 /// The stopped mark screen's composition: the mark and the power button under it end centred together.
 @Suite struct ConnectingLayoutTests {
     @MainActor @Test func theMarkAndThePowerButtonAreCentredTogether() {
-        let mark: CGFloat = 84, power: CGFloat = 112, gap: CGFloat = 32
+        let mark: CGFloat = 96, power: CGFloat = 112, gap: CGFloat = 24
         let lift = ConnectingView.markLift(power: power, gap: gap)
         let top = -mark / 2 - lift, bottom = mark / 2 + gap + power - lift
         #expect(abs((top + bottom) / 2) < 2, "the group's centre is the screen's centre")

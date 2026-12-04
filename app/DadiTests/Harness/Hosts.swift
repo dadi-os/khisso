@@ -488,16 +488,15 @@ struct PresentedHost<Content: View>: View {
     }
 }
 
-/// The power button lit and off, at the header's size and the mark's, on the field.
+/// The power button lit and off at the header's size, and the mark screen's tinted hero, on the field.
 struct PowerButtonsHost: View {
     var body: some View {
-        Grid(horizontalSpacing: 40, verticalSpacing: 40) {
-            ForEach([44, 56] as [CGFloat], id: \.self) { size in
-                GridRow {
-                    PowerButton(lit: true, label: "Power off dadi", size: size) {}
-                    PowerButton(lit: false, label: "Connect to dadi", size: size) {}
-                }
+        VStack(spacing: 40) {
+            HStack(spacing: 40) {
+                PowerButton(lit: true, label: "Power off dadi") {}
+                PowerButton(lit: false, label: "Connect to dadi") {}
             }
+            PowerButton(lit: false, label: "Connect to dadi", size: 112, tinted: true) {}
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(FieldBloom())

@@ -2,16 +2,18 @@ import SwiftUI
 
 /// PowerButton is dadi's power control (Thaali's PowerGlass, its spec in thaali src/shared/ui/PowerButton.md), a round Liquid
 /// Glass button holding the power symbol at 42% of its diameter: on the System page's bar, in the page-header family, it
-/// powers dadi off; under the mark, 112 pt, it is the hero that connects. Lit while dadi is on, the glass takes a green hue
-/// and the symbol is deep green with a soft glow (pale green in dark); off, it is clear glass with a quiet symbol. The press
-/// is the glass's own interactive response, with a medium haptic. Reduce Transparency frosts the glass as the system does;
-/// Reduce Motion makes the change of hue instant.
+/// powers dadi off; under the mark, 112 pt, it is the hero that connects. Its glass is the system's clear glass in both
+/// schemes; only the hero carries colour, a light green hue that invites the press. Lit while dadi is on, the symbol is
+/// sage; off, it is quiet ink. The press is the glass's own interactive response, with a medium haptic. Reduce Transparency
+/// frosts the glass as the system does; Reduce Motion makes the change instant.
 struct PowerButton: View {
-    /// Whether dadi is on: the glass is green.
+    /// Whether dadi is on: the symbol is sage.
     let lit: Bool
     /// What a press does, read by VoiceOver: "Power off dadi", "Connect to dadi".
     let label: String
     var size: CGFloat = 44
+    /// The glass takes a light green hue: the mark screen's hero, not the bar's quiet control.
+    var tinted = false
     /// Powers dadi off, or connects.
     let action: () -> Void
 
@@ -19,9 +21,8 @@ struct PowerButton: View {
     @Environment(\.colorScheme) private var scheme
     @State private var presses = 0
 
-    /// The green the lit glass takes, and the symbol on it, in light and in dark.
-    private var tint: Color { scheme == .dark ? Color(red: 0.373, green: 0.812, blue: 0.494).opacity(0.3) : Color(red: 0.247, green: 0.639, blue: 0.353).opacity(0.34) }
-    private var litInk: Color { scheme == .dark ? Color(red: 0.788, green: 0.961, blue: 0.835) : Color(red: 0.078, green: 0.314, blue: 0.165) }
+    /// The hero's green, lighter in dark so the glass still reads as glass.
+    private var tint: Color { scheme == .dark ? Color(red: 0.373, green: 0.812, blue: 0.494).opacity(0.16) : Color(red: 0.247, green: 0.639, blue: 0.353).opacity(0.22) }
 
     var body: some View {
         Button {
@@ -33,13 +34,12 @@ struct PowerButton: View {
                 .fontWeight(.medium)
                 .scaledToFit()
                 .frame(width: size * 0.42, height: size * 0.42)
-                .foregroundStyle(lit ? litInk : Color.inkMuted)
-                .shadow(color: litInk.opacity(lit ? 0.45 : 0), radius: 4)
+                .foregroundStyle(lit ? Color.sageDeep : Color.inkMuted)
                 .frame(width: size, height: size)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(lit ? .regular.tint(tint).interactive() : .regular.interactive(), in: .circle)
+        .glassEffect(tinted ? .regular.tint(tint).interactive() : .regular.interactive(), in: .circle)
         .sensoryFeedback(.press, trigger: presses)
         .accessibilityLabel(label)
         .accessibilityValue(lit ? "On" : "Off")
