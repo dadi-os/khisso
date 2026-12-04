@@ -13,7 +13,13 @@ struct GlassMenu<Content: View>: View {
 
     var body: some View {
         if let active {
-            Menu(content: content) { HStack(spacing: Spacing.x1) { Image(systemName: symbol); Text(active) } }
+            // Room either side of the name and between it and the symbol, and a full 44 pt to press.
+            Menu(content: content) {
+                HStack(spacing: Spacing.x2) { Image(systemName: symbol); Text(active).lineLimit(1) }
+                    .padding(.horizontal, Spacing.x2)
+                    .frame(minHeight: 44)
+                    .contentShape(.capsule)
+            }
                 .buttonStyle(.glassProminent)
                 .accessibilityIdentifier(title)
                 .accessibilityLabel(title)

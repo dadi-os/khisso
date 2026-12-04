@@ -97,6 +97,14 @@ import Testing
         #expect(offenders.isEmpty, "use SectionHeader for a section:\n    \(offenders.joined(separator: "\n    "))")
     }
 
+    /// Every hold menu is a HoldCell, so every hold lifts on the same card and offers its lines to VoiceOver.
+    @Test func everyHoldMenuIsAHoldCell() {
+        let offenders = SourceTree.files(in: ["App", "Features", "Components"]).flatMap { file in
+            file.code.enumerated().filter { $0.element.contains(".contextMenu {") || $0.element.contains(".contextMenu(") }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "use HoldCell with HoldItem sections for a hold menu:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
     @Test func reduceMotionIsReadOnlyInDesign() {
         let offenders = SourceTree.files.filter { $0.layer != "Design" }.flatMap { file in
             file.code.enumerated().filter { $0.element.contains("accessibilityReduceMotion") }.map { "\(file.path):\($0.offset + 1)" }

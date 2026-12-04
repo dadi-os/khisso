@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Testing
 @testable import Khisso
 
@@ -65,6 +66,27 @@ struct ChaaviPageTests {
         #expect(!vault.isOpen && vault.expires == nil)
         try await vault.unlock()
         #expect(asked == 2)
+    }
+
+    @Test func openingAnItemAsksEveryTimeEvenWhileTheVaultIsOpen() async throws {
+        var asked = 0
+        let vault = VaultLock(confirm: { asked += 1 })
+        try await vault.reconfirm()
+        try await vault.unlock()
+        try await vault.reconfirm()
+        #expect(asked == 2)
+        #expect(vault.isOpen)
+    }
+
+    @Test func aCancelledAFailedAndAnUnavailableFaceIDEachSaySo() {
+        #expect(VaultLock.refusal(LAError(.userCancel)).reason == .cancelled)
+        #expect(VaultLock.refusal(LAError(.systemCancel)).reason == .cancelled)
+        #expect(VaultLock.refusal(LAError(.authenticationFailed)).reason == .failed)
+        #expect(VaultLock.refusal(LAError(.biometryLockout)).reason == .failed)
+        #expect(VaultLock.refusal(LAError(.passcodeNotSet)).reason == .unavailable)
+        #expect(VaultLock.refusal(LAError(.biometryNotEnrolled)).reason == .unavailable)
+        let messages = Set([LAError.userCancel, .authenticationFailed, .passcodeNotSet].map { VaultLock.refusal(LAError($0)).message })
+        #expect(messages.count == 3)
     }
 
     @Test func aRefusedGateStaysLocked() async {

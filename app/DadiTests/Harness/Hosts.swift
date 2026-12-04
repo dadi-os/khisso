@@ -615,7 +615,7 @@ struct ChaaviItemHost: View {
     var body: some View {
         Group {
             if let store, let item = store.items.first(where: { $0.id == itemId }) {
-                ItemDetail(item: item, store: store, vault: store.vault, copy: { _, _ in }, reveals: revealed, toggleFavorite: {}, delete: {})
+                ItemDetail(item: item, store: store, vault: store.vault, copy: { _ in }, reveals: revealed, toggleFavorite: {}, delete: {})
             }
         }
         .task {

@@ -1,19 +1,22 @@
 import SwiftUI
 
-/// The vault as an inset grouped list on the field's ground: a header with the open scope's name, how many items it holds and
-/// the Face ID gate, then the items, favorites first. A tap opens an item, a hold opens its menu, a swipe left deletes after
-/// asking. Loading, an empty vault, no search match and an unreachable vault each have their own state.
+/// The vault as an inset grouped list on the field's ground, with no header (the bar's menu says what it shows): the items,
+/// favorites first. A tap opens an item (after Face ID), a hold lifts it with its menu, a swipe left deletes after asking.
+/// Loading, an empty vault, no search match and an unreachable vault each have their own state.
 struct ChaaviList: View {
     let store: ChaaviStore
     let query: String
-    @Binding var opened: ChaaviItem?
+    /// The item open beside the list in landscape, which its row shows as chosen.
+    let opened: ChaaviItem?
     @Binding var creating: Bool
     @Binding var deleting: ChaaviItem?
-    /// Why the last copy or unlock failed; shown above the items.
+    /// Why the last copy or Face ID failed; shown above the items.
     let problem: String?
+    /// Opens an item, asking Face ID first.
+    let open: (ChaaviItem) -> Void
     let perform: (ChaaviItem, ChaaviCopyField) -> Void
+    /// Opens an item with its password revealed.
     let reveal: (ChaaviItem) -> Void
-    let unlock: () -> Void
 
     @Environment(\.landscape) private var landscape
     @Environment(\.openURL) private var openURL
@@ -26,10 +29,7 @@ struct ChaaviList: View {
                 ProblemLabel(message)
             }
             if !store.loaded && store.error == nil {
-                // Only the rows stand in while the vault is read: the header and its Face ID gate are real from the first
-                // frame (redacting the whole section drew them as dark blocks until the list arrived), and the stand-in rows
-                // are light.
-                header(count: nil)
+                // Light stand-in rows while the vault is read.
                 Section {
                     ForEach(Self.placeholders) { ItemRow(item: $0) }
                         .redacted(reason: .placeholder)
@@ -38,7 +38,6 @@ struct ChaaviList: View {
                         .accessibilityHidden(true)
                 }
             } else if !shown.isEmpty {
-                header(count: shown.count)
                 Section {
                     ForEach(shown) { row($0) }
                 }
@@ -48,35 +47,17 @@ struct ChaaviList: View {
         .listSectionMargins(.horizontal, Spacing.x5)
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListHeaderHeight, 0)
-        .contentMargins(.top, 0, for: .scrollContent)
         .overlay { unavailable(shown) }
         .animation(Motion.settle, value: shown)
     }
 
     private func row(_ item: ChaaviItem) -> some View {
         let menu = ItemMenu.sections(item, perform: { perform(item, $0) }, reveal: { reveal(item) }, openSite: { openURL($0) }, toggleFavorite: { favorite(item) }, delete: { deleting = item })
-        return HoldCell(action: { opened = item }, menu: menu) { ItemRow(item: item) }
+        return HoldCell(action: { open(item) }, menu: menu) { ItemRow(item: item) }
             .listRowBackground(Rectangle().fill(landscape && opened?.id == item.id ? AnyShapeStyle(Color(.systemGray5)) : AnyShapeStyle(.thinMaterial)))
             .swipeActions(edge: .trailing) {
                 Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash") }
             }
-    }
-
-    /// The scope's name with how many items it lists, and the gate: exactly the shared SectionHeader, as its own clear
-    /// section before the items rather than in a Section's header slot (which styles what it holds as a list header: its
-    /// own case, colour and insets, so "All items" did not read like Agents' "Idle"). It sits on Agents' 28 pt edge: the
-    /// list's 20 pt margin and 8 pt in.
-    private func header(count: Int?) -> some View {
-        Section {
-            SectionHeader(title: query.isEmpty ? (ChaaviMenu.narrowing(store) ?? "All items") : "Results", count: count.map { "\($0)" }) {
-                VaultGate(vault: store.vault, unlock: unlock)
-            }
-            .padding(.horizontal, Spacing.x2)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-        }
-        .listSectionSpacing(0)
     }
 
     /// The loading, empty, no-match and unreachable states, as the system draws them.
