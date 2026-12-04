@@ -11,7 +11,7 @@ struct AgentsShellHost: View {
 
     var body: some View {
         StoreHost(services: services) { stores, notices in
-            PhoneHome(toaster: notices, online: true, page: $page)
+            PhoneHome(notices: notices, online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
                     try? await Task.sleep(for: .seconds(2.5))

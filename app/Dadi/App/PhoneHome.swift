@@ -4,16 +4,16 @@ import SwiftUI
 /// navigation stack with a real navigation bar, its title and its toolbar; Agents is a split view. Talk to Dadi is the tab
 /// bar's bottom accessory in portrait and a toolbar button in landscape, where a second bar would cost too much height.
 struct PhoneHome: View {
-    /// The toasts over the page.
-    let toaster: Toaster
+    /// The app's notice stream, where a routed or failed send is posted.
+    let notices: Notices
     let online: Bool
     @Binding var page: HomeView.Page
 
     /// - Parameters:
     ///   - drafts: the thread drafts to start from; a scene passes some already typed.
     ///   - route: where the Planner starts; a scene passes the Week or the Month.
-    init(toaster: Toaster, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts(), route: PlannerRoute? = nil) {
-        (self.toaster, self.online, _page, _drafts, _planner) = (toaster, online, page, State(initialValue: drafts), State(initialValue: route ?? PlannerRoute(remembered: UserDefaults.standard.string(forKey: Self.plannerViewKey))))
+    init(notices: Notices, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts(), route: PlannerRoute? = nil) {
+        (self.notices, self.online, _page, _drafts, _planner) = (notices, online, page, State(initialValue: drafts), State(initialValue: route ?? PlannerRoute(remembered: UserDefaults.standard.string(forKey: Self.plannerViewKey))))
     }
 
     /// Where the Planner's last view is kept, so it opens where Ankur left it.
@@ -65,10 +65,9 @@ struct PhoneHome: View {
                 if page.tab == .dadi { dadiPage = page }
             }
             .overlay { HomeComposer(stage: stage, router: router, thread: openThread, routing: threads.routing, online: online, sendToRouter: sendToRouter) }
-            .toasts(toaster, inset: Spacing.x2)
             .sensoryFeedback(.done, trigger: router.handedOff)
             .onChange(of: planner.view) { _, view in UserDefaults.standard.set(view.rawValue, forKey: Self.plannerViewKey) }
-            .homeToasts(toaster, routerSending: router.sending)
+            .homeNotices(notices)
             .environment(stage)
     }
 
@@ -158,18 +157,19 @@ struct PhoneHome: View {
     }
 
     /// Hands the composer's words to the router and, once it has sent them, opens the thread it chose when the Agents list is
-    /// open; from any other page it toasts where they went instead (tap opens the thread), so the page is never taken away. A
-    /// failed send keeps the draft, copies it to the clipboard and toasts the router's own words; tapping the toast reopens
+    /// open; from any other page it posts where they went as a notice (opening it opens the thread), so the page is never taken
+    /// away. A failed send puts the draft back in the composer with a line saying why (RouterDock.sendError), copies it to the
+    /// clipboard and posts a notice; opening it reopens
     /// the composer.
     private func sendToRouter() {
         router.send(threads: threads, files: fileStore) { messages in
             guard let first = messages.first else { return }
             let agent = first.toAgentId
             if case .dadi = page { return show(.thread(agent)) }
-            toaster.show(Toast(key: "routed", title: "Sent to \(threads.name(of: agent))", detail: first.content, symbol: "checkmark.circle.fill") { show(.thread(agent)) })
+            notices.post(Notice(key: "routed", title: "Sent to \(threads.name(of: agent))", detail: first.content, symbol: "checkmark.circle.fill") { show(.thread(agent)) })
         } failed: { message in
             UIPasteboard.general.string = router.draft
-            toaster.show(Toast(key: "router-send-failed", title: "Not sent, copied to your clipboard", detail: message, symbol: "exclamationmark.triangle.fill", failure: true) { router.compose() })
+            notices.post(Notice(key: "router-send-failed", title: "Not sent, copied to your clipboard", detail: message, symbol: "exclamationmark.triangle.fill", failure: true) { router.compose() })
         }
     }
 

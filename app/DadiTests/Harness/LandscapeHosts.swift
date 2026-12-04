@@ -15,7 +15,7 @@ struct LandscapeShellHost: View {
 
     var body: some View {
         StoreHost(services: services) { stores, notices in
-            PhoneHome(toaster: notices, online: true, page: $page, route: route)
+            PhoneHome(notices: notices, online: true, page: $page, route: route)
                 .task { await stores.threads.load() }
         }
     }

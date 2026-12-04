@@ -69,7 +69,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        PhoneHome(toaster: notices, online: online, page: $page)
+        PhoneHome(notices: notices, online: online, page: $page)
             .domainStores(stores)
             .task { await stores.threads.load() }
             .task(id: stream) { await stores.follow() }

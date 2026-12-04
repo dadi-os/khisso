@@ -33,6 +33,8 @@ struct HomeComposer: View {
                     }
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
+            } else if let message = router.sendError {
+                ProblemLabel("Not sent: \(message.trimmingCharacters(in: CharacterSet(charactersIn: ". "))). Send again to retry.").transition(.opacity)
             } else if routing, router.composing {
                 Text("Available when Dadi has finished routing")
                     .font(.caption)
@@ -44,6 +46,7 @@ struct HomeComposer: View {
         }
         .animation(Motion.snap, value: thread?.draft.quote)
         .animation(Motion.snap, value: thread?.draft.sendError)
+        .animation(Motion.snap, value: router.sendError)
     }
 
     /// What the empty field says: who the words go to, or that Dadi is routing.

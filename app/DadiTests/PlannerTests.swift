@@ -849,3 +849,18 @@ struct SomedayAskRecordedTests {
     }
 }
 }
+
+/// A Talk to Dadi send that fails puts the words back in the composer with the reason, and sending again clears it.
+@MainActor @Suite(.serialized) struct RouterSendFailureTests {
+    @Test func aFailedSendKeepsTheDraftAndSaysWhy() async throws {
+        let session = Recording.session(status: 502, reply: #"{"error":{"type":"upstream_unreachable","message":"The router could not reach its model."}}"#)
+        let dock = RouterDock()
+        dock.draft = "Move the rent reminder"
+        var reported: String?
+        dock.send(threads: ThreadsStore(hath: HathClient(session: session)), files: FilesStore(nas: NasClient(session: session)), sent: { _ in }, failed: { reported = $0 })
+        for _ in 0..<100 where dock.sending { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!dock.sending)
+        #expect(dock.draft == "Move the rent reminder")
+        #expect(dock.sendError != nil && dock.sendError == reported)
+    }
+}

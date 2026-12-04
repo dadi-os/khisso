@@ -11,6 +11,8 @@ final class RouterDock {
     var composing = false
     /// True while this device's words are with the router.
     private(set) var sending = false
+    /// Why the last send did not go, said over the composer while the draft waits there; sending again clears it.
+    private(set) var sendError: String?
     private(set) var handedOff = 0
 
     /// Opens the composer, starting it with `words` when it is empty.
@@ -29,6 +31,7 @@ final class RouterDock {
         draft = ""
         composing = false
         sending = true
+        sendError = nil
         Task {
             defer { sending = false }
             do {
@@ -42,6 +45,7 @@ final class RouterDock {
                 }
             } catch {
                 draft = text
+                sendError = error.localizedDescription
                 failed(error.localizedDescription)
             }
         }

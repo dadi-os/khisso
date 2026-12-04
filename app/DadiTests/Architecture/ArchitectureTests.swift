@@ -106,10 +106,8 @@ import Testing
     }
 
     /// Nothing draws a toast: outcomes go to the one notice stream (Notices) and the place of action says them inline.
-    /// PhoneHome still names the old overlay through Toaster.swift (BRIDGE) until the composer work lets it change.
     @Test func thereAreNoToasts() {
-        let bridged: Set<String> = ["App/PhoneHome.swift", "App/Toaster.swift"]
-        let offenders = SourceTree.files.filter { !bridged.contains($0.path) }.flatMap { file in
+        let offenders = SourceTree.files.flatMap { file in
             file.code.enumerated().filter { line in ["Toast(", "Toaster", ".toasts(", "ToastStack"].contains { line.element.contains($0) } }.map { "\(file.path):\($0.offset + 1)" }
         }
         #expect(offenders.isEmpty, "post a Notice and say the outcome inline instead of a toast:\n    \(offenders.joined(separator: "\n    "))")

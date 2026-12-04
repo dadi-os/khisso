@@ -152,7 +152,7 @@ struct PreloadedThreadHost: View {
 
     var body: some View {
         StoreHost(services: services) { stores, notices in
-            PhoneHome(toaster: notices, online: true, page: $page)
+            PhoneHome(notices: notices, online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
                     await stores.threads.preloadThread(agentId: agentId)
@@ -171,7 +171,7 @@ struct PillLandingHost: View {
 
     var body: some View {
         StoreHost(services: services) { stores, notices in
-            PhoneHome(toaster: notices, online: true, page: $page)
+            PhoneHome(notices: notices, online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
                     HarnessState.hathOverride = nil
@@ -197,7 +197,7 @@ struct ShellHost: View {
 
     var body: some View {
         StoreHost(services: services) { stores, notices in
-            PhoneHome(toaster: notices, online: online, page: $page, drafts: drafts)
+            PhoneHome(notices: notices, online: online, page: $page, drafts: drafts)
                 .task {
                     try? (routing ? "running" : "ok").write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
                     await stores.threads.loadRouter()
@@ -437,7 +437,7 @@ struct ComposeHost: View {
     @State private var page = HomeView.Page.dadi
     var body: some View {
         StoreHost(services: services) { stores, notices in
-            PhoneHome(toaster: notices, online: online, page: $page)
+            PhoneHome(notices: notices, online: online, page: $page)
                 .task { await stores.threads.load() }
         }
     }
