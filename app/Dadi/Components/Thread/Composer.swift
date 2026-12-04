@@ -1,276 +1,159 @@
 import SwiftUI
-import UIKit
 
-/// The message composer, in two forms that share the field, the send button and the way a send lowers the keyboard.
+/// Composer is the one message composer: a single view, mounted once over the pages, that Talk to Dadi and every thread
+/// write through. It rests in the dock's socket as the dock's own words; the keyboard picks it up as its top reaches it and
+/// sets it back down on the way out, and between the two it is placed frame by frame from where the keyboard and the socket
+/// are drawn (ComposerPlacement over ComposerStage), so a finger dragging the keyboard down carries it, and letting go either
+/// way finishes the same motion; a tap on the page above it, or a drag down there, sets it down (ComposerTracker), the plus going in first. Its shapes (ComposerRow) flow out of the field as it lifts and back in as it lands. What
+/// waits to go with the message (the owner's `tray`, a refused file, the staged files) sits above it in either place.
 ///
-/// `.router` is Talk to Dadi's: two shapes of one liquid glass. Once there is something to send, the button flows out of
-/// the field's end on one spring and the field draws in to make room, and it flows back in when the field empties; the
-/// glass only melds while the shapes move. Its plus grows into the viewfinder in place, and it picks its own photos and
-/// files (`addPickers` on it). Sending puts the keyboard away a beat after the bubble.
-///
-/// `.thread` is a thread's: the same floating composer without the dadi mark, whose plus hands the chosen source to
-/// `choose` so the thread presents it above the bar. Its field rides the keyboard, and sending lowers both at once.
-struct Composer: View {
-    /// Which composer this is.
-    enum Form {
-        case router, thread
-    }
-
-    let form: Form
+/// Where there is no dock (landscape) it rests open in the slot a thread keeps at its foot, or below the screen for Talk to
+/// Dadi, and rides the keyboard the same way.
+struct Composer<Tray: View>: View {
+    let stage: ComposerStage
+    /// Whose words these are: Talk to Dadi's or one agent's. The same composer serves each in turn.
+    let subject: String
     @Binding var text: String
     /// Photos and files waiting to go with the message.
     @Binding var files: [DraftFile]
+    /// What the empty field says; `brief` where the dock is too narrow for it (the tab bar minimised).
     let placeholder: String
+    let brief: String
+    /// The dadi mark leads the words.
+    let mark: Bool
+    /// The mark's arc turns: Dadi is routing.
+    let working: Bool
     /// A send is in flight: the button spins and another send waits.
     let busy: Bool
-    /// True while the cursor is wanted in the field. Turning it off resigns the field, which lowers the keyboard and the
-    /// composer riding it in one motion.
-    var focusing = false
-    /// Called when the field loses the keyboard, so its owner can stop wanting it.
-    var focusLost: (() -> Void)?
-    /// Called when the field takes the keyboard by a tap on it, so its owner knows it is wanted.
-    var focusGained: (() -> Void)?
-    /// Thread form: called with the source the plus chose. The router form handles its sources itself.
-    var choose: ((AddSource) -> Void)?
+    /// False while dadi is out of reach: the composer dims and cannot be opened.
+    let enabled: Bool
+    /// The page dims under the lifted composer and a touch on it sets the composer down (Talk to Dadi, which is not the
+    /// page's own).
+    let dims: Bool
+    /// True while the cursor is wanted in the field; the composer turns it off when the field loses the keyboard.
+    @Binding var focusing: Bool
+    /// What the owner shows above the row: a quote, a failed send.
+    @ViewBuilder let tray: Tray
     /// Sends the message.
     let send: () -> Void
 
-    @Namespace private var glass
     @FocusState private var focused: Bool
-    @State private var plus = Plus.closed
-    @State private var camera = CameraModel()
-    @State private var batch = CaptureBatch<DraftFile>()
-    @State private var libraryOpen = false
-    @State private var filesOpen = false
-    @State private var boxOpen = false
+    @ReducedMotion private var reduced
+    /// True from taking the keyboard until the row is back at rest: while it is, the row follows the keyboard.
+    @State private var riding = false
+    /// True once the row is far enough out of the dock to stand open, with a little slack either way so it never flickers.
+    @State private var open = false
+    /// Why the last photo or file was not added.
     @State private var problem: String?
-    @State private var opened = 0
-    @State private var dismissing = false
-    /// The composer's width, which the open viewfinder fills.
-    @State private var width: CGFloat = 0
 
-    /// What the router's plus is showing: itself, with its menu of sources, or the camera.
-    private enum Plus: Equatable {
-        case closed, camera
-    }
-
-    /// The gap between field and button at rest, wider than `merge`.
-    private let gap: CGFloat = 10
-    /// How near the two shapes must be for their glass to meld.
-    private let merge: CGFloat = 6
-    /// How long the sent bubble leads before the keyboard starts down, so the two motions follow one another instead of
-    /// landing together.
-    private let keyboardLag: Duration = .milliseconds(160)
+    /// The plus is out only while the composer stands expanded: the keyboard all the way up and still, the field holding it,
+    /// and nothing setting it down. A finger taking the keyboard, or a touch that sets the composer down, puts it in first.
+    private var expanded: Bool { open && focused && stage.keyboardOut && !stage.leaving }
+    /// How long the plus is given to go in before the keyboard is let go.
+    private static var retreat: Duration { .milliseconds(170) }
 
     /// Whether `text` or `files` give a message to send while nothing is `sending`.
     nonisolated static func canSend(text: String, files: Int, sending: Bool) -> Bool {
         !sending && (files > 0 || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
-    private var ready: Bool { Self.canSend(text: text, files: files.count, sending: busy) }
-
-    /// The button is out while there is something to send or a send is in flight.
-    private var showsSend: Bool { ready || busy }
-
     var body: some View {
-        switch form {
-        case .router: router
-        case .thread: bar
-        }
-    }
-
-    // MARK: Shared
-
-    private var field: some View {
-        TextField(placeholder, text: $text, axis: .vertical)
-            .focused($focused)
-            .lineLimit(1...(form == .router ? 6 : 4))
-            .textFieldStyle(.plain)
-            .foregroundStyle(.ink)
-            .onSubmit(submit)
-    }
-
-    // The router's field as the bar draws it: the dadi mark leading, the words to its right.
-    private var leadingField: some View { HStack(spacing: Spacing.x2) { if form == .router { DadiMark(active: busy) }; field } }
-    // The plus is always there in a thread; Talk to Dadi's fades in as its composer opens from the bar.
-    private var plusShown: Bool { form == .thread || focusing }
-
-    private func sendButton(diameter: CGFloat, arrow: Font) -> some View {
-        Button(action: submit) {
-            ZStack {
-                if busy {
-                    ProgressView().controlSize(.small).tint(.bone)
-                } else {
-                    Image(systemName: "arrow.up")
-                        .font(arrow)
-                        .foregroundStyle(.bone)
+        GeometryReader { proxy in
+            let screen = CGRect(origin: .zero, size: proxy.size)
+            let place = ComposerPlacement.place(rest: stage.rest, keyboardTop: riding ? stage.keyboardTop : nil, screen: screen)
+            ZStack(alignment: .bottomLeading) {
+                if dims { scrim(place.morph * place.presence, height: screen.height) }
+                VStack(alignment: .leading, spacing: 0) {
+                    waiting
+                        .frame(width: place.openWidth)
+                        .offset(x: place.openX)
+                    row(place)
+                        .frame(width: place.width)
+                        .offset(x: place.x)
                 }
+                .offset(y: place.bottom - screen.maxY)
+                .opacity(place.presence)
+                .allowsHitTesting(place.presence > 0)
+                .accessibilityHidden(place.presence == 0)
             }
-            .frame(width: diameter, height: diameter)
-            .contentShape(.circle)
+            .frame(width: screen.width, height: screen.height, alignment: .bottomLeading)
+            .onChange(of: place.morph > (open ? 0.35 : 0.65), initial: true) { _, now in open = now }
+            .background { ComposerTracker(stage: stage, padding: stage.dismissPadding).allowsHitTesting(false) }
         }
-        .buttonStyle(.plain)
-    }
-
-    private var sendControl: some View {
-        sendButton(diameter: 46, arrow: .body.weight(.bold))
-            .glassEffect(.regular.tint(.sageDeep).interactive(), in: .circle)
-            .glassEffectID("send", in: glass)
-            .disabled(!ready)
-            .keyboardShortcut(.return, modifiers: .command)
-            .accessibilityLabel("Send")
-    }
-
-    /// Sends, then lowers the keyboard: the router's a beat behind the bubble, the thread's with the bar.
-    private func submit() {
-        if form == .router { closeCamera() }
-        guard ready else { return }
-        send()
-        switch form {
-        case .router:
-            Task {
-                do { try await Task.sleep(for: keyboardLag) } catch { return }
-                withAnimation(Motion.settle) { focused = false }
+        .ignoresSafeArea()
+        .onChange(of: focusing, initial: true) { _, now in focused = now }
+        .onChange(of: focused) { _, has in
+            if focusing != has { focusing = has }
+            stage.leaving = false
+            if has {
+                if stage.keyboardTop == nil { riding = true } else { withAnimation(reduced ? nil : Motion.snap) { riding = true } }
+            } else if stage.keyboardUp {
+                // Another field took the keyboard: nothing is going to carry the row down, so it goes back by itself.
+                withAnimation(reduced ? nil : Motion.snap) { riding = false }
             }
-        case .thread:
+        }
+        .task(id: stage.leaving) {
+            guard stage.leaving else { return }
+            if open, stage.keyboardOut, !reduced {
+                do { try await Task.sleep(for: Self.retreat) } catch { return }
+            }
             focused = false
+            stage.leaving = false
         }
+        .onChange(of: stage.keyboardTop == nil) { _, down in if down, !focused { riding = false } }
+        .onChange(of: riding && stage.keyboardUp, initial: true) { _, now in stage.lifted = now }
+        .onDisappear { stage.lifted = false }
     }
 
-    // MARK: Thread
-
-    /// The thread's composer is Talk to Dadi's floating composer without the mark: the same split glass plus, field capsule and
-    /// send circle; its plus hands the chosen source to the thread, and focus changes go back to the thread.
-    private var bar: some View {
-        fieldRow
-            .onChange(of: focusing, initial: true) { _, now in focused = now }
-            .onChange(of: focused) { _, has in if has { focusGained?() } else { focusLost?() } }
+    private func row(_ place: ComposerPlacement) -> some View {
+        ComposerRow(text: $text, files: $files, prompt: prompt(place), label: placeholder.trimmingCharacters(in: CharacterSet(charactersIn: "\u{2026}")), subject: subject,
+                    mark: mark, working: working, busy: busy, enabled: enabled, open: open, expanded: expanded, morph: place.morph, minHeight: place.minHeight, focused: $focused, problem: $problem, send: send)
+            .dynamicTypeSize(...(open ? DynamicTypeSize.accessibility5 : .accessibility2))
+            .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { drag in
+                // A swipe down on the composer itself sets it down: the keyboard goes on its own curve and carries the row.
+                if focused, drag.translation.height > 24, drag.translation.height > abs(drag.translation.width) { stage.leaving = true }
+            })
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stage.rowHeight = $0 }
     }
 
-    // MARK: Router
+    /// What the empty field says: that dadi is offline, the short words while the seated row is too narrow for the long ones,
+    /// or the placeholder.
+    private func prompt(_ place: ComposerPlacement) -> String {
+        if !enabled { return "dadi is offline" }
+        return !open && place.width < 240 ? brief : placeholder
+    }
 
-    private var router: some View {
-        VStack(spacing: 0) {
+    /// What waits above the row: the owner's tray, a refused file, the staged files.
+    private var waiting: some View {
+        VStack(alignment: .leading, spacing: Spacing.x2) {
+            tray
+            if let problem {
+                ProblemLabel(problem)
+                    .padding(.horizontal, Spacing.x1)
+                    .transition(.opacity)
+            }
             if !files.isEmpty {
                 FileStrip(files: $files)
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
             }
-            if let problem {
-                ProblemLabel(problem)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Spacing.x1)
-                    .padding(.bottom, Spacing.x2)
-                    .transition(.opacity)
-            }
-            fieldRow
         }
-        .animation(Motion.settle, value: files)
-        .animation(Motion.snap, value: problem)
-        .sensoryFeedback(.arrive, trigger: opened)
-        .frame(maxWidth: 680)
-        .addPickers(files: $files, text: $text, problem: $problem, library: $libraryOpen, documents: $filesOpen, box: $boxOpen, camera: camera)
-        .onDisappear { batch.release(into: &files) }
-        .onChange(of: focusing, initial: true) { _, now in focused = now }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stage.trayHeight = $0 }
+        .padding(.bottom, stage.trayHeight > 0 ? Spacing.x2 : 0)
+        .animation(reduced ? nil : Motion.settle, value: files)
+        .animation(reduced ? nil : Motion.snap, value: problem)
     }
 
-    /// The plus, which is also the viewfinder: a glass circle at the field's
-    /// start whose menu offers the sources. Choosing Camera grows it into
-    /// the viewfinder while the field stays mounted, unseen and still holding
-    /// the keyboard, and the send button gives way; it shrinks back into the
-    /// plus when closed. The viewfinder is laid out at its open size from the
-    /// start and the growing surface uncovers it from the plus's corner, so the
-    /// live preview never resizes mid-animation.
-    private var surface: some View {
-        // A true circle while it is the plus (the menu morphs out of and back into this glass shape); the rounded panel only
-        // while it is the camera.
-        let shape = plus == .camera ? AnyShape(RoundedRectangle(cornerRadius: 36, style: .continuous)) : AnyShape(Circle())
-        return ZStack {
-            switch plus {
-            case .camera:
-                CameraPanel(camera: camera, count: files.count, dismissing: dismissing, add: { files.append($0) }, batch: $batch, report: { problem = $0 }, close: closeCamera)
-                    .frame(width: max(width, 46), height: CameraPanel.height)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .transition(.asymmetric(
-                        insertion: .opacity.animation(.easeOut(duration: 0.16)),
-                        removal: .opacity.animation(.easeIn(duration: 0.2).delay(0.12))
-                    ))
-            case .closed:
-                AddMenu(choose: { source in if form == .router { chooseSource(source) } else { choose?(source) } }) {
-                    Image(systemName: "plus")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.sageDeep)
-                        .frame(width: 46, height: 46)
-                        .contentShape(.circle)
-                }
-                .transition(.opacity)
-            }
+    /// The page under a lifted Talk to Dadi: dimmed as far as the composer has risen and out of reach, and a drag down from
+    /// the composer takes the keyboard (and the composer on it) with the finger.
+    private func scrim(_ amount: CGFloat, height: CGFloat) -> some View {
+        ScrollView {
+            Color.clear.frame(height: height + 1)
         }
-        .frame(maxWidth: plus == .closed ? (plusShown ? 46 : 0) : .infinity)
-        .frame(height: plus == .camera ? CameraPanel.height : 46)
-        .opacity(plusShown || plus == .camera ? 1 : 0)
-        .background(Color.black.opacity(plus == .camera ? 1 : 0), in: shape)
-        .clipShape(shape)
-        .glassEffect(.regular.interactive(), in: shape)
-        .glassEffectID("plus", in: glass)
-    }
-
-    private var fieldRow: some View {
-        GlassEffectContainer(spacing: merge) {
-            HStack(alignment: .bottom, spacing: plus == .closed && plusShown ? gap : 0) {
-                surface
-                leadingField
-                    .padding(.leading, Spacing.x3)
-                    .padding(.trailing, Spacing.x4)
-                    .padding(.vertical, Spacing.x3)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 23, style: .continuous))
-                    .glassEffectID("field", in: glass)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 23, style: .continuous)
-                            .strokeBorder(Color.sageLine.opacity(0.42), lineWidth: 1)
-                    }
-                    .frame(maxWidth: plus == .closed ? .infinity : 0)
-                    .clipped()
-                    .opacity(plus == .closed ? 1 : 0)
-                    .allowsHitTesting(plus == .closed)
-                    .accessibilityHidden(plus != .closed)
-                if plus == .closed, showsSend {
-                    sendControl
-                }
-            }
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .animation(.spring(response: 0.4, dampingFraction: 0.88), value: plus)
-        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: focusing)
-        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: showsSend)
-    }
-
-    private func chooseSource(_ source: AddSource) {
-        switch source {
-        case .camera: openCamera()
-        case .library: libraryOpen = true
-        case .files: filesOpen = true
-        case .box: boxOpen = true
-        }
-    }
-
-    /// Grows the plus into the viewfinder, leaving the keyboard where it is.
-    private func openCamera() {
-        problem = nil
-        plus = .camera
-        opened += 1
-    }
-
-    /// Closes in one motion: the controls fade while the surface shrinks back
-    /// into the plus, the frozen preview clipped inside it; the panel stops the
-    /// camera as it leaves.
-    private func closeCamera() {
-        batch.release(into: &files)
-        guard plus == .camera, !dismissing else { return }
-        dismissing = true
-        plus = .closed
-        Task {
-            do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
-            dismissing = false
-        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color.black.opacity(0.18 * amount))
+        .allowsHitTesting(focused)
+        .accessibilityHidden(true)
     }
 }

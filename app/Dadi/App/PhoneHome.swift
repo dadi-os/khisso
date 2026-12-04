@@ -25,8 +25,8 @@ struct PhoneHome: View {
     @State private var agentSheet: String?
     /// The router dock: the draft, the composer over the page and the last send.
     @State private var router = RouterDock()
-    /// The dock bar's frame and whether a composer is out of it, shared by the bar and both composers.
-    @State private var dockStage = DockStage()
+    /// Where the dock's socket and the keyboard are, which the one composer is placed from and a thread keeps clear of.
+    @State private var stage = ComposerStage()
     /// Each thread's draft, which its composer writes.
     @State private var drafts: ThreadDrafts
     /// The dock's re-select of the tab already open.
@@ -64,12 +64,12 @@ struct PhoneHome: View {
             .onChange(of: page, initial: true) {
                 if page.tab == .dadi { dadiPage = page }
             }
-            .overlay { RouterCompose(dock: router, active: threads.routing, send: sendToRouter) }
+            .overlay { HomeComposer(stage: stage, router: router, thread: openThread, routing: threads.routing, online: online, sendToRouter: sendToRouter) }
             .toasts(toaster, inset: Spacing.x2)
             .sensoryFeedback(.done, trigger: router.handedOff)
             .onChange(of: planner.view) { _, view in UserDefaults.standard.set(view.rawValue, forKey: Self.plannerViewKey) }
             .homeToasts(toaster, routerSending: router.sending)
-            .environment(dockStage)
+            .environment(stage)
     }
 
     /// The five pages in the system tab bar.
@@ -116,8 +116,7 @@ struct PhoneHome: View {
         // where it lands.
         .tabBarMinimizeBehavior(page.isThread ? .onScrollUp : .onScrollDown)
         .tabViewBottomAccessory(isEnabled: !wide) {
-            DockAccessory(router: router, active: threads.routing, online: online, thread: openThread, stage: dockStage)
-                .denseDynamicType()
+            DockAccessory(stage: stage)
         }
         .tint(.sageDeep)
         .environment(reselect)
@@ -191,13 +190,13 @@ struct PhoneHome: View {
         show(.thread(agentId))
     }
 
-    /// Opens `next`, in its own tab; a thread whose messages are not held yet is read first, so it never slides in empty.
-    /// The open thread as the dock shows it: its agent, name and draft; nil on a tab root.
+    /// The open thread as the composer serves it: its agent, name and draft; nil on a tab root.
     private var openThread: (id: String, name: String, draft: ThreadDraft)? {
         guard case .thread(let agentId) = page else { return nil }
         return (agentId, threads.name(of: agentId), drafts.draft(for: agentId))
     }
 
+    /// Opens `next`, in its own tab; a thread whose messages are not held yet is read first, so it never slides in empty.
     private func show(_ next: HomeView.Page) {
         let animation = dadiPage.swapsThread(for: next) ? nil : Motion.settle
         if case .thread(let agentId) = next, threads.history[agentId] == nil { Task { await threads.preloadThread(agentId: agentId); withAnimation(animation) { (dadiPage, page) = (next, next) } }; return }

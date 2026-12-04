@@ -49,7 +49,7 @@ enum Scenes {
             Scene(name: "agentSheetFull", view: AnyView(AgentSheetHost(services: services, tall: true)), wait: 5),
             Scene(name: "agentsOffline", view: AnyView(ComposeHost(services: services, online: false))),
             Scene(name: "threadPreloaded", view: AnyView(PreloadedThreadHost(services: services, agentId: "fliks-gg-project-manager")), wait: 8),
-            Scene(name: "composerForms", view: AnyView(ComposerHost()), wait: 3),
+            Scene(name: "composerForms", view: AnyView(ComposerFormsHost()), wait: 3),
             Scene(name: "threadComposing", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "", typing: "Can you check the quiz date again before Thursday?", shot: "threadComposingOpen", wait: 2)]),
             Scene(name: "threadMenu", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Thread menu", shot: "threadMenuOpen", wait: 1.5)]),
             Scene(name: "threadSearch", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Thread menu", shot: "threadSearchMenu", wait: 1), Step(tap: "Search in thread", shot: "threadSearchOpen", wait: 1.5), Step(tap: "", typing: "quiz", shot: "threadSearchTyped", wait: 1.5)]),

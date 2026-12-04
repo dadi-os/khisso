@@ -85,7 +85,7 @@ struct TaskSheetHost: View {
     }
 }
 
-/// The router dock and its composer over a page, driven through one send of `words`.
+/// Talk to Dadi's composer over a page, in a socket drawn as the dock's, driven through one send of `words`.
 struct RouterHost: View {
     let services: Services
     let words: String
@@ -94,6 +94,7 @@ struct RouterHost: View {
     var toast: Toast?
     var mode = "ok"
     @State private var dock = RouterDock()
+    @State private var stage = ComposerStage()
     var body: some View {
         StoreHost(services: services, follow: false) { stores, toaster in
             scene(stores, toaster)
@@ -103,10 +104,10 @@ struct RouterHost: View {
     private func scene(_ stores: DomainStores, _ toaster: Toaster) -> some View {
         ZStack(alignment: .bottom) {
             FieldBloom()
-            RouterDockBar(dock: dock, active: dock.sending, online: true).padding(.horizontal, 16).padding(.bottom, 100)
-            if dock.composing { RouterCompose(dock: dock, active: dock.sending, send: {}) }
+            DockAccessory(stage: stage).frame(height: 48).glassEffect(.regular, in: .capsule).padding(.horizontal, 16).padding(.bottom, 100)
             ToastStack(toaster: toaster).frame(maxHeight: .infinity, alignment: .top).padding(.top, 64)
         }
+        .overlay { HomeComposer(stage: stage, router: dock, thread: nil, routing: dock.sending, online: true, sendToRouter: {}) }
         .task {
             try? mode.write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
             dock.draft = words
@@ -117,22 +118,32 @@ struct RouterHost: View {
     }
 }
 
-/// Both forms of the composer on the field, empty and with words.
-struct ComposerHost: View {
+/// The composer's row in each of its states on the field: seated in the dock empty and with words, then lifted empty, with
+/// words, sending, and as Talk to Dadi's.
+struct ComposerFormsHost: View {
     @State private var empty = ""
     @State private var words = "Can you move the review to Thursday?"
     @State private var files: [DraftFile] = []
+    @State private var problem: String?
+    @FocusState private var focused: Bool
     var body: some View {
         VStack(spacing: 24) {
-            Composer(form: .thread, text: $empty, files: $files, placeholder: "Message cse-431-specialist\u{2026}", busy: false) {}
-            Composer(form: .thread, text: $words, files: $files, placeholder: "Message", busy: false) {}
-            Composer(form: .thread, text: $words, files: $files, placeholder: "Message", busy: true) {}
-            Composer(form: .router, text: $empty, files: $files, placeholder: "Message Dadi\u{2026}", busy: false) {}
-            Composer(form: .router, text: $words, files: $files, placeholder: "Message Dadi\u{2026}", busy: false) {}
+            row($empty, open: false).glassEffect(.regular, in: .capsule)
+            row($words, open: false).glassEffect(.regular, in: .capsule)
+            row($empty, open: true)
+            row($words, open: true)
+            row($words, open: true, busy: true)
+            row($empty, open: true, mark: true)
+            row($words, open: true, mark: true)
         }
         .padding(16)
         .frame(maxHeight: .infinity, alignment: .bottom)
         .background { FieldBloom() }
+    }
+
+    private func row(_ text: Binding<String>, open: Bool, busy: Bool = false, mark: Bool = false) -> some View {
+        ComposerRow(text: text, files: $files, prompt: mark ? "Talk to Dadi" : "Message cse-431-specialist\u{2026}", label: "Message", subject: "", mark: mark, working: false, busy: busy,
+                    enabled: true, open: open, expanded: open, morph: open ? 1 : 0, minHeight: open ? ComposerPlacement.rowHeight : 48, focused: $focused, problem: $problem) {}
     }
 }
 
@@ -451,17 +462,6 @@ struct AgentSheetHost: View {
     }
 }
 
-/// `content` presented as a real sheet over the bone field, as a page presents a popover, so its detent and whitespace show.
-struct PresentedHost<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    @State private var shown = false
-
-    var body: some View {
-        Color.bone.ignoresSafeArea()
-            .sheet(isPresented: $shown, content: content)
-            .task { shown = true }
-    }
-}
 /// The mark screen of a connection held at `state` (failed, off), with its power and Forget.
 struct MarkHost: View {
     let state: Connection.State
@@ -474,6 +474,18 @@ struct MarkHost: View {
     }
 
     var body: some View { ConnectingView(connection: connection, wordmark: wordmark) }
+}
+
+/// `content` presented as a real sheet over the bone field, as a page presents a popover, so its detent and whitespace show.
+struct PresentedHost<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var shown = false
+
+    var body: some View {
+        Color.bone.ignoresSafeArea()
+            .sheet(isPresented: $shown, content: content)
+            .task { shown = true }
+    }
 }
 
 /// The power button lit and off, at the header's size and the mark's, on the field.

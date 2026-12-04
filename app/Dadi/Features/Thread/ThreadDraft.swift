@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What a thread's composer holds for one agent: the words, the staged files, the message being quoted
-/// and the send in flight. The composer in the thread's page writes into it and the thread reads it,
+/// What the composer holds for one agent: the words, the staged files, the message being quoted
+/// and the send in flight. The composer writes into it while that agent's thread is open and the thread reads it,
 /// so the draft survives the thread being closed and opened again.
 @MainActor
 @Observable
@@ -20,24 +20,12 @@ final class ThreadDraft {
     private(set) var delivered: DurableMessage?
     /// Counts accepted sends, for the thread's haptic.
     private(set) var sent = 0
-    /// The file source being opened, which the thread presents. Whatever closes the viewfinder, the pictures it
-    /// already took in several-photo mode join `files`.
-    var adding: AddSource? {
-        didSet {
-            if adding != .camera { shots.release(into: &files) }
-        }
-    }
-    /// Pictures the open viewfinder has taken and not yet added.
-    var shots = CaptureBatch<DraftFile>()
-    /// Why the last photo or file was not added.
-    var photoProblem: String?
-
     /// Whether there is something to send and nothing already going.
     var canSend: Bool { Self.canSend(text: text, files: files.count, sending: sending) }
 
     /// Whether `text` or `files` give a message to send while nothing is `sending`.
     nonisolated static func canSend(text: String, files: Int, sending: Bool) -> Bool {
-        Composer.canSend(text: text, files: files, sending: sending)
+        Composer<EmptyView>.canSend(text: text, files: files, sending: sending)
     }
 
     /// Quotes `message` ahead of the reply.
@@ -49,7 +37,6 @@ final class ThreadDraft {
     /// A failure keeps the words and every file, each with its own state, and sets `sendError`; sending again skips the
     /// files already on the box.
     func send(threads: ThreadsStore, files store: FilesStore, to agentId: String) {
-        shots.release(into: &files)
         guard canSend else { return }
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let typed = quote.map { QuoteCard.blockquote(plainText($0.content)) + words } ?? words

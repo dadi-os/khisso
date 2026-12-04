@@ -6,9 +6,9 @@ extension View {
     /// Presents the photo library and the document picker for a message's `files`, and the box in pick mode, whose links
     /// go ahead of `text`; reports a failed add through `problem`.
     /// The sources are presented from here, so the owner puts this above anything that goes away when the keyboard does.
-    /// `camera` is prepared ahead. With `alerting`, a problem is shown as an alert, for a screen with no line of its own for it.
-    func addPickers(files: Binding<[DraftFile]>, text: Binding<String>, problem: Binding<String?>, library: Binding<Bool>, documents: Binding<Bool>, box: Binding<Bool>, camera: CameraModel, alerting: Bool = false) -> some View {
-        modifier(AddPickers(files: files, text: text, problem: problem, library: library, documents: documents, box: box, camera: camera, alerting: alerting))
+    /// `camera` is prepared ahead.
+    func addPickers(files: Binding<[DraftFile]>, text: Binding<String>, problem: Binding<String?>, library: Binding<Bool>, documents: Binding<Bool>, box: Binding<Bool>, camera: CameraModel) -> some View {
+        modifier(AddPickers(files: files, text: text, problem: problem, library: library, documents: documents, box: box, camera: camera))
     }
 }
 
@@ -20,8 +20,6 @@ private struct AddPickers: ViewModifier {
     @Binding var documents: Bool
     @Binding var box: Bool
     let camera: CameraModel
-    /// True when a refused photo or file is reported in an alert rather than inline.
-    let alerting: Bool
 
     @State private var picked: [PhotosPickerItem] = []
 
@@ -43,11 +41,6 @@ private struct AddPickers: ViewModifier {
                 FileViewer(link: BoxLink(path: BoxLink.home, folder: true)) { links in text = BoxLink.prepending(links, to: text) }
             }
             .task { await camera.prepare() }
-            .alert("Not added", isPresented: Binding { alerting && problem != nil } set: { if !$0 { problem = nil } }) {
-                Button("OK") {}
-            } message: {
-                Text(problem ?? "")
-            }
     }
 
     private func add(_ items: [PhotosPickerItem]) async {

@@ -251,7 +251,7 @@ final class ScreenshotTour: XCTestCase {
         bar.tap()
         settle(1)
         shot("composer-open")
-        let plus = app.buttons["Add a photo or file"].firstMatch
+        let plus = app.buttons["Add"].firstMatch
         need(plus, "the composer's plus")
         plus.tap()
         shot("composer-plus-1")

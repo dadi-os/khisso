@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// The router's one lane as the dock sees it: Ankur's draft, whether the
-/// composer is open, and whether his words are with the router. the Agents list,
-/// the tab bar's accessory and the composer over the page all read it.
+/// The router's one lane as the composer sees it: Ankur's draft, whether the composer is wanted on the keyboard, and whether
+/// his words are with the router. The composer writes Talk to Dadi's words through it on every tab root.
 @MainActor
 @Observable
 final class RouterDock {
     var draft = ""
     var files: [DraftFile] = []
-    /// True while the composer is open over the page.
+    /// True while the composer is wanted on the keyboard for Talk to Dadi.
     var composing = false
     /// True while this device's words are with the router.
     private(set) var sending = false
@@ -45,77 +44,6 @@ final class RouterDock {
                 draft = text
                 failed(error.localizedDescription)
             }
-        }
-    }
-}
-
-/// The dock: a glass capsule above the tab bar that opens the composer. It says
-/// what the router is doing, whichever device started it: Talk to Dadi at rest, "Dadi is routing…" with the mark's arc
-/// turning while the router routes (from `router_started` until its next event).
-struct RouterDockBar: View {
-    let dock: RouterDock
-    /// True while the router is routing, here or on another device.
-    let active: Bool
-    /// False while dadi is out of reach: the dock dims and cannot be opened.
-    let online: Bool
-    var body: some View {
-        Button { dock.compose() } label: {
-            HStack(spacing: Spacing.x2) {
-                DadiMark(active: active)
-                Text(title)
-                    .font(.body)
-                    .foregroundStyle(online ? (dock.draft.isEmpty ? Color.inkMuted : .ink) : .inkFaint)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Spacer(minLength: 8)
-            }
-            .padding(.horizontal, Spacing.x3)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .disabled(!online)
-        .opacity(online ? 1 : 0.6)
-        .accessibilityLabel(title)
-        .accessibilityHint(online ? "Opens the message field" : "")
-    }
-
-    private var title: String {
-        if !online { return "dadi is offline" }
-        if active { return "Dadi is routing\u{2026}" }
-        return dock.draft.isEmpty ? "Talk to Dadi" : dock.draft
-    }
-}
-
-/// The composer over the page, which moves out of the Talk to Dadi bar (ComposerHost, the mechanism the thread's composer
-/// shares): the same capsule (the dadi mark leading, the words to its right) leaves the bar, rides up with the keyboard and
-/// narrows while the plus fades in on its left; closing carries it back down onto the bar. A second send waits while the
-/// router is active.
-struct RouterCompose: View {
-    @Bindable var dock: RouterDock
-    let active: Bool
-    let send: () -> Void
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.black.opacity(dock.composing ? 0.18 : 0)
-                .ignoresSafeArea()
-                .animation(.easeOut(duration: 0.25), value: dock.composing)
-                .allowsHitTesting(dock.composing)
-                .onTapGesture { dock.composing = false }
-            ComposerHost(open: dock.composing) {
-                VStack(alignment: .leading, spacing: Spacing.x2) {
-                    Composer(form: .router, text: $dock.draft, files: $dock.files, placeholder: "Talk to Dadi", busy: active, focusing: dock.composing, send: send)
-                    if active {
-                        Text("Available when Dadi has finished routing")
-                            .font(.caption)
-                            .foregroundStyle(.inkMuted)
-                            .padding(.horizontal, Spacing.x1)
-                    }
-                }
-            }
-            .padding(.horizontal, Spacing.x4)
-            .padding(.bottom, Spacing.x2)
         }
     }
 }

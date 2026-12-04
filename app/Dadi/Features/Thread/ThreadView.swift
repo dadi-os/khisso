@@ -1,17 +1,17 @@
 import SwiftUI
 
 /// One agent's thread, as thaali draws it: its history as Hath serves it (GET /agents/:id/thread, pages merged by key in
-/// ThreadHistory), messages by day with the agent's finished work between them as status pills and its thoughts at the root,
+/// ThreadHistory), messages by day with the agent's finished work between them as status pills (its thoughts inside them, between the calls),
 /// and the live status pill above the composer while the agent works or waits. The newest page is read again on each of the
 /// agent's `message` and `work_changed` events; View more at the top reads the page before, keeping what is on screen in
-/// place. The thread owns its bottom (the tab bar steps aside, as in Messages): the composer rides the keyboard at the foot
-/// with the scroll-to-newest button beside the pill. Agent text runs the full width as rendered markdown and scrolls up under
+/// place. The dock stays under the thread with the one composer resting in it (Composer, mounted by Home); the thread's foot
+/// keeps room for it while it is on the keyboard, with the scroll-to-newest button beside the pill above. Agent text runs the full width as rendered markdown and scrolls up under
 /// the navigation bar, which holds the system's back button, the agent's orb and name (tap for its sheet) and search. Ankur's
 /// words are soft sage bubbles. Holding a message lifts it with Copy, Reply with quote, Share and, for the agent's, its
 /// activity. The agent's live browser and terminal are pinned above the thread.
 struct ThreadView: View {
     let agentId: String
-    /// The thread's draft, which its composer writes into.
+    /// The thread's draft, which the composer writes into while this thread is open.
     let draft: ThreadDraft
     /// Opens an agent's sheet: this thread's agent from the header and messages.
     let details: (String) -> Void
@@ -47,8 +47,6 @@ struct ThreadView: View {
     @State private var userScrolled = false
     /// The message a tapped reply quote led to, shown briefly so the eye finds it.
     @State private var highlighted: Int?
-    /// The camera the composer's plus opens, prepared ahead.
-    @State private var camera = CameraModel()
     /// True while the search field is up.
     @State private var searching = false
     @State private var query = ""
@@ -69,15 +67,9 @@ struct ThreadView: View {
     private var history: ThreadHistory? { threads.history[agentId] }
     private var messages: [DurableMessage] { history?.messages.shown ?? [] }
     private var running: WorkBlock? { history?.running }
-    private var drafting: Bindable<ThreadDraft> { Bindable(draft) }
     /// What reads the newest page again: a reconnect, the agent's work changing, a message in its thread, Ankur's send.
     private var newestTriggers: [Int] {
         [threads.connections, agents.workChanges[agentId] ?? 0, threads.messageChanges[agentId] ?? 0, draft.delivered?.seq ?? 0]
-    }
-
-    /// Whether the thread is presenting `source`, which dismissing its picker clears.
-    private func presenting(_ source: AddSource) -> Binding<Bool> {
-        Binding { draft.adding == source } set: { if !$0, draft.adding == source { draft.adding = nil } }
     }
 
     var body: some View {
@@ -113,7 +105,6 @@ struct ThreadView: View {
             .modifier(DockClearance())
             .onAppear { proxy = reader; scroller.reveal = { reader.scrollTo(ThreadScroller.end, anchor: .bottom) } }
         }
-        .simultaneousGesture(draft.focusing ? TapGesture().onEnded { draft.focusing = false } : nil)
         .overlay(alignment: .top) { HostPin(agentId: agentId, owner: name) }
         .overlay(alignment: .bottom) {
             ThreadFloat(agentId: agentId, state: presence.state, running: running, landed: landed, open: $liveOpen, flight: flight, flies: atEnd && !reduceMotion,
@@ -121,8 +112,7 @@ struct ThreadView: View {
         }
         .animation(reduceMotion ? nil : Motion.flight, value: running?.id)
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            ThreadFoot(agentId: agentId, name: name, draft: draft, camera: camera, composing: !searching,
-                       search: (matches.count, found.flatMap { matches.firstIndex(of: $0) }), step: { jump(to: ThreadSearch.step(from: found, in: matches, by: $0)) })
+            ThreadFoot(searching: searching, search: (matches.count, found.flatMap { matches.firstIndex(of: $0) }), step: { jump(to: ThreadSearch.step(from: found, in: matches, by: $0)) })
         }
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
@@ -139,9 +129,8 @@ struct ThreadView: View {
         .onChange(of: searching) { _, now in
             if now { searchFocused = true } else { (query, matches, found) = ("", [], nil); searchFocused = false }
         }
-        .addPickers(files: drafting.files, text: drafting.text, problem: drafting.photoProblem, library: presenting(.library), documents: presenting(.files), box: presenting(.box), camera: camera, alerting: true)
+        .onChange(of: draft.focusing) { _, composing in if composing { searching = false } }
         .boxLinks()
-        .onDisappear { if draft.adding == .camera { draft.adding = nil } }
         .sensoryFeedback(.touch, trigger: draft.sent)
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)

@@ -1,87 +1,56 @@
 import SwiftUI
 
-/// The foot of a thread, above the dock (which stays on screen in a thread; its bar says "Message <agent>…" and a tap focuses
-/// the draft): only while composing, or while a quote, staged files, a failed send or the camera wait, or while searching,
-/// it holds what a send needs (the status pill and the scroll-to-newest button float above it as an overlay, ThreadFloat, so they never change this
-/// bar's height): what a send waits on (a problem, the quote, staged files, the
-/// viewfinder), then the floating composer riding the keyboard, which comes out of the dock's thread bar and goes back into
-/// it through ComposerHost, the mechanism Talk to Dadi's composer shares (while closed it stays mounted on the bar, unseen, and
-/// takes no height); while the thread's search is open its place holds the
-/// match count and the older and newer buttons. It is the scroll view's bottom bar, so the system's soft edge fades the
-/// messages under it.
+/// The foot of a thread, the scroll view's bottom bar (so the system's soft edge fades the messages under it): the room the
+/// one composer needs above the thread's own bottom, and the search's match bar while the thread is searched. The status
+/// pill and the scroll-to-newest button float above it as an overlay (ThreadFloat), so they never change its height.
+///
+/// Over the dock the composer rests in the dock's socket and the foot is empty; it keeps room only for what waits above the
+/// socket (a quote, staged files, a failed send) and, while the composer is on the keyboard, for the composer. Where there
+/// is no dock (landscape) the foot holds the slot the composer rests in, and says where it is.
 struct ThreadFoot: View {
-    let agentId: String
-    let name: String
-    let draft: ThreadDraft
-    /// The camera the plus opens, prepared ahead by the thread.
-    let camera: CameraModel
-    /// False while the thread's search owns the keyboard, which takes the composer's place.
-    let composing: Bool
+    /// True while the thread's search is open: its place holds the match count and the older and newer buttons.
+    let searching: Bool
     /// The search's matches and the index of the current one, while the search is open.
     var search: (count: Int, index: Int?) = (0, nil)
     /// Steps the search to an older (-1) or newer (+1) match.
     var step: (Int) -> Void = { _ in }
 
-    @Environment(ThreadsStore.self) private var threads
-    @Environment(FilesStore.self) private var fileStore
-
-    /// The composer's height, which the foot keeps for it while it is open.
-    @State private var composerHeight: CGFloat = 0
-
-    private var drafting: Bindable<ThreadDraft> { Bindable(draft) }
-
-    /// Whether the draft holds something that needs the composer on screen with the keyboard down: a quote, staged files, a
-    /// failed send or the camera.
-    private var pending: Bool { draft.quote != nil || !draft.files.isEmpty || draft.sendError != nil || draft.adding != nil }
-
-    /// Whether the foot shows anything at all; when it does not it takes no height, so the list sits on the dock.
-    private var shown: Bool { !composing || open }
-
-    /// Whether the composer is out: while it has the keyboard or the draft holds something waiting to be sent.
-    private var open: Bool { draft.focusing || pending }
+    @Environment(ComposerStage.self) private var stage
+    @Environment(\.landscape) private var wide
+    @ReducedMotion private var reduced
 
     var body: some View {
-        VStack(spacing: Spacing.x2) {
-            if let message = draft.sendError {
-                ProblemLabel(message)
-                    .transition(.opacity)
-            }
-            if let quote = draft.quote {
-                QuoteCard(message: quote, author: quote.fromUser ? "You" : name) {
-                    withAnimation(Motion.snap) { draft.quote = nil }
-                }
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
-            }
-            if !draft.files.isEmpty {
-                FileStrip(files: drafting.files)
-                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
-            }
-            if draft.adding == .camera {
-                viewfinder
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-            }
-            if composing {
-                Color.clear
-                    .frame(height: open ? composerHeight : 0)
-                    .overlay(alignment: .bottom) {
-                        ComposerHost(open: open) {
-                            composer
-                                .fixedSize(horizontal: false, vertical: true)
-                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
-                        }
-                    }
-            } else {
+        VStack(spacing: 0) {
+            if searching {
                 searchBar
+                    .padding(.horizontal, Spacing.x4)
+                    .padding(.vertical, Spacing.x2)
                     .transition(.opacity)
+            }
+            if wide {
+                slot
+            } else {
+                Color.clear.frame(height: stage.reserve)
             }
         }
-        .animation(.smooth(duration: 0.3), value: draft.focusing)
-        .animation(Motion.settle, value: draft.files)
-        .animation(Motion.settle, value: draft.adding)
-        .animation(Motion.snap, value: draft.quote)
-        .animation(Motion.snap, value: draft.sendError)
-        .padding(.horizontal, Spacing.x4)
-        .padding(.vertical, shown ? Spacing.x2 : 0)
+        .animation(reduced ? nil : .smooth(duration: 0.3), value: stage.reserve)
+        .animation(reduced ? nil : Motion.snap, value: searching)
+    }
+
+    /// The composer's resting place where no dock is under the thread: as tall as the composer and what waits above it. It
+    /// is measured only while the keyboard is down, since the keyboard lifts this bar and the composer rides the keyboard itself.
+    private var slot: some View {
+        Color.clear
+            .frame(height: stage.rowHeight)
+            .frame(maxWidth: ComposerPlacement.maxWidth)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                if !stage.keyboardUp { stage.slot = frame }
+            }
+            .onDisappear { stage.slot = nil }
+            .padding(.horizontal, ComposerPlacement.margin)
+            .padding(.top, stage.trayHeight > 0 ? stage.trayHeight + 2 * Spacing.x2 : Spacing.x2)
+            .padding(.bottom, ComposerPlacement.gap)
+            .frame(maxWidth: .infinity)
     }
 
     /// While the search is open: how many messages hold the words and which one is shown, and the older and newer buttons.
@@ -104,17 +73,5 @@ struct ThreadFoot: View {
         .padding(.trailing, Spacing.x1)
         .frame(minHeight: 44)
         .glassEffect(.regular.interactive(), in: .capsule)
-    }
-
-    private var composer: some View {
-        Composer(form: .thread, text: drafting.text, files: drafting.files, placeholder: "Message \(name)\u{2026}", busy: draft.sending, focusing: draft.focusing, focusLost: { draft.focusing = false }, focusGained: { draft.focusing = true }, choose: { draft.adding = $0 }) { draft.send(threads: threads, files: fileStore, to: agentId) }
-    }
-
-    /// The viewfinder the plus opens, in the thread's own surface.
-    private var viewfinder: some View {
-        CameraPanel(camera: camera, count: draft.files.count, dismissing: false, add: { draft.files.append($0) }, batch: drafting.shots, report: { draft.photoProblem = $0 }, close: { draft.adding = nil })
-            .frame(height: CameraPanel.height)
-            .background(.black)
-            .clipShape(.rect(cornerRadius: 30, style: .continuous))
     }
 }

@@ -9,6 +9,8 @@ import XCTest
 @MainActor
 final class Bench: XCTestCase {
     private let app = XCUIApplication()
+    /// The bursts still shooting, which the script waits for before it ends.
+    private var bursts: [Burst] = []
 
     /// Labels and identifiers a read-only run never taps or holds: they send, change or delete something.
     private static let writes = ["send", "delete", "stop", "pause", "resume", "mark read", "all off", "evening", "save", "create",
@@ -41,6 +43,15 @@ final class Bench: XCTestCase {
             }
             ran += 1
         }
+        for burst in bursts {
+            while !burst.finished { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+            for (at, data) in burst.frames {
+                let shot = XCTAttachment(data: data, uniformTypeIdentifier: "public.jpeg")
+                shot.name = String(format: "%@-%05d", burst.name, at)
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
         XCTAssertGreaterThan(ran, 0, "the script had no steps: \(script.prefix(200))")
     }
 
@@ -54,6 +65,15 @@ final class Bench: XCTestCase {
         case "tap":
             try guardRead(argument, allowWrite)
             try hittable(element(argument), argument).tap()
+        case "touch":
+            // touch <fx> <fy> [dx dy [speed pt/s [hold s]]]: a tap at a point of the window (fractions of its width and height), or a
+            // finger-speed drag from it.
+            let at = argument.split(separator: " ").compactMap { Double($0) }
+            guard at.count == 2 || at.count >= 4 else { return XCTFail("touch <fx> <fy> [dx dy [speed [hold]]]") }
+            let point = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: at[0], dy: at[1]))
+            if at.count == 2 { point.tap() } else {
+                point.press(forDuration: 0.05, thenDragTo: point.withOffset(CGVector(dx: at[2], dy: at[3])), withVelocity: XCUIGestureVelocity(at.count > 4 ? at[4] : 200), thenHoldForDuration: at.count > 5 ? at[5] : 0)
+            }
         case "hold":
             let (target, seconds) = split(argument, default: 1.2)
             try guardRead(target, allowWrite)
@@ -67,12 +87,43 @@ final class Bench: XCTestCase {
             case "right": on.swipeRight()
             default: on.swipeUp()
             }
+        case "drag":
+            // drag <target> <dx> <dy> [speed pt/s] [hold s]: a finger-speed drag from the target's centre, held at its end.
+            let words = argument.split(separator: " ").map(String.init)
+            let numbers = words.reversed().prefix { Double($0) != nil }.reversed().compactMap(Double.init)
+            guard numbers.count >= 2 else { return XCTFail("drag <target> <dx> <dy> [speed] [hold]") }
+            let target = words.dropLast(numbers.count).joined(separator: " ")
+            try guardRead(target, allowWrite)
+            let on = target.isEmpty ? app.windows.firstMatch : try hittable(element(target), target)
+            let start = on.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let end = start.withOffset(CGVector(dx: numbers[0], dy: numbers[1]))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity(numbers.count > 2 ? numbers[2] : 200), thenHoldForDuration: numbers.count > 3 ? numbers[3] : 0)
+        case "burst":
+            // burst <name> <count> [from to]: shots as fast as they come while the next steps run, cut to the band of the
+            // screen between the fractions `from` and `to` of its height (the foot by default), so a page's content stays out.
+            let words = argument.split(separator: " ").map(String.init)
+            let name = words.first ?? "burst", count = words.count > 1 ? Int(words[1]) ?? 12 : 12
+            let band = (words.count > 3 ? Double(words[2]) ?? 0.5 : 0.5, words.count > 3 ? Double(words[3]) ?? 1 : 1)
+            let burst = Burst(name: name)
+            bursts.append(burst)
+            Thread.detachNewThread {
+                let began = Date()
+                for _ in 0..<count {
+                    let at = Int(Date().timeIntervalSince(began) * 1000)
+                    guard let image = XCUIScreen.main.screenshot().image.cgImage else { continue }
+                    let rect = CGRect(x: 0, y: Double(image.height) * band.0, width: Double(image.width), height: Double(image.height) * (band.1 - band.0))
+                    guard let cut = image.cropping(to: rect), let data = UIImage(cgImage: cut).jpegData(compressionQuality: 0.6) else { continue }
+                    burst.add(at, data)
+                }
+                burst.finish()
+            }
         case "pinch":
             let (target, scale) = split(argument, default: 2)
             element(target).pinch(withScale: scale, velocity: scale > 1 ? 1 : -1)
         case "type":
             let field = [app.searchFields.firstMatch, app.textFields.firstMatch, app.textViews.firstMatch].first { $0.exists && $0.hasFocus }
-            if let field { field.typeText(argument) } else { app.typeText(argument) }
+            let keys = argument.replacingOccurrences(of: "\\b", with: XCUIKeyboardKey.delete.rawValue)
+            if let field { field.typeText(keys) } else { app.typeText(keys) }
         case "wait":
             let (target, seconds) = split(argument, default: 10)
             XCTAssertTrue(element(target).waitForExistence(timeout: seconds), "\(target) did not appear")
@@ -84,6 +135,8 @@ final class Bench: XCTestCase {
             var tries = 0
             while !element(argument).isHittable && tries < 10 { app.windows.firstMatch.swipeUp(); tries += 1 }
             XCTAssertTrue(element(argument).isHittable, "\(argument) not reached")
+        case "rotate":
+            XCUIDevice.shared.orientation = argument == "landscape" ? .landscapeLeft : .portrait
         case "back":
             app.navigationBars.buttons.firstMatch.tap()
         case "sleep":
@@ -138,4 +191,19 @@ final class Bench: XCTestCase {
 struct BenchRefusal: Error, CustomStringConvertible {
     let key: String
     var description: String { "refused: \(key) would write; mark the line allowWrite and set BENCH_ALLOW_WRITE=1 only with Ankur's approval" }
+}
+
+/// The frames one `burst` has shot, each with its time in milliseconds since the burst began, filled from its own thread.
+final class Burst: @unchecked Sendable {
+    let name: String
+    private let lock = NSLock()
+    private var shot: [(Int, Data)] = []
+    private var done = false
+
+    init(name: String) { self.name = name }
+
+    var frames: [(Int, Data)] { lock.withLock { shot } }
+    var finished: Bool { lock.withLock { done } }
+    func add(_ at: Int, _ data: Data) { lock.withLock { shot.append((at, data)) } }
+    func finish() { lock.withLock { done = true } }
 }
