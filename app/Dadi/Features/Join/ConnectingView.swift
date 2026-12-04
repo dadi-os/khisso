@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Between joining and Home: only the દાદી mark, ink-centred on the full screen. It breathes while the connection checks
 /// the tunnel or an attempt reaches for dadi. When dadi is down (the check found it down, an attempt failed, or it was
-/// powered off) the breath finishes at its rest, never cut short, and then the power button, the hero (PowerButton, 112 pt,
-/// clear glass), rises in 32 pt under the mark without moving it, and a quiet "Forget this device" fades in at the bottom
-/// edge, apart from it (Thaali's PowerButton.md). Power hides them and the mark breathes again while
+/// powered off) the breath finishes at its rest, never cut short; then one spring glides the mark up as the power button,
+/// the hero (PowerButton, 112 pt, clear glass), settles 32 pt beneath it, so mark and button end centred together, and a
+/// quiet "Forget this device" fades in at the bottom edge, apart from them (Thaali's PowerButton.md). Power reverses it. Power hides them and the mark breathes again while
 /// an attempt runs; a failed attempt toasts "Unable to establish connection". Tapping the mark does what power does, with no
 /// visible hint. Home fades in over it when dadi answers. Reduce Motion: no breath, and every change is instant.
 struct ConnectingView: View {
@@ -13,6 +13,14 @@ struct ConnectingView: View {
 
     private static let wordmarkSize: CGFloat = 84
     private static let powerSize: CGFloat = 112
+    /// How tall the mark's ink is per point of its size, measured; its line box is taller, so the gap is set from the ink.
+    private static let markInk: CGFloat = 0.91
+    /// The gap between the mark's ink and the power button under it.
+    private static let powerGap = Spacing.x8
+    /// How far the mark rises when the button comes, so the two are centred together: half of what the button adds below.
+    static func markLift(power: CGFloat, gap: CGFloat) -> CGFloat { (power + gap) / 2 }
+    /// The spring that moves the mark and the button as one.
+    private static let glide = Animation.spring(response: 0.55, dampingFraction: 0.86)
     /// One way of a breath, in or out; a breath is two.
     private static let breathHalf: Duration = .seconds(1.5)
 
@@ -85,17 +93,18 @@ struct ConnectingView: View {
         .accessibilityLabel("Connect to dadi")
         .accessibilityIdentifier("connecting-wordmark")
         .matchedGeometryEffect(id: "wordmark", in: wordmark)
-        .overlay(alignment: .bottom) {
-            // Hung under the mark, so the mark stays where it is when the button comes.
+        .overlay {
+            // Hung under the mark's ink, which sits at its frame's centre, so the two move as one.
             PowerButton(lit: false, label: "Connect to dadi", size: Self.powerSize) { connection.connect() }
                 .accessibilityIdentifier("connecting-power")
-                .alignmentGuide(.bottom) { $0[.top] - Spacing.x8 }
+                .offset(y: Self.wordmarkSize * Self.markInk / 2 + Self.powerGap + Self.powerSize / 2)
                 .opacity(offering ? 1 : 0)
-                .offset(y: offering || reduced ? 0 : Spacing.x2)
-                .animation(reduced ? nil : offering ? .easeOut(duration: 0.4) : .easeIn(duration: 0.2), value: offering)
+                .scaleEffect(offering || reduced ? 1 : 0.9, anchor: .top)
                 .allowsHitTesting(offering)
                 .accessibilityHidden(!offering)
         }
+        .offset(y: offering ? -Self.markLift(power: Self.powerSize, gap: Self.powerGap) : 0)
+        .animation(reduced ? nil : Self.glide, value: offering)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .safeAreaInset(edge: .bottom, spacing: 0) {

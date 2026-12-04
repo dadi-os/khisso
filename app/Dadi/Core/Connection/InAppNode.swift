@@ -75,9 +75,11 @@ final class InAppNode: @unchecked Sendable {
         return try JSONDecoder.snakeCase.decode(Status.self, from: Data(String(cString: raw).utf8))
     }
 
-    /// Stops the node and its proxy.
+    /// Stops the node and its proxy, cancelling what is in flight through it. The session is cancelled, not invalidated: a
+    /// request created on an invalidated session raises an Objective-C exception Swift cannot catch, so one racing the stop
+    /// would end the app. The few sessions left this way live until the app exits.
     func stop() {
-        session.invalidateAndCancel()
+        session.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
         dadi_app_stop()
     }
 

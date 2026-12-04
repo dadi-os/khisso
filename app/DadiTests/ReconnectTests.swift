@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Khisso
 
@@ -46,6 +47,16 @@ import Testing
         #expect(connection.state == .off, "off never connects by itself")
         connection.connect()
         #expect(!Connection.poweredOff && connection.state != .off, "power brings it back")
+    }
+}
+
+/// The stopped mark screen's composition: the mark and the power button under it end centred together.
+@Suite struct ConnectingLayoutTests {
+    @MainActor @Test func theMarkAndThePowerButtonAreCentredTogether() {
+        let mark: CGFloat = 84, power: CGFloat = 112, gap: CGFloat = 32
+        let lift = ConnectingView.markLift(power: power, gap: gap)
+        let top = -mark / 2 - lift, bottom = mark / 2 + gap + power - lift
+        #expect(abs((top + bottom) / 2) < 2, "the group's centre is the screen's centre")
     }
 }
 

@@ -16,6 +16,8 @@ struct DadiApp: App {
     /// failed attempt's screen.
     @State private var held = Connection(showing: CommandLine.arguments.contains("-holdFailed") ? .failed : .connecting(detail: nil))
     @ReducedMotion private var reduced
+    /// How Home blurs out to the mark and resolves back in: one progress over a little over half a second.
+    private static let veil = Animation.easeInOut(duration: 0.55)
     private var holding: Bool {
         #if DEBUG
         CommandLine.arguments.contains("-holdConnecting")
@@ -40,16 +42,18 @@ struct DadiApp: App {
             let elapsed = connection.interruptedAt.map { clock.timeIntervalSince($0) } ?? 0
             let presentation = ReconnectPresentation.of(connection.state, everOnline: connection.everOnline, elapsed: elapsed)
             if presentation == .splash {
-                // After Home has blurred away, so powering off reads as Home going and the mark arriving.
+                // The mark arrives once Home has blurred most of the way out, and leaves fading and growing a touch as Home
+                // resolves in under it.
                 ConnectingView(connection: connection, wordmark: wordmark)
                     .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .connecting)) }
-                    .transition(.asymmetric(insertion: .opacity.animation(reduced ? nil : Motion.settle.delay(0.3)), removal: .opacity))
+                    .transition(reduced ? .opacity : .asymmetric(insertion: .opacity.animation(Self.veil.delay(0.35)),
+                                                                 removal: .opacity.combined(with: .scale(scale: 1.06)).animation(Self.veil)))
             } else if let services = connection.services {
                 HomeView(services: services, online: presentation == .none)
                     .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .home)) }
                     .reconnecting(presentation, reconnect: connection.connect)
                     .environment(connection)
-                    .transition(reduced ? .opacity : .asymmetric(insertion: .opacity, removal: .modifier(active: BlurredAway(gone: true), identity: BlurredAway(gone: false))))
+                    .transition(reduced ? .opacity : .modifier(active: Veiled(progress: 1), identity: Veiled(progress: 0)).animation(Self.veil))
             }
         }
         .task(id: connection.interruptedAt) {
@@ -86,11 +90,12 @@ struct DadiApp: App {
     }
 }
 
-/// Home leaving for the mark: it blurs and fades away as one.
-private struct BlurredAway: ViewModifier {
-    let gone: Bool
+/// Home between sharp (0) and gone (1): one progress drives its blur, its fade and a slight settle, so powering off blurs it
+/// out gradually and connecting resolves it in from a blur, and a reversal mid-way carries on from where it is.
+private struct Veiled: ViewModifier {
+    let progress: Double
 
     func body(content: Content) -> some View {
-        content.blur(radius: gone ? 24 : 0).opacity(gone ? 0 : 1).scaleEffect(gone ? 0.98 : 1)
+        content.blur(radius: 24 * progress).opacity(1 - progress).scaleEffect(1 - 0.02 * progress)
     }
 }

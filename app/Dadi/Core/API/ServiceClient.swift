@@ -63,7 +63,7 @@ struct ServiceClient: Sendable {
     let baseURL: URL
 
     /// The session the transport sends through at this moment, read per request.
-    private var session: URLSession { transport.session }
+    private var session: URLSession { get throws { try transport.session() } }
 
     init(transport: Transport, baseURL: URL) {
         self.transport = transport

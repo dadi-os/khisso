@@ -54,4 +54,21 @@ private final class FakeNode: URLProtocol, @unchecked Sendable {
         _ = try? await services.hath.threads()
         #expect(FakeNode.seen == ["a /threads", "b /threads"])
     }
+
+    /// Powering off closed the transport and invalidated the node's session, and the next request (an event stream
+    /// reconnecting, a page's refresh) raised an Objective-C exception that ended the app. A stopped node's requests fail as
+    /// not connected, twice over, and power on reopens it.
+    @Test func requestsAfterTheNodeStopsFailQuietlyAndPowerOnReopens() async throws {
+        FakeNode.seen = []
+        let transport = Transport(session: FakeNode.session("a"))
+        let services = Services(transport: transport)
+        for node in ["b", "c"] {
+            transport.close()
+            await #expect(throws: URLError.self) { _ = try await services.hath.threads() }
+            await #expect(throws: URLError.self) { _ = try await services.hath.health(timeout: 1) }
+            transport.replace(with: FakeNode.session(node))
+            _ = try await services.hath.threads()
+        }
+        #expect(FakeNode.seen == ["b /threads", "c /threads"])
+    }
 }

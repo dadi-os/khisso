@@ -413,9 +413,10 @@ final class Connection {
         }
     }
 
-    /// Stops the node. The services stay: their transport still points at the stopped node's session, so requests fail as
-    /// ordinary errors until the next node replaces it.
+    /// Stops the node. The services stay, their transport closed, so requests fail as not connected until the next node
+    /// reopens it.
     private func stopNode() {
+        services?.transport.close()
         node?.stop()
         node = nil
     }
