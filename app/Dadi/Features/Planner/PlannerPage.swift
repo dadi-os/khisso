@@ -1,210 +1,138 @@
 import SwiftUI
 
-/// The ways to look at the Planner's timeline in portrait, chosen from the title menu. Week is not one of them: it is
-/// a landscape view, chosen from the landscape bar's segmented control (`PlannerRoute.week`).
-enum PlannerMode: String, CaseIterable, Hashable {
-    case day = "Day"
-    case month = "Month"
-
-    /// The symbol of the Someday button.
-    static let somedaySymbol = "tray"
-
-    var symbol: String {
-        switch self {
-        case .day: "clock"
-        case .month: "calendar"
-        }
-    }
+/// What makes the Planner read everything again: a change in Yaad, or a retry.
+private struct PlannerReload: Hashable {
+    let change: Int
+    let retry: Int
 }
 
-/// What the Planner page shows: its plans or its tasks, one at a time; the title menu switches between them.
-enum PlannerSection: String, CaseIterable, Hashable {
-    case timeline = "Timeline"
-    case checklist = "Checklist"
-
-    var symbol: String {
-        switch self {
-        case .timeline: "calendar"
-        case .checklist: "checklist"
-        }
-    }
-}
-
-/// Where the Planner is: the section, the timeline's view, and the day Day was opened on from Week or Month. The one
-/// state the title menu, Go to date, Today, Week and Month and a re-tap of the Planner tab all change.
-struct PlannerRoute: Equatable {
-    var section = PlannerSection.timeline
-    var mode = PlannerMode.day
-    /// The day Day shows when it was opened from another view; nil for today.
-    var day: Date?
-    /// True while landscape shows the Week; portrait has no Week and shows Day.
-    var week = false
-
-    /// Shows the timeline in `mode`, on today.
-    mutating func show(_ mode: PlannerMode) {
-        section = .timeline
-        self.mode = mode
-        week = false
-        day = nil
-    }
-
-    /// Shows the Week (landscape).
-    mutating func showWeek() {
-        section = .timeline
-        week = true
-        day = nil
-    }
-
-    /// Shows the Checklist.
-    mutating func showChecklist() {
-        section = .checklist
-    }
-
-    /// Shows `day` in the Day view.
-    mutating func open(day: Date, calendar: Calendar = .current) {
-        section = .timeline
-        mode = .day
-        week = false
-        self.day = calendar.startOfDay(for: day)
-    }
-
-    /// True when the Planner is on its root: Day on today.
-    func isRoot(calendar: Calendar = .current, now: Date = .now) -> Bool {
-        section == .timeline && mode == .day && !week && (day.map { calendar.isDate($0, inSameDayAs: now) } ?? true)
-    }
-
-    /// A tap on the already selected Planner tab: anywhere but the root it returns to Timeline, Day, today and answers
-    /// false; at the root it changes nothing and answers true, so the page scrolls to now.
-    mutating func reselect(calendar: Calendar = .current, now: Date = .now) -> Bool {
-        if isRoot(calendar: calendar, now: now) { return true }
-        show(.day)
-        return false
-    }
-}
-
-/// The period a timeline view shows (a month, a week's range, a day), which the navigation bar prints as its title.
-struct PlannerLabelKey: PreferenceKey {
-    static let defaultValue = ""
-
-    /// Keeps the latest title a page reports.
-    static func reduce(value: inout String, nextValue: () -> String) {
-        let next = nextValue()
-        if !next.isEmpty { value = next }
-    }
-}
-
-/// The Planner: its plans (Day and Month, and in landscape the Week with its own Day and Month) or its tasks (the Checklist), one at a time. Plans and tasks are
-/// read-only here: Ankur ticks a task, says whether he attended a plan, and messages the agent that keeps either. A
-/// task swipes right to tick and left to message its agent; a plan or task taps open its sheet and a plan long-presses
-/// for a menu.
+/// PlannerPage is the Planner: one page for one day. The bar holds the month, Go to date and the Due button with how many
+/// tasks are left; under it the week rail, then the day's all-day plans pinned, then the timeline, the only thing that
+/// scrolls. Swiping the rail moves a week, swiping the timeline a day. Arriving shows now; a tap on the Planner tab goes to
+/// today and to now. Plans and tasks are read-only here: Ankur ticks a task, says whether he attended a plan, and messages
+/// the agent that keeps either.
 struct PlannerPage: View {
-    @Binding var route: PlannerRoute
-    /// False while dadi is out of reach: every view shows the last answer.
+    /// False while dadi is out of reach: the page shows the last answer.
     let online: Bool
 
-    @State private var actions: PlannerActions
-    /// The period the timeline shows, the bar's title.
-    @State private var label = ""
-    /// Bumped to scroll the Day view to now.
+    @State private var model: PlannerModel
+    /// Bumped to glide the timeline to now.
     @State private var scrollNow = 0
-    /// True while Go to date is up.
-    @State private var goingTo = false
-    /// How many things wait in Someday, on its bar button.
-    @State private var somedayCount: Int?
+    /// Bumped to read Yaad again after a failed read.
+    @State private var retries = 0
     @Environment(PlannerStore.self) private var planner
-    @Environment(\.landscape) private var landscape
+    @Environment(TabReselect.self) private var reselect
+    @Environment(\.scenePhase) private var phase
 
     /// - Parameters:
+    ///   - notices: the notice stream ticks and failed writes are posted to.
+    ///   - clock: the Planner's clock; a scene passes one at a fixed time.
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
     ///   - reachable: whether an agent can still be messaged.
     ///   - nameOf: an agent's name for display.
-    init(store: PlannerStore, route: Binding<PlannerRoute>, online: Bool, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
-        _route = route
+    init(store: PlannerStore, notices: Notices, online: Bool, clock: PlannerClock = PlannerClock(), message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
         self.online = online
-        _actions = State(initialValue: PlannerActions(store: store, message: message, reachable: reachable, nameOf: nameOf))
+        let actions = PlannerActions(store: store, notices: notices, clock: clock, message: message, reachable: reachable, nameOf: nameOf)
+        _model = State(initialValue: PlannerModel(store: store, actions: actions))
+    }
+
+    /// The page over a model made elsewhere, which a scene drives.
+    init(model: PlannerModel, online: Bool) {
+        self.online = online
+        _model = State(initialValue: model)
     }
 
     var body: some View {
-        Group {
-            switch route.section {
-            case .checklist:
-                ChecklistView(actions: actions, online: online)
-                    .transition(.opacity)
-            case .timeline where landscape:
-                PlannerLandscape(actions: actions, online: online, route: route, scrollNow: scrollNow, openDay: show(_:))
-                    .transition(.opacity)
-            case .timeline:
-                switch route.mode {
-                case .day:
-                    DayView(actions: actions, online: online, day: route.day ?? .now, scrollNow: scrollNow, showChecklist: { withAnimation(Motion.settle) { route.showChecklist() } })
-                        .id(route.day)
-                        .transition(.opacity)
-                case .month:
-                    MonthView(actions: actions, online: online, openDay: show(_:))
-                        .transition(.opacity)
+        let day = model.shown
+        let actions = model.actions
+        VStack(spacing: 0) {
+            top(day)
+            DayTimeline(model: model, online: online, scrollNow: scrollNow) { retries += 1 }
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x3)
+                        Color.black
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                }
+        }
+        .pinnedLeadingTitle(title)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { actions.sheet = .goTo } label: { Label("Go to date", systemImage: "calendar") }
+                }
+                ToolbarItem(placement: .topBarTrailing) { DueButton(day: day, failed: model.tasksError != nil) { actions.sheet = .due } }
+            }
+            .sheet(item: Binding(get: { actions.sheet }, set: { actions.sheet = $0 })) { sheet in
+                switch sheet {
+                case .due: DuePopover(model: model, online: online)
+                case .goTo: GoToDate(model: model)
+                case .more: PinnedMore(model: model)
+                case .plan(let plan): PlanSheet(plan: plan, actions: actions)
+                case .task(let task): PlanTaskSheet(task: task, actions: actions)
                 }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .bottom) {
-            MarkBanner(actions: actions)
-                .animation(Motion.settle, value: actions.ticker.undo)
-                .animation(Motion.settle, value: actions.ticker.failure)
-                .animation(Motion.settle, value: actions.attendedFailure)
-        }
-        .onPreferenceChange(PlannerLabelKey.self) { label = $0 }
-        .plannerSheets(actions: actions, online: online)
-        .sheet(isPresented: $goingTo) {
-            PlannerGoTo(actions: actions, route: route, online: online) { next in
-                goingTo = false
-                withAnimation(Motion.settle) { route = next }
+            .task { await model.clock.run() }
+            .task(id: PlannerReload(change: planner.changes, retry: retries)) { await model.reload() }
+            .task(id: model.day) { await model.loadDay() }
+            .onChange(of: phase) { _, phase in
+                if phase == .active { model.clock.tick() }
             }
-            .presentationDetents([.medium, .large])
-        }
-        .onAppear {
-            actions.openDay = { day in
+            .onChange(of: reselect.tick) {
+                guard reselect.tab == .planner else { return }
                 actions.sheet = nil
-                show(day)
+                model.showToday()
+                scrollNow += 1
             }
-        }
-        .sensoryFeedback(.pick, trigger: route)
-        .task(id: planner.changes) { somedayCount = try? await SomedayCount.of(planner) }
-        .pinnedLeadingTitle(route.section == .checklist ? "Checklist" : label)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { viewMenu }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { goingTo = true } label: { Label("Go to date", systemImage: "calendar") }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { actions.sheet = .someday } label: { Label("Someday", systemImage: PlannerMode.somedaySymbol) }
-                    .badge(somedayCount ?? 0)
-                    .accessibilityLabel("Someday\(somedayCount.map { ", \($0)" } ?? "")")
-            }
-        }
+            .sensoryFeedback(.pick, trigger: model.day)
     }
 
-    /// The bar's view menu, the one place views are chosen: Today, then Day, Week (landscape), Month or Checklist. The page's
-    /// period is its pinned title, as Agents, Chaavi and System pin theirs.
-    private var viewMenu: some View {
-        let current = route.week && !landscape ? PlannerView.day : route.view
-        return GlassMenu(title: "View", symbol: current.symbol) {
-            Section {
-                Button("Today", systemImage: "calendar.badge.clock") {
-                    withAnimation(Motion.settle) { route.show(route.section == .timeline && !route.week ? route.mode : .day) }
-                    scrollNow += 1
-                }
-                .disabled(route.section == .checklist)
-            }
-            Picker("View", selection: Binding(get: { current }, set: { next in withAnimation(Motion.settle) { route.choose(next) } })) {
-                ForEach(PlannerView.allCases.filter { landscape || $0 != .week }, id: \.self) { view in
-                    Label(view.rawValue, systemImage: view.symbol).tag(view)
-                }
-            }
-        }
+    /// The shown day's month, with its year when that is not this one.
+    private var title: String {
+        let calendar = model.clock.calendar
+        let style = Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone)
+        let sameYear = calendar.component(.year, from: model.day) == calendar.component(.year, from: model.clock.today)
+        return model.day.formatted(sameYear ? style.month(.wide) : style.month(.wide).year())
     }
 
-    /// Shows `day` in the Day view.
-    private func show(_ day: Date) {
-        withAnimation(Motion.settle) { route.open(day: day) }
+    /// What stays above the hours: the rail, the pinned plans, and a line when what shows is old or a write failed.
+    private func top(_ day: PlannerDay) -> some View {
+        VStack(spacing: Spacing.x2) {
+            WeekRail(model: model)
+            if !day.pinned.isEmpty { PinnedStrip(day: day, actions: model.actions) }
+            if model.loaded {
+                FeedBanner(online: online, error: model.plansError, readAt: model.readAt).padding(.horizontal, Spacing.x4)
+            }
+            if let failure = model.actions.attendedFailure {
+                ProblemLabel(failure).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.x5)
+            }
+        }
+        .padding(.bottom, Spacing.x2)
+        .fixedSize(horizontal: false, vertical: true)
+        .dadiAnimation(Motion.settle, value: day.pinned.map(\.id))
+    }
+}
+
+/// The bar's Due button: the checklist symbol with how many tasks are left for the shown day, in the late ink when one is past
+/// due; a filled check when the day's tasks are all done; the bare symbol when it has none; a warning when they did not load.
+private struct DueButton: View {
+    let day: PlannerDay
+    /// The day's tasks did not load.
+    let failed: Bool
+    let open: () -> Void
+
+    var body: some View {
+        let done = day.total > 0 && day.left == 0
+        let warn = failed && !day.tasksRead
+        Button(action: open) {
+            HStack(spacing: Spacing.x1) {
+                Image(systemName: warn ? "exclamationmark.triangle" : done ? "checkmark.circle.fill" : "checklist")
+                if day.left > 0 {
+                    Text("\(day.left)").font(.subheadline.weight(.semibold).monospacedDigit()).contentTransition(.numericText())
+                }
+            }
+            .foregroundStyle(day.left > 0 && day.hasPastDue ? Color.lateInk : done ? .sageDeep : .primary)
+        }
+        .accessibilityLabel(warn ? "Due, couldn’t load" : day.left > 0 ? "Due, \(day.left) left\(day.hasPastDue ? ", some past due" : "")" : done ? "Due, all done" : "Due")
     }
 }

@@ -302,6 +302,16 @@ enum Fixtures {
                 plan("advising", "Advising call", rel(180 + shift), rel(215 + shift), attended: done, place: ["id": "p9", "title": "Zoom", "address": "https://zoom.us/j/9876543210", "room": NSNull()], owner: "efficiency-specialist"),
             ] + today
         }
+        if mode == "allday" {
+            today += [
+                plan("visit", "Parents visiting", at(0, day: -1), at(23, 59, day: 2), allDay: true, owner: "manual"),
+                plan("housing", "Housing form due", at(0), at(23, 59), allDay: true),
+                plan("break", "Reading day", at(0), at(23, 59), allDay: true, hub: course, owner: "cse-300-specialist"),
+            ]
+        }
+        if mode == "overnight" {
+            today += [plan("movie", "Late movie with Sid", at(22, 30), at(1, 15, day: 1), owner: "manual")]
+        }
         let loose = (1...3).map { plan("oil\($0)", "Book the oil change", at(9, day: 4 + $0), nil) } + [plan("looseCall", "Call the dentist about the cleaning", at(9, day: 9), nil, owner: "health-specialist")]
         let others = (-3...3).filter { $0 != 0 }.map { d in plan("gym\(d)", "Gym · Upper Strength", at(8, day: d), at(9, day: d), owner: "health-specialist") }
         let all = today + others + [dentist, weekend, trip, quiz] + loose
@@ -323,6 +333,11 @@ enum Fixtures {
             let gym = (1...12).map { task("gym\($0)", "Gym training split \($0)", opens: NSNull(), owner: "health-specialist", verified: ago(60 * 24 * 3 + 30)) }
             let weigh = (1...4).map { task("weigh\($0)", "Weekly weigh-in \($0)", opens: NSNull(), owner: "health-specialist") }
             return gym + weigh + [task("gift", "Plan Mummy’s birthday gift", opens: NSNull(), owner: "manual"), task("passport", "Look into passport renewal", opens: NSNull(), verified: ago(60 * 24 * 4))]
+        }
+        if mode == "pastdue" {
+            let late = ["Renew the parking permit", "Book flights for Chicago", "Return the library books", "Submit the reimbursement form", "Reply to the landlord", "Upload the lab report", "Pay the phone bill", "Schedule the eye exam", "Send the thank-you note"]
+            return late.enumerated().map { index, title in task("late\(index)", title, closes: at(23, 59, day: -1 - index), pastDue: true, hub: index % 3 == 0 ? course : NSNull()) }
+                + [task("hw3", "Submit CSE 335 homework 3", closes: rel(300)), task("essay", "Outline the ethics essay", closes: at(23, 59))]
         }
         let all = mode == "done" || mode == "after"
         let course2: [String: Any] = ["id": "h2", "title": "CSE 335 class"]

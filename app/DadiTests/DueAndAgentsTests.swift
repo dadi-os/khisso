@@ -79,17 +79,9 @@ import Testing
     }
 }
 
-/// Someday opens over the Day view.
-@Suite struct SomedayModeTests {
-    @Test func somedayIsNotAViewSoOpeningItLeavesTheViewsAlone() {
-        #expect(PlannerMode.allCases == [.day, .month])
-        #expect(PlannerMode(rawValue: "Week") == nil)
-        #expect(!PlannerMode.allCases.map(\.rawValue).contains("Someday"))
-    }
-}
 
-/// The week strip pages by weeks and keeps the weekday; asleep tasks are inert.
-@Suite struct WeekStripAndTaskTests {
+/// The week rail pages by weeks and keeps the weekday; asleep tasks are inert.
+@Suite struct WeekRailAndTaskTests {
     private let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
@@ -99,15 +91,15 @@ import Testing
     @Test func pagingToAnotherWeekKeepsTheSelectedWeekday() throws {
         let wednesday = try Date("2026-11-11T15:00:00Z", strategy: .iso8601)
         let nextMonday = try Date("2026-11-16T00:00:00Z", strategy: .iso8601)
-        let next = try #require(WeekStrip.day(in: nextMonday, keeping: wednesday, calendar: calendar))
+        let next = try #require(WeekRail.day(in: nextMonday, keeping: wednesday, calendar: calendar))
         #expect(next == (try Date("2026-11-18T00:00:00Z", strategy: .iso8601)))
     }
 
-    @Test func theStripReachesWeeksEitherSideOfThisOne() throws {
+    @Test func theRailReachesWeeksEitherSideOfThisOne() throws {
         let now = try Date("2026-11-11T15:00:00Z", strategy: .iso8601)
-        let weeks = WeekStrip.weeks(around: now, calendar: calendar)
-        #expect(weeks.count == 2 * WeekStrip.reach + 1)
-        #expect(weeks[WeekStrip.reach] == (try Date("2026-11-09T00:00:00Z", strategy: .iso8601)))
+        let weeks = WeekRail.weeks(around: now, calendar: calendar)
+        #expect(weeks.count == 2 * WeekRail.reach + 1)
+        #expect(weeks[WeekRail.reach] == (try Date("2026-11-09T00:00:00Z", strategy: .iso8601)))
     }
 
     @Test func anAsleepTaskDoesNotOpenItsCard() {

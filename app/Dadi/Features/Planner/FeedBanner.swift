@@ -18,10 +18,3 @@ struct FeedBanner: View {
         }
     }
 }
-
-/// What makes the Week or Month read again: another period, a change in Yaad, or a retry.
-struct PeriodReload: Hashable {
-    let start: Date
-    let change: Int
-    let retry: Int
-}

@@ -7,15 +7,14 @@ enum LandscapeHostBar {
     static let height: CGFloat = 56
 }
 
-/// Home on `page` with the Planner starting at `route`, built as Home builds it.
+/// Home on `page`, built as Home builds it.
 struct LandscapeShellHost: View {
     let services: Services
     @State var page: HomeView.Page
-    var route = PlannerRoute()
 
     var body: some View {
         StoreHost(services: services) { stores, notices in
-            PhoneHome(notices: notices, online: true, page: $page, route: route)
+            PhoneHome(notices: notices, online: true, page: $page)
                 .task { await stores.threads.load() }
         }
     }

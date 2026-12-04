@@ -1,26 +1,41 @@
 import SwiftUI
 import UIKit
 
-/// What a Planner sheet is about.
+/// What the Planner page has up: the Due checklist, Go to date, the all-day plans behind `+N`, or a plan or a task.
 enum PlannerSheet: Identifiable, Equatable {
+    case due
+    case goTo
+    case more
     case plan(Plan)
     case task(PlanTask)
-    case day(Date)
-    case someday
+
+    var id: String {
+        switch self {
+        case .due: "due"
+        case .goTo: "goTo"
+        case .more: "more"
+        case .plan(let plan): "plan:\(plan.id)"
+        case .task(let task): "task:\(task.id)"
+        }
+    }
+}
+
+/// A plan or task opened over another Planner popover (a task from the Checklist, a plan from the `+N` list).
+enum PlannerDetail: Identifiable, Equatable {
+    case plan(Plan)
+    case task(PlanTask)
 
     var id: String {
         switch self {
         case .plan(let plan): "plan:\(plan.id)"
         case .task(let task): "task:\(task.id)"
-        case .day(let day): "day:\(day.timeIntervalSince1970)"
-        case .someday: "someday"
         }
     }
 }
 
-/// What Ankur can do with a plan or task from any Planner view: tick a task, say whether he attended a plan,
+/// What Ankur can do with a plan or task from anywhere on the Planner: tick a task, say whether he attended a plan,
 /// message the agent that keeps either (RSVP only opens that chat with his answer ready; it never writes), and
-/// open directions to a plan's place.
+/// open directions to a plan's place. Outcomes are said where they happen and posted to the notice stream; nothing is a toast.
 @MainActor
 @Observable
 final class PlannerActions {
@@ -29,16 +44,17 @@ final class PlannerActions {
     }
 
     let ticker: TaskTicker
+    /// The Planner's one clock, which every view that says a time reads.
+    let clock: PlannerClock
     private let store: PlannerStore
+    private let notices: Notices
     private let message: (String, String?) -> Void
     private let reachable: (String) -> Bool
     private let nameOf: (String) -> String
     private var answers: [String: Answer] = [:]
 
-    /// The sheet that is up.
+    /// The popover the page has up.
     var sheet: PlannerSheet?
-    /// Shows a day in the Day view, which the Planner page sets; nil where nothing can open a day.
-    var openDay: ((Date) -> Void)?
     /// Why the last attendance answer was not saved.
     private(set) var attendedFailure: String?
 
@@ -46,12 +62,17 @@ final class PlannerActions {
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
     ///   - reachable: whether an agent is still running.
     ///   - nameOf: an agent's name for display.
-    init(store: PlannerStore, message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
+    init(store: PlannerStore, notices: Notices, clock: PlannerClock = PlannerClock(), message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
         self.store = store
+        self.notices = notices
+        self.clock = clock
         self.message = message
         self.reachable = reachable
         self.nameOf = nameOf
         ticker = TaskTicker { id, done in try await store.setDone(done, task: id) }
+        ticker.reported = { failure in
+            notices.post(Notice(key: "task-failed-\(failure.id)", title: "Couldn’t update the task", detail: "\(failure.title): \(failure.message)", symbol: "exclamationmark.triangle.fill", failure: true))
+        }
     }
 
     /// The agent to message about something owned by `owner`; nil for a source and for a retired agent.
@@ -64,7 +85,16 @@ final class PlannerActions {
         nameOf(agent)
     }
 
-    /// Opens the thread of the agent that keeps something owned by `owner`.
+    /// Ticks `task` or takes the tick back, on screen at once; a tick is posted to the notice stream with its Undo.
+    func tick(_ task: PlanTask, done: Bool) {
+        ticker.tick(id: task.id, title: task.title, done: done)
+        guard done else { return }
+        notices.post(Notice(key: "task-done-\(task.id)", title: "Checked off", detail: task.title, symbol: "checkmark.circle.fill", action: NoticeAction(title: "Undo") { [ticker] in
+            ticker.tick(id: task.id, title: task.title, done: false)
+        }))
+    }
+
+    /// Opens the thread of the agent that keeps something owned by `owner`, closing whatever popover is up.
     func messageOwner(_ owner: String) {
         guard let agent = agent(for: owner) else { return }
         sheet = nil
@@ -94,29 +124,25 @@ final class PlannerActions {
         plans.map(shown)
     }
 
-    /// Records whether Ankur attended `plan` (nil clears it), on screen at once and put back if it is not saved.
+    /// Records whether Ankur attended `plan` (nil clears it), on screen at once and put back if it is not saved; a failure
+    /// stays as a line on the page and in the plan's popover until the next answer, and is posted to the notice stream.
     func setAttended(_ attended: Bool?, on plan: Plan) {
         withAnimation(Motion.fast) {
             answers[plan.id] = Answer(value: attended)
             attendedFailure = nil
-            if case .plan(let open) = sheet, open.id == plan.id { sheet = .plan(plan.answered(attended: attended)) }
         }
         Task {
             do {
                 try await store.setAttended(attended, plan: plan.id)
             } catch {
+                let why = "Couldn’t save attendance: \(error.localizedDescription)"
                 withAnimation(Motion.settle) {
                     answers[plan.id] = nil
-                    if case .plan(let open) = sheet, open.id == plan.id { sheet = .plan(plan) }
-                    attendedFailure = "Couldn’t save attendance: \(error.localizedDescription)"
+                    attendedFailure = why
                 }
+                notices.post(Notice(key: "attended-failed-\(plan.id)", title: "Couldn’t save attendance", detail: "\(plan.title): \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", failure: true))
             }
         }
-    }
-
-    /// Forgets the last failed attendance write.
-    func clearAttendedFailure() {
-        attendedFailure = nil
     }
 
     /// Drops the answers Yaad now reports itself, once a reload has them.
@@ -128,14 +154,12 @@ final class PlannerActions {
 }
 
 extension View {
-    /// Presents whatever sheet `actions` holds: a plan, a task, a day card or Someday, each in the one anatomy. `online` is whether dadi answers.
-    func plannerSheets(actions: PlannerActions, online: Bool) -> some View {
-        sheet(item: Bindable(actions).sheet) { sheet in
-            switch sheet {
-            case .plan(let plan): PlanSheet(plan: plan, actions: actions).presentationDetents([.medium, .large])
-            case .task(let task): PlanTaskSheet(task: task, actions: actions).presentationDetents([.medium, .large])
-            case .day(let day): DayCardSheet(day: day, actions: actions).presentationDetents([.medium, .large])
-            case .someday: SomedaySheet(actions: actions, online: online)
+    /// Presents a plan or a task over the popover this is in.
+    func plannerDetail(_ detail: Binding<PlannerDetail?>, actions: PlannerActions) -> some View {
+        sheet(item: detail) { item in
+            switch item {
+            case .plan(let plan): PlanSheet(plan: plan, actions: actions)
+            case .task(let task): PlanTaskSheet(task: task, actions: actions)
             }
         }
     }
@@ -151,12 +175,12 @@ enum Directions {
     }
 }
 
-/// When a plan is, in words: "Fri, Nov 20" with its clock range, or "Fri, Nov 20 · All day".
+/// When a plan is, in one line: "Fri, Nov 20 · 4:40 PM – 5:15 PM · 35 min", "Fri, Nov 20 · All day", "Nov 21 – 22 · All day".
 func planWhen(_ plan: Plan) -> String {
-    let day = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
-    if plan.allDay { return "\(plan.startAt.formatted(day)) · All day" }
-    guard let end = plan.endAt else { return "\(plan.startAt.formatted(day)), \(Phrase.clock(plan.startAt))" }
-    return "\(plan.startAt.formatted(day)), \(Phrase.clock(plan.startAt)) – \(Phrase.clock(end))"
+    let day = plan.startAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    if plan.allDay { return "\(PlanFilter.spanRange(plan) ?? day) · All day" }
+    guard let end = plan.endAt else { return "\(day) · \(Phrase.clock(plan.startAt))" }
+    return "\(day) · \(Phrase.clock(plan.startAt)) – \(Phrase.clock(end)) · \(Phrase.duration(end.timeIntervalSince(plan.startAt)))"
 }
 
 extension Plan {
@@ -182,47 +206,5 @@ struct BarLook {
         } else {
             (fill, line, ink, dashed) = (Color.tide.opacity(0.16), Color.tide.opacity(0.45), .tideText, false)
         }
-    }
-}
-
-/// The bottom capsule after a tick: "Checked off" with Undo; or why a tick or an attendance answer was not saved.
-struct MarkBanner: View {
-    let actions: PlannerActions
-
-    var body: some View {
-        let ticker = actions.ticker
-        Group {
-            if let failure = ticker.failure {
-                notice("Couldn’t update the task: \(failure.message)") { ticker.clearFailure() }
-            } else if let problem = actions.attendedFailure {
-                notice(problem) { actions.clearAttendedFailure() }
-            } else if let undo = ticker.undo {
-                HStack(spacing: Spacing.x3) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Checked off").font(.footnote.weight(.semibold)).foregroundStyle(.ink)
-                        Text(undo.title).font(.caption).foregroundStyle(.inkMuted).lineLimit(1)
-                    }
-                    Button("Undo") { ticker.undoLast() }
-                        .font(.footnote.weight(.semibold))
-                        .tint(.sageDeep)
-                }
-                .padding(.horizontal, Spacing.x4)
-                .padding(.vertical, Spacing.x2)
-                .glassEffect(.regular, in: .capsule)
-            }
-        }
-        .transition(.move(edge: .bottom).combined(with: .opacity))
-        .padding(.horizontal, Spacing.x5)
-        .padding(.bottom, Spacing.x4)
-        .sensoryFeedback(trigger: ticker.ticks) { _, _ in .done }
-        .sensoryFeedback(.fail, trigger: ticker.failure) { $1 != nil }
-    }
-
-    private func notice(_ text: String, dismiss: @escaping () -> Void) -> some View {
-        ProblemLabel(text)
-            .padding(.horizontal, Spacing.x4)
-            .padding(.vertical, Spacing.x3)
-            .glassEffect(.regular, in: .capsule)
-            .onTapGesture(perform: dismiss)
     }
 }

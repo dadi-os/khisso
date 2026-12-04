@@ -207,103 +207,69 @@ struct ShellHost: View {
     }
 }
 
-/// One Planner view on the field, as its tab shows it.
-struct PlannerHost: View {
-    let services: Services
-    var route = PlannerRoute()
-    var online = true
-    var body: some View {
-        StoreHost(services: services) { stores, _ in
-            PlannerPage(store: stores.planner, route: .constant(route), online: online, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
-                .padding(.top, 60)
-                .background { FieldBloom() }
-        }
-    }
-}
-
-/// What a sheet host opens after the page behind it has settled.
-enum Pick {
+/// What a Planner scene opens once the page has loaded.
+enum PlannerOpen {
+    case due
+    case goTo
+    case more
     case plan(String)
     case task(String)
-    case day(Int)
-    case someday
+    /// Answers Attended on the plan with this id, for a scene whose write fails.
+    case attend(String)
+    /// Ticks the task with this id and opens the Checklist, for a scene whose write fails.
+    case tick(String)
 }
 
-/// A Planner view with a sheet opened over it: the plan or task with that id, a day card, or Someday.
-struct PlannerSheetHost: View {
+/// The Planner page on the field, as its tab shows it, on the day `offset` days from today, with `open` opened over it.
+struct PlannerHost: View {
     let services: Services
-    var mode: PlannerMode = .day
-    var checklist = false
-    var pick: Pick?
-    var someday = false
-    /// Whether dadi answers.
     var online = true
+    var offset = 0
+    var open: PlannerOpen?
 
     var body: some View {
-        StoreHost(services: services) { stores, _ in
-            PlannerSheets(store: stores.planner, mode: mode, checklist: checklist, pick: pick, online: online)
+        StoreHost(services: services) { stores, notices in
+            PlannerFrame(store: stores.planner, notices: notices, online: online, offset: offset, open: open)
         }
     }
 }
 
-/// The views and sheets behind `PlannerSheetHost`, with the store its actions write through.
-private struct PlannerSheets: View {
-    let store: PlannerStore
-    let mode: PlannerMode
-    let checklist: Bool
-    let pick: Pick?
+/// The page behind `PlannerHost`, with the model the scene drives.
+private struct PlannerFrame: View {
     let online: Bool
-    @State private var actions: PlannerActions
+    let offset: Int
+    let open: PlannerOpen?
+    @State private var model: PlannerModel
+    @State private var reselect = TabReselect()
 
-    init(store: PlannerStore, mode: PlannerMode, checklist: Bool, pick: Pick?, online: Bool) {
-        self.online = online
-        self.store = store
-        self.mode = mode
-        self.checklist = checklist
-        self.pick = pick
-        _actions = State(initialValue: PlannerActions(store: store, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }))
+    init(store: PlannerStore, notices: Notices, online: Bool, offset: Int, open: PlannerOpen?) {
+        (self.online, self.offset, self.open) = (online, offset, open)
+        let actions = PlannerActions(store: store, notices: notices, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
+        _model = State(initialValue: PlannerModel(store: store, actions: actions))
     }
 
     var body: some View {
-        Group {
-            if checklist {
-                ChecklistView(actions: actions, online: true)
-            } else {
-                switch mode {
-                case .day: DayView(actions: actions, online: true)
-                case .month: MonthView(actions: actions, online: true, openDay: { _ in })
-                }
-            }
+        NavigationStack {
+            PlannerPage(model: model, online: online).fieldGround()
         }
-        .padding(.top, 60)
-        .padding(.bottom, mode == .day ? 90 : 0)
-        .background { FieldBloom() }
-        .plannerSheets(actions: actions, online: online)
+        .environment(reselect)
         .task {
+            if offset != 0, let day = Calendar.current.date(byAdding: .day, value: offset, to: model.clock.today) { model.show(day) }
             try? await Task.sleep(for: .seconds(3))
-            let day = Calendar.current.startOfDay(for: .now)
-            switch pick {
-            case .plan(let id):
-                if let plan = try? await store.plans(from: day, to: day.addingTimeInterval(86_400)).first(where: { $0.id == id }) { actions.sheet = .plan(plan) }
-            case .task(let id):
-                if let task = try? await store.tasks(on: TaskLogic.key(day)).first(where: { $0.id == id }) { actions.sheet = .task(task) }
-            case .day(let offset):
-                actions.sheet = .day(Calendar.current.date(byAdding: .day, value: offset, to: day)!)
-            case .someday:
-                actions.sheet = .someday
-            case nil:
-                break
+            let actions = model.actions
+            let tasks = model.dayTasks.values.flatMap { $0 }
+            switch open {
+            case .due: actions.sheet = .due
+            case .goTo: actions.sheet = .goTo
+            case .more: actions.sheet = .more
+            case .plan(let id): if let plan = model.plans.first(where: { $0.id == id }) { actions.sheet = .plan(plan) }
+            case .task(let id): if let task = tasks.first(where: { $0.id == id }) { actions.sheet = .task(task) }
+            case .attend(let id): if let plan = model.plans.first(where: { $0.id == id }) { actions.setAttended(true, on: plan) }
+            case .tick(let id):
+                if let task = tasks.first(where: { $0.id == id }) { actions.tick(task, done: true) }
+                actions.sheet = .due
+            case nil: break
             }
-        }
-    }
-}
-
-/// The Planner's Go to date sheet with its glance and month.
-struct PlannerGoToHost: View {
-    let services: Services
-    var body: some View {
-        StoreHost(services: services) { stores, _ in
-            PlannerGoTo(actions: PlannerActions(store: stores.planner, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }), route: PlannerRoute(), online: true, choose: { _ in })
         }
     }
 }
@@ -661,13 +627,13 @@ private struct SomedayFrame: View {
         self.online = online
         self.asks = asks
         self.action = action
-        _actions = State(initialValue: PlannerActions(store: store, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }))
+        _actions = State(initialValue: PlannerActions(store: store, notices: Notices(), message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }))
     }
 
     var body: some View {
         SomedaySheet(actions: actions, online: online, model: model)
             .padding(.top, 60)
-            .background(Color.boneRaised.ignoresSafeArea())
+            .background { FieldBloom().environment(\.holdsStill, true) }
             .task {
                 try? await Task.sleep(for: .seconds(3))
                 guard let task = model.tasks.first(where: { $0.id == "passport" }) else { return }

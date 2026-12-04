@@ -1,109 +1,156 @@
 import SwiftUI
+import UIKit
 
-/// A plan's sheet in the shared detail anatomy: its situation ("Now · 12 min left", "Ended 8h ago · Attended"), the
-/// facts in a fixed order, ONE action rail (Attended | Didn't attend saves; Going | Not going opens the agent's chat
-/// with Ankur's answer ready and never writes; Message agent; Join call), and its notes.
+/// PlanSheet is a plan's popover, in the app's popover language and closed with a swipe down: the title over when it is and
+/// where it stands ("Starts in 25 min", "Attended"), its facts once each (local time, where, the call, course, keeper), then
+/// its actions as glass buttons (Attended | Didn't attend saves; Going | Not going opens the agent's chat with Ankur's answer
+/// ready and never writes; Message agent; Join call), and its notes.
 struct PlanSheet: View {
+    /// The plan as it was opened; what shows is this with Ankur's unsaved answer over it.
     let plan: Plan
     let actions: PlannerActions
 
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            content(now: context.date)
+        let plan = actions.shown(plan)
+        let now = actions.clock.now
+        let agent = actions.agent(for: plan.owner)
+        let notes = ([plan.body] + plan.notes.map(\.title)).compactMap { $0 }.filter { !$0.isEmpty }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.x3) {
+                PopoverHeader(symbol: plan.allDay ? "calendar" : "clock", title: plan.title, description: "\(planWhen(plan))\n\(Self.standing(plan, now: now))")
+                facts(plan, agent: agent)
+                buttons(plan, now: now, agent: agent)
+                if let failure = actions.attendedFailure { ProblemLabel(failure) }
+                if !notes.isEmpty {
+                    PopoverCard(title: "Notes") {
+                        ForEach(Array(notes.enumerated()), id: \.offset) { _, text in
+                            Text(text).font(.subheadline).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Spacing.x1)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Spacing.x5)
+            .padding(.vertical, Spacing.x6)
+            .popoverContent()
         }
-        .animation(Motion.settle, value: plan)
+        .scrollBounceBehavior(.basedOnSize)
+        .dadiAnimation(Motion.settle, value: plan)
+        .popoverPresentation()
     }
 
-    private func content(now: Date) -> some View {
-        let state = PlanTime.state(plan, now: now, nextID: PlanTime.nextPlanID([plan], now: now))
-        let agent = actions.agent(for: plan.owner)
-        let started = !plan.declined && !plan.allDay && plan.startAt <= now
-        let tellable = agent != nil && !plan.declined && !(plan.endAt.map { $0 <= now } ?? false)
-        let items = rail(started: started, tellable: tellable, agent: agent)
-        let notes = ([plan.body] + plan.notes.map(\.title)).compactMap { $0 }.filter { !$0.isEmpty }
-        return DetailSheet(title: plan.title, hasRail: !items.isEmpty, hasSections: !notes.isEmpty) {
-            situation(now: now, state: state)
-        } facts: {
-            facts(agent: agent)
-        } rail: {
-            ActionRail(items: items)
-        } sections: {
-            InsetCard(title: "Notes") {
-                ForEach(Array(notes.enumerated()), id: \.offset) { _, text in
-                    Text(text).font(.callout).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
+    /// Where the plan stands, said once: what Ankur answered, else what the clock says.
+    static func standing(_ plan: Plan, now: Date, calendar: Calendar = .current) -> String {
+        if plan.declined { return "Declined" }
+        let state = PlanTime.state(plan, now: now, nextID: nil)
+        if let answer = plan.attendedLabel { return state == .past ? PlanTime.situation(plan, now: now, state: state, calendar: calendar) : answer }
+        if plan.allDay { return plan.rsvp == .yes ? "Going" : PlanTime.status(plan, now: now, state: state, calendar: calendar) }
+        return PlanTime.status(plan, now: now, state: state, calendar: calendar) + (plan.rsvp == .yes && state != .past ? " · Going" : "")
+    }
+
+    @ViewBuilder
+    private func facts(_ plan: Plan, agent: String?) -> some View {
+        let there = PlanZone.plannedClock(plan)
+        let place = plan.place.flatMap { place in plan.street == nil && place.room == nil && meetingLink(plan) != nil ? nil : place }
+        let call = meetingLink(plan)
+        let course = plan.hub.flatMap { $0.title != plan.title ? $0.title : nil }
+        if there != nil || place != nil || call != nil || course != nil || agent != nil {
+            PopoverCard(flush: true) {
+                if let there { PopoverFact(label: "Local time", wrap: true) { Text(there) }.padding(.horizontal, Spacing.x4) }
+                if let place {
+                    let line = place.room.map { "\(place.title) · room \($0)" } ?? place.title
+                    TapFact(label: "Where", value: plan.street.map { "\(line)\n\($0)" } ?? line, open: Directions.url(to: place), copy: plan.street, copyTitle: "Copy address", hint: "Opens Apple Maps. Hold to copy the address.")
                 }
+                if let call {
+                    TapFact(label: call.service, value: call.host, open: call.url, copy: call.url.absoluteString, copyTitle: "Copy link", hint: "Opens the call. Hold to copy the link.", glyph: "video")
+                }
+                if let course { PopoverFact(label: "Course") { Text(course) }.padding(.horizontal, Spacing.x4) }
+                if let agent { PopoverFact(label: "Kept by") { KeeperName(agent: agent, actions: actions) }.padding(.horizontal, Spacing.x4) }
             }
         }
     }
 
-    private func situation(now: Date, state: TimeState) -> some View {
-        let label: (String, SituationTone, Bool) = {
-            if plan.declined { return ("Declined", .rest, false) }
-            if plan.attended == true { return ("Attended", .live, true) }
-            if plan.attended == false { return ("Didn’t attend", .rest, false) }
-            return (PlanTime.status(plan, now: now, state: state), state == .now ? .live : state == .past ? .rest : .wait, false)
-        }()
-        return SituationLine(tone: label.1, text: label.0, done: label.2)
-    }
-
+    /// The actions in a fixed order: Attended | Didn't attend once the plan has started, Going | Not going while an agent
+    /// keeps it and it has not ended, Message agent, and Join call for a virtual plan.
     @ViewBuilder
-    private func facts(agent: String?) -> some View {
-        let timed = !plan.allDay && plan.endAt != nil
-        FactRow(label: "Date", value: plan.startAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
-        if timed, let end = plan.endAt {
-            FactRow(label: "Time", value: "\(Phrase.clock(plan.startAt)) – \(Phrase.clock(end))")
-            FactRow(label: "Length", value: Phrase.duration(end.timeIntervalSince(plan.startAt)))
-        } else {
-            FactRow(label: "Time", value: plan.allDay ? "All day" : Phrase.clock(plan.startAt))
+    private func buttons(_ plan: Plan, now: Date, agent: String?) -> some View {
+        let started = !plan.declined && !plan.allDay && plan.startAt <= now
+        let tellable = agent != nil && !plan.declined && !(plan.endAt.map { $0 <= now } ?? false)
+        VStack(spacing: Spacing.x2) {
+            if started {
+                pair("Attended", "Didn’t attend", chosen: plan.attended) { actions.setAttended(plan.attended == $0 ? nil : $0, on: plan) }
+            }
+            if tellable {
+                pair("Going", "Not going", chosen: plan.rsvp.map { $0 == .yes }) { actions.tell(plan, going: $0) }
+            }
+            if agent != nil || meetingLink(plan) != nil {
+                HStack(spacing: Spacing.x2) {
+                    if agent != nil { action("Message agent", symbol: "bubble.left") { actions.messageOwner(plan.owner) } }
+                    if let call = meetingLink(plan) { action("Join call", symbol: "video") { openURL(call.url) } }
+                }
+            }
         }
-        if let there = PlanZone.plannedClock(plan) { FactRow(label: "Local time", value: there, wrap: true) }
-        if let place = plan.place, !(plan.street == nil && place.room == nil && meetingLink(plan) != nil) {
-            let line = place.room.map { "\(place.title) · room \($0)" } ?? place.title
-            TapRow(label: "Where", value: plan.street.map { "\(line)\n\($0)" } ?? line, open: Directions.url(to: place), copy: plan.street, copyTitle: "Copy address", hint: "Opens Apple Maps. Long press to copy the address.")
-        }
-        if let call = meetingLink(plan) {
-            TapRow(label: call.service, value: call.host, open: call.url, copy: call.url.absoluteString, copyTitle: "Copy link", hint: "Opens the call. Long press to copy the link.", glyph: "video", wrap: false)
-        }
-        if let hub = plan.hub, hub.title != plan.title { FactRow(label: "Course", value: hub.title) }
-        if let agent { FactRow(label: "Kept by") { KeeperName(agent: agent, actions: actions) } }
-        if let rsvp = plan.rsvp { FactRow(label: "Going", value: rsvp == .yes ? "Yes" : "No, declined") }
-        if let attended = plan.attended { FactRow(label: "Attended", value: attended ? "Yes, you were there" : "No, you were not") }
+        .controlSize(.large)
     }
 
-    /// Every action in one rail, in a fixed order: Attended | Didn't attend once the plan has started, Going | Not going
-    /// while an agent keeps it and it has not ended, Message agent, and Join call for a virtual plan.
-    private func rail(started: Bool, tellable: Bool, agent: String?) -> [RailItem] {
-        var items: [RailItem] = []
-        if started { items.append(.choice(first: "Attended", second: "Didn’t attend", selection: plan.attended) { actions.setAttended($0, on: plan) }) }
-        if tellable { items.append(.choice(first: "Going", second: "Not going", selection: plan.rsvp.map { $0 == .yes }) { if let going = $0 { actions.tell(plan, going: going) } }) }
-        if agent != nil { items.append(.action(title: "Message agent", symbol: "bubble.left") { actions.messageOwner(plan.owner) }) }
-        if let call = meetingLink(plan) { items.append(.action(title: "Join call", symbol: "video", emphasis: true) { openURL(call.url) }) }
-        return items
+    /// Two answers side by side; the chosen one carries a check and the accent tint.
+    private func pair(_ first: String, _ second: String, chosen: Bool?, pick: @escaping (Bool) -> Void) -> some View {
+        HStack(spacing: Spacing.x2) {
+            ForEach([true, false], id: \.self) { value in
+                Button { pick(value) } label: {
+                    Label(value ? first : second, systemImage: chosen == value ? "checkmark" : value ? "circle" : "circle.slash")
+                        .labelStyle(PickLabel(marked: chosen == value))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.ink)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+                .tint(chosen == value ? Color.sage.opacity(0.35) : nil)
+                .accessibilityAddTraits(chosen == value ? .isSelected : [])
+            }
+        }
+    }
+
+    private func action(_ title: String, symbol: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Label(title, systemImage: symbol).fontWeight(.semibold).foregroundStyle(.ink).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
     }
 }
 
-/// A fact that is its own interaction: tapping it opens its URL (Apple Maps for Where, the call for Join), a trailing
-/// glyph says so, and a long press offers its copy action with a brief "Copied" in place of the glyph.
-private struct TapRow: View {
+/// A choice button's label: its title, with its check only once it is the chosen answer.
+private struct PickLabel: LabelStyle {
+    let marked: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Spacing.x1) {
+            if marked { configuration.icon }
+            configuration.title.lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+}
+
+/// TapFact is a fact that is its own interaction: a tap opens its URL (Apple Maps for Where, the call), a trailing glyph says
+/// so, and a hold lifts the row with its copy action, saying "Copied" in the glyph's place for a moment.
+struct TapFact: View {
     let label: String
     let value: String
     let open: URL?
-    /// What the long press copies; nil when there is nothing to copy.
+    /// What the hold copies; nil when there is nothing to copy.
     let copy: String?
     let copyTitle: String
     let hint: String
     var glyph = "arrow.up.right"
-    var wrap = true
 
     @Environment(\.openURL) private var openURL
     @State private var copied = false
 
     var body: some View {
         HoldCell(action: open.map { url in { openURL(url) } }, corner: Radius.control, menu: [copy.map { text in [HoldItem(title: copyTitle, symbol: "doc.on.doc") { copyToPasteboard(text) }] } ?? []]) {
-            HStack(alignment: .top, spacing: Spacing.x2) {
-                FactRow(label: label, value: value, wrap: wrap, long: wrap)
+            HStack(alignment: .center, spacing: Spacing.x2) {
+                PopoverFact(label: label, wrap: true, long: true) { Text(value) }
                 if open != nil {
                     Group {
                         if copied { Text("Copied").font(.caption.weight(.semibold)) } else { Image(systemName: glyph).font(.caption.weight(.semibold)) }
@@ -112,12 +159,11 @@ private struct TapRow: View {
                     .frame(minWidth: 24, minHeight: 32)
                 }
             }
-            .padding(.vertical, Spacing.x3)
+            .padding(.vertical, Spacing.x1)
             .padding(.horizontal, Spacing.x4)
             .contentShape(.rect)
             .accessibilityHint(open == nil ? "" : hint)
         }
-        .listRowInsets(EdgeInsets())
     }
 
     /// Puts `text` on the pasteboard and says Copied in the glyph's place for a moment.

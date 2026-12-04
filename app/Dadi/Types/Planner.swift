@@ -54,6 +54,11 @@ struct Plan: Decodable, Sendable, Hashable, Identifiable {
     }
 }
 
+extension Plan: ClockSpan {
+    /// A timed plan's end; nil for an all-day plan and one with no end.
+    var clockEnd: Date? { allDay ? nil : endAt }
+}
+
 /// One task as the checklist shows it.
 struct PlanTask: Decodable, Sendable, Hashable, Identifiable {
     let id: String

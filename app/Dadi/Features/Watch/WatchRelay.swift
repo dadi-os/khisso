@@ -94,16 +94,17 @@ final class WatchRelay: NSObject {
         async let list = services.yaad.tasks(on: TaskLogic.key(start))
         async let status = services.nas.status()
         let (t, a, b, l, s) = try await (threads, agents, blocks, list, status)
-        let groups = TaskLogic.groups(l, on: start)
+        let day = PlannerDay(day: start, plans: b, tasks: l, now: .now)
+        let late = Set(day.groups.pastDue.map(\.id))
         let roster = Dictionary(uniqueKeysWithValues: a.map { ($0.id, $0) })
         let shown = t.sorted { $0.lastAt > $1.lastAt }.prefix(WatchLink.threadLimit)
         return WatchSnapshot(
             at: .now,
-            today: WidgetLogic.tilePlans(b, on: start).compactMap { plan in
+            today: day.segments.map(\.block).compactMap { plan in
                 plan.endAt.map { WatchSnapshot.Block(id: plan.id, title: plan.title, startAt: plan.startAt, endAt: $0, declined: plan.declined) }
             },
-            tasks: ((groups.pastDue + groups.open).prefix(WatchLink.taskLimit) + groups.done).map { task in
-                WatchSnapshot.Task(id: task.id, title: task.title, done: task.done, pastDue: !task.done && (task.pastDue || task.closesAt.map { $0 < start } == true), closesAt: task.closesAt)
+            tasks: ((day.groups.pastDue + day.groups.open).prefix(WatchLink.taskLimit) + day.groups.done).map { task in
+                WatchSnapshot.Task(id: task.id, title: task.title, done: task.done, pastDue: late.contains(task.id), closesAt: task.closesAt)
             },
             threads: shown.map { thread in
                 WatchSnapshot.Thread(
