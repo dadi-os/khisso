@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A task ticked or taken back, shown at once and saved after, then put back with Yaad's reason if it is not saved.
-/// A tick offers Undo for a few seconds, and the row waits `Motion.exitDelay` before it changes group.
+/// A task ticked or taken back, shown at once and saved after, then put back with Yaad's reason if it is not saved. The row
+/// waits `Motion.exitDelay` before it changes group, so its ring can take the tick straight back.
 @MainActor
 @Observable
 final class TaskTicker {
@@ -23,20 +23,11 @@ final class TaskTicker {
         let message: String
     }
 
-    /// The last tick, offered back for a few seconds.
-    struct Undo: Equatable {
-        let id: String
-        let title: String
-        let at = UUID()
-    }
-
-    /// How long a tick's Undo stays up.
-    static let undoFor: Duration = .seconds(4)
-
     private let write: Write
     private(set) var marks: [String: Mark] = [:]
     private(set) var failure: Failure?
-    private(set) var undo: Undo?
+    /// Hears each tick Yaad did not save.
+    @ObservationIgnored var reported: ((Failure) -> Void)?
     /// Bumped on each tick, for its haptic.
     private(set) var ticks = 0
 
@@ -66,13 +57,6 @@ final class TaskTicker {
             marks[id] = Mark(done: done)
             failure = nil
             ticks += 1
-            undo = done ? Undo(id: id, title: title) : nil
-        }
-        if let shown = undo {
-            Task {
-                do { try await Task.sleep(for: Self.undoFor) } catch { return }
-                if undo == shown { withAnimation(Motion.settle) { undo = nil } }
-            }
         }
         Task {
             do { try await Task.sleep(for: Motion.exitDelay) } catch { return }
@@ -85,19 +69,14 @@ final class TaskTicker {
                 if marks[id]?.done == done { marks[id]?.confirmed = true }
             } catch {
                 guard marks[id]?.done == done else { return }
+                let failed = Failure(id: id, title: title, done: done, message: error.localizedDescription)
                 withAnimation(Motion.settle) {
                     marks[id] = nil
-                    undo = nil
-                    failure = Failure(id: id, title: title, done: done, message: error.localizedDescription)
+                    failure = failed
                 }
+                reported?(failed)
             }
         }
-    }
-
-    /// Takes the last tick back.
-    func undoLast() {
-        guard let undo else { return }
-        tick(id: undo.id, title: undo.title, done: false)
     }
 
     /// Forgets the last failed tick.

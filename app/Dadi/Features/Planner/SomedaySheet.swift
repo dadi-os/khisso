@@ -12,7 +12,7 @@ enum SomedayCount {
     }
 }
 
-/// Someday as a grouped list in a full-height sheet (in landscape the list on the left and the days as a grid of tiles on the right): Tasks as quiet rows (ring, title, keeper and "Checked 3d ago"), repeated
+/// Someday as a grouped list in a full-page popover, opened from the Checklist and closed with a swipe down (in landscape the list on the left and the days as a grid of tiles on the right): Tasks as quiet rows (ring, title, keeper and "Checked 3d ago"), repeated
 /// titles folded into one counted expandable row, loose plans in their own section, and a strip of the next seven days at the
 /// foot. A task is given a day by asking the agent that keeps it: drop its row on a tile, or tap its Schedule then a tile, and
 /// `SomedayAsks` sends that agent `Please schedule "…" for Fri, Nov 27.` as Ankur. Tapping the ring ticks it with an Undo.
@@ -38,27 +38,26 @@ struct SomedaySheet: View {
     /// How far ahead the loose plans are looked for.
     nonisolated static let lookAheadDays = 60
 
-    @Environment(\.dismiss) private var dismiss
+    /// The plan or task opened over the list.
+    @State private var detail: PlannerDetail?
 
     var body: some View {
         NavigationStack {
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                content(now: context.date)
-            }
+            content(now: actions.clock.now)
             .refreshable { await model.load(planner, ticker: actions.ticker) }
             .navigationTitle("Someday")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search by title or keeper")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+            .containerBackground(.clear, for: .navigation)
         }
         .task(id: planner.changes) { await model.load(planner, ticker: actions.ticker) }
         .sensoryFeedback(.pick, trigger: model.armed)
         .sensoryFeedback(.done, trigger: asks.sent)
         .sensoryFeedback(.fail, trigger: asks.failed)
         .sensoryFeedback(.done, trigger: actions.ticker.ticks)
-        .presentationDetents([.large])
+        .plannerDetail($detail, actions: actions)
+        .pagePopoverPresentation()
     }
 
     private func keeper(_ owner: String) -> String? {
@@ -176,14 +175,14 @@ struct SomedaySheet: View {
             dragging: task.id,
             tick: { tick(task) },
             schedule: { model.armed = model.armed == task.id ? nil : task.id },
-            open: { actions.sheet = .task(task) }
+            open: { detail = .task(task) }
         )
         .transition(.opacity)
     }
 
     private func planRow(_ plan: Plan) -> some View {
         let when = "\(plan.startAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(Phrase.clock(plan.startAt))"
-        return SomedayRow(title: plan.title, meta: [when, keeper(plan.owner)].compactMap { $0 }.joined(separator: " · "), keeper: PlanOwner.keptBy(plan.owner).map { (actions.name(of: $0), agentRoster.icon(of: $0)) }, open: { actions.sheet = .plan(plan) })
+        return SomedayRow(title: plan.title, meta: [when, keeper(plan.owner)].compactMap { $0 }.joined(separator: " · "), keeper: PlanOwner.keptBy(plan.owner).map { (actions.name(of: $0), agentRoster.icon(of: $0)) }, open: { detail = .plan(plan) })
     }
 
     /// Asks the keeper of `task` to schedule it on `day`; a task nobody keeps says so instead. True when an ask was made.

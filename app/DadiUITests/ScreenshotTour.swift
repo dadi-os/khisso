@@ -156,6 +156,10 @@ final class ScreenshotTour: XCTestCase {
             XCTAssertTrue(app.tabBars.buttons[name].firstMatch.isSelected, "\(name) is not the selected tab in landscape")
         }
         tab("Planner")
+        let due = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due'")).firstMatch
+        need(due, "Due button")
+        due.tap()
+        settle(2)
         let someday = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Someday'")).firstMatch
         need(someday, "Someday button")
         someday.tap()

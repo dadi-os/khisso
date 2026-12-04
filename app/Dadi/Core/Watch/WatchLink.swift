@@ -56,6 +56,10 @@ struct WatchSnapshot: Codable, Sendable, Equatable {
     let box: Box
 }
 
+extension WatchSnapshot.Block: ClockSpan {
+    var clockEnd: Date? { endAt }
+}
+
 /// The watch's requests and the iPhone's answers over WatchConnectivity, as
 /// property-list dictionaries keyed by these names.
 enum WatchLink {

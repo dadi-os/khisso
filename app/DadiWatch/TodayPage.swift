@@ -10,8 +10,8 @@ struct TodayPage: View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let blocks = snapshot?.today ?? []
-            let current = blocks.first { !$0.declined && $0.startAt <= now && now < $0.endAt }
-            let next = blocks.first { !$0.declined && $0.startAt > now }
+            let standing = DayStanding(blocks, now: now)
+            let (current, next) = (standing.current, standing.next)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Today")

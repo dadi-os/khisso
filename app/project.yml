@@ -77,6 +77,7 @@ targets:
       - Dadi/Design/Spacing.swift
       - Dadi/Types/AgentState.swift
       - Dadi/Types/Presence.swift
+      - Dadi/Types/DayStanding.swift
       - Dadi/Components/Agent/AgentTile.swift
       - Dadi/Components/Agent/AgentIconCatalogue.swift
       - Dadi/Components/Agent/ProcessingMark.swift

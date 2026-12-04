@@ -11,13 +11,9 @@ struct PhoneHome: View {
 
     /// - Parameters:
     ///   - drafts: the thread drafts to start from; a scene passes some already typed.
-    ///   - route: where the Planner starts; a scene passes the Week or the Month.
-    init(notices: Notices, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts(), route: PlannerRoute? = nil) {
-        (self.notices, self.online, _page, _drafts, _planner) = (notices, online, page, State(initialValue: drafts), State(initialValue: route ?? PlannerRoute(remembered: UserDefaults.standard.string(forKey: Self.plannerViewKey))))
+    init(notices: Notices, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts()) {
+        (self.notices, self.online, _page, _drafts) = (notices, online, page, State(initialValue: drafts))
     }
-
-    /// Where the Planner's last view is kept, so it opens where Ankur left it.
-    static let plannerViewKey = "plannerView"
 
     /// What the Agents tab shows: the list or a thread, kept while another tab is open.
     @State private var dadiPage: HomeView.Page = .dadi
@@ -33,8 +29,6 @@ struct PhoneHome: View {
     @State private var reselect = TabReselect()
     @Environment(\.landscape) private var wide
 
-    /// What the Planner shows, set from its title menu, Week and Month, and a re-tap of its tab.
-    @State private var planner: PlannerRoute
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
     @Environment(PlannerStore.self) private var plannerStore
@@ -66,7 +60,6 @@ struct PhoneHome: View {
             }
             .overlay { HomeComposer(stage: stage, router: router, thread: openThread, routing: threads.routing, online: online, sendToRouter: sendToRouter) }
             .sensoryFeedback(.done, trigger: router.handedOff)
-            .onChange(of: planner.view) { _, view in UserDefaults.standard.set(view.rawValue, forKey: Self.plannerViewKey) }
             .homeNotices(notices)
             .environment(stage)
     }
@@ -82,7 +75,7 @@ struct PhoneHome: View {
             .badge(threads.unread)
             Tab("Planner", systemImage: "calendar", value: HomeView.Tab.planner) {
                 NavigationStack {
-                    PlannerPage(store: plannerStore, route: $planner, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:))
+                    PlannerPage(store: plannerStore, notices: notices, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:))
                         .fieldGround()
                         .toolbar { talkItem }
                 }
@@ -135,7 +128,7 @@ struct PhoneHome: View {
     }
 
     /// The dock's re-select, the same for every tab: a page in a sub-state goes back to its root; one already at its
-    /// root is left to scroll to the top. The Planner goes back to Timeline on today, and scrolls to now when it is there.
+    /// root is left to scroll to the top. The Planner goes to today and scrolls to now, which its page does on the re-select.
     private func reselected(_ tab: HomeView.Tab) {
         guard tab == page.tab else { return }
         reselect.fire(tab)

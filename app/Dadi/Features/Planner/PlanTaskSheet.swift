@@ -1,46 +1,62 @@
 import SwiftUI
 
-/// A task's sheet in the shared detail anatomy: its situation ("Past due by 5 days", "Closes Fri 11:59 PM · in 2
-/// days"), then Opens, Closes, Done, Course, Owner and Last confirmed, and the actions Mark done and Message agent.
+/// PlanTaskSheet is a task's popover, in the app's popover language and closed with a swipe down: the title over where it
+/// stands ("Past due by 5 days", "Closes Fri 11:59 PM · in 2 days", "Done"), then Opens, Closes, Course, Owner and Last
+/// confirmed, the actions Mark done (or Take back) and Message agent, and its notes.
 struct PlanTaskSheet: View {
     let task: PlanTask
     let actions: PlannerActions
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            content(now: context.date)
+        let now = actions.clock.now
+        let done = actions.ticker.isDone(task)
+        let status = PlanTime.taskStatus(task.marked(done: done), now: now)
+        let agent = actions.agent(for: task.owner)
+        let notes = task.body.flatMap { $0.isEmpty ? nil : $0 }
+        let opens = Self.opens(task)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.x3) {
+                PopoverHeader(symbol: done ? "checkmark.circle" : "circle", title: task.title, description: status.label)
+                if opens != nil || task.closesAt != nil || task.hub != nil || agent != nil || task.verifiedAt != nil {
+                    PopoverCard {
+                        if let opens { PopoverFact(label: "Opens") { Text(opens) } }
+                        if let close = task.closesAt {
+                            PopoverFact(label: "Closes") {
+                                Text("\(close.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) \(Phrase.clock(close))")
+                                    .foregroundStyle(status.tone == .late ? Color.lateInk : .ink)
+                            }
+                        }
+                        if let hub = task.hub { PopoverFact(label: "Course") { Text(hub.title) } }
+                        if let agent { PopoverFact(label: "Owner") { KeeperName(agent: agent, actions: actions) } }
+                        if let seen = task.verifiedAt { PopoverFact(label: "Last confirmed") { Text(RelativeAge.text(seen, now: now)) } }
+                    }
+                }
+                HStack(spacing: Spacing.x2) {
+                    button(done ? "Take back" : "Mark done", symbol: done ? "arrow.uturn.backward" : "checkmark.circle") { actions.tick(task, done: !done) }
+                    if agent != nil { button("Message agent", symbol: "bubble.left") { actions.messageOwner(task.owner) } }
+                }
+                .controlSize(.large)
+                if let failure = actions.ticker.failure, failure.id == task.id { ProblemLabel("Couldn’t save: \(failure.message)") }
+                if let notes {
+                    PopoverCard(title: "Notes") {
+                        Text(notes).font(.subheadline).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Spacing.x1)
+                    }
+                }
+            }
+            .padding(.horizontal, Spacing.x5)
+            .padding(.vertical, Spacing.x6)
+            .popoverContent()
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .dadiAnimation(Motion.settle, value: done)
+        .popoverPresentation()
     }
 
-    private func content(now: Date) -> some View {
-        let done = actions.ticker.isDone(task)
-        let shown = task.marked(done: done)
-        let status = PlanTime.taskStatus(shown, now: now)
-        let agent = actions.agent(for: task.owner)
-        let tone: SituationTone = switch status.tone {
-        case .done: .live
-        case .late: .late
-        case .soon, .open: .wait
-        case .none: .rest
+    private func button(_ title: String, symbol: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Label(title, systemImage: symbol).fontWeight(.semibold).foregroundStyle(.ink).frame(maxWidth: .infinity)
         }
-        let items: [RailItem] = [.action(title: done ? "Take back" : "Mark done", symbol: done ? "arrow.uturn.backward" : "checkmark.circle", emphasis: !done) {
-            actions.ticker.tick(id: task.id, title: task.title, done: !done)
-        }] + (agent == nil ? [] : [.action(title: "Message agent", symbol: "bubble.left") { actions.messageOwner(task.owner) }])
-        let notes = task.body.flatMap { $0.isEmpty ? nil : $0 }
-        return DetailSheet(title: task.title, hasSections: notes != nil) {
-            SituationLine(tone: tone, text: status.label, done: done)
-        } facts: {
-            if let opens = Self.opens(task) { FactRow(label: "Opens", value: opens) }
-            if let close = task.closesAt { FactRow(label: "Closes", value: "\(close.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) \(Phrase.clock(close))", late: status.tone == .late) }
-            if done { FactRow(label: "Done", value: "Yes") }
-            if let hub = task.hub { FactRow(label: "Course", value: hub.title) }
-            if let agent { FactRow(label: "Owner") { KeeperName(agent: agent, actions: actions) } }
-            if let seen = task.verifiedAt { FactRow(label: "Last confirmed", value: RelativeAge.text(seen, now: now)) }
-        } rail: {
-            ActionRail(items: items)
-        } sections: {
-            if let notes { InsetCard(title: "Notes") { Text(notes).font(.callout).foregroundStyle(.ink) } }
-        }
+        .buttonStyle(.glass)
     }
 
     /// The date a task opens, from its YYYY-MM-DD, as "Fri, Nov 20".

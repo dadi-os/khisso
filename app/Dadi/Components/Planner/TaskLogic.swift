@@ -10,23 +10,6 @@ struct TaskGroups: Equatable {
     var done: [PlanTask] = []
 }
 
-/// The open-task count a week day header carries.
-struct DayBadge: Equatable {
-    /// Tasks not done whose window holds the day (past due ones too, on today).
-    var open: Int
-    /// Some counted task closes that day or is past due: drawn in clay.
-    var urgent: Bool
-    /// Tasks exist for the day and every one is done.
-    var allDone: Bool
-}
-
-/// The count a month tile carries: tasks closing that day.
-struct MonthBadge: Equatable {
-    var closing: Int
-    var pastDue: Bool
-    var allDone: Bool
-}
-
 /// What the checklist decides without drawing, matching thaali's `planner/tasks.ts`.
 enum TaskLogic {
     /// The local date of `day` as YYYY-MM-DD, the form Yaad's task requests and `opensOn` use.
@@ -88,29 +71,6 @@ enum TaskLogic {
         var seen = Set<String>()
         return tasks.filter { isSomeday($0) && !$0.done && seen.insert($0.id).inserted }
             .sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
-    }
-
-    /// The week badge for `day` from that day's task list.
-    static func dayBadge(_ tasks: [PlanTask], on day: Date, now: Date, calendar: Calendar = .current) -> DayBadge {
-        let dayKey = key(day, calendar: calendar)
-        let start = calendar.startOfDay(for: day)
-        let today = calendar.isDate(day, inSameDayAs: now)
-        let counted = tasks.filter { task in
-            if task.done { return false }
-            guard let closes = closeDay(task, calendar: calendar) else { return false }
-            let inWindow = (task.opensOn.map { $0 <= dayKey } ?? true) && (closes >= start)
-            return inWindow || (today && task.pastDue)
-        }
-        let urgent = counted.contains { task in
-            task.pastDue || task.closesAt.map { calendar.isDate($0, inSameDayAs: day) } == true
-        }
-        return DayBadge(open: counted.count, urgent: urgent, allDone: counted.isEmpty && tasks.contains { $0.done && !isSomeday($0) })
-    }
-
-    /// The month badge for `day` from that day's task list: tasks closing that day.
-    static func monthBadge(_ tasks: [PlanTask], on day: Date, calendar: Calendar = .current) -> MonthBadge {
-        let closing = tasks.filter { $0.closesAt.map { calendar.isDate($0, inSameDayAs: day) } == true }
-        return MonthBadge(closing: closing.count, pastDue: closing.contains { !$0.done && $0.pastDue }, allDone: !closing.isEmpty && closing.allSatisfy(\.done))
     }
 
     /// The title with case, digits and punctuation removed, the key repeated items share.

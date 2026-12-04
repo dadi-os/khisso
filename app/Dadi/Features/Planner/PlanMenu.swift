@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// PlanMenu is the hold menu every plan offers, in Day and in Week, for a HoldCell: its details; Attended or Didn't attend
+/// PlanMenu is the hold menu every plan offers (a block, a pinned chip, a row behind `+N`), for a HoldCell: its details; Attended or Didn't attend
 /// once it has started; Going or Not going (which opens the agent's chat); Message agent; Join call and Directions.
 enum PlanMenu {
-    /// The menu's sections for `plan`, opening links with `openURL`.
-    @MainActor static func sections(_ plan: Plan, actions: PlannerActions, openURL: OpenURLAction, now: Date = .now) -> [[HoldItem]] {
+    /// The menu's sections for `plan`, opening links with `openURL` and its details with `open`.
+    @MainActor static func sections(_ plan: Plan, actions: PlannerActions, openURL: OpenURLAction, open: @escaping (Plan) -> Void) -> [[HoldItem]] {
+        let now = actions.clock.now
         let agent = actions.agent(for: plan.owner)
         var attendance: [HoldItem] = []
         if !plan.declined, !plan.allDay, plan.startAt <= now {
@@ -24,6 +25,6 @@ enum PlanMenu {
         if agent != nil { reach.append(HoldItem(title: "Message agent", symbol: "bubble.left") { actions.messageOwner(plan.owner) }) }
         if let call = meetingLink(plan) { reach.append(HoldItem(title: "Join call", symbol: "video") { openURL(call.url) }) }
         if let url = Directions.url(to: plan.place) { reach.append(HoldItem(title: "Directions", symbol: "map") { openURL(url) }) }
-        return [[HoldItem(title: "Details", symbol: "info.circle") { actions.sheet = .plan(plan) }], attendance, answer, reach]
+        return [[HoldItem(title: "Details", symbol: "info.circle") { open(plan) }], attendance, answer, reach]
     }
 }

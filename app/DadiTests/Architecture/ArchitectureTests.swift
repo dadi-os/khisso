@@ -114,9 +114,8 @@ import Testing
     }
 
     /// No row or section says None: an empty section is left out (ListedSection), and a picker's own "None" choice is a tag.
-    /// The Planner waits for its redesign.
     @Test func noSectionSaysNone() {
-        let offenders = SourceTree.files.filter { $0.domain != "Planner" }.flatMap { file in
+        let offenders = SourceTree.files.flatMap { file in
             file.lines.enumerated().filter { $0.element.contains("\"None\"") && !$0.element.contains(".tag(") }.map { "\(file.path):\($0.offset + 1)" }
         }
         #expect(offenders.isEmpty, "leave an empty section or row out instead of saying None:\n    \(offenders.joined(separator: "\n    "))")

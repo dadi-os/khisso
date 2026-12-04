@@ -16,20 +16,12 @@ struct TaskStatus: Equatable {
     let tone: Tone
 }
 
-/// The one set of functions that say where a plan or task stands in time. Day, Week, the widget and every
-/// sheet read them, as thaali reads `planner/timeState.ts`.
+/// The one set of functions that say where a plan or task stands in time, in words and as a state. The timeline and every
+/// popover read them; which plan is on and which is next is `DayStanding`'s to say.
 enum PlanTime {
     /// A plan's start and end; a plan with no end is a moment at its start.
     private static func bounds(_ plan: Plan) -> (start: Date, end: Date) {
         (plan.startAt, plan.endAt ?? plan.startAt)
-    }
-
-    /// The id of the plan that is "next": the earliest timed plan with an end, not declined, that starts later
-    /// today. nil when none does.
-    static func nextPlanID(_ plans: [Plan], now: Date, calendar: Calendar = .current) -> String? {
-        plans
-            .filter { !$0.allDay && $0.endAt != nil && !$0.declined && $0.startAt > now && calendar.isDate($0.startAt, inSameDayAs: now) }
-            .min { $0.startAt < $1.startAt }?.id
     }
 
     /// Where `plan` stands: now while it is on, past once it has ended, next when it is `nextID`, otherwise

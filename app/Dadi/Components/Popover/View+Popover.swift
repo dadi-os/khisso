@@ -14,6 +14,14 @@ extension View {
         modifier(FittedPopover())
     }
 
+    /// Presents this as a full-page popover in the same language (the Planner's Checklist, Someday): the whole height, the
+    /// grabber and the app's field held still behind it, and no Done; a swipe down closes it.
+    func pagePopoverPresentation() -> some View {
+        presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
+    }
+
     /// Marks this as the content stack inside a popover's scroll view, whose height `popoverPresentation` fits the sheet to.
     func popoverContent() -> some View {
         background {
