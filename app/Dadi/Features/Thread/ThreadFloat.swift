@@ -6,8 +6,7 @@ import SwiftUI
 /// 44 pt glass circle with a chevron that scales and fades in and out. Only the pill and the button take touches.
 ///
 /// The live pill (StatusPill) says `working` with the three flowing dots while the agent works (or while the thread still
-/// holds its running block), and `waiting`, still and quieter, while it watches; nothing at rest. Holding it lists the running
-/// block's usage, and a tap grows it up over the thread, its face staying where it was, into everything the agent is
+/// holds its running block), and `waiting`, still and quieter, while it watches; nothing at rest. A tap grows it up over the thread, its face staying where it was, into everything the agent is
 /// thinking and doing now, live, following its newest line unless the reader scrolled up. When the block stops, the pill
 /// leaves the composer and lands in the thread as the block's pill (WorkBlockRow, matched by `flight`) while the thread rests
 /// at its end; scrolled up, it simply goes.
@@ -66,11 +65,9 @@ struct ThreadFloat: View {
     }
 
     private func pill(_ kind: StatusPillKind) -> some View {
-        let usage = running.map(WorkFormat.usage)
-        return StatusPill(kind: kind, label: kind == .working ? "working" : "waiting", open: open && running != nil, grow: .up, maxOpen: 560,
-                          holdTitle: usage?.title, hold: usage?.lines.map { $0.map { HoldItem(title: $0) } } ?? [],
-                          toggle: running == nil ? nil : { if reduced { open.toggle() } else { withAnimation(Motion.grow) { open.toggle() } } },
-                          identifier: "status-pill") {
+        StatusPill(kind: kind, label: kind == .working ? "working" : "waiting", open: open && running != nil, grow: .up, maxOpen: 560,
+                   toggle: running == nil ? nil : { if reduced { open.toggle() } else { withAnimation(Motion.grow) { open.toggle() } } },
+                   identifier: "status-pill") {
             if let running {
                 ScrollView {
                     WorkBody(block: running, agentId: agentId, live: true, thought: agents.thoughts[agentId]).equatable()

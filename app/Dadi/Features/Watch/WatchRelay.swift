@@ -69,14 +69,14 @@ final class WatchRelay: NSObject {
             throw Refused(message: "Your iPhone hasn't joined dadi.")
         case .off:
             throw Refused(message: "dadi is powered off on your iPhone.")
-        case .failed:
-            connection.reconnect()
-        case .connecting, .online:
-            if connection.services == nil { connection.start() } else { connection.refresh() }
+        case .checking, .disconnected, .failed:
+            connection.connect()
+        case .connecting, .connected:
+            connection.refresh()
         }
         let deadline = ContinuousClock.now + Self.onlineWait
         while ContinuousClock.now < deadline {
-            if connection.state == .online, let services = connection.services { return services }
+            if connection.state == .connected, let services = connection.services { return services }
             try await Task.sleep(for: .milliseconds(250))
         }
         throw Refused(message: "dadi didn't answer on your iPhone.")

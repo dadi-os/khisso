@@ -4,7 +4,7 @@ import SwiftUI
 /// memory and disk rings on one card, then each module's health as a two-column grid of tiles, every drive with its used bar,
 /// every browser and terminal helper task (HelperRow; tapping one opens its popover; asleep ones are never listed), every
 /// device on dadi but the box (online first) and the latest errors in the logs, each under a small-caps label on the field.
-/// The title is pinned at the top left as on Agents, with the power button at the right: it powers dadi off on this device
+/// The title is pinned at the top left as on Agents, with the green glass power button (PowerButton) at the right: it powers dadi off on this device
 /// (the node stops, remembered across launches) and the app returns to the mark, which powers it on. The meters and devices refresh every two
 /// seconds while open, as in thaali; the slower log read keeps its own pace. Holding a module shows its errors or copies its
 /// status, holding a device copies its address or name, and holding an error copies its line.
@@ -120,9 +120,10 @@ struct SystemPage: View {
         .toolbar {
             if let connection {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { withAnimation(Motion.settle) { connection.powerOff() } } label: { Label("Power off", systemImage: "power") }
+                    PowerButton(lit: connection.state == .connected, label: "Power off dadi") { connection.powerOff() }
                         .accessibilityIdentifier("system-power")
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
         }
         .task(id: store.changes) { await store.load() }

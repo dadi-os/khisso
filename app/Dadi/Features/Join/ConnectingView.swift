@@ -1,81 +1,119 @@
 import SwiftUI
 
-/// Between joining and Home: only the દાદી mark, ink-centred on the full screen, breathing while an attempt reaches for dadi.
-/// When the attempt fails, or dadi is powered off, the mark rests and a glass power button with a quiet "Forget this device"
-/// under it fades in at the bottom without moving the mark; power starts a fresh attempt. Tapping the mark asks for a fresh
-/// attempt too, with no visible hint, so a connection that stalls never strands him. Home fades in over it when dadi answers.
+/// Between joining and Home: only the દાદી mark, ink-centred on the full screen. It breathes while the connection checks
+/// the tunnel or an attempt reaches for dadi. When dadi is down (the check found it down, an attempt failed, or it was
+/// powered off) the breath finishes at its rest, never cut short, and then the power button, the hero (PowerButton, 112 pt,
+/// clear glass), rises in 32 pt under the mark without moving it, and a quiet "Forget this device" fades in at the bottom
+/// edge, apart from it (Thaali's PowerButton.md). Power hides them and the mark breathes again while
+/// an attempt runs; a failed attempt toasts "Unable to establish connection". Tapping the mark does what power does, with no
+/// visible hint. Home fades in over it when dadi answers. Reduce Motion: no breath, and every change is instant.
 struct ConnectingView: View {
     let connection: Connection
     let wordmark: Namespace.ID
 
     private static let wordmarkSize: CGFloat = 84
-    private static let powerSize: CGFloat = 56
+    private static let powerSize: CGFloat = 112
+    /// One way of a breath, in or out; a breath is two.
+    private static let breathHalf: Duration = .seconds(1.5)
 
+    @ReducedMotion private var reduced
     @State private var breathing = false
+    /// The breath has come to rest after the connection stopped reaching, so the controls may show.
+    @State private var settled = false
     @State private var confirmingForget = false
+    @State private var toaster = Toaster()
 
-    /// Power and Forget are offered: the attempt failed, or dadi is off.
-    private var resting: Bool { connection.state == .failed || connection.state == .off }
+    /// The connection is checking or reaching for dadi: the mark breathes.
+    private var reaching: Bool {
+        switch connection.state {
+        case .checking, .connecting: true
+        default: false
+        }
+    }
+
+    /// Power and Forget are offered: dadi is down and the breath has come to rest.
+    private var offering: Bool { !reaching && settled }
 
     var body: some View {
         ZStack {
             FieldBloom()
-            if connection.state != .needsSetup && connection.state != .online {
+            if connection.state != .needsSetup && connection.state != .connected {
                 mark
             }
         }
+        .toasts(toaster)
         .confirmationDialog("Forget this device?", isPresented: $confirmingForget, titleVisibility: .visible) {
             Button("Forget this device", role: .destructive) { connection.forget() }
         } message: {
             Text("dadi will need a new setup code to join again.")
         }
-        .animation(Motion.settle, value: resting)
+
+        .onChange(of: connection.state) { _, state in
+            guard state == .failed else { return }
+            toaster.show(Toast(key: "connection-failed", title: "Unable to establish connection", symbol: "power", failure: true))
+        }
+        .task { await breathe() }
+    }
+
+    /// Breathes while the connection reaches, a whole breath at a time, so it always stops at its rest; then lets the
+    /// controls in. Under Reduce Motion it never breathes and the controls follow the state at once.
+    private func breathe() async {
+        while !Task.isCancelled {
+            if reaching && !reduced {
+                settled = false
+                withAnimation(.easeInOut(duration: Self.breathHalf / .seconds(1))) { breathing = true }
+                do { try await Task.sleep(for: Self.breathHalf) } catch { return }
+                withAnimation(.easeInOut(duration: Self.breathHalf / .seconds(1))) { breathing = false }
+                do { try await Task.sleep(for: Self.breathHalf) } catch { return }
+            } else {
+                settled = !reaching
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+        }
     }
 
     private var mark: some View {
-        Button { connection.reconnect() } label: {
+        Button { connection.connect() } label: {
             Text("દાદી")
                 .font(.wordmark(Self.wordmarkSize))
                 .inkCentered(.word, size: Self.wordmarkSize)
                 .foregroundStyle(.sageDeep)
-                .shadow(color: .sage.opacity(breathing && !resting ? 0.55 : 0.1), radius: breathing && !resting ? 30 : 8)
-                .scaleEffect(resting ? 1 : breathing ? 1.02 : 0.98)
+                .shadow(color: .sage.opacity(breathing ? 0.55 : 0.1), radius: breathing ? 30 : 8)
+                .scaleEffect(breathing ? 1.02 : 1)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Reconnect")
+        .accessibilityLabel("Connect to dadi")
         .accessibilityIdentifier("connecting-wordmark")
         .matchedGeometryEffect(id: "wordmark", in: wordmark)
+        .overlay(alignment: .bottom) {
+            // Hung under the mark, so the mark stays where it is when the button comes.
+            PowerButton(lit: false, label: "Connect to dadi", size: Self.powerSize) { connection.connect() }
+                .accessibilityIdentifier("connecting-power")
+                .alignmentGuide(.bottom) { $0[.top] - Spacing.x8 }
+                .opacity(offering ? 1 : 0)
+                .offset(y: offering || reduced ? 0 : Spacing.x2)
+                .animation(reduced ? nil : offering ? .easeOut(duration: 0.4) : .easeIn(duration: 0.2), value: offering)
+                .allowsHitTesting(offering)
+                .accessibilityHidden(!offering)
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Spacing.x4) {
-                Button { withAnimation(Motion.settle) { connection.powerOn() } } label: {
-                    Image(systemName: "power")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.sageDeep)
-                        .frame(width: Self.powerSize, height: Self.powerSize)
-                        .contentShape(.circle)
-                }
+            Button("Forget this device") { confirmingForget = true }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.tint(Color.bone.opacity(0.6)).interactive(), in: .circle)
-                .accessibilityLabel("Connect")
-                .accessibilityIdentifier("connecting-power")
-                Button("Forget this device") { confirmingForget = true }
-                    .buttonStyle(.plain)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.inkMuted)
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, Spacing.x4)
-                    .contentShape(.rect)
-                    .focusEffectDisabled()
-                    .accessibilityIdentifier("connecting-forget")
-            }
-            .padding(.bottom, Spacing.x3)
-            .opacity(resting ? 1 : 0)
-            .allowsHitTesting(resting)
-            .accessibilityHidden(!resting)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.inkMuted)
+                .frame(minHeight: 44)
+                .padding(.horizontal, Spacing.x4)
+                .contentShape(.rect)
+                .focusEffectDisabled()
+                .accessibilityIdentifier("connecting-forget")
+                .padding(.bottom, Spacing.x6)
+                .opacity(offering ? 1 : 0)
+                .animation(reduced ? nil : offering ? .easeOut(duration: 0.4).delay(0.2) : .easeIn(duration: 0.2), value: offering)
+                .allowsHitTesting(offering)
+                .accessibilityHidden(!offering)
         }
         .transition(.opacity)
-        .ambient(Motion.breath, $breathing)
     }
 }

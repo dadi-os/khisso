@@ -15,6 +15,7 @@ struct DadiApp: App {
     /// An unstarted connection that `-holdConnecting` (debug builds) shows the Connecting screen for; with `-holdFailed`, a
     /// failed attempt's screen.
     @State private var held = Connection(showing: CommandLine.arguments.contains("-holdFailed") ? .failed : .connecting(detail: nil))
+    @ReducedMotion private var reduced
     private var holding: Bool {
         #if DEBUG
         CommandLine.arguments.contains("-holdConnecting")
@@ -39,15 +40,16 @@ struct DadiApp: App {
             let elapsed = connection.interruptedAt.map { clock.timeIntervalSince($0) } ?? 0
             let presentation = ReconnectPresentation.of(connection.state, everOnline: connection.everOnline, elapsed: elapsed)
             if presentation == .splash {
+                // After Home has blurred away, so powering off reads as Home going and the mark arriving.
                 ConnectingView(connection: connection, wordmark: wordmark)
                     .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .connecting)) }
-                    .transition(.opacity)
+                    .transition(.asymmetric(insertion: .opacity.animation(reduced ? nil : Motion.settle.delay(0.3)), removal: .opacity))
             } else if let services = connection.services {
                 HomeView(services: services, online: presentation == .none)
                     .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .home)) }
-                    .reconnecting(presentation, reconnect: connection.reconnect)
+                    .reconnecting(presentation, reconnect: connection.connect)
                     .environment(connection)
-                    .transition(.opacity)
+                    .transition(reduced ? .opacity : .asymmetric(insertion: .opacity, removal: .modifier(active: BlurredAway(gone: true), identity: BlurredAway(gone: false))))
             }
         }
         .task(id: connection.interruptedAt) {
@@ -70,7 +72,7 @@ struct DadiApp: App {
                     shell(holding ? held : connection)
                 }
             }
-            .animation(Motion.settle, value: connection.state)
+            .animation(reduced ? nil : Motion.settle, value: connection.state)
             .task {
                 connection.start()
                 await connection.watch()
@@ -81,5 +83,14 @@ struct DadiApp: App {
                 Task { await relay.push() }
             }
         }
+    }
+}
+
+/// Home leaving for the mark: it blurs and fades away as one.
+private struct BlurredAway: ViewModifier {
+    let gone: Bool
+
+    func body(content: Content) -> some View {
+        content.blur(radius: gone ? 24 : 0).opacity(gone ? 0 : 1).scaleEffect(gone ? 0.98 : 1)
     }
 }

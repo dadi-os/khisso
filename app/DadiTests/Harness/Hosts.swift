@@ -476,6 +476,21 @@ struct MarkHost: View {
     var body: some View { ConnectingView(connection: connection, wordmark: wordmark) }
 }
 
+/// The power button lit and off, at the header's size and the mark's, on the field.
+struct PowerButtonsHost: View {
+    var body: some View {
+        Grid(horizontalSpacing: 40, verticalSpacing: 40) {
+            ForEach([44, 56] as [CGFloat], id: \.self) { size in
+                GridRow {
+                    PowerButton(lit: true, label: "Power off dadi", size: size) {}
+                    PowerButton(lit: false, label: "Connect to dadi", size: size) {}
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(FieldBloom())
+    }
+}
 
 /// Messages with links of every shape, as a thread draws them.
 struct LinksHost: View {

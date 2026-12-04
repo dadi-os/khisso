@@ -25,8 +25,8 @@ enum WorkFormat {
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// The usage a pill's hold menu lists, as Thaali's tooltip does: the tokens processed as its title, each part, then plainly
-    /// how many model calls and how many tool calls.
+    /// The usage an open pill ends on, as Thaali's tooltip words it: the tokens processed as its title, each part, then
+    /// plainly how many model calls and how many tool calls.
     static func usage(_ block: WorkBlock) -> (title: String, lines: [[String]]) {
         let usage = block.usage
         return ("\(usage.total.formatted()) tokens processed", [

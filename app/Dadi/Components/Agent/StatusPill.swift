@@ -17,7 +17,7 @@ enum StatusPillKind: Equatable {
 /// chevron when it opens; where the line does not fit, the facts drop before the words cut. Shut, it takes a tap across
 /// 44 pt though it is drawn 32. A tap opens it: a block grows out to the sides and down to the column's width, the live pill grows
 /// up over the thread with its face staying where it was; corners ease from the capsule to 18 pt and the content fades in
-/// under (or over) a hairline. Holding it lifts it on its own capsule (HoldCell) with its usage. Custom because Apple has no
+/// under (or over) a hairline, which ends on its usage (WorkBody). It has no hold: a menu of figures is not a menu. Custom because Apple has no
 /// status pill; the glass is the system's.
 struct StatusPill<Content: View>: View {
     /// Which way an open pill grows: down in the thread under its face, up over the thread above the composer.
@@ -37,9 +37,6 @@ struct StatusPill<Content: View>: View {
     var grow = Grow.down
     /// The widest it opens; the column's width when nil.
     var maxOpen: CGFloat?
-    /// The hold menu's title and lines (its usage); no lift when empty.
-    var holdTitle: String?
-    var hold: [[HoldItem]] = []
     /// Opens or shuts it; nil when it does not open (a waiting pill, a working pill with no block read yet).
     var toggle: (() -> Void)?
     /// The face's accessibility identifier, for the UI bench.
@@ -85,14 +82,15 @@ struct StatusPill<Content: View>: View {
     /// The least a touch target is tall.
     private static var target: CGFloat { 44 }
 
-    /// The face, a button with its hold menu when the pill opens; a status otherwise.
+    /// The face, a button when the pill opens; a status otherwise.
     @ViewBuilder
     private func head(facts: Bool) -> some View {
         if let toggle {
-            HoldCell(action: toggle, title: holdTitle, corner: height / 2, hugs: !open, menu: hold) {
-                face(facts: facts).accessibilityValue(open ? "Expanded" : "Collapsed").accessibilityIdentifier(identifier)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            Button(action: toggle) { face(facts: facts) }
+                .buttonStyle(.plain)
+                .accessibilityValue(open ? "Expanded" : "Collapsed")
+                .accessibilityIdentifier(identifier)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             face(facts: facts)
                 .accessibilityAddTraits(.updatesFrequently)

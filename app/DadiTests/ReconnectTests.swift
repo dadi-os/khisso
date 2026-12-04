@@ -3,14 +3,16 @@ import Testing
 
 /// What the one Connection state looks like: the full screen only before the first connection, then a quiet state over Home.
 @Suite struct ReconnectTests {
-    @Test func onlineAndNotJoinedAddNothing() {
-        #expect(ReconnectPresentation.of(.online, everOnline: true, elapsed: 0) == .none)
+    @Test func connectedAndNotJoinedAddNothing() {
+        #expect(ReconnectPresentation.of(.connected, everOnline: true, elapsed: 0) == .none)
         #expect(ReconnectPresentation.of(.needsSetup, everOnline: false, elapsed: 0) == .none)
     }
 
     @Test func beforeTheFirstConnectionTheFullScreenStays() {
         #expect(ReconnectPresentation.of(.connecting(detail: nil), everOnline: false, elapsed: 30) == .splash)
         #expect(ReconnectPresentation.of(.failed, everOnline: false, elapsed: 0) == .splash)
+        #expect(ReconnectPresentation.of(.checking, everOnline: false, elapsed: 0) == .splash)
+        #expect(ReconnectPresentation.of(.disconnected, everOnline: false, elapsed: 0) == .splash)
     }
 
     @Test func aReturnShowsOnlyTheMarkForTheFirstEightSeconds() {
@@ -34,15 +36,58 @@ import Testing
         #expect(Connection.startWait(after: .seconds(15)) == .seconds(15))
     }
 
-    @MainActor @Test func powerOffIsRememberedAndPowerOnForgetsIt() {
+    @MainActor @Test func powerOffChecksTheTunnelRestsOffAndIsRemembered() async {
         let was = Connection.poweredOff
         defer { Connection.poweredOff = was }
-        let connection = Connection(showing: .failed)
+        let connection = Connection(showing: .connected)
         connection.powerOff()
-        #expect(connection.state == .off && Connection.poweredOff)
-        connection.reconnect()
-        #expect(connection.state == .off, "only power brings an off connection back")
-        connection.powerOn()
-        #expect(!Connection.poweredOff && connection.state != .off)
+        #expect(connection.state == .checking && Connection.poweredOff)
+        await connection.checkTunnel()
+        #expect(connection.state == .off, "off never connects by itself")
+        connection.connect()
+        #expect(!Connection.poweredOff && connection.state != .off, "power brings it back")
+    }
+}
+
+/// Every move of the connection's state machine, one event at a time.
+@Suite struct ConnectionStateTests {
+    typealias S = Connection.State
+
+    @Test func aLaunchChecksTheTunnelOrAsksToJoin() {
+        #expect(S.checking.next(on: .launched(joined: true)) == .checking)
+        #expect(S.checking.next(on: .launched(joined: false)) == .needsSetup)
+    }
+
+    @Test func theCheckGoesStraightInOrRestsDown() {
+        #expect(S.checking.next(on: .checked(up: true, poweredOff: false)) == .connected)
+        #expect(S.checking.next(on: .checked(up: false, poweredOff: false)) == .disconnected)
+        #expect(S.checking.next(on: .checked(up: false, poweredOff: true)) == .off)
+        #expect(S.checking.next(on: .checked(up: true, poweredOff: true)) == .off, "powered off never goes in")
+        #expect(S.connecting(detail: nil).next(on: .checked(up: false, poweredOff: false)) == .connecting(detail: nil), "a late check changes nothing")
+    }
+
+    @Test func powerOrTheMarkStartsAnAttemptFromAnyDownState() {
+        for down in [S.disconnected, .failed, .off] { #expect(down.next(on: .connect) == .connecting(detail: nil)) }
+        #expect(S.connected.next(on: .connect) == .connected)
+        #expect(S.needsSetup.next(on: .connect) == .needsSetup)
+    }
+
+    @Test func anAttemptReachesDadiOrTimesOut() {
+        #expect(S.connecting(detail: nil).next(on: .reached) == .connected)
+        #expect(S.connecting(detail: "x").next(on: .timedOut) == .failed)
+        #expect(S.connected.next(on: .timedOut) == .connected)
+        #expect(S.off.next(on: .reached) == .off, "an answer while off does not turn it on")
+    }
+
+    @Test func aDropIsRetriedQuietly() {
+        #expect(S.connected.next(on: .lost(detail: "quiet")) == .connecting(detail: "quiet"))
+        #expect(S.disconnected.next(on: .lost(detail: "quiet")) == .disconnected)
+    }
+
+    @Test func powerOffChecksAgainAndForgetOrJoinResets() {
+        for state in [S.connected, .connecting(detail: nil), .disconnected, .failed] { #expect(state.next(on: .poweredOff) == .checking) }
+        #expect(S.needsSetup.next(on: .poweredOff) == .needsSetup)
+        #expect(S.connected.next(on: .forgot) == .needsSetup)
+        #expect(S.needsSetup.next(on: .joined) == .connecting(detail: nil))
     }
 }

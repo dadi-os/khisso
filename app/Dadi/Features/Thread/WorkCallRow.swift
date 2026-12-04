@@ -33,7 +33,7 @@ struct WorkCallRow: View {
                 Text(call.name).font(.caption.monospaced().weight(.semibold)).foregroundStyle(failed ? Color.lateInk : .ink).lineLimit(1).fixedSize()
                 Text(WorkFormat.target(call.input)).font(.caption).foregroundStyle(.inkMuted).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
-                state
+                state.lineLimit(1).fixedSize()
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(call.name), \(WorkFormat.target(call.input)), \(stateWords)")

@@ -4,10 +4,10 @@ import Foundation
 /// connection, then a quiet state over the Home that stays on screen. It reads only the state, the time since the connection
 /// was interrupted and whether it was ever online, so a VPN extension that later replaces the embedded node drives it unchanged.
 enum ReconnectPresentation: Equatable {
-    /// Online, or not joined yet (Join owns the screen): nothing to add.
+    /// Connected, or not joined yet (Join owns the screen): nothing to add.
     case none
-    /// Never online since launch, an attempt that failed, or powered off: the full-screen mark, with power and Forget when
-    /// failed or off.
+    /// Checking the tunnel, never connected since launch, down, an attempt that failed, or powered off: the full-screen
+    /// mark, with power and Forget once dadi is down.
     case splash
     /// Reconnecting for less than `quietFor`: a small pulsing mark, no words, no button.
     case pulse
@@ -20,11 +20,11 @@ enum ReconnectPresentation: Equatable {
     /// The presentation for `state`, `elapsed` seconds after the connection was interrupted.
     static func of(_ state: Connection.State, everOnline: Bool, elapsed: TimeInterval) -> ReconnectPresentation {
         switch state {
-        case .needsSetup, .online:
+        case .needsSetup, .connected:
             .none
         case .connecting:
             everOnline ? (elapsed < quietFor ? .pulse : .line) : .splash
-        case .failed, .off:
+        case .checking, .disconnected, .failed, .off:
             .splash
         }
     }
