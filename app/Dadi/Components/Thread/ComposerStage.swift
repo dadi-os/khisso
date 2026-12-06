@@ -46,16 +46,17 @@ final class ComposerStage {
 
     /// The room a page keeps above its own bottom for the composer: the tray always, the row too while it is on the keyboard.
     var reserve: CGFloat {
-        (trayHeight > 0 ? trayHeight + Spacing.x2 : 0) + (lifted ? rowHeight + 2 * ComposerPlacement.gap : 0)
+        (trayHeight > 0 ? trayHeight + Spacing.x2 : 0) + (lifted ? rowHeight + ComposerPlacement.gap : 0)
     }
 
     /// How far above the keyboard a downward drag takes hold of it: the composer's own height, so the finger meets the
     /// composer, not the keys.
-    var dismissPadding: CGFloat { lifted ? rowHeight + ComposerPlacement.gap : 0 }
+    var dismissPadding: CGFloat { lifted ? rowHeight : 0 }
 }
 
 /// ComposerPlacement is where the composer's row is for one frame: a pure function of where it rests and where the keyboard
-/// is. The row stays in its resting place until the keyboard's top reaches it, then rides the keyboard; over the first
+/// is. The row stays in its resting place until the keyboard's top reaches it, then rides flush on the keyboard's top (no
+/// gap: the keyboard's glass and the row read as one surface, as the system's own composers do); over the first
 /// `landing` points of that ride it changes from the dock socket's shape to its open shape, and back over the last points
 /// on the way down. Every value follows position, never time, so a finger moving the keyboard moves all of it.
 struct ComposerPlacement: Equatable {
@@ -82,7 +83,7 @@ struct ComposerPlacement: Equatable {
     /// 0 unseen, 1 present: a composer with no resting place comes into view as it rises.
     var presence: CGFloat
 
-    /// The space between the row and the keyboard, and between the row and what is above it.
+    /// The space between the row and what is above it (a page keeps it clear); the row has none below it on the keyboard.
     static let gap: CGFloat = Spacing.x2
     /// The open row's least height and the margin beside it.
     static let rowHeight: CGFloat = 46
@@ -101,7 +102,7 @@ struct ComposerPlacement: Equatable {
     static func place(rest: Rest, keyboardTop: CGFloat?, screen: CGRect) -> ComposerPlacement {
         let openWidth = min(screen.width - 2 * margin, maxWidth)
         let openX = screen.midX - openWidth / 2
-        let ceiling = keyboardTop.map { $0 - gap } ?? .infinity
+        let ceiling = keyboardTop ?? .infinity
         switch rest {
         case .dock(let socket):
             // How far the keyboard would lift the row, eased near the socket so the row leaves it and settles onto it
