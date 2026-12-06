@@ -2,7 +2,7 @@ import SwiftUI
 
 /// ComposerRow is the composer's glass: the plus, the field and the send button as shapes of one liquid glass.
 ///
-/// Seated in the dock (`open` false) it is the field alone, drawn on the dock's own glass with none of its own, one line,
+/// Seated in the dock (`open` false) it is the field alone, drawn on the dock's own glass with none of its own, its last line,
 /// the send button small inside its end once there is something to send. Lifted (`open`), the send button flows out of the
 /// field's end on one spring, the field drawing in to make room, and back in when it lands or empties; the plus flows out
 /// of the field's start on the same spring once the composer stands `expanded`, and goes back in the moment it no longer does
@@ -52,6 +52,9 @@ struct ComposerRow: View {
     @State private var dismissing = false
     /// The row's width, which the open viewfinder fills.
     @State private var width: CGFloat = 0
+    /// The words' own height, every line laid out, and the height of one line: the field shows between the two by `morph`.
+    @State private var wordsHeight: CGFloat = 0
+    @State private var lineHeight: CGFloat = 0
 
     /// What the plus is showing: itself, with its menu of sources, or the camera.
     private enum Plus: Equatable {
@@ -126,13 +129,23 @@ struct ComposerRow: View {
             .opacity(enabled ? 1 : 0.6)
     }
 
-    /// The mark and the words, which change with the subject inside the same glass.
+    /// The mark and the words, which change with the subject inside the same glass. The words are always laid out whole and
+    /// shown through a window that `morph` sizes (ComposerPlacement.shownWords), held to their last line: the lines fold away
+    /// with the glass around them, on the one driver that places the row, never on a spring of their own.
     private var words: some View {
         HStack(spacing: Spacing.x2) {
             if mark { DadiMark(active: working).transition(.scale.combined(with: .opacity)) }
             TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(enabled ? Color.inkMuted : Color.inkFaint), axis: .vertical)
                 .focused(focused)
-                .lineLimit(open ? 1...6 : 1...1)
+                .lineLimit(1...6)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
+                .frame(height: ComposerPlacement.shownWords(line: lineHeight, whole: wordsHeight, morph: morph), alignment: .bottom)
+                .clipped()
+                .background {
+                    Text(verbatim: " ").fixedSize().hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { lineHeight = $0 }
+                }
                 .textFieldStyle(.plain)
                 .focusEffectDisabled()
                 .foregroundStyle(.ink)

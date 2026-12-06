@@ -69,4 +69,39 @@ struct ComposerPlacementTests {
         // A shortcut bar only: the keyboard's top just above the screen's foot.
         #expect(ComposerPlacement.place(rest: .none, keyboardTop: screen.maxY - 55, screen: screen).bottom == screen.maxY - 55)
     }
+
+    /// The bug of 2026-12-05: on the way down the words kept every line until the row had landed, then folded on a spring
+    /// of their own. The lines shown follow `morph`, the row's own driver: one line seated, all lines open, continuous and
+    /// never growing as the row closes.
+    @Test func theWordsFoldWithTheRow() {
+        let line: CGFloat = 22, whole: CGFloat = 66
+        #expect(ComposerPlacement.shownWords(line: line, whole: whole, morph: 0) == line)
+        #expect(ComposerPlacement.shownWords(line: line, whole: whole, morph: 1) == whole)
+        #expect(ComposerPlacement.shownWords(line: line, whole: line, morph: 0.5) == line)
+        var last = whole
+        for top in stride(from: 600, through: socket.maxY + ComposerPlacement.ease, by: 1) {
+            let place = ComposerPlacement.place(rest: .dock(socket), keyboardTop: CGFloat(top), screen: screen)
+            let shown = ComposerPlacement.shownWords(line: line, whole: whole, morph: place.morph)
+            #expect(shown <= last && last - shown < 2)
+            last = shown
+        }
+        #expect(last == line)
+    }
+
+    /// The bug of 2026-12-05, measured on the phone: the row was drawn where the keyboard had been a frame before, a strip of
+    /// page between them all the way down. The reading leads by one frame at the keyboard's own speed, and never past where
+    /// the keyboard is going.
+    @Test func theKeyboardIsReadWhereItWillBeDrawn() {
+        let frame: CFTimeInterval = 1.0 / 120
+        // Falling 30 pt a frame: placed 30 pt further on, clamped at the screen's foot.
+        #expect(ComposerPlacement.lead(top: 790, last: 760, elapsed: frame, ahead: frame, full: 546, bottom: 956) == 820)
+        #expect(ComposerPlacement.lead(top: 940, last: 900, elapsed: frame, ahead: frame, full: 546, bottom: 956) == 956)
+        // Rising: placed ahead, never above the keyboard's full height.
+        #expect(ComposerPlacement.lead(top: 600, last: 640, elapsed: frame, ahead: frame, full: 546, bottom: 956) == 560)
+        #expect(ComposerPlacement.lead(top: 560, last: 600, elapsed: frame, ahead: frame, full: 546, bottom: 956) == 546)
+        // Still, or no time to read a speed from: where it is.
+        #expect(ComposerPlacement.lead(top: 546, last: 546, elapsed: frame, ahead: frame, full: 546, bottom: 956) == 546)
+        #expect(ComposerPlacement.lead(top: 700, last: 650, elapsed: 0, ahead: frame, full: 546, bottom: 956) == 700)
+    }
 }
+

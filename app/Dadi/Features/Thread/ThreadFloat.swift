@@ -23,10 +23,11 @@ struct ThreadFloat: View {
     /// The namespace the pill flies in, and whether it flies (the thread rests at its end and motion is on).
     let flight: Namespace.ID
     let flies: Bool
-    /// True while the newest message is more than a screen away and the search is closed, which brings the button.
-    let showsNewest: Bool
-    /// The tallest the open pill's body grows before it scrolls: six tenths of the thread's height, at most 480 pt.
-    let bodyLimit: CGFloat
+    /// True once Ankur has scrolled the thread and while the search is closed: the button then shows while the newest message
+    /// is more than a screen away (`room`).
+    let newestArmed: Bool
+    /// The thread's scroll geometry, which only the float reads.
+    let room: ThreadRoom
     /// Scrolls to the newest message.
     let toNewest: () -> Void
 
@@ -35,6 +36,10 @@ struct ThreadFloat: View {
     @ScaledMetric(relativeTo: .footnote) private var side = StatusPillKind.height
     /// The open pill's body, measured, so it is as tall as what it holds up to its limit.
     @State private var bodyHeight: CGFloat = 0
+
+    private var showsNewest: Bool { newestArmed && room.farFromBottom }
+    /// The tallest the open pill's body grows before it scrolls: six tenths of the thread's height, at most 480 pt.
+    private var bodyLimit: CGFloat { min(room.visibleHeight * 0.6, 480) }
 
     /// What the live pill says, or nil when there is no pill: `working` while the agent works or the thread still holds its
     /// running block, `waiting` while it watches.
@@ -99,4 +104,17 @@ struct ThreadFloat: View {
 
     /// The least a touch target is across.
     private static let target: CGFloat = 44
+}
+
+/// ThreadRoom is the thread's scroll geometry that changes while the keyboard or the dock moves (on every frame of the
+/// keyboard's own animation): written by the thread's scroll view and read only by ThreadFloat, so ThreadView's body, and every
+/// message in it, is not rebuilt on those frames (it was, about nine times a dismissal, on the main thread the composer rides
+/// the keyboard from).
+@MainActor
+@Observable
+final class ThreadRoom {
+    /// The visible height of the thread, which bounds the open live pill.
+    var visibleHeight: CGFloat = 600
+    /// True while the newest message is more than a screen away, which brings the scroll-to-newest button.
+    var farFromBottom = false
 }

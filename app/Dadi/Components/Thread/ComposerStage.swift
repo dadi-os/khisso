@@ -97,6 +97,24 @@ struct ComposerPlacement: Equatable {
     /// How far the dock's glass capsule reaches beyond its content on every side.
     static let socketOutset: CGFloat = 0
 
+    /// Where the keyboard's top will be `ahead` seconds from now, read from where it is drawn now (`top`) and was `elapsed`
+    /// seconds ago (`last`): what is placed from a reading is drawn a frame later, so the row is placed where the keyboard
+    /// will be on that frame. Never past where the keyboard is going: `full` (its top all the way up) on the way up, `bottom`
+    /// (the screen's foot) on the way down; still, it is where it is.
+    static func lead(top: CGFloat, last: CGFloat, elapsed: CFTimeInterval, ahead: CFTimeInterval, full: CGFloat, bottom: CGFloat) -> CGFloat {
+        guard elapsed > 0, ahead > 0, abs(top - last) > 0.05 else { return top }
+        let next = top + (top - last) / CGFloat(elapsed) * CGFloat(ahead)
+        return top > last ? min(next, bottom) : max(next, min(full, top))
+    }
+
+    /// How much of the words the field shows: one line seated, every line open, and in between by `morph`, the value that
+    /// places and shapes the row, so the words fold with the glass frame by frame. Zero heights (not yet measured) show the
+    /// words whole.
+    static func shownWords(line: CGFloat, whole: CGFloat, morph: CGFloat) -> CGFloat {
+        let seated = line > 0 ? min(line, whole) : whole
+        return seated + (whole - seated) * min(1, max(0, morph))
+    }
+
     /// The placement for `rest` with the keyboard's top at `keyboardTop` (nil while it is down or belongs to another field),
     /// on a screen `screen` in the same coordinates.
     static func place(rest: Rest, keyboardTop: CGFloat?, screen: CGRect) -> ComposerPlacement {

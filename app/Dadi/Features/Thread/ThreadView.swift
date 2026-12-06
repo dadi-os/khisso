@@ -36,12 +36,10 @@ struct ThreadView: View {
     @State private var landed: String?
     /// How many pages the thread has read on its own to make a cut-off oldest block whole.
     @State private var autoPages = 0
-    /// True while the newest message is more than a screen away, which brings the scroll-to-newest button.
-    @State private var farFromBottom = false
     /// True while the list rests at its end, so the live pill lands in the thread by flying there.
     @State private var atEnd = true
-    /// The visible height of the thread, which bounds the open live pill.
-    @State private var visibleHeight: CGFloat = 600
+    /// The scroll geometry the float reads, kept out of this body (ThreadRoom).
+    @State private var room = ThreadRoom()
     /// True once Ankur has scrolled this thread with his finger; until then the button never shows. The view is rebuilt per
     /// agent, so each thread starts unarmed.
     @State private var userScrolled = false
@@ -93,9 +91,9 @@ struct ThreadView: View {
             .scrollEdgeEffectStyle(.soft, for: .top)
             .scrollEdgeEffectStyle(.soft, for: .bottom)
             .accessibilityIdentifier("thread-messages")
-            .onScrollGeometryChange(for: Bool.self) { ThreadView.isFar($0, wasFar: farFromBottom) } action: { farFromBottom = $1 }
+            .onScrollGeometryChange(for: Bool.self) { [room] in ThreadView.isFar($0, wasFar: room.farFromBottom) } action: { room.farFromBottom = $1 }
             .onScrollGeometryChange(for: Bool.self) { ThreadScroller.distanceToEnd($0) <= 120 } action: { atEnd = $1 }
-            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { visibleHeight = $1 }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { room.visibleHeight = $1 }
             .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { scroller.keepEnd(from: $0, to: $1) }
             .onScrollPhaseChange { _, phase in
                 if phase == .tracking || phase == .interacting { userScrolled = true }
@@ -108,7 +106,7 @@ struct ThreadView: View {
         .overlay(alignment: .top) { HostPin(agentId: agentId, owner: name) }
         .overlay(alignment: .bottom) {
             ThreadFloat(agentId: agentId, state: presence.state, running: running, landed: landed, open: $liveOpen, flight: flight, flies: atEnd && !reduceMotion,
-                        showsNewest: userScrolled && farFromBottom && !searching, bodyLimit: min(visibleHeight * 0.6, 480)) { scroller.toBottom(animated: !reduceMotion) }
+                        newestArmed: userScrolled && !searching, room: room) { scroller.toBottom(animated: !reduceMotion) }
         }
         .animation(reduceMotion ? nil : Motion.flight, value: running?.id)
         .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -129,7 +127,7 @@ struct ThreadView: View {
         .onChange(of: searching) { _, now in
             if now { searchFocused = true } else { (query, matches, found) = ("", [], nil); searchFocused = false }
         }
-        .onChange(of: draft.focusing) { _, composing in if composing { searching = false } }
+        .modifier(ComposingClosesSearch(draft: draft, searching: $searching))
         .boxLinks()
         .sensoryFeedback(.touch, trigger: draft.sent)
         .sensoryFeedback(.arrive, trigger: quoted)
@@ -272,5 +270,16 @@ struct ThreadView: View {
         found = seq
         guard let seq else { return }
         withAnimation(Motion.settle) { proxy?.scrollTo(seq, anchor: .center) }
+    }
+}
+
+/// ComposingClosesSearch closes the search when the composer takes the keyboard. It reads the draft's focus in its own body, so
+/// a focus change (every keyboard show and hide) does not rebuild the thread's messages.
+private struct ComposingClosesSearch: ViewModifier {
+    let draft: ThreadDraft
+    @Binding var searching: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: draft.focusing) { _, composing in if composing { searching = false } }
     }
 }
