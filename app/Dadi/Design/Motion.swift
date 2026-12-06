@@ -5,6 +5,9 @@ import SwiftUI
 enum Motion {
     /// Content settling into place (thaali's 550 ms ease).
     static let settle = Animation.smooth(duration: 0.55)
+    /// The system keyboard's own spring (critically damped; read from the animation the system puts on a view tied to
+    /// `keyboardLayoutGuide`, iOS 27), for what changes shape while the keyboard carries it.
+    static let keyboard = Animation.interpolatingSpring(mass: 1, stiffness: 555.0265, damping: 47.118)
     /// Controls and sheets.
     static let snap = Animation.snappy(duration: 0.32)
     /// A small celebratory bounce, for success only.

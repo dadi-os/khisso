@@ -3,11 +3,12 @@ import SwiftUI
 /// ComposerRow is the composer's glass: the plus, the field and the send button as shapes of one liquid glass.
 ///
 /// Seated in the dock (`open` false) it is the field alone, drawn on the dock's own glass with none of its own, its last line,
-/// the send button small inside its end once there is something to send. Lifted (`open`), the send button flows out of the
-/// field's end on one spring, the field drawing in to make room, and back in when it lands or empties; the plus flows out
-/// of the field's start on the same spring once the composer stands `expanded`, and goes back in the moment it no longer does
-/// (a finger takes the keyboard, a touch sets the composer down), before the row travels; the glass only melds while the shapes move. The plus opens the menu of sources, and Camera grows it
-/// into the viewfinder in place while the field stays mounted, unseen, still holding the keyboard.
+/// the send button small inside its end once there is something to send. Lifted (`open`), the plus stands at the field's
+/// start and the send button, while there is something to send, at its end. It changes between the two in the transaction
+/// that moves it (the keyboard's), with no animation of its own, so the shapes and the words inside them flow out and back
+/// on the row's own motion; only the send button coming and going while the row stands still has a spring. The plus opens
+/// the menu of sources, and Camera grows it into the viewfinder in place while the field stays mounted, unseen, still
+/// holding the keyboard.
 struct ComposerRow: View {
     @Binding var text: String
     /// Photos and files waiting to go with the message.
@@ -25,11 +26,9 @@ struct ComposerRow: View {
     let busy: Bool
     /// False while dadi is out of reach.
     let enabled: Bool
-    /// True once the row has lifted out of the dock: its own glass, as many lines as it needs, the send button beside the field.
+    /// True once the row has lifted out of the dock: as many lines as it needs, the plus and the send button beside the field.
     let open: Bool
-    /// True while the composer stands expanded (the keyboard all the way up and still): the plus is out beside the field.
-    let expanded: Bool
-    /// 0 seated on the dock's glass, 1 on its own: the row's own rim comes with it.
+    /// 0 seated on the dock's glass, 1 on its own, and between the two while it travels: its own glass and rim come with it.
     let morph: CGFloat
     /// The field's least height.
     let minHeight: CGFloat
@@ -66,11 +65,8 @@ struct ComposerRow: View {
     private let merge: CGFloat = 6
     /// The send button inside the seated field.
     private let seatedSend: CGFloat = 34
-    /// The one spring every shape of the row moves on.
+    /// The spring the send button comes and goes on while the row stands still.
     private var flow: Animation? { reduced ? nil : .spring(response: 0.42, dampingFraction: 0.82) }
-
-    /// The plus going back in, quicker than it comes out: it is out of the way before the row moves.
-    private var retreat: Animation? { reduced ? nil : .spring(response: 0.26, dampingFraction: 0.9) }
 
     private var ready: Bool { Composer<EmptyView>.canSend(text: text, files: files.count, sending: busy) }
 
@@ -84,7 +80,7 @@ struct ComposerRow: View {
     var body: some View {
         GlassEffectContainer(spacing: merge) {
             HStack(alignment: .bottom, spacing: plus == .closed ? gap : 0) {
-                if open, expanded || plus == .camera { surface }
+                if open { surface }
                 field
                     .frame(maxWidth: plus == .closed ? .infinity : 0)
                     .clipped()
@@ -97,8 +93,6 @@ struct ComposerRow: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(reduced ? nil : .spring(response: 0.4, dampingFraction: 0.88), value: plus)
         .animation(flow, value: showsSend)
-        .animation(flow, value: open)
-        .animation(expanded ? flow : retreat, value: expanded)
         .animation(reduced ? nil : Motion.snap, value: subject)
         .sensoryFeedback(.arrive, trigger: opened)
         .addPickers(files: $files, text: $text, problem: $problem, library: $libraryOpen, documents: $filesOpen, box: $boxOpen, camera: camera)
@@ -109,7 +103,6 @@ struct ComposerRow: View {
     private var field: some View {
         let seatedSendShown = !open && showsSend
         let trailing: CGFloat = seatedSendShown ? seatedSend + Spacing.x4 : Spacing.x4
-        let rim: Double = 0.42 * Double(min(1, morph * 4))
         return words
             .padding(.leading, mark ? Spacing.x3 : Spacing.x4)
             .padding(.trailing, trailing)
@@ -117,9 +110,8 @@ struct ComposerRow: View {
             .frame(maxWidth: .infinity, minHeight: minHeight)
             .contentShape(shape)
             .onTapGesture { focused.wrappedValue = true }
-            .glassEffect(morph > 0 ? .regular.interactive() : .identity, in: shape)
+            .modifier(FieldGlass(morph: morph, least: minHeight))
             .glassEffectID("field", in: glass)
-            .overlay { shape.strokeBorder(Color.sageLine.opacity(rim), lineWidth: 1) }
             .overlay(alignment: .trailing) {
                 if seatedSendShown {
                     sendControl(seatedSend, arrow: .subheadline.weight(.bold)).padding(.trailing, (minHeight - seatedSend) / 2)
@@ -131,7 +123,7 @@ struct ComposerRow: View {
 
     /// The mark and the words, which change with the subject inside the same glass. The words are always laid out whole and
     /// shown through a window that `morph` sizes (ComposerPlacement.shownWords), held to their last line: the lines fold away
-    /// with the glass around them, on the one driver that places the row, never on a spring of their own.
+    /// with the glass around them, on the motion that moves the row, never on a spring of their own.
     private var words: some View {
         HStack(spacing: Spacing.x2) {
             if mark { DadiMark(active: working).transition(.scale.combined(with: .opacity)) }
@@ -246,5 +238,26 @@ struct ComposerRow: View {
             do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
             dismissing = false
         }
+    }
+}
+
+/// FieldGlass is the field's own glass and rim, which come and go with `morph` as the row travels: the row keeps its glass
+/// all the way down to the dock and gives way to the dock's only once it is seated, and takes it back the moment it leaves.
+private struct FieldGlass: ViewModifier, Animatable {
+    /// 0 seated on the dock's glass, 1 on its own.
+    nonisolated var morph: CGFloat
+    /// The field's least height, which rounds its ends.
+    let least: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { morph }
+        set { morph = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: least / 2 + (ComposerPlacement.rowHeight / 2 - least / 2) * morph, style: .continuous)
+        content
+            .glassEffect(morph > 0.01 ? .regular.interactive() : .identity, in: shape)
+            .overlay { shape.strokeBorder(Color.sageLine.opacity(0.42 * Double(min(1, morph * 4))), lineWidth: 1) }
     }
 }

@@ -17,12 +17,30 @@ struct HomeComposer: View {
 
     @Environment(ThreadsStore.self) private var threads
     @Environment(FilesStore.self) private var fileStore
+    @Environment(\.holdsStill) private var held
+    @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The page dims under a lifted Talk to Dadi, which is not the page's own; the tracker watches the socket and the page's
+    /// touches; the carrier holds the composer where the keyboard carries it, with what it reads from the environment.
     var body: some View {
+        ZStack {
+            if thread == nil { ComposerScrim(stage: stage) }
+            ComposerTracker(stage: stage, padding: stage.dismissPadding).allowsHitTesting(false)
+            ComposerCarrier(stage: stage) {
+                composer
+                    .environment(fileStore)
+                    .environment(\.holdsStill, held)
+                    .dynamicTypeSize(typeSize)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private var composer: some View {
         let draft = thread.map { Bindable($0.draft) }
-        Composer(stage: stage, subject: thread?.id ?? "", text: draft?.text ?? $router.draft, files: draft?.files ?? $router.files,
+        return Composer(stage: stage, subject: thread?.id ?? "", text: draft?.text ?? $router.draft, files: draft?.files ?? $router.files,
                  placeholder: placeholder, brief: thread == nil ? placeholder : "Message\u{2026}", mark: thread == nil, working: routing,
-                 busy: thread?.draft.sending ?? routing, enabled: online, dims: thread == nil, focusing: draft?.focusing ?? $router.composing) {
+                 busy: thread?.draft.sending ?? routing, enabled: online, focusing: draft?.focusing ?? $router.composing) {
             if let thread {
                 if let message = thread.draft.sendError {
                     ProblemLabel(message).transition(.opacity)

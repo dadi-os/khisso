@@ -44,7 +44,7 @@ struct ThreadFoot: View {
             .frame(height: stage.rowHeight)
             .frame(maxWidth: ComposerPlacement.maxWidth)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                if !stage.keyboardUp { stage.slot = frame }
+                if stage.keyboardTop == nil { stage.slot = frame }
             }
             .onDisappear { stage.slot = nil }
             .padding(.horizontal, ComposerPlacement.margin)

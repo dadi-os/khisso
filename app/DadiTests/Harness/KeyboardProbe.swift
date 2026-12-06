@@ -1,0 +1,264 @@
+import SwiftUI
+import Testing
+import UIKit
+@testable import Khisso
+
+/// KeyboardProbe measures, on a real phone, how the composer follows the software keyboard: it mounts the phone shell over
+/// the stubbed services (never the real box), takes and gives up the keyboard, and on every display frame writes where the
+/// keyboard, the composer's glass and its words are drawn (their presentation layers, in the window). It runs only when
+/// `KHISSO_PROBE` names the runs (`thread`, `home`, `threadLandscape`, `homeLandscape`), and writes one CSV per run beside
+/// the harness's shots.
+@MainActor
+@Suite(.serialized) struct KeyboardProbe {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["KHISSO_PROBE"] != nil, "set by keyboard-regression/probe.sh"))
+    func composerFollowsTheKeyboard() async throws {
+        let runs = (ProcessInfo.processInfo.environment["KHISSO_PROBE"] ?? "").split(separator: ",").map(String.init)
+        let services = Services(session: PreviewHarness().session())
+        let found = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
+        let window = try #require(found)
+        let out = "\(shotsDir)/../probe"
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        for run in runs {
+            let landscape = run.hasSuffix("Landscape")
+            try await Self.turn(toLandscape: landscape)
+            let page: HomeView.Page = run.hasPrefix("thread") ? .thread("cse-431-specialist") : .dadi
+            window.rootViewController = UIHostingController(rootView: AnyView(ShellHost(services: services, page: page).environment(\.scenePhase, .active)))
+            window.makeKeyAndVisible()
+            try await Task.sleep(for: .seconds(7))
+            let sampler = Sampler(window: window)
+            sampler.start()
+            NSLog("KBPROBE READY \(run)")
+            try await Task.sleep(for: .seconds(3))
+            var notes: [String] = []
+            guard let field = Self.field(in: window) else {
+                try "no field".write(toFile: "\(out)/\(run).txt", atomically: true, encoding: .utf8)
+                continue
+            }
+            if ProcessInfo.processInfo.environment["KHISSO_PROBE_CYCLE"] != nil {
+                // Up and down over and over, for screenshots of the real screen taken from the Mac meanwhile.
+                field.becomeFirstResponder()
+                try await Task.sleep(for: .seconds(1))
+                field.insertText("Can you check the quiz date again before Thursday and tell me which chapters it covers, with the room")
+                for _ in 0..<22 {
+                    field.resignFirstResponder()
+                    try await Task.sleep(for: .milliseconds(650))
+                    field.becomeFirstResponder()
+                    try await Task.sleep(for: .milliseconds(650))
+                }
+                try await Task.sleep(for: .seconds(4))
+                field.resignFirstResponder()
+                sampler.stop()
+                continue
+            }
+            // Empty field: up, down.
+            sampler.phase = "show-empty"
+            field.becomeFirstResponder()
+            try await Task.sleep(for: .seconds(1.6))
+            notes.append(Self.dump(window: window))
+            sampler.phase = "hide-empty"
+            field.resignFirstResponder()
+            try await Task.sleep(for: .seconds(1.6))
+            // With three lines of words: up, typed, down.
+            sampler.phase = "show-again"
+            field.becomeFirstResponder()
+            try await Task.sleep(for: .seconds(1.4))
+            sampler.phase = "typing"
+            for word in "Can you check the quiz date again before Thursday and tell me which chapters it covers, with the room".split(separator: " ") {
+                field.insertText(word + " ")
+                try await Task.sleep(for: .milliseconds(60))
+            }
+            try await Task.sleep(for: .seconds(1))
+            sampler.phase = "hide-words"
+            field.resignFirstResponder()
+            try await Task.sleep(for: .seconds(1.6))
+            sampler.phase = "show-words"
+            field.becomeFirstResponder()
+            try await Task.sleep(for: .seconds(1.6))
+            sampler.phase = "hide-words-2"
+            field.resignFirstResponder()
+            try await Task.sleep(for: .seconds(1.6))
+            notes.append(contentsOf: sampler.animations)
+            sampler.stop()
+            try await Task.sleep(for: .seconds(8))
+            try sampler.csv().write(toFile: "\(out)/\(run).csv", atomically: true, encoding: .utf8)
+            try notes.joined(separator: "\n").write(toFile: "\(out)/\(run).txt", atomically: true, encoding: .utf8)
+        }
+        try await Self.turn(toLandscape: false)
+    }
+
+    private static func turn(toLandscape landscape: Bool) async throws {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let want: UIInterfaceOrientation = landscape ? .landscapeLeft : .portrait
+        guard scene.effectiveGeometry.interfaceOrientation != want else { return }
+        AppOrientation.allow(landscape ? .landscape : .portrait)
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: landscape ? .landscapeLeft : .portrait))
+        try await Task.sleep(for: .seconds(2))
+    }
+
+    /// The composer's editable text view.
+    static func field(in view: UIView) -> UITextView? {
+        if let text = view as? UITextView, text.isEditable { return text }
+        for sub in view.subviews { if let found = field(in: sub) { return found } }
+        return nil
+    }
+
+    /// Every window of the app with its upper views, and the layers around the composer, by class and frame.
+    private static func dump(window: UIWindow) -> String {
+        var lines: [String] = []
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for other in scene.windows {
+                lines.append("WINDOW \(type(of: other)) frame=\(other.frame) hidden=\(other.isHidden) level=\(other.windowLevel.rawValue)")
+                if other !== window { views(other, depth: 1, limit: 7, into: &lines) }
+            }
+        }
+        if let field = field(in: window) {
+            lines.append("FIELD CHAIN")
+            var layer: CALayer? = field.layer
+            while let here = layer {
+                let frame = here.convert(here.bounds, to: window.layer)
+                lines.append("  \(type(of: here)) delegate=\(here.delegate.map { String(describing: type(of: $0)) } ?? "-") frame=\(frame) sublayers=\(here.sublayers?.count ?? 0)")
+                layer = here.superlayer
+            }
+            // The composer's own subtree: the highest ancestor of the field that is still no wider or taller than the screen's lower half.
+            lines.append("LOWER LAYERS")
+            layers(window.layer, in: window, depth: 0, minY: window.bounds.height * 0.3, into: &lines)
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func views(_ view: UIView, depth: Int, limit: Int, into lines: inout [String]) {
+        guard depth <= limit else { return }
+        lines.append(String(repeating: "  ", count: depth) + "\(type(of: view)) frame=\(view.convert(view.bounds, to: nil)) hidden=\(view.isHidden)")
+        for sub in view.subviews { views(sub, depth: depth + 1, limit: limit, into: &lines) }
+    }
+
+    private static func layers(_ layer: CALayer, in window: UIWindow, depth: Int, minY: CGFloat, into lines: inout [String]) {
+        guard depth < 60, lines.count < 900 else { return }
+        let frame = layer.convert(layer.bounds, to: window.layer)
+        if frame.minY >= minY, frame.height < 200, frame.height > 20, frame.width > 100 {
+            lines.append(String(repeating: " ", count: depth) + "\(type(of: layer)) delegate=\(layer.delegate.map { String(describing: type(of: $0)) } ?? "-") frame=\(frame) name=\(layer.name ?? "-") hidden=\(layer.isHidden) opacity=\(layer.opacity)")
+        }
+        for sub in layer.sublayers ?? [] { layers(sub, in: window, depth: depth + 1, minY: minY, into: &lines) }
+    }
+}
+
+/// Reads the drawn positions on every display frame.
+@MainActor
+final class Sampler: NSObject {
+    private let window: UIWindow
+    private let guide = UIView()
+    private let cover = UIView()
+    /// The system's own animations on the guide, as first seen.
+    var animations: [String] = []
+    private var link: CADisplayLink?
+    private var rows: [String] = []
+    private var began: CFTimeInterval = 0
+    var phase = "rest"
+    private weak var field: UITextView?
+    private weak var keyboard: UIView?
+
+    init(window: UIWindow) {
+        self.window = window
+        super.init()
+        cover.isUserInteractionEnabled = false
+        cover.frame = window.bounds
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        window.addSubview(cover)
+        guide.isHidden = true
+        guide.translatesAutoresizingMaskIntoConstraints = false
+        cover.addSubview(guide)
+        cover.keyboardLayoutGuide.usesBottomSafeArea = false
+        NSLayoutConstraint.activate([
+            guide.topAnchor.constraint(equalTo: cover.keyboardLayoutGuide.topAnchor),
+            guide.leadingAnchor.constraint(equalTo: cover.leadingAnchor),
+            guide.widthAnchor.constraint(equalToConstant: 1),
+            guide.heightAnchor.constraint(equalToConstant: 1),
+        ])
+    }
+
+    func start() {
+        rows = ["ms,phase,guide,keyboard,fieldMinX,fieldMinY,fieldMaxY,fieldWidth,clipMinY,clipMaxY,glassMinX,glassMinY,glassMaxY,glassWidth,glassClass"]
+        began = CACurrentMediaTime()
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        cover.removeFromSuperview()
+    }
+
+    func csv() -> String { rows.joined(separator: "\n") }
+
+    private func drawn(_ layer: CALayer) -> CGRect {
+        let shown = layer.presentation() ?? layer
+        return shown.convert(shown.bounds, to: window.layer.presentation() ?? window.layer)
+    }
+
+    /// The keyboard's own host view, in whichever window holds it.
+    private func findKeyboard() -> UIView? {
+        func host(in view: UIView, depth: Int) -> UIView? {
+            if String(describing: type(of: view)).contains("InputSetHostView") { return view }
+            guard depth < 8 else { return nil }
+            for sub in view.subviews { if let found = host(in: sub, depth: depth + 1) { return found } }
+            return nil
+        }
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for other in scene.windows where other !== window {
+                if let found = host(in: other, depth: 0) { return found }
+            }
+        }
+        return nil
+    }
+
+    /// The glass behind the words: the nearest layer up the field's chain, or beside it, that is wider than the field and
+    /// about a row tall.
+    private func glass(of field: UITextView) -> (CGRect, String)? {
+        var layer = field.layer.superlayer
+        while let here = layer {
+            let name = here.delegate.map { String(describing: type(of: $0)) } ?? "-"
+            if name.contains("Glass") { return (drawn(here), name) }
+            layer = here.superlayer
+        }
+        // No glass of its own: the nearest ancestor wider than the words.
+        let words = drawn(field.layer)
+        layer = field.layer.superlayer
+        while let here = layer {
+            let frame = drawn(here)
+            if frame.width > words.width + 8, frame.height < 300 { return (frame, "ancestor") }
+            layer = here.superlayer
+        }
+        return nil
+    }
+
+    @objc private func tick(_ frame: CADisplayLink) {
+        if field == nil { field = KeyboardProbe.field(in: window) }
+        if keyboard == nil { keyboard = findKeyboard() }
+        let guideTop = drawn(guide.layer).minY
+        for key in guide.layer.animationKeys() ?? [] {
+            guard let animation = guide.layer.animation(forKey: key) else { continue }
+            var line = "\(phase) \(key) \(type(of: animation)) duration=\(animation.duration)"
+            if let spring = animation as? CASpringAnimation { line += " mass=\(spring.mass) stiffness=\(spring.stiffness) damping=\(spring.damping) velocity=\(spring.initialVelocity) settling=\(spring.settlingDuration)" }
+            if let basic = animation as? CABasicAnimation { line += " from=\(String(describing: basic.fromValue)) to=\(String(describing: basic.toValue)) additive=\(basic.isAdditive) timing=\(String(describing: basic.timingFunction))" }
+            if !animations.contains(line) { animations.append(line) }
+        }
+        var keyboardTop = CGFloat.nan
+        if let keyboard, let host = keyboard.window {
+            let shown = keyboard.layer.presentation() ?? keyboard.layer
+            keyboardTop = shown.convert(shown.bounds, to: host.layer.presentation() ?? host.layer).minY
+        }
+        var cells = [String(format: "%.1f", (frame.timestamp - began) * 1000), phase, String(format: "%.2f", guideTop), String(format: "%.2f", keyboardTop)]
+        if let field {
+            let words = drawn(field.layer)
+            cells += [words.minX, words.minY, words.maxY, words.width].map { String(format: "%.2f", $0) }
+            let clip = field.layer.superlayer?.superlayer.map { drawn($0) } ?? .null
+            cells += [clip.minY, clip.maxY].map { String(format: "%.2f", $0) }
+            if let (frame, name) = glass(of: field) {
+                cells += [frame.minX, frame.minY, frame.maxY, frame.width].map { String(format: "%.2f", $0) } + [name]
+            }
+        }
+        rows.append(cells.joined(separator: ","))
+    }
+}

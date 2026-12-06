@@ -1,14 +1,15 @@
 import SwiftUI
 
 /// Composer is the one message composer: a single view, mounted once over the pages, that Talk to Dadi and every thread
-/// write through. It rests in the dock's socket as the dock's own words; the keyboard picks it up as its top reaches it and
-/// sets it back down on the way out, and between the two it is placed frame by frame from where the keyboard and the socket
-/// are drawn (ComposerPlacement over ComposerStage), so a finger dragging the keyboard down carries it, and letting go either
-/// way finishes the same motion; a tap on the page above it, or a drag down there, sets it down (ComposerTracker), the plus going in first. Its shapes (ComposerRow) flow out of the field as it lifts and back in as it lands. What
-/// waits to go with the message (the owner's `tray`, a refused file, the staged files) sits above it in either place.
+/// write through. It has two places: seated in the dock's socket as the dock's own words, and lifted flush on the keyboard
+/// (ComposerPlacement over ComposerStage). It stands at the foot of the carrier's canvas, which the system moves with the
+/// keyboard (ComposerCarrier), so the keyboard carries it; and it changes place, shape and words in one transaction on
+/// the keyboard's spring, so the glass, the words, the plus and the send button travel as one thing and land when the
+/// keyboard lands. A tap on the page above it, or a drag down there, sets it down (ComposerTracker). What waits to go with
+/// the message (the owner's `tray`, a refused file, the staged files) sits above it in either place.
 ///
-/// Where there is no dock (landscape) it rests open in the slot a thread keeps at its foot, or below the screen for Talk to
-/// Dadi, and rides the keyboard the same way.
+/// Where there is no dock (landscape) it rests open in the slot a thread keeps at its foot, or unseen at the screen's foot
+/// for Talk to Dadi, and rides the keyboard the same way.
 struct Composer<Tray: View>: View {
     let stage: ComposerStage
     /// Whose words these are: Talk to Dadi's or one agent's. The same composer serves each in turn.
@@ -27,9 +28,6 @@ struct Composer<Tray: View>: View {
     let busy: Bool
     /// False while dadi is out of reach: the composer dims and cannot be opened.
     let enabled: Bool
-    /// The page dims under the lifted composer and a touch on it sets the composer down (Talk to Dadi, which is not the
-    /// page's own).
-    let dims: Bool
     /// True while the cursor is wanted in the field; the composer turns it off when the field loses the keyboard.
     @Binding var focusing: Bool
     /// What the owner shows above the row: a quote, a failed send.
@@ -39,18 +37,8 @@ struct Composer<Tray: View>: View {
 
     @FocusState private var focused: Bool
     @ReducedMotion private var reduced
-    /// True from taking the keyboard until the row is back at rest: while it is, the row follows the keyboard.
-    @State private var riding = false
-    /// True once the row is far enough out of the dock to stand open, with a little slack either way so it never flickers.
-    @State private var open = false
     /// Why the last photo or file was not added.
     @State private var problem: String?
-
-    /// The plus is out only while the composer stands expanded: the keyboard all the way up and still, the field holding it,
-    /// and nothing setting it down. A finger taking the keyboard, or a touch that sets the composer down, puts it in first.
-    private var expanded: Bool { open && focused && stage.keyboardOut && !stage.leaving }
-    /// How long the plus is given to go in before the keyboard is let go.
-    private static var retreat: Duration { .milliseconds(170) }
 
     /// Whether `text` or `files` give a message to send while nothing is `sending`.
     nonisolated static func canSend(text: String, files: Int, sending: Bool) -> Bool {
@@ -58,60 +46,41 @@ struct Composer<Tray: View>: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let screen = CGRect(origin: .zero, size: proxy.size)
-            let place = ComposerPlacement.place(rest: stage.rest, keyboardTop: riding ? stage.keyboardTop : nil, screen: screen)
-            ZStack(alignment: .bottomLeading) {
-                if dims { scrim(place.morph * place.presence, height: screen.height) }
-                VStack(alignment: .leading, spacing: 0) {
-                    waiting
-                        .frame(width: place.openWidth)
-                        .offset(x: place.openX)
-                    row(place)
-                        .frame(width: place.width)
-                        .offset(x: place.x)
-                }
-                .offset(y: place.bottom - screen.maxY)
-                .opacity(place.presence)
-                .allowsHitTesting(place.presence > 0)
-                .accessibilityHidden(place.presence == 0)
+        // The carrier's canvas: as large as the screen, its bottom edge on the keyboard's top while the composer is lifted.
+        GeometryReader { canvas in
+            let screen = CGRect(origin: .zero, size: canvas.size)
+            let place = ComposerPlacement.place(rest: stage.rest, keyboardTop: stage.lifted ? stage.keyboardTop : nil, screen: screen)
+            VStack(alignment: .leading, spacing: 0) {
+                waiting
+                    .frame(width: place.openWidth)
+                    .offset(x: place.openX)
+                row(place, open: place.morph == 1)
+                    .frame(width: place.width)
+                    .offset(x: place.x)
             }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.canvas)) } action: { stage.frame = $0 }
             .frame(width: screen.width, height: screen.height, alignment: .bottomLeading)
-            .onChange(of: place.morph > (open ? 0.35 : 0.65), initial: true) { _, now in open = now }
-            .background { ComposerTracker(stage: stage, padding: stage.dismissPadding).allowsHitTesting(false) }
+            // Lifted, the canvas's foot is the keyboard's top; seated, the canvas fills the screen and the row rests above its foot.
+            .offset(y: stage.lifted ? 0 : place.bottom - screen.maxY)
+            .opacity(place.presence)
+            .allowsHitTesting(place.presence > 0)
+            .accessibilityHidden(place.presence == 0)
         }
+        .coordinateSpace(.named(Self.canvas))
         .ignoresSafeArea()
         .onChange(of: focusing, initial: true) { _, now in focused = now }
-        .onChange(of: focused) { _, has in
-            if focusing != has { focusing = has }
-            stage.leaving = false
-            if has {
-                if stage.keyboardTop == nil { riding = true } else { withAnimation(reduced ? nil : Motion.snap) { riding = true } }
-            } else if stage.keyboardUp {
-                // Another field took the keyboard: nothing is going to carry the row down, so it goes back by itself.
-                withAnimation(reduced ? nil : Motion.snap) { riding = false }
-            }
-        }
-        .task(id: stage.leaving) {
-            guard stage.leaving else { return }
-            if open, stage.keyboardOut, !reduced {
-                do { try await Task.sleep(for: Self.retreat) } catch { return }
-            }
-            focused = false
-            stage.leaving = false
-        }
-        .onChange(of: stage.keyboardTop == nil) { _, down in if down, !focused { riding = false } }
-        .onChange(of: riding && stage.keyboardUp, initial: true) { _, now in stage.lifted = now }
-        .onDisappear { stage.lifted = false }
+        .onChange(of: focused) { _, has in if focusing != has { focusing = has } }
     }
 
-    private func row(_ place: ComposerPlacement) -> some View {
+    private static var canvas: String { "composer.canvas" }
+
+    private func row(_ place: ComposerPlacement, open: Bool) -> some View {
         ComposerRow(text: $text, files: $files, prompt: prompt(place), label: placeholder.trimmingCharacters(in: CharacterSet(charactersIn: "\u{2026}")), subject: subject,
-                    mark: mark, working: working, busy: busy, enabled: enabled, open: open, expanded: expanded, morph: place.morph, minHeight: place.minHeight, focused: $focused, problem: $problem, send: send)
+                    mark: mark, working: working, busy: busy, enabled: enabled, open: open, morph: place.morph, minHeight: place.minHeight, focused: $focused, problem: $problem, send: send)
             .dynamicTypeSize(...(open ? DynamicTypeSize.accessibility5 : .accessibility2))
             .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { drag in
                 // A swipe down on the composer itself sets it down: the keyboard goes on its own curve and carries the row.
-                if focused, drag.translation.height > 24, drag.translation.height > abs(drag.translation.width) { stage.leaving = true }
+                if focused, drag.translation.height > 24, drag.translation.height > abs(drag.translation.width) { focused = false }
             })
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stage.rowHeight = $0 }
     }
@@ -120,7 +89,7 @@ struct Composer<Tray: View>: View {
     /// or the placeholder.
     private func prompt(_ place: ComposerPlacement) -> String {
         if !enabled { return "dadi is offline" }
-        return !open && place.width < 240 ? brief : placeholder
+        return place.morph < 1 && place.width < 240 ? brief : placeholder
     }
 
     /// What waits above the row: the owner's tray, a refused file, the staged files.
@@ -143,17 +112,25 @@ struct Composer<Tray: View>: View {
         .animation(reduced ? nil : Motion.settle, value: files)
         .animation(reduced ? nil : Motion.snap, value: problem)
     }
+}
 
-    /// The page under a lifted Talk to Dadi: dimmed as far as the composer has risen and out of reach, and a drag down from
-    /// the composer takes the keyboard (and the composer on it) with the finger.
-    private func scrim(_ amount: CGFloat, height: CGFloat) -> some View {
-        ScrollView {
-            Color.clear.frame(height: height + 1)
+/// ComposerScrim is the page under a lifted Talk to Dadi: dimmed and out of reach, and a drag down from the composer takes
+/// the keyboard (and the composer on it) with the finger.
+struct ComposerScrim: View {
+    let stage: ComposerStage
+    @ReducedMotion private var reduced
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                Color.clear.frame(height: proxy.size.height + 1)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.black.opacity(stage.lifted ? 0.18 : 0))
+            .allowsHitTesting(stage.lifted)
+            .accessibilityHidden(true)
+            .animation(reduced ? nil : Motion.keyboard, value: stage.lifted)
         }
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        .background(Color.black.opacity(0.18 * amount))
-        .allowsHitTesting(focused)
-        .accessibilityHidden(true)
     }
 }

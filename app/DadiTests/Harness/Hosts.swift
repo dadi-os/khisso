@@ -140,7 +140,7 @@ struct ComposerFormsHost: View {
 
     private func row(_ text: Binding<String>, open: Bool, busy: Bool = false, mark: Bool = false) -> some View {
         ComposerRow(text: text, files: $files, prompt: mark ? "Talk to Dadi" : "Message cse-431-specialist\u{2026}", label: "Message", subject: "", mark: mark, working: false, busy: busy,
-                    enabled: true, open: open, expanded: open, morph: open ? 1 : 0, minHeight: open ? ComposerPlacement.rowHeight : 48, focused: $focused, problem: $problem) {}
+                    enabled: true, open: open, morph: open ? 1 : 0, minHeight: open ? ComposerPlacement.rowHeight : 48, focused: $focused, problem: $problem) {}
     }
 }
 
