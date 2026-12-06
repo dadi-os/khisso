@@ -29,8 +29,6 @@ final class TabReselect {
         case agentsList
         /// Chaavi: the folder or kind goes back to Everything.
         case chaaviEverything
-        /// Ghar: the tag goes back to everywhere.
-        case gharEverywhere
         /// System: the focused section goes back to the overview.
         case systemOverview
         /// The page resets itself from `tick` (the Planner), or is already at its root.
@@ -42,9 +40,8 @@ final class TabReselect {
         switch tab {
         case .dadi: root(for: page) == nil ? .none : .agentsList
         case .chaavi: inSubState ? .chaaviEverything : .none
-        case .ghar: inSubState ? .gharEverywhere : .none
         case .system: inSubState ? .systemOverview : .none
-        case .planner: .none
+        case .planner, .ghar: .none
         }
     }
 

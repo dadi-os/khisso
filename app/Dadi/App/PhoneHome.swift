@@ -34,8 +34,6 @@ struct PhoneHome: View {
     @Environment(PlannerStore.self) private var plannerStore
     @Environment(FilesStore.self) private var fileStore
     @Environment(GharStore.self) private var ghar
-    /// What the Ghar page is narrowed to, set from its glass menu and remembered between launches.
-    @AppStorage("ghar.scope") private var gharFilter = GharPage.Filter.everywhere
     @Environment(ChaaviStore.self) private var chaavi
     /// True while Chaavi's new item sheet is up.
     @State private var creatingItem = false
@@ -82,7 +80,7 @@ struct PhoneHome: View {
             }
             Tab("Ghar", systemImage: "house", value: HomeView.Tab.ghar) {
                 NavigationStack {
-                    GharPage(store: ghar, filter: $gharFilter)
+                    GharPage(store: ghar)
                         .fieldGround()
                         .toolbar { talkItem }
                 }
@@ -135,15 +133,13 @@ struct PhoneHome: View {
         let inSubState: Bool
         switch tab {
         case .chaavi: inSubState = chaavi.kind != .all || chaavi.scope != nil
-        case .ghar: inSubState = gharFilter != .everywhere
         case .system: inSubState = systemFocus != nil
-        case .dadi, .planner: inSubState = false
+        case .dadi, .planner, .ghar: inSubState = false
         }
         switch TabReselect.reset(tab: tab, page: page, inSubState: inSubState) {
         case .agentsList: show(.dadi)
         case .chaaviEverything:
             withAnimation(Motion.settle) { (chaavi.kind, chaavi.scope) = (.all, nil) }
-        case .gharEverywhere: withAnimation(Motion.settle) { gharFilter = .everywhere }
         case .systemOverview: systemFocus = nil
         case .none: break
         }

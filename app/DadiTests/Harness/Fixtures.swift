@@ -365,7 +365,9 @@ enum Fixtures {
     static let desk = ("t3", "Ankur's desk lights")
     static let lamps = ("t4", "All lamps")
 
-    /// How Ghar answers: `ok` (five lamps), `colors` (lit, coloured, dim and unreachable lights), `empty`, `fail` or `hang`.
+    /// How Ghar answers: `ok` (five lamps), `colors` (lit, coloured, dim and unreachable lights), `kinds` (two rooms of lights,
+    /// a blind, a thermostat, a motion sensor and a plug under Ghar's own state keys, one light its bridge lost), `many`
+    /// (twelve rooms, which the page lists as rows), `empty`, `fail` or `hang`.
     static var gharMode: String { (try? String(contentsOfFile: "\(shotsDir)/../ghar.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "ok" }
 
     static func colorLight(_ id: String, _ name: String, tags: [(String, String)], hue: Double, saturation: Double, level: Double, online: Bool = true) -> [String: Any] {
@@ -376,8 +378,37 @@ enum Fixtures {
         return device
     }
 
+    /// A device that is not a light, with its capabilities and its state keys as Ghar reports them.
+    static func thing(_ id: String, _ name: String, kind: String, tags: [(String, String)], capabilities: [String], state: [String: Any]) -> [String: Any] {
+        ["id": id, "name": name, "kind": kind, "product_name": NSNull(), "tags": tags.map { ["id": $0.0, "name": $0.1] },
+         "capabilities": capabilities.map { ["capability": $0, "config": [String: Any]()] }, "online": true, "state": state.mapValues { ["value": $0] }]
+    }
+
     static var devices: [[String: Any]] {
         if gharMode == "empty" { return [] }
+        if gharMode == "kinds" {
+            let living = ("k1", "Living room"), hall = ("k2", "Hall")
+            var lost = light("e5", "Porch light", tags: [hall], on: true, level: 70, mireds: 370)
+            lost["state"] = ["on": ["value": true], "brightness": ["value": 70], "reachable": ["value": false]]
+            return [
+                light("e1", "Floor lamp", tags: [living], on: true, level: 65, mireds: 400),
+                light("e2", "Shelf light", tags: [living], on: false, level: 0, mireds: 370),
+                thing("e3", "Blind", kind: "cover", tags: [living], capabilities: ["cover"], state: ["open_percent": 60]),
+                thing("e4", "Heating", kind: "thermostat", tags: [living], capabilities: ["thermostat"], state: ["temperature": 21.5, "heat_setpoint": 21]),
+                lost,
+                thing("e6", "Hall sensor", kind: "occupancy", tags: [hall], capabilities: ["occupancy"], state: ["occupancy": true]),
+                thing("e7", "Kettle", kind: "plug", tags: [], capabilities: ["on_off"], state: ["on": false]),
+            ]
+        }
+        if gharMode == "many" {
+            let rooms = ["Kitchen", "Living room", "Bedroom", "Office", "Hall", "Porch", "Bathroom", "Garage", "Nursery", "Garden", "Stairs", "Dining room"]
+            return rooms.enumerated().flatMap { index, room in
+                let tag = ("m\(index)", room)
+                return (0..<(3 - index / 4)).map { n in
+                    light("m\(index)-\(n)", "\(room) \(n + 1)", tags: [tag], on: (index + n) % 3 == 0, level: Double(40 + 15 * n), mireds: 300 + Double(20 * index))
+                }
+            } + [thing("m-plug", "Kettle", kind: "plug", tags: [], capabilities: ["on_off"], state: ["on": true])]
+        }
         if gharMode == "colors" {
             return [
                 light("d1", "Bedside lamp", tags: [bed, bedroom, lamps], on: true, level: 80, mireds: 370),

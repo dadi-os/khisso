@@ -76,6 +76,14 @@ struct GharDevice: Decodable, Sendable, Hashable, Identifiable {
     /// Whether it is on, for devices that switch.
     var isOn: Bool? { state["on"]?.value.bool }
 
+    /// True unless Ghar reports the device gone: it is not online, or its bridge says it cannot reach it (`state.reachable`).
+    var isReachable: Bool { online && state["reachable"]?.value.bool != false }
+
+    /// True when Ghar can reach it and last heard it on.
+    var isLit: Bool { isReachable && isOn == true }
+
+    var isLight: Bool { kind == "light" }
+
     /// The color modes its color capability supports: `hue_sat`, `color_temp`.
     var colorModes: [String] { config("color")?["modes"]?.array?.compactMap(\.string) ?? [] }
 

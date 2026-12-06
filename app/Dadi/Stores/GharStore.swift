@@ -45,9 +45,9 @@ final class GharStore {
         devices.lazy.flatMap(\.tags).first { $0.id == id }
     }
 
-    /// The devices that carry the tag `id`, by name.
-    func devices(tagged id: String) -> [GharDevice] {
-        GharLayout.tags(devices).first { $0.id == id }?.devices ?? []
+    /// The devices of the group `id` (a tag's id or `GharHouse.untaggedID`), by name.
+    func devices(in id: String) -> [GharDevice] {
+        GharHouse.group(id, in: devices)?.devices ?? []
     }
 
     /// Reads every device and its tags from Ghar.
@@ -57,6 +57,11 @@ final class GharStore {
             let local = Dictionary(uniqueKeysWithValues: devices.filter { inFlight[$0.id] != nil }.map { ($0.id, $0) })
             devices = nextDevices.map { local[$0.id] ?? $0 }
             error = nil
+        } catch is CancellationError {
+            // A read cancelled because a newer one started (Ghar announced a change mid-read) is that read's to finish, not a failure.
+            return
+        } catch let error as URLError where error.code == .cancelled {
+            return
         } catch {
             self.error = error.localizedDescription
         }
@@ -102,21 +107,14 @@ final class GharStore {
         }
     }
 
-    /// Evening: every light on, dimmed and warm. The white is set first so a
-    /// light that was off comes on already warm.
-    func evening() {
-        let lights = devices.filter { $0.kind == "light" && $0.has("on_off") && $0.online }
-        run(lights) { light in
-            var next = light.with("on", .bool(true))
-            if light.has("level") { next = next.with("brightness", .number(Double(GharLayout.eveningLevel))) }
-            if light.colorModes.contains("color_temp") {
-                next = next.with("color_temp", .number(Double(GharLayout.eveningMireds))).with("color_mode", .string("color_temp"))
-            }
-            return next
-        } commands: { light in
-            let white: [GharCommand] = light.colorModes.contains("color_temp") ? [.temperature(mireds: GharLayout.eveningMireds)] : []
-            return white + [light.has("level") ? .level(GharLayout.eveningLevel) : .on]
-        }
+    /// One press of a group's switch: every light under it off when any is on, else every one on.
+    func switchGroup(_ devices: [GharDevice]) {
+        setOn(GharHouse.switching(devices), GharHouse.lights(devices))
+    }
+
+    /// Every lit light in the house off.
+    func allOff() {
+        setOn(false, GharHouse.lit(devices))
     }
 
     /// Gives `device` exactly the tags named in `names`.
@@ -221,7 +219,7 @@ final class GharStore {
     /// The part of `targets` that answers. When none does, the person is told who is unreachable, because
     /// nothing else will happen; when some do, the rest are left out quietly.
     private func answering(_ targets: [GharDevice]) -> [GharDevice] {
-        let online = targets.filter(\.online)
+        let online = targets.filter(\.isReachable)
         if online.isEmpty, !targets.isEmpty {
             showUnreachable(targets.map(\.name))
         }

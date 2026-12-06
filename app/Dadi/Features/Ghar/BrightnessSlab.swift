@@ -18,10 +18,12 @@ struct BrightnessSlab: View {
     @ScaledMetric(relativeTo: .largeTitle) private var growth: CGFloat = 1
 
     var body: some View {
-        let summary = GharLayout.summary(devices)
-        let lit = summary.on > 0 || dragging != nil
-        let light = summary.color ?? .white(kelvin: 2700)
-        let level = dragging ?? Double(summary.on > 0 ? summary.level ?? 100 : 0)
+        let summary = GharHouse.summarize(devices)
+        let on = devices.filter(\.isLit)
+        let levels = on.filter { $0.has("level") }.map { $0.number("brightness") ?? 100 }
+        let lit = !on.isEmpty || dragging != nil
+        let light = LightColor.blend(on.map(GharLayout.color)) ?? .white(kelvin: GharLayout.defaultKelvin)
+        let level = dragging ?? (on.isEmpty ? 0 : levels.isEmpty ? 100 : (levels.reduce(0, +) / Double(levels.count)).rounded())
         let tinted = lit && scheme == .light
         let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
         GeometryReader { proxy in
@@ -33,7 +35,7 @@ struct BrightnessSlab: View {
                     if showsStatus {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(GharLayout.status(summary))
+                                Text(GharHouse.line(summary))
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(tinted ? light.mixed(with: .black, by: 0.65).color : Color.ink)
                                     .contentTransition(.numericText())
@@ -44,11 +46,8 @@ struct BrightnessSlab: View {
                                 }
                             }
                             Spacer()
-                            if summary.total > 0 {
-                                Button { switchTag(summary.on == 0) } label: { Image(systemName: "power").frame(width: Spacing.x6, height: Spacing.x6) }
-                                    .buttonStyle(.glass)
-                                    .buttonBorderShape(.circle)
-                                    .accessibilityLabel(summary.on > 0 ? "Switch off" : "Switch on")
+                            if summary.power != nil {
+                                GharPowerButton(summary: summary, name: nil) { switchTag(GharHouse.switching(devices)) }
                             }
                         }
                     }
@@ -80,7 +79,7 @@ struct BrightnessSlab: View {
         .sensoryFeedback(.pick, trigger: Int(level / 10))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tag brightness")
-        .accessibilityValue(summary.on > 0 ? "\(Int(level)) percent" : "Off")
+        .accessibilityValue(lit ? "\(Int(level)) percent" : "Off")
         .accessibilityAdjustableAction { direction in
             commit(Int(min(100, max(1, level + (direction == .increment ? 10 : -10)))))
         }

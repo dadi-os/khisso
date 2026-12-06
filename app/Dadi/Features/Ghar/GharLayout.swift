@@ -60,92 +60,14 @@ struct LightColor: Hashable, Sendable {
     static let sage = LightColor(red: 0.561, green: 0.639, blue: 0.510)
 }
 
-/// A Ghar tag and the devices that carry it.
-struct GharTagSet: Identifiable, Hashable {
-    let tag: GharDevice.Tag
-    let devices: [GharDevice]
-
-    var id: String { tag.id }
-    var name: String { tag.name }
-}
-
-/// How many of a set of devices are on, their brightness and their light.
-struct GharSummary: Equatable {
-    /// Devices that are on.
-    let on: Int
-    /// Devices that switch.
-    let total: Int
-    /// The mean brightness of the lit devices that dim, 0–100.
-    let level: Int?
-    /// The mix of the lit devices' colors.
-    let color: LightColor?
-}
-
-/// The Ghar page's arrangement: tags, what is on, and how a device's light
-/// and state read.
+/// How one device reads on the Ghar pages: its light, its glyph and its state in a few words. How the house and its tags
+/// read is GharHouse.
 enum GharLayout {
-    /// Evening: every light at this brightness in warm white.
-    static let eveningLevel = 40
-    /// 2700 K.
-    static let eveningMireds = 370
+    /// The white a light that reports none is drawn in.
+    static let defaultKelvin: Double = 2700
 
     /// The coolest and warmest whites the warmth slider offers, in kelvin.
     static let warmthRange: ClosedRange<Double> = 2000...6500
-
-    /// Every tag on any device, by name, each with its devices by name. A
-    /// device appears under every tag it carries.
-    static func tags(_ devices: [GharDevice]) -> [GharTagSet] {
-        var found: [String: GharDevice.Tag] = [:]
-        for tag in devices.flatMap(\.tags) { found[tag.id] = tag }
-        let sorted = found.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        return sorted.map { tag in
-            GharTagSet(tag: tag, devices: byName(devices.filter { $0.tags.contains(tag) }))
-        }
-    }
-
-    /// The devices that carry no tag, by name.
-    static func untagged(_ devices: [GharDevice]) -> [GharDevice] {
-        byName(devices.filter { $0.tags.isEmpty })
-    }
-
-    /// What is on among `devices`, how bright and in what light.
-    static func summary(_ devices: [GharDevice]) -> GharSummary {
-        let switching = devices.filter { $0.isOn != nil }
-        let lit = switching.filter { $0.isOn == true }
-        let levels = lit.compactMap { $0.has("level") ? $0.number("brightness") : nil }
-        return GharSummary(
-            on: lit.count,
-            total: switching.count,
-            level: levels.isEmpty ? nil : Int((levels.reduce(0, +) / Double(levels.count)).rounded()),
-            color: LightColor.blend(lit.map(color))
-        )
-    }
-
-    /// "All lights off", "2 of 3 lights on", or "No lights yet".
-    static func headline(_ summary: GharSummary) -> String {
-        guard summary.total > 0 else { return "No lights yet" }
-        guard summary.on > 0 else { return summary.total == 1 ? "The light is off" : "All lights off" }
-        return "\(summary.on) of \(summary.total) \(summary.total == 1 ? "light" : "lights") on"
-    }
-
-    /// "2 of 3 on", "All off", or "Nothing here yet" for a tag or a set of devices.
-    static func status(_ summary: GharSummary) -> String {
-        guard summary.total > 0 else { return "Nothing here yet" }
-        return summary.on == 0 ? "All off" : "\(summary.on) of \(summary.total) on"
-    }
-
-    /// How the devices are tagged: "3 lights in 1 tag", "5 lights in 3 tags,
-    /// 1 untagged", "5 lights, none tagged".
-    static func whereabouts(_ devices: [GharDevice]) -> String {
-        guard !devices.isEmpty else { return "Add a light from the box's Ghar page" }
-        let noun = devices.allSatisfy { $0.kind == "light" } ? "light" : "device"
-        func count(_ n: Int) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
-        let tagCount = tags(devices).count
-        let loose = untagged(devices).count
-        if tagCount == 0 { return "\(count(devices.count)), none tagged" }
-        let place = "in \(tagCount) \(tagCount == 1 ? "tag" : "tags")"
-        return loose == 0 ? "\(count(devices.count)) \(place)" : "\(count(devices.count)) \(place), \(loose) untagged"
-    }
 
     /// The light `device` gives: its hue or white for a light, sage for
     /// anything else that is on.
@@ -158,7 +80,7 @@ enum GharLayout {
         if let mireds = device.number("color_temp"), mireds > 0 {
             return .white(kelvin: 1_000_000 / mireds)
         }
-        return .white(kelvin: 2700)
+        return .white(kelvin: defaultKelvin)
     }
 
     /// The light's color in words: "Warm white", "Peach", "Blue"; nil for a
@@ -178,7 +100,7 @@ enum GharLayout {
     /// The lit lights' colors in words, each once: "Warm white · peach".
     static func colorNames(_ devices: [GharDevice]) -> String? {
         var names: [String] = []
-        for device in devices where device.isOn == true {
+        for device in devices where device.isLit {
             if let name = colorName(device), !names.contains(name) { names.append(name) }
         }
         guard let first = names.first else { return nil }
@@ -215,29 +137,45 @@ enum GharLayout {
         }
     }
 
-    /// "80% · Warm white", "Off", "Offline", or a sensor's reading.
+    /// What a device is doing now, in a few words, read from Ghar's own state keys: "80% · Warm white", "Off", "On",
+    /// "Unreachable", "60% open", "21.5° · heat to 21°", "Occupied", a reading, or "Reachable" when it reports nothing more.
     static func status(_ device: GharDevice) -> String {
-        guard device.online else { return "Offline" }
+        guard device.isReachable else { return "Unreachable" }
         if let on = device.isOn {
             guard on else { return "Off" }
             let level = device.has("level") ? device.number("brightness").map { "\(Int($0))%" } : nil
             let parts = [level, colorName(device)].compactMap { $0 }
             return parts.isEmpty ? "On" : parts.joined(separator: " · ")
         }
-        if let celsius = device.number("temperature") {
-            return Measurement(value: celsius, unit: UnitTemperature.celsius).formatted(.measurement(width: .abbreviated, numberFormatStyle: .number.precision(.fractionLength(0))))
+        switch device.kind {
+        case "cover":
+            if let open = device.number("open_percent") { return "\(Int(open.rounded()))% open" }
+        case "thermostat":
+            let parts = [device.number("temperature").map { "\(degrees($0))°" }, device.number("heat_setpoint").map { "heat to \(degrees($0))°" }].compactMap { $0 }
+            if !parts.isEmpty { return parts.joined(separator: " · ") }
+        case "occupancy":
+            if let occupied = device.state["occupancy"]?.value.bool { return occupied ? "Occupied" : "Not occupied" }
+        default:
+            break
         }
+        if let celsius = device.number("temperature") { return "\(degrees(celsius))°" }
         if let humidity = device.number("humidity") { return "\(Int(humidity))% humidity" }
-        return device.productName ?? "Ready"
+        return "Reachable"
     }
 
-    /// The one short line under a pebble: "60%", "On", "Off", "Offline", or a sensor's reading.
+    /// The one short line under a pebble: "60%" for a lit dimmable light, else what `status` says.
     static func level(_ device: GharDevice) -> String {
-        guard device.online, device.isOn == true, device.has("level"), let level = device.number("brightness") else { return status(device) }
-        return "\(Int(level.rounded()))%"
+        guard device.isLit, device.has("level") else { return status(device) }
+        return "\(Int((device.number("brightness") ?? 100).rounded()))%"
     }
 
-    /// A symbol for each kind of device.
+    /// A temperature as Ghar reports it, without a trailing ".0": "21", "21.5".
+    private static func degrees(_ celsius: Double) -> String {
+        celsius.formatted(.number.precision(.fractionLength(0...1)))
+    }
+
+    /// A symbol for each kind of device: the same table as Thaali's `KIND_GLYPH` (`features/ghar/Pebble.tsx`), kind for kind,
+    /// pinned by GharHouseTests. A kind with no glyph of its own wears the four dots in both apps.
     static func symbol(_ kind: String, on: Bool) -> String {
         switch kind {
         case "light": on ? "lightbulb.fill" : "lightbulb"
@@ -254,12 +192,8 @@ enum GharLayout {
         case "speaker": "hifispeaker.fill"
         case "tv": "tv.fill"
         case "camera", "doorbell": "video.fill"
-        case "robot_vacuum": "fan.ceiling.fill"
+        case "robot_vacuum": "robotic.vacuum.fill"
         default: "circle.grid.2x2.fill"
         }
-    }
-
-    private static func byName(_ devices: [GharDevice]) -> [GharDevice] {
-        devices.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }

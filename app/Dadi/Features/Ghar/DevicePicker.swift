@@ -10,6 +10,8 @@ struct DevicePicker: View {
     let devices: [GharDevice]
     /// The name field's prompt; nil leaves the field out.
     var naming: String?
+    /// The devices ticked when the sheet opens: the Untagged group's devices when it is tagged.
+    var preselected: Set<String> = []
     let done: (_ name: String, _ chosen: [GharDevice]) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
@@ -77,6 +79,7 @@ struct DevicePicker: View {
                 }
             }
         }
+        .onAppear { chosen.formUnion(preselected) }
     }
 
     /// The list's footer: how many lights are chosen.

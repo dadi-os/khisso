@@ -287,48 +287,6 @@ struct GharLayoutTests {
         return try ServiceJSON.decoder.decode(GharDevice.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
-    @Test func tagsCollectEveryDeviceWithTheTagAndUntaggedComeApart() throws {
-        let devices = [
-            try light("a", "Right Nightstand", on: false, tags: ["Nightstands"]),
-            try light("b", "Left Nightstand", on: true, tags: ["Nightstands", "Bedtime"]),
-            try light("c", "Desk Lamp", on: true),
-        ]
-        let tags = GharLayout.tags(devices)
-        #expect(tags.map(\.name) == ["Bedtime", "Nightstands"])
-        #expect(tags[1].devices.map(\.name) == ["Left Nightstand", "Right Nightstand"])
-        #expect(tags[0].devices.map(\.name) == ["Left Nightstand"])
-        #expect(GharLayout.untagged(devices).map(\.name) == ["Desk Lamp"])
-        #expect(GharLayout.whereabouts(devices) == "3 lights in 2 tags, 1 untagged")
-        #expect(GharLayout.whereabouts(Array(devices.prefix(2))) == "2 lights in 2 tags")
-        #expect(GharLayout.whereabouts([devices[2]]) == "1 light, none tagged")
-    }
-
-    @Test func aLampWithManyTagsShowsUnderEachOne() throws {
-        let names = (1...10).map { "Tag \($0)" }
-        let lamp = try light("a", "Lamp", on: true, tags: names)
-        let tags = GharLayout.tags([lamp])
-        #expect(tags.count == 10)
-        #expect(tags.allSatisfy { $0.devices.map(\.id) == ["a"] })
-        #expect(lamp.tagNames == names)
-    }
-
-    @Test func summaryCountsWhatIsOnAndItsBrightness() throws {
-        let devices = [
-            try light("a", "One", on: true, brightness: 80),
-            try light("b", "Two", on: true, brightness: 40),
-            try light("c", "Three", on: false, brightness: 100),
-        ]
-        let summary = GharLayout.summary(devices)
-        #expect(summary.on == 2 && summary.total == 3)
-        #expect(summary.level == 60)
-        #expect(summary.color != nil)
-        #expect(GharLayout.headline(summary) == "2 of 3 lights on")
-        #expect(GharLayout.status(summary) == "2 of 3 on")
-        let off = GharLayout.summary([try light("c", "Three", on: false)])
-        #expect(off.level == nil && off.color == nil)
-        #expect(GharLayout.status(off) == "All off")
-    }
-
     @Test func colorComesFromTheLightsMode() throws {
         let warm = try light("a", "Warm", on: true, mode: "color_temp", mireds: 357)
         let color = GharLayout.color(warm)

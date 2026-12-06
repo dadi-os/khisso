@@ -132,7 +132,7 @@ import Testing
         #expect(TabReselect.reset(tab: .dadi, page: .thread("a"), inSubState: false) == .agentsList)
         #expect(TabReselect.reset(tab: .dadi, page: .dadi, inSubState: false) == .none)
         #expect(TabReselect.reset(tab: .chaavi, page: .chaavi, inSubState: true) == .chaaviEverything)
-        #expect(TabReselect.reset(tab: .ghar, page: .ghar, inSubState: true) == .gharEverywhere)
+        #expect(TabReselect.reset(tab: .ghar, page: .ghar, inSubState: true) == .none)
         #expect(TabReselect.reset(tab: .system, page: .system, inSubState: true) == .systemOverview)
         for tab in TabReselect.order { #expect(TabReselect.reset(tab: tab, page: tab.home, inSubState: false) == .none) }
         #expect(TabReselect.reset(tab: .planner, page: .planner, inSubState: true) == .none)

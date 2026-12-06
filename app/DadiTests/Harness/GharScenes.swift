@@ -1,20 +1,6 @@
 import SwiftUI
 @testable import Khisso
 
-/// Sets the remembered Ghar scope before its content mounts, so a scene opens narrowed to a tag or on everything.
-struct GharScopeHost<Content: View>: View {
-    let scope: String
-    @ViewBuilder let content: () -> Content
-    @State private var ready = false
-    var body: some View {
-        Group { if ready { content() } else { Color.clear } }
-            .task {
-                UserDefaults.standard.set(scope, forKey: "ghar.scope")
-                ready = true
-            }
-    }
-}
-
 /// A light's sheet over the Ghar page, presented as the page presents it.
 struct GharSheetHost: View {
     let services: Services
@@ -28,39 +14,43 @@ struct GharSheetHost: View {
     }
 }
 
-/// The Ghar page that sets the evening five seconds after it mounts, so frames shot around that moment show the pebbles' rings and tints animating.
+/// The Ghar page that turns everything off five seconds after it mounts, so frames shot around that moment show the pebbles'
+/// rings and tints, the power buttons and the house line animating.
 struct GharMotionHost: View {
     let services: Services
-    @State private var filter = GharPage.Filter.everywhere
     var body: some View {
         GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
-            NavigationStack { GharPage(store: store, filter: $filter).fieldGround() }
+            NavigationStack { GharPage(store: store).fieldGround() }
                 .task {
                     try? await Task.sleep(for: .seconds(5))
-                    store.evening()
+                    store.allOff()
                 }
         }
     }
 }
 
-/// A tag's page in its own navigation stack, as Ghar pushes it.
+/// A group's page in its own navigation stack, as Ghar pushes it: a tag's, or the untagged devices'.
 struct GharTagHost: View {
     let services: Services
     let tagId: String
     var body: some View {
         GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
-            NavigationStack { TagPage(store: store, tagId: tagId) }
+            NavigationStack { TagPage(store: store, groupId: tagId) }
         }
     }
 }
 
 extension Scenes {
-    /// Every Ghar state: the page over the real snapshot or the fixtures, lit, coloured, dim and unreachable lights, a tag, a
-    /// light's sheet, the menu, empty, loading, failed, offline, dark and at accessibility size.
+    /// Every Ghar state, light and dark, over fixtures: the house by tag laid open (few tags) and as rows (many), lit,
+    /// coloured, dim, mixed and unreachable lights, other kinds of device, the untagged group, a tag's page, a light's sheet,
+    /// empty, loading, failed, offline, and at accessibility size.
     @MainActor
     static func ghar(_ services: Services) -> [Scene] {
-        func page(_ mode: String = "ok", scope: String = "everywhere", online: Bool = true) -> some View {
-            ScenarioHost(scenario: "normal", ghar: mode) { GharScopeHost(scope: scope) { ShellHost(services: services, page: .ghar, online: online) } }
+        func page(_ mode: String = "ok", online: Bool = true) -> some View {
+            ScenarioHost(scenario: "normal", ghar: mode) { ShellHost(services: services, page: .ghar, online: online) }
+        }
+        func group(_ mode: String, _ id: String) -> some View {
+            ScenarioHost(scenario: "normal", ghar: mode) { GharTagHost(services: services, tagId: id) }
         }
         func shot(_ name: String, wait: TimeInterval = 5, dark: Bool = false, type: DynamicTypeSize? = nil, steps: [Step] = [], @ViewBuilder _ view: () -> some View) -> Scene {
             let sized = AnyView(view().dynamicTypeSize(type ?? .large))
@@ -74,23 +64,37 @@ extension Scenes {
             shot("gharColorsDark", wait: 8, dark: true) { page("colors") },
             shot("gharXXL", type: .accessibility2) { page("colors") },
             shot("gharMotion", wait: 4, steps: [Step(tap: "", shot: "gharMotionA", wait: 1.15), Step(tap: "", shot: "gharMotionB", wait: 0.3), Step(tap: "", shot: "gharMotionC", wait: 1.6)]) { ScenarioHost(scenario: "normal", ghar: "colors") { GharMotionHost(services: services) } },
-            shot("gharMenu", steps: [Step(tap: "Show", shot: "gharMenuOpen", wait: 1.5)]) { page("colors") },
-            shot("gharTag") { page("colors", scope: "tag:t2") },
+            shot("gharKinds") { page("kinds") },
+            shot("gharKindsDark", wait: 8, dark: true) { page("kinds") },
+            shot("gharMany") { page("many") },
+            shot("gharManyDark", wait: 8, dark: true) { page("many") },
+            shot("gharManyXXL", type: .accessibility2) { page("many") },
             shot("gharEmpty") { page("empty") },
+            shot("gharEmptyDark", dark: true) { page("empty") },
             shot("gharFail") { page("fail") },
+            shot("gharFailDark", dark: true) { page("fail") },
             shot("gharLoading", wait: 3) { page("hang") },
+            shot("gharLoadingDark", wait: 3, dark: true) { page("hang") },
             shot("gharOffline") { page("colors", online: false) },
-            shot("tag") { ScenarioHost(scenario: "normal", ghar: "colors") { GharTagHost(services: services, tagId: "t1") } },
-            shot("tagDark", dark: true) { ScenarioHost(scenario: "normal", ghar: "colors") { GharTagHost(services: services, tagId: "t1") } },
-            shot("tagXXL", type: .accessibility2) { ScenarioHost(scenario: "normal", ghar: "colors") { GharTagHost(services: services, tagId: "t1") } },
+            shot("gharOfflineDark", dark: true) { page("colors", online: false) },
+            shot("tag") { group("colors", "t1") },
+            shot("tagDark", dark: true) { group("colors", "t1") },
+            shot("tagXXL", type: .accessibility2) { group("colors", "t1") },
+            shot("tagKinds") { group("kinds", "k1") },
+            shot("tagKindsDark", dark: true) { group("kinds", "k1") },
+            shot("untagged") { group("colors", "untagged") },
+            shot("untaggedDark", dark: true) { group("colors", "untagged") },
             shot("lightSheet") { ScenarioHost(scenario: "normal", ghar: "colors") { GharSheetHost(services: services, deviceId: "d2") } },
             shot("lightSheetDark", dark: true) { ScenarioHost(scenario: "normal", ghar: "colors") { GharSheetHost(services: services, deviceId: "d2") } },
             shot("lightSheetXXL", type: .accessibility2) { ScenarioHost(scenario: "normal", ghar: "colors") { GharSheetHost(services: services, deviceId: "d2") } },
             shot("lightSheetOffline") { ScenarioHost(scenario: "normal", ghar: "colors") { GharSheetHost(services: services, deviceId: "d5") } },
+            shot("lightSheetLost") { ScenarioHost(scenario: "normal", ghar: "kinds") { GharSheetHost(services: services, deviceId: "e5") } },
+            shot("lightSheetLostDark", dark: true) { ScenarioHost(scenario: "normal", ghar: "kinds") { GharSheetHost(services: services, deviceId: "e5") } },
         ] + [
             landscape(services, "landscapeGharColors", dark: false, inspect: false),
             landscape(services, "landscapeGharColorsDark", dark: true, inspect: false),
             landscape(services, "landscapeGharColorsLight", dark: false, inspect: true),
+            landscape(services, "landscapeGharColorsInspectDark", dark: true, inspect: true),
         ]
     }
 

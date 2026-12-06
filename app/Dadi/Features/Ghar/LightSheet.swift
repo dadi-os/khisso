@@ -30,8 +30,8 @@ struct LightSheet: View {
             SituationLine(tone: situation.tone, text: situation.text)
         } accessory: {
             if device.has("on_off") {
-                Toggle("Switch \(device.name)", isOn: Binding { device.isOn == true } set: { _ in store.toggle(device) }).labelsHidden()
-                    .disabled(!device.online)
+                Toggle("Switch \(device.name)", isOn: Binding { device.isLit } set: { _ in store.toggle(device) }).labelsHidden()
+                    .disabled(!device.isReachable)
             }
         } controls: {
             VStack(alignment: .leading, spacing: SheetLayout.gap) {
@@ -42,8 +42,8 @@ struct LightSheet: View {
                 if modes.contains("hue_sat") { colorSlider(device) }
                 if !presets.isEmpty { presetRow(presets, device) }
             }
-            .disabled(!device.online)
-            .opacity(device.online ? 1 : 0.5)
+            .disabled(!device.isReachable)
+            .opacity(device.isReachable ? 1 : 0.5)
         } facts: {
             FactRow(label: "Tags") { tagsMenu(device) }
             if let model = device.productName { FactRow(label: "Model", value: model) }
@@ -79,7 +79,7 @@ struct LightSheet: View {
 
     private func warmthSlider(_ device: GharDevice) -> some View {
         let range = GharLayout.warmthRange
-        let warmth = (1_000_000 / (device.number("color_temp") ?? Double(GharLayout.eveningMireds)) - range.lowerBound) / (range.upperBound - range.lowerBound)
+        let warmth = ((device.number("color_temp").map { 1_000_000 / $0 } ?? GharLayout.defaultKelvin) - range.lowerBound) / (range.upperBound - range.lowerBound)
         return GradientSlider(
             title: "Warmth",
             fraction: warmth,
@@ -127,7 +127,7 @@ struct LightSheet: View {
 
     /// What the light's header says: whether it is on and how bright, off, or out of reach.
     static func situation(_ device: GharDevice) -> (tone: SituationTone, text: String) {
-        guard device.online else { return (.late, "Unreachable") }
+        guard device.isReachable else { return (.late, "Unreachable") }
         guard device.isOn == true else { return (.rest, "Off") }
         guard device.has("level"), let level = device.number("brightness") else { return (.live, "On") }
         return (.live, "On · \(Int(level.rounded()))%")
@@ -136,7 +136,7 @@ struct LightSheet: View {
     /// The Tags value: a menu that adds the light to a tag or takes it off, or makes a new tag with it.
     private func tagsMenu(_ device: GharDevice) -> some View {
         Menu {
-            ForEach(GharLayout.tags(store.devices)) { candidate in
+            ForEach(GharHouse.tagGroups(store.devices)) { candidate in
                 Toggle(candidate.name, isOn: Binding(get: { device.tagNames.contains(candidate.name) }, set: { joined in
                     let next = joined ? device.tagNames + [candidate.name] : device.tagNames.filter { $0 != candidate.name }
                     Task { await store.setTags(next, on: device) }
