@@ -294,6 +294,14 @@ import Testing
 
     // MARK: Logging
 
+    /// How dadi is reached is one build-time choice: only Engine.swift reads the flag, and only the engine files name an engine.
+    @Test func theEngineIsChosenInOnePlace() {
+        let engineFiles: Set<String> = ["Core/Connection/Engine.swift", "Core/Connection/TunnelEngine.swift", "Core/Connection/InAppNode.swift"]
+        let flag = SourceTree.files.filter { $0.path != "Core/Connection/Engine.swift" && $0.code.contains { $0.contains("DADI_VPN") } }.map(\.path)
+        let naming = SourceTree.files.filter { !engineFiles.contains($0.path) && $0.code.contains { $0.contains("TunnelEngine") || $0.contains("InAppNode") } }.map(\.path)
+        #expect(flag.isEmpty && naming.isEmpty, "reach dadi through `Engine`; the flag and the engines stay in Core/Connection:\n    \((flag + naming).joined(separator: "\n    "))")
+    }
+
     @Test func noPrintStatements() {
         let offenders = SourceTree.files.flatMap { file in
             file.code.enumerated().filter { $0.element.contains("print(") && !$0.element.contains("fingerprint(") }.map { "\(file.path):\($0.offset + 1)" }

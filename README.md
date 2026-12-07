@@ -2,14 +2,14 @@
 
 Khisso is dadi's app for iPhone and Apple Watch (shown as dadi; khisso is the internal name), and the network layer that joins the phone to dadi. It is the phone's own product: the device that is always on you, and what the watch and later wearables tether to. The Mac, Windows and Linux use thaali. See the Khisso and dadi Tunnel specs.
 
-The network layer runs dadi's Tailscale node against the box's Headscale, so the app never touches networking itself. On iOS it is the engine inside the dadi packet-tunnel extension (the OS lists it as a VPN named dadi) or, for builds signed without the Network Extension entitlement, an in-app node that only the app's own traffic uses. The watch has no node: the iPhone app relays for it. Desktops are thaali's, which runs the stock `tailscaled` itself.
+The network layer runs dadi's Tailscale node against the box's Headscale, so the app never touches networking itself. On iOS it is the engine inside the dadi packet-tunnel extension (the OS lists it as a VPN named dadi, routes only `*.dadi` and 100.64.0.0/10 through it, and the app's extensions reach the box over it) or, for builds signed without the Network Extension entitlement, an in-app node that only the app's own traffic uses. The build chooses between them (`DADI_VPN`, below); there is no runtime fallback. The watch has no node: the iPhone app relays for it. Desktops are thaali's, which runs the stock `tailscaled` itself.
 
 ## Dependencies
 
 - Headscale on the box (the control server in each setup code).
 - Tailscale `v1.82.0` (`tailscale.com`), used as a library: `ipn/ipnlocal`, `wgengine`, `ipn/store`, `wgengine/router`, and `tsnet` for the in-app node.
 - MarkdownView `3.0.0` (`github.com/LiYanan2004/MarkdownView`, MIT, on swift-markdown with Highlightr and SwiftMath) renders agent messages on the iPhone: CommonMark and GitHub tables, task lists, strikethrough and autolinks, LaTeX math (`\(…\)`, `$$…$$`, `\[…\]`, and `$…$` only when it reads as LaTeX, by thaali's rule, so prices stay prices), highlighted code, links, images and SVG, matching thaali's Streamdown. The watch does not link it (it cannot typeset math there); its previews, and the list's, read math as Unicode.
-- Apple: NetworkExtension, with an app signed for the Network Extension entitlement that embeds the extension. The in-app node needs no entitlement. WatchConnectivity between the iPhone and the watch.
+- Apple: NetworkExtension, with an app and extension signed for the Network Extension entitlement (`packet-tunnel-provider`) and the App Group `group.com.dadi.khisso`, which needs the paid Developer Program (see Enabling the VPN). The in-app node needs no entitlement. WatchConnectivity between the iPhone and the watch.
 
 ## Layout
 
@@ -19,15 +19,16 @@ khisso/
   internal/inapp/     the in-app node: tsnet, a loopback CONNECT proxy to *.dadi, MagicDNS lookups
   internal/utun/      finds the extension's utun descriptor
   cmd/dadi/           C interface, built into Dadi.xcframework
-  apple/              DadiTunnel Swift package: the packet-tunnel provider
+  apple/              DadiTunnel Swift package: DadiTunnel (the packet-tunnel provider, iOS only, over the Go node) and DadiTunnelCore (the VPN profile, its configuration handoff and the tunnel's network settings; no Go, linked by the app and tested on the Mac with `swift test`)
   app/                the dadi app for iPhone and its watch app (XcodeGen project.yml)
     Dadi/Types/       shared contracts: Hath, Yaad timeline, Ghar, Chaavi and Nas, Hath's agent presence (AgentState, Presence, AgentThought, ThreadItem, WorkBlock: read from Hath, never derived on the phone), plus values derived from the contracts (LightPreset)
     Dadi/Design/      tokens only: type scale (text styles, Dynamic Type), 4 pt Spacing, radii, motion with Reduce Motion read in one place, haptics; the field and reveal
-    Dadi/Core/        API clients (one per service) and ReconnectingStream, Connection (setup code, in-app node), the watch link, orientation, the app delegate, Push (registration, notification delegate, the extension's fetch), the Inbox upload
+    Dadi/Core/        API clients (one per service) and ReconnectingStream, Connection (setup code, the engine: in-app node or device VPN), the watch link, orientation, the app delegate, Push (registration, notification delegate, the extension's fetch), the Inbox upload
     Dadi/Components/  shared views in role folders: Agent, Controls, Files, Markdown, Sheets, States, Surfaces, Tasks, Thread (composer, camera)
     Dadi/Stores/      @MainActor domain stores that own their client, load state and stream: Threads, Agents, Planner, Ghar, Chaavi, System, Files; EventRouter applies Hath's events; DomainStores builds them once and places them in the environment
     Dadi/Features/    one folder per domain, composing components and reading stores: Join, Dadi (Agents list, router dock), Thread, Agent, Planner, Ghar, Chaavi, System, Watch (the relay); no feature uses another
     Dadi/App/         the shell that assembles the features: DadiApp, Home (the tab bar and each tab's navigation stack, the Agents stack or split view), the dock accessory; nothing below it uses it
+    DadiTunnel/       the packet-tunnel extension (product DadiTunnel, com.dadi.khisso.tunnel): one class, the package's provider
     DadiNotify/       the notification service extension: rewrites an alert push's placeholder into the message (shares Types/PushPayload, Types/MessagePreview and Core/Push/NotificationFetch)
     DadiWatch/        the watch app: Talk to Dadi, Today, Agents, Box (no complications)
     DadiTests/        unit suites, Architecture (the layout rules, read from the sources) and Harness (the screenshot scenes over stubbed services)
@@ -68,10 +69,11 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Scan setup code | Point the camera at the QR from dadi devices add NAME --qr; accepted code celebrates then joins; flashlight button for dim screens | Features/Join/JoinView.swift; Join/QRScanner.swift | setup code (base64 JSON: control URL, preauth key, device name); in-app node | camera permission asked once; invalid code shows reason |
 | Paste setup code | Paste the code from the clipboard when there is no camera or scanning is declined; Scan the code instead switches back | Features/Join/JoinView.swift | same | empty / unreadable / missing-field messages (SetupCode.Failure) |
 | Setup code storage | Code is saved in the data-protection Keychain, this device only; a pasted code replaces the node state so the key registers a fresh device | Core/Connection/SetupCode.swift; Connection.join | Keychain | Keychain error surfaced |
-| Connecting screen | One connection model (Core/Connection/Connection.swift), an explicit state machine (needs setup, checking, connected, disconnected, connecting, failed, off) whose states move only through `State.next(on:)` on named events, which the in-app node drives today and the device VPN will drive unchanged. Every launch shows only the દાદી mark, breathing while it checks whether the tunnel is up without starting it: up goes straight in; down (always, with the in-app node, which does not outlive the app) finishes the breath at its rest and then the power button (PowerButton, glass with a light green hue) and Forget this device rise in at the bottom. Power hides them and the mark breathes while an attempt runs (a node that does not start is started again after 1 s, doubling to 15 s, logged); one that has not reached dadi in 20 s rests the same way with Unable to establish connection under the power button until the next attempt. Tapping the mark does what power does, with no visible hint (VoiceOver: Connect to dadi). Powering off from System blurs Home away and the mark arrives, checks, and rests off; off is remembered across launches and never connects by itself. Reduce Motion: no breath, every change instant | Features/Join/ConnectingView.swift; Core/Connection/Connection.swift | Hath GET /health through the in-app node (CONNECT proxy to *.dadi) | checking; connecting; disconnected, failed (toast), off (power, Forget) |
-| Forget this device | With the power button whenever dadi is down, Forget this device confirms; it stops the node and deletes the code, the node state and power off, then removes the phone's push token from Hath (over the device's own route, since the node is stopped; a failure is logged, `push_unregister_failed`) and clears delivered notifications. Reachable only from the mark screen | Features/Join/ConnectingView.swift; Connection.forget | local only | confirmation dialog |
+| Connecting screen | One connection model (Core/Connection/Connection.swift), an explicit state machine (needs setup, checking, connected, disconnected, connecting, failed, off) whose states move only through `State.next(on:)` on named events, which either engine drives unchanged (the in-app node, or the device VPN when the build has it). Every launch shows only the દાદી mark, breathing while it checks whether the tunnel is up without starting it: up goes straight in; down (always, with the in-app node, which does not outlive the app; with the VPN, usually up already, since Connect On Demand brought it up) finishes the breath at its rest and then the power button (PowerButton, glass with a light green hue) and Forget this device rise in at the bottom. Power hides them and the mark breathes while an attempt runs (a node that does not start is started again after 1 s, doubling to 15 s, logged); one that has not reached dadi in 20 s rests the same way with Unable to establish connection under the power button until the next attempt. Tapping the mark does what power does, with no visible hint (VoiceOver: Connect to dadi). Powering off from System blurs Home away and the mark arrives, checks, and rests off; off is remembered across launches and never connects by itself. Reduce Motion: no breath, every change instant | Features/Join/ConnectingView.swift; Core/Connection/Connection.swift | Hath GET /health through the engine (the in-app node's CONNECT proxy to *.dadi, or the VPN) | checking; connecting; disconnected, failed (toast), off (power, Forget) |
+| Forget this device | With the power button whenever dadi is down, Forget this device confirms; it stops the node and deletes the code, the node state and power off, also removes the VPN profile when the build has the VPN, then removes the phone's push token from Hath (over the device's own route, since the node is stopped; a failure is logged, `push_unregister_failed`) and clears delivered notifications. Reachable only from the mark screen | Features/Join/ConnectingView.swift; Connection.forget | local only | confirmation dialog |
 | Automatic reconnect | Node restarts when it failed to start or Hath has been quiet a minute; a foreground return checks at once and restarts a suspended node on the first miss, while Home stays on screen under the quiet reconnecting state; the service clients share one Transport (Core/API/Transport.swift) whose session Connection swaps when the node is replaced, so stores, views, navigation and drafts keep their identity and reload when the streams reconnect; online forgives missed checks | Core/Connection/Connection.swift (watch, refresh, check) | Hath GET /health | connecting / failed(message) / online states |
 | In-app node | Tailscale node inside the app (no Network Extension entitlement needed); only *.dadi and 100.64.0.0/10 are proxied | Core/Connection/InAppNode.swift; internal/inapp | Headscale via control URL | failed(message) retried |
+| Device VPN | With `DADI_VPN` the engine is the dadi packet-tunnel extension instead (Core/Connection/Engine.swift is the one place the build chooses; the Transport takes a plain session because the system routes `*.dadi`). The app installs the VPN profile from the saved setup code (named dadi in Settings; the first install asks the system's consent), turns the tunnel on and off, and follows its status: starting is connecting, running is up once Hath answers, down with an error is lost. Connect On Demand (connect for any domain and interface) brings it back by itself; power off, and a failed attempt, save the profile with on demand disabled so it stays down until power or the mark asks; Forget removes the profile and the node state | Core/Connection/TunnelEngine.swift; Core/Connection/Engine.swift; DadiTunnel/TunnelProvider.swift (the provider itself is in the apple/ package) | the extension's `dadi_start` / `dadi_status`; Headscale via control URL | connecting; failed (20 s); off; the extension's error is read with `fetchLastDisconnectError` and logged |
 
 ### Home (the phone's home surfaces)
 
@@ -371,7 +373,8 @@ One owner per concern: state views in States, every sheet through DetailSheet wi
 
 There is no environment configuration.
 
-- **Extension:** the app writes `control_url`, `hostname`, `app_group` and `keychain_group` into the VPN configuration's `providerConfiguration`; the auth key lives in the shared Keychain (service `com.dadi.tunnel`, account `auth_key`); node state is `tailscale/` in the app-group container. A missing value fails the tunnel start with its name.
+- **Build:** `Signing.xcconfig` (gitignored; `Signing.xcconfig.example` documents each line) carries `DEVELOPMENT_TEAM`, `DADI_ENTITLEMENTS` (the app's entitlements file), `DADI_TUNNEL_ENTITLEMENTS` (the extension's) and `DADI_COMPILATION_CONDITIONS = DADI_VPN` (the engine). All but the team are off by default.
+- **Extension:** the app writes `control_url`, `hostname` and, until the node has registered, `auth_key` (the setup code's three fields) into the VPN profile's `providerConfiguration`, so no Keychain sharing is needed; node state is `tailscale/` in the App Group `group.com.dadi.khisso` container, which the app clears on join and Forget. A missing value fails the tunnel start with its name. The tunnel's memory is bounded by `debug.SetMemoryLimit` (36 MiB) in `dadi_start`, under iOS's 50 MB cap for a packet tunnel.
 - **In-app node:** `dadi_app_start` takes the same `node.Config` JSON (`control_url`, `hostname`, `auth_key`, `state_dir`) and returns the proxy port. The app points its HTTP client's CONNECT proxy at `127.0.0.1:<port>`; the proxy refuses any target that is not `*.dadi` or a `100.64.0.0/10` address.
 
 The auth key is used only for the first login. A saved node restarts with its own key, so an expired setup code never breaks a restart.
@@ -392,14 +395,31 @@ Without a simulator runtime, run unit tests and screenshots on the tethered iPho
 ```sh
 go test ./...
 ./scripts/build-xcframework.sh          # build/Dadi.xcframework
+(cd apple && swift test)                                                                # DadiTunnelCore on the Mac
 (cd apple && xcodebuild -scheme DadiTunnel -destination 'generic/platform=iOS' build)   # DadiTunnel against the local xcframework
 ```
+
+## Enabling the VPN
+
+The VPN is built and compiled, but nothing signs or runs it until the account exists. After enrolling in the Apple Developer Program:
+
+1. Set `DEVELOPMENT_TEAM` in `app/Signing.xcconfig` to the paid team.
+2. In Certificates, Identifiers & Profiles, register the App Group `group.com.dadi.khisso`, then the App IDs `com.dadi.khisso` (capabilities: Network Extensions, App Groups, Push Notifications), `com.dadi.khisso.tunnel` (Network Extensions, App Groups) and `com.dadi.khisso.notify` (as the push work needs). `com.dadi.khisso.watchkitapp` is unchanged. Let Xcode's automatic signing create the profiles.
+3. Add to `app/Signing.xcconfig`:
+   ```
+   DADI_ENTITLEMENTS = Dadi.entitlements
+   DADI_TUNNEL_ENTITLEMENTS = Tunnel.entitlements
+   DADI_COMPILATION_CONDITIONS = DADI_VPN
+   ```
+4. `(cd app && xcodegen generate)`, archive and upload to TestFlight. The first launch asks the system's consent to add the dadi VPN; after that it starts by itself.
+
+Chaavi and Files extensions will share `group.com.dadi.khisso` and reach the box at `http://*.dadi` over the VPN. The simulator cannot run a packet tunnel; the VPN engine is checked on a device only.
 
 ## CI / CD
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `ci.yml` → `ci` | PR + push to `main` | `go vet` and `go test`; build `Dadi.xcframework`; compile DadiTunnel; test the app (`DadiTests` only) in the iOS Simulator and build it, with the watch app, for iOS, unsigned |
+| `ci.yml` → `ci` | PR + push to `main` | `go vet` and `go test`; build `Dadi.xcframework`; `swift test` DadiTunnelCore; compile DadiTunnel; test the app (`DadiTests` only) in the iOS Simulator and build it, with the watch app, for iOS, unsigned |
 | `ci.yml` → `publish` | `main` after `ci` | GitHub Release `khisso-network-<sha>` with the xcframework and its checksum |
 
 ## Logging / error codes

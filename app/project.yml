@@ -9,6 +9,8 @@ packages:
   MarkdownView:
     url: https://github.com/LiYanan2004/MarkdownView
     exactVersion: 3.0.0
+  DadiTunnel:
+    path: ../apple
 configFiles:
   Debug: Signing.xcconfig
   Release: Signing.xcconfig
@@ -32,10 +34,14 @@ targets:
       - package: MarkdownView
       - target: DadiWatch
       - target: DadiNotify
+      - target: DadiTunnel
+      - package: DadiTunnel
+        product: DadiTunnelCore
     settings:
       base:
         PRODUCT_NAME: dadi
         PRODUCT_MODULE_NAME: Khisso
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(DADI_COMPILATION_CONDITIONS)
         PRODUCT_BUNDLE_IDENTIFIER: com.dadi.khisso
         CODE_SIGN_ENTITLEMENTS: $(DADI_ENTITLEMENTS)
         MARKETING_VERSION: "0.1.0"
@@ -144,6 +150,32 @@ targets:
             dadi:
               NSIncludesSubdomains: true
               NSExceptionAllowsInsecureHTTPLoads: true
+  DadiTunnel:
+    type: app-extension
+    platform: iOS
+    sources: [DadiTunnel]
+    dependencies:
+      - package: DadiTunnel
+        product: DadiTunnel
+    settings:
+      base:
+        PRODUCT_NAME: DadiTunnel
+        PRODUCT_MODULE_NAME: KhissoTunnel
+        PRODUCT_BUNDLE_IDENTIFIER: com.dadi.khisso.tunnel
+        CODE_SIGN_ENTITLEMENTS: $(DADI_TUNNEL_ENTITLEMENTS)
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+    info:
+      path: DadiTunnel/Info.plist
+      properties:
+        CFBundleDisplayName: dadi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TunnelProvider
   DadiTests:
     type: bundle.unit-test
     platform: iOS

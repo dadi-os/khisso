@@ -1,34 +1,20 @@
+// The xcframework has iOS slices only, so the provider compiles for iOS; `swift test` on the Mac builds this target empty and
+// tests DadiTunnelCore.
+#if os(iOS)
 import Dadi
+import DadiTunnelCore
 import Foundation
 import NetworkExtension
 import os
-import Security
 
-/// The dadi packet-tunnel provider shared by the Mac system extension and the
-/// iPhone app extension. It runs dadi's node on the tunnel and applies the
-/// addresses, peer routes and `*.dadi` DNS the node reports.
+/// The dadi packet-tunnel provider, the iPhone app extension's principal class. It runs dadi's node on the tunnel and applies
+/// the addresses, the mesh route and the `*.dadi` DNS the node reports (`TunnelNetwork`). The app writes its configuration
+/// (`TunnelConfiguration`) into the VPN profile; the node's state lives in the app group's container.
 open class PacketTunnelProvider: NEPacketTunnelProvider {
-    /// Keys the app writes into `providerConfiguration`.
-    public enum ConfigKey {
-        public static let controlURL = "control_url"
-        public static let hostname = "hostname"
-        public static let appGroup = "app_group"
-        public static let keychainGroup = "keychain_group"
-    }
-
-    /// The Keychain item holding the device's auth key from its setup code.
-    public enum AuthKeyItem {
-        public static let service = "com.dadi.tunnel"
-        public static let account = "auth_key"
-    }
-
     /// Messages the app sends through `sendProviderMessage`.
     public enum AppMessage {
         public static let status = Data("status".utf8)
     }
-
-    private static let mtu: NSNumber = 1280
-    private static let magicDNS = "100.100.100.100"
 
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.dadi.tunnel", category: "tunnel")
     private let settingsQueue = DispatchQueue(label: "com.dadi.tunnel.settings")
@@ -36,9 +22,9 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 
     open override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         do {
-            let config = try nodeConfig()
-            tunnelRemoteAddress = try controlHost(config["control_url"] ?? "")
-            let json = try JSONSerialization.data(withJSONObject: config)
+            let configuration = try TunnelConfiguration(providerConfiguration: (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration)
+            tunnelRemoteAddress = try configuration.controlHost
+            let json = try JSONSerialization.data(withJSONObject: configuration.nodeConfig(stateDirectory: try Self.stateDirectory()))
             guard let text = String(data: json, encoding: .utf8) else {
                 throw TunnelError.config("node config is not UTF-8")
             }
@@ -55,6 +41,7 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     open override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
+        log.info("stopping, reason \(reason.rawValue, privacy: .public)")
         dadi_stop()
         completionHandler()
     }
@@ -75,86 +62,27 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
         completionHandler?(Data(String(cString: status).utf8))
     }
 
-    /// Builds the node config from the VPN configuration, the app group and the Keychain.
-    private func nodeConfig() throws -> [String: String] {
-        guard let proto = protocolConfiguration as? NETunnelProviderProtocol,
-              let provider = proto.providerConfiguration else {
-            throw TunnelError.config("the VPN configuration has no provider configuration")
+    /// The node's state directory in the app group's container, which the app also clears on Forget.
+    private static func stateDirectory() throws -> URL {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: TunnelConfiguration.appGroup) else {
+            throw TunnelError.config("app group \(TunnelConfiguration.appGroup) is not available to this extension")
         }
-        func required(_ key: String) throws -> String {
-            guard let value = provider[key] as? String, !value.isEmpty else {
-                throw TunnelError.config("\(key) is missing from the VPN configuration")
-            }
-            return value
-        }
-        let appGroup = try required(ConfigKey.appGroup)
-        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else {
-            throw TunnelError.config("app group \(appGroup) is not available to this extension")
-        }
-        return [
-            "control_url": try required(ConfigKey.controlURL),
-            "hostname": try required(ConfigKey.hostname),
-            "auth_key": try Self.authKey(accessGroup: try required(ConfigKey.keychainGroup)),
-            "state_dir": container.appendingPathComponent("tailscale", isDirectory: true).path,
-        ]
+        return container.appendingPathComponent(TunnelConfiguration.stateDirectoryName, isDirectory: true)
     }
 
-    /// The auth key from the shared Keychain, or an empty string when the device
-    /// already has a saved node and the key was removed.
-    private static func authKey(accessGroup: String) throws -> String {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: AuthKeyItem.service,
-            kSecAttrAccount as String: AuthKeyItem.account,
-            kSecAttrAccessGroup as String: accessGroup,
-            kSecReturnData as String: true,
-        ]
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        switch status {
-        case errSecSuccess:
-            guard let data = item as? Data, let key = String(data: data, encoding: .utf8) else {
-                throw TunnelError.config("the auth key in the Keychain is not text")
-            }
-            return key
-        case errSecItemNotFound:
-            return ""
-        default:
-            throw TunnelError.config("Keychain read failed (\(status))")
-        }
-    }
-
-    private func controlHost(_ controlURL: String) throws -> String {
-        guard let host = URL(string: controlURL)?.host, !host.isEmpty else {
-            throw TunnelError.config("control_url has no host")
-        }
-        return host
-    }
-
-    /// Applies the node's addresses and IPv4 peer routes, with `*.dadi` resolved by MagicDNS.
+    /// Applies the node's addresses and routes, with `*.dadi` resolved by MagicDNS.
     fileprivate func apply(routesJSON: String) {
         settingsQueue.async { [self] in
-            let decoded: RouteSettings
+            let settings: NEPacketTunnelNetworkSettings
             do {
-                decoded = try JSONDecoder().decode(RouteSettings.self, from: Data(routesJSON.utf8))
+                guard let built = try TunnelNetwork.settings(routesJSON: routesJSON, remoteAddress: tunnelRemoteAddress) else {
+                    return
+                }
+                settings = built
             } catch {
                 log.error("unreadable route settings \(routesJSON, privacy: .public): \(String(describing: error), privacy: .public)")
                 return
             }
-            let addresses = decoded.localAddrs.compactMap(IPv4Prefix.init).filter { $0.bits == 32 }
-            guard !addresses.isEmpty else {
-                return
-            }
-            let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: tunnelRemoteAddress)
-            let ipv4 = NEIPv4Settings(addresses: addresses.map(\.address), subnetMasks: addresses.map(\.mask))
-            ipv4.includedRoutes = decoded.routes.compactMap(IPv4Prefix.init).map {
-                NEIPv4Route(destinationAddress: $0.address, subnetMask: $0.mask)
-            }
-            settings.ipv4Settings = ipv4
-            let dns = NEDNSSettings(servers: [Self.magicDNS])
-            dns.matchDomains = ["dadi"]
-            settings.dnsSettings = dns
-            settings.mtu = Self.mtu
             let done = DispatchSemaphore(value: 0)
             setTunnelNetworkSettings(settings) { [log] error in
                 if let error {
@@ -199,54 +127,6 @@ open class PacketTunnelProvider: NEPacketTunnelProvider {
 /// back from Go threads; mutable state is confined to `settingsQueue`.
 extension PacketTunnelProvider: @unchecked Sendable {}
 
-/// A failure starting the tunnel, shown to the user by the app.
-public enum TunnelError: LocalizedError {
-    case config(String)
-    case node(String)
-
-    public var errorDescription: String? {
-        switch self {
-        case .config(let message): return "dadi tunnel configuration: \(message)"
-        case .node(let message): return "dadi could not start: \(message)"
-        }
-    }
-}
-
-/// The JSON the node sends to `on_routes`.
-private struct RouteSettings: Decodable {
-    let localAddrs: [String]
-    let routes: [String]
-
-    enum CodingKeys: String, CodingKey {
-        case localAddrs = "local_addrs"
-        case routes
-    }
-}
-
-/// An IPv4 CIDR as NetworkExtension wants it: address and dotted mask.
-private struct IPv4Prefix {
-    let address: String
-    let bits: Int
-
-    init?(_ cidr: String) {
-        let parts = cidr.split(separator: "/")
-        guard parts.count == 2, let bits = Int(parts[1]), (0...32).contains(bits) else {
-            return nil
-        }
-        let octets = parts[0].split(separator: ".")
-        guard octets.count == 4, octets.allSatisfy({ UInt8($0) != nil }) else {
-            return nil
-        }
-        self.address = String(parts[0])
-        self.bits = bits
-    }
-
-    var mask: String {
-        let value: UInt32 = bits == 0 ? 0 : UInt32.max << (32 - UInt32(bits))
-        return [24, 16, 8, 0].map { String((value >> UInt32($0)) & 0xff) }.joined(separator: ".")
-    }
-}
-
 private func provider(_ context: UnsafeMutableRawPointer?) -> PacketTunnelProvider {
     Unmanaged<PacketTunnelProvider>.fromOpaque(context!).takeUnretainedValue()
 }
@@ -262,3 +142,4 @@ private let onChange: dadi_change_fn = { context in
 private let onLog: dadi_text_fn = { context, text in
     provider(context).logLine(String(cString: text!))
 }
+#endif

@@ -6,23 +6,11 @@ import os
 /// dadi's node running inside the app (Dadi.xcframework's dadi_app_* calls).
 /// Only the app's own traffic reaches dadi, through the node's loopback
 /// CONNECT proxy; `session` is the URLSession wired to it.
-final class InAppNode: @unchecked Sendable {
-    /// The node's state as the app shows it (node.Status in Go).
-    struct Status: Decodable, Sendable, Equatable {
-        /// One peer on the mesh, with its address and whether it is reachable.
-        struct Peer: Decodable, Sendable, Equatable {
-            let name: String
-            let ip: String
-            let online: Bool
-        }
-
+final class InAppNode: DadiEngine, @unchecked Sendable {
+    /// The node's state as the app shows it (node.Status in Go); the connection reads `EngineStatus` of it.
+    private struct Status: Decodable {
         let backendState: String
-        let hostname: String
-        let selfIp: String
-        let peers: [Peer]
         let lastError: String
-
-        var running: Bool { backendState == "Running" }
     }
 
     /// Why the node failed, in its own words.
@@ -34,22 +22,24 @@ final class InAppNode: @unchecked Sendable {
     private static let log = Logger(subsystem: "com.dadi.khisso", category: "node")
 
     private let onChange: @Sendable () -> Void
-    private(set) var session: URLSession!
+    private var proxied: URLSession!
+    /// The session wired to the node's proxy; set before `start` returns.
+    var session: URLSession { proxied }
 
     private init(onChange: @escaping @Sendable () -> Void) {
         self.onChange = onChange
     }
 
-    /// Starts the node with `code` and its state under `stateDirectory`.
+    /// Starts the node with `code` and its state under `stateDirectory()`.
     /// `onChange` runs on a node thread whenever its state, peers or last error
     /// change.
-    static func start(code: SetupCode, stateDirectory: URL, onChange: @escaping @Sendable () -> Void) throws -> InAppNode {
+    static func start(code: SetupCode, onChange: @escaping @Sendable () -> Void) throws -> InAppNode {
         let node = InAppNode(onChange: onChange)
         let config: [String: String] = [
             "control_url": code.controlUrl,
             "hostname": code.nodeName,
             "auth_key": code.authKey,
-            "state_dir": stateDirectory.path,
+            "state_dir": try stateDirectory().path,
         ]
         let json = String(decoding: try JSONSerialization.data(withJSONObject: config), as: UTF8.self)
         let context = Unmanaged.passUnretained(node).toOpaque()
@@ -62,17 +52,36 @@ final class InAppNode: @unchecked Sendable {
         let configuration = URLSessionConfiguration.default
         configuration.proxyConfigurations = [proxy]
         configuration.waitsForConnectivity = false
-        node.session = URLSession(configuration: configuration)
+        node.proxied = URLSession(configuration: configuration)
         return node
     }
 
+    /// The in-app node does not outlive the app, so there is never one to attach to.
+    static func attach(onChange: @escaping @Sendable () -> Void) async -> InAppNode? { nil }
+
+    /// Where the node keeps its identity: Application Support/dadi/node.
+    static func stateDirectory() throws -> URL {
+        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        return support.appending(path: "dadi/node", directoryHint: .isDirectory)
+    }
+
+    /// Removes the node's state directory; one that does not exist is already removed.
+    static func removeState() throws {
+        let url = try stateDirectory()
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+    }
+
+    /// The in-app node leaves nothing with the system.
+    static func removeProfile() {}
+
     /// The node's current status.
-    func status() throws -> Status {
+    func status() throws -> EngineStatus {
         guard let raw = dadi_app_status() else {
             throw NodeError(message: Self.lastError())
         }
         defer { dadi_free(raw) }
-        return try JSONDecoder.snakeCase.decode(Status.self, from: Data(String(cString: raw).utf8))
+        let status = try JSONDecoder.snakeCase.decode(Status.self, from: Data(String(cString: raw).utf8))
+        return EngineStatus(running: status.backendState == "Running", lastError: status.lastError)
     }
 
     /// Stops the node and its proxy, cancelling what is in flight through it. The session is cancelled, not invalidated: a

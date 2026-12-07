@@ -2,13 +2,14 @@ import Foundation
 import Observation
 import os
 
-/// This device's connection to dadi, the one model every screen reads: its setup code, the in-app node, and whether Hath
-/// answers through it. Its states move only through `State.next(on:)`. A launch (and a power off) checks whether the tunnel
+/// This device's connection to dadi, the one model every screen reads: its setup code, the engine that reaches dadi (the in-app
+/// node, or the device VPN when the build has the Network Extension entitlement; see `Engine`), and whether Hath answers
+/// through it. Its states move only through `State.next(on:)`. A launch (and a power off) checks whether the tunnel
 /// is up, without starting it: up goes straight in; down rests as `disconnected` (or `off`) until power or the mark asks.
 /// An attempt that has not reached dadi within `attemptLimit` stops as `failed`. Once connected, a drop is retried quietly
 /// for as long as it lasts. Power off stops the node and is remembered across launches; a failed attempt is not. While the
 /// app is in front, `watch` keeps asking, so a box that restarts or a node that wakes from suspension comes back without a
-/// tap. The node is the only part that knows how dadi is reached: the device-level VPN that replaces it drives these states.
+/// tap. The engine is the only part that knows how dadi is reached; either one drives these states unchanged.
 @MainActor
 @Observable
 final class Connection {
@@ -83,7 +84,7 @@ final class Connection {
     /// When an online connection stopped hearing from dadi; nil while online or before it has ever been online.
     private(set) var interruptedAt: Date?
 
-    private var node: InAppNode?
+    private var node: Engine?
     /// When the attempt in progress began; nil once it reached dadi, so a later drop is retried without a bound.
     private var attemptStarted: ContinuousClock.Instant?
     /// The node could not start and is started again after `startWait`, which grows with each failure.
@@ -176,6 +177,13 @@ final class Connection {
     func checkTunnel() async {
         guard state == .checking else { return }
         var up = false
+        if node == nil, let attached = await Engine.attach(onChange: onNodeChange) {
+            if Self.poweredOff {
+                attached.stop()
+            } else if let code = try? SetupStore.load() {
+                adopt(attached, named: code.nodeName)
+            }
+        }
         if node != nil, let hath = services?.hath {
             up = (try? await hath.health(timeout: Self.checkTimeout)) != nil
         }
@@ -202,7 +210,7 @@ final class Connection {
         let code = try SetupCode(pasted: pasted)
         stopNode()
         dropServices()
-        try FileManager.default.removeItemIfPresent(at: try Self.stateDirectory())
+        try Engine.removeState()
         try SetupStore.save(code)
         Self.poweredOff = false
         attemptStarted = .now
@@ -222,7 +230,8 @@ final class Connection {
         dropServices()
         do {
             try SetupStore.delete()
-            try FileManager.default.removeItemIfPresent(at: try Self.stateDirectory())
+            try Engine.removeState()
+            Engine.removeProfile()
             startFailed = false
             nextStart = nil
             apply(.forgot)
@@ -319,17 +328,24 @@ final class Connection {
         unansweredSince = nil
         awaitingFirstAnswerAfterForeground = false
         misses = 0
-        nodeName = code.nodeName
-        let started = try InAppNode.start(code: code, stateDirectory: try Self.stateDirectory()) { [weak self] in
-            Task { @MainActor in self?.nodeChanged() }
-        }
+        adopt(try Engine.start(code: code, onChange: onNodeChange), named: code.nodeName)
+        log.info("node started as \(code.nodeName, privacy: .public)")
+    }
+
+    /// What the engine calls on any thread when its state changes.
+    private var onNodeChange: @Sendable () -> Void {
+        { [weak self] in Task { @MainActor in self?.nodeChanged() } }
+    }
+
+    /// Makes `started` the running engine and sends the service clients through its session.
+    private func adopt(_ started: Engine, named name: String) {
         node = started
+        nodeName = name
         if let services {
             services.transport.replace(with: started.session)
         } else {
             services = Services(session: started.session)
         }
-        log.info("node started as \(code.nodeName, privacy: .public)")
     }
 
     private func nodeChanged() {
@@ -444,19 +460,5 @@ final class Connection {
         nextStart = .now + wait
         log.error("the node did not start (again in \(wait.components.seconds, privacy: .public) s): \(error.localizedDescription, privacy: .public)")
         apply(.lost(detail: error.localizedDescription))
-    }
-
-    /// Where the node keeps its identity: Application Support/dadi/node.
-    static func stateDirectory() throws -> URL {
-        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        return support.appending(path: "dadi/node", directoryHint: .isDirectory)
-    }
-}
-
-private extension FileManager {
-    /// Removes `url`; a path that does not exist is already removed.
-    func removeItemIfPresent(at url: URL) throws {
-        guard fileExists(atPath: url.path) else { return }
-        try removeItem(at: url)
     }
 }

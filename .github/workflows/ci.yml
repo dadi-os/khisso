@@ -29,6 +29,10 @@ jobs:
       - name: Build Dadi.xcframework
         run: ./scripts/build-xcframework.sh
 
+      - name: Test DadiTunnelCore
+        working-directory: apple
+        run: swift test
+
       - name: Build DadiTunnel
         working-directory: apple
         run: xcodebuild -scheme DadiTunnel -destination 'generic/platform=iOS' build
