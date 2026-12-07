@@ -111,7 +111,7 @@ struct PlannerPage: View {
             if model.loaded {
                 FeedBanner(online: online, error: model.plansError, readAt: model.readAt).padding(.horizontal, Spacing.x4).padding(.top, Spacing.x2)
             }
-            if let failure = model.actions.attendedFailure {
+            if let failure = model.actions.answerFailure {
                 ProblemLabel(failure).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.x5).padding(.top, Spacing.x2)
             }
         }

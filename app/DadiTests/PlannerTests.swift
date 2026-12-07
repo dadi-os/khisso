@@ -347,9 +347,14 @@ struct YaadRoutesTests {
 }
 
 extension Recorded {
-/// Attendance shows at once, is put back when it is not saved, and RSVP only opens a chat.
+/// Going and attendance each show at once, are saved to Yaad directly, and are put back when they are not saved.
 @MainActor struct PlannerActionsTests {
-    private let notices = Notices()
+    private let notices: Notices
+
+    init() {
+        let manager = UndoManager()
+        notices = Notices(undo: UndoLedger(manager: { manager }))
+    }
 
     private func actions(status: Int = 200, message: @escaping (String, String?) -> Void = { _, _ in }) -> PlannerActions {
         PlannerActions(store: PlannerStore(yaad: YaadClient(session: Recording.session(status: status, reply: status == 200 ? #"{"plan_id":"a","attended":true}"# : #"{"error":{"type":"boom","message":"boom"}}"#))), notices: notices, message: message, reachable: { $0 == "schedule-specialist" }, nameOf: { $0 })
@@ -361,7 +366,7 @@ extension Recorded {
         actions.setAttended(true, on: plan)
         #expect(actions.shown(plan).attended == true)
         try await Task.sleep(for: .milliseconds(300))
-        #expect(Recording.seen.map(\.path) == ["/planner/plans/attended"] && actions.attendedFailure == nil)
+        #expect(Recording.seen.map(\.path) == ["/planner/plans/attended"] && actions.answerFailure == nil)
     }
 
     @Test func anAttendanceAnswerThatFailsIsPutBack() async throws {
@@ -371,22 +376,61 @@ extension Recorded {
         #expect(actions.shown(plan).attended == true)
         try await Task.sleep(for: .milliseconds(400))
         #expect(actions.shown(plan).attended == false)
-        #expect(actions.attendedFailure?.contains("boom") == true)
+        #expect(actions.answerFailure?.contains("boom") == true)
     }
 
-    @Test func goingOpensTheKeepersChatWithTheAnswerReadyAndWritesNothing() {
-        var opened: (String, String?)?
-        let actions = actions { opened = ($0, $1) }
-        let plan = Day.plan("a", "14:00", "15:00", title: "Study block")
-        actions.tell(plan, going: false)
-        #expect(opened?.0 == "schedule-specialist" && opened?.1 == "I’m not going to Study block on Sun, Nov 15")
-        #expect(Recording.seen.isEmpty)
+    @Test func goingShowsAtOnceIsSavedDirectlyAndAsksNoAgent() async throws {
+        var opened = false
+        let actions = actions { _, _ in opened = true }
+        let plan = Day.plan("a", "14:00", "15:00", attended: false)
+        actions.setGoing(.no, on: plan)
+        #expect(actions.shown(plan).rsvp == .no && actions.shown(plan).attended == false)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(Recording.seen.map(\.path) == ["/planner/plans/rsvp"] && Recording.seen.first?.body.contains(#""rsvp":"no""#) == true)
+        #expect(!opened && actions.answerFailure == nil)
+    }
+
+    @Test func clearingGoingSendsNull() async throws {
+        let actions = actions()
+        actions.setGoing(nil, on: Day.plan("a", "14:00", "15:00", rsvp: .yes))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(Recording.seen.first?.body.contains(#""rsvp":null"#) == true)
+    }
+
+    @Test func aGoingAnswerYaadRefusesIsPutBackWithTheReason() async throws {
+        let actions = actions(status: 409)
+        let plan = Day.plan("a", "09:00", "10:00", rsvp: .yes)
+        actions.setGoing(.no, on: plan)
+        #expect(actions.shown(plan).rsvp == .no)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(actions.shown(plan).rsvp == .yes && actions.answerFailure?.contains("boom") == true)
+    }
+
+    @Test func oneAnswerNeverMovesTheOtherAndAReloadSettlesEach() async throws {
+        let actions = actions()
+        let plan = Day.plan("a", "09:00", "10:00")
+        actions.setGoing(.yes, on: plan)
+        actions.setAttended(false, on: plan)
+        #expect(actions.shown(plan).rsvp == .yes && actions.shown(plan).attended == false)
+        actions.settle([plan.answered(rsvp: .yes)])
+        #expect(actions.shown(plan).rsvp == nil && actions.shown(plan).attended == false)
+        try await Task.sleep(for: .milliseconds(300))
+    }
+
+    @Test func aShakeTakesAGoingAnswerBack() async throws {
+        let actions = actions()
+        let plan = Day.plan("a", "14:00", "15:00")
+        actions.setGoing(.yes, on: plan)
+        notices.undo.revert("going-a", as: "Clear Answer")
+        #expect(actions.shown(plan).rsvp == nil)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(Recording.seen.map(\.path) == ["/planner/plans/rsvp", "/planner/plans/rsvp"])
     }
 
     @Test func nobodyIsMessagedForASourceOrARetiredAgent() {
         var opened = false
         let actions = actions { _, _ in opened = true }
-        actions.tell(Day.plan("a", "14:00", "15:00", owner: "manual"), going: true)
+        actions.messageOwner("manual")
         actions.messageOwner("retired-specialist")
         #expect(!opened && actions.agent(for: "manual") == nil && actions.agent(for: "retired-specialist") == nil)
     }
@@ -456,37 +500,43 @@ struct MeetingLinkTests {
 
 
 
-/// How a plan card looks, so Attended reads at a glance: solid and sage with a firm border, never just a small check.
+/// How a plan card looks: Ankur's two answers decide it, and attendance wins.
 struct PlanCardLookTests {
-    @Test func theCardStateFollowsWhatAnkurSaidThenTheClock() {
-        let plan = Day.plan("p", "09:00", "10:00")
-        #expect(PlanCardState.of(plan, state: .past) == .past)
-        #expect(PlanCardState.of(plan, state: .now) == .current)
-        #expect(PlanCardState.of(plan, state: .next) == .upcoming && PlanCardState.of(plan, state: .later) == .upcoming)
-        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", attended: true), state: .past) == .attended)
-        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", attended: true), state: .now) == .attended)
-        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", attended: false), state: .past) == .missed)
-        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", rsvp: .no, attended: true), state: .past) == .declined)
+    @Test func theCardStateFollowsAttendanceThenGoing() {
+        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00")) == .open)
+        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", rsvp: .yes)) == .going)
+        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", rsvp: .no)) == .declined)
+        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", attended: true)) == .attended)
+        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", rsvp: .no, attended: true)) == .attended)
+        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", attended: false)) == .missed)
+        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", rsvp: .yes, attended: false)) == .missed)
+        #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00", rsvp: .no, attended: false)) == .declined)
     }
 
     @Test func anAttendedCardIsSolidFirmlyBorderedAndCaptioned() {
         let attended = PlanCardLook(.attended)
-        #expect(attended.fill == .attended && attended.border == .attended && attended.lineWidth > PlanCardLook(.upcoming).lineWidth)
-        #expect(attended.check && attended.caption == "Attended" && attended.opacity == 1 && !attended.dashed)
+        #expect(attended.fill == .attended && attended.border == .attended && attended.lineWidth > PlanCardLook(.open).lineWidth)
+        #expect(attended.check && attended.caption == "Attended" && attended.opacity == 1 && !attended.hatched)
     }
 
-    @Test func aPastUnansweredCardIsQuietAndADidntAttendCardIsMutedDashedAndStruck() {
-        let past = PlanCardLook(.past)
-        #expect(past.opacity < 1 && !past.dashed && !past.struck && past.caption == nil && !past.check)
-        let missed = PlanCardLook(.missed)
-        #expect(missed.dashed && missed.struck && missed.opacity < 1 && missed.fill == .none && missed.caption == "Didn’t attend")
+    @Test func onlyTheUnansweredCardIsRaisedGoingIsQuietAndNotGoingIsHatched() {
+        #expect(PlanCardLook(.open).raised && !PlanCardLook(.open).muted && PlanCardLook(.open).opacity == 1)
+        let going = PlanCardLook(.going)
+        #expect(!going.raised && going.muted && going.opacity < 1 && !going.hatched)
         let declined = PlanCardLook(.declined)
-        #expect(declined.dashed && !declined.struck)
+        #expect(declined.hatched && declined.muted && declined.fill == .none)
+        let missed = PlanCardLook(.missed)
+        #expect(missed.fill == .missed && !missed.hatched && missed.caption == "Didn’t attend")
+    }
+
+    @Test func thePlanThatIsOnCarriesTheAccentRimOverItsAnswer() {
+        #expect(PlanCardLook(.open, on: true).border == .now && PlanCardLook(.going, on: true).border == .now)
+        #expect(PlanCardLook(.attended, on: true) == PlanCardLook(.attended) && PlanCardLook(.declined, on: true) == PlanCardLook(.declined))
     }
 
     @Test func everyStateLooksDifferent() {
-        let looks = [PlanCardState.upcoming, .current, .past, .attended, .missed, .declined].map { PlanCardLook($0) }
-        #expect(Set(looks.map { "\($0.fill)|\($0.border)|\($0.dashed)|\($0.opacity)|\($0.struck)" }).count == looks.count)
+        let looks = [PlanCardState.open, .going, .declined, .attended, .missed].map { PlanCardLook($0) }
+        #expect(Set(looks.map { "\($0.fill)|\($0.border)|\($0.hatched)" }).count == looks.count)
     }
 }
 

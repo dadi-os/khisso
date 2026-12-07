@@ -35,14 +35,16 @@ enum PlannerDetail: Identifiable, Equatable {
     }
 }
 
-/// What Ankur can do with a plan or task from anywhere on the Planner: tick a task, say whether he attended a plan,
-/// message the agent that keeps either (RSVP only opens that chat with his answer ready; it never writes), and
-/// open directions to a plan's place. Outcomes are said where they happen and posted to the notice stream; nothing is a toast.
+/// What Ankur can do with a plan or task from anywhere on the Planner: tick a task, say whether he is going to a plan and
+/// whether he attended it (both saved to Yaad directly; no agent is asked), message the agent that keeps either, and open
+/// directions to a plan's place. Outcomes are said where they happen and posted to the notice stream; nothing is a toast.
 @MainActor
 @Observable
 final class PlannerActions {
+    /// What Ankur has answered about a plan that Yaad has not yet reported back: each answer he has touched, set or cleared.
     private struct Answer {
-        let value: Bool?
+        var attended: Bool??
+        var rsvp: Rsvp??
     }
 
     let ticker: TaskTicker
@@ -59,8 +61,8 @@ final class PlannerActions {
     var sheet: PlannerSheet?
     /// The task whose popover opens with its date picker showing, as its menu's Pick a day asks.
     var pickingDay: String?
-    /// Why the last attendance answer was not saved.
-    private(set) var attendedFailure: String?
+    /// Why the last answer about a plan (going, attended) was not saved.
+    private(set) var answerFailure: String?
 
     /// - Parameters:
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
@@ -128,67 +130,74 @@ final class PlannerActions {
         message(agent, "Please move \"\(SomedayAsks.cleanTitle(task.title))\" to Someday.")
     }
 
-    /// Opens the keeping agent's chat with "I'm going to ..." or "I'm not going to ..." ready, for Ankur to send.
-    func tell(_ plan: Plan, going: Bool, calendar: Calendar = .current) {
-        guard let agent = agent(for: plan.owner) else { return }
-        sheet = nil
-        message(agent, Self.rsvpMessage(plan, going: going, calendar: calendar))
-    }
-
-    /// "I'm going to Study block on Fri, Nov 20" or "I'm not going to ...".
-    static func rsvpMessage(_ plan: Plan, going: Bool, calendar: Calendar = .current) -> String {
-        let day = plan.startAt.formatted(Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).month(.abbreviated).day())
-        return "I’m \(going ? "going" : "not going") to \(plan.title) on \(day)"
-    }
-
-    /// `plan` with Ankur's unsaved attendance answer over it.
+    /// `plan` with Ankur's unsaved answers over it.
     func shown(_ plan: Plan) -> Plan {
-        answers[plan.id].map { plan.answered(attended: $0.value) } ?? plan
+        guard let answer = answers[plan.id] else { return plan }
+        let attended = answer.attended.map { plan.answered(attended: $0) } ?? plan
+        return answer.rsvp.map { attended.answered(rsvp: $0) } ?? attended
     }
 
-    /// `plans` with each unsaved attendance answer over it.
+    /// `plans` with each unsaved answer over it.
     func shown(_ plans: [Plan]) -> [Plan] {
         plans.map(shown)
     }
 
     /// Records whether Ankur attended `plan` (nil clears it), on screen at once and put back if it is not saved; a failure
-    /// stays as a line on the page and in the plan's popover until the next answer, and is posted to the notice stream.
+    /// stays as a line on the page and in the plan's popover until the next answer, and is posted to the notice stream. A
+    /// shake takes it back.
     func setAttended(_ attended: Bool?, on plan: Plan) {
         let before = shown(plan).attended
         if before != attended {
             notices.undo.record(key: "attended-\(plan.id)", name: attended == nil ? "Clear Attendance" : attended == true ? "Attended" : "Didn’t Attend") { [weak self] in
-                self?.saveAttended(before, on: plan)
+                self?.save(plan, what: "attendance", show: { $0.attended = .some(before) }) { try await $0.setAttended(before, plan: plan.id) }
             } redo: { [weak self] in
-                self?.saveAttended(attended, on: plan)
+                self?.save(plan, what: "attendance", show: { $0.attended = .some(attended) }) { try await $0.setAttended(attended, plan: plan.id) }
             }
         }
-        saveAttended(attended, on: plan)
+        save(plan, what: "attendance", show: { $0.attended = .some(attended) }) { try await $0.setAttended(attended, plan: plan.id) }
     }
 
-    /// Shows the answer at once and saves it, putting it back with the reason if it is not saved.
-    private func saveAttended(_ attended: Bool?, on plan: Plan) {
+    /// Records whether Ankur is going to `plan` (nil clears it), the same way: on screen at once, put back with the reason
+    /// if Yaad refuses it (a plan that has ended takes no yes or no), and taken back by a shake.
+    func setGoing(_ rsvp: Rsvp?, on plan: Plan) {
+        let before = shown(plan).rsvp
+        if before != rsvp {
+            notices.undo.record(key: "going-\(plan.id)", name: rsvp == nil ? "Clear Answer" : rsvp == .yes ? "Going" : "Not Going") { [weak self] in
+                self?.save(plan, what: "your answer", show: { $0.rsvp = .some(before) }) { try await $0.setRsvp(before, plan: plan.id) }
+            } redo: { [weak self] in
+                self?.save(plan, what: "your answer", show: { $0.rsvp = .some(rsvp) }) { try await $0.setRsvp(rsvp, plan: plan.id) }
+            }
+        }
+        save(plan, what: "your answer", show: { $0.rsvp = .some(rsvp) }) { try await $0.setRsvp(rsvp, plan: plan.id) }
+    }
+
+    /// Shows an answer at once and writes it, putting back what showed before, with the reason, if it is not saved.
+    private func save(_ plan: Plan, what: String, show: (inout Answer) -> Void, write: @escaping (PlannerStore) async throws -> Void) {
+        let before = answers[plan.id]
         withAnimation(Motion.fast) {
-            answers[plan.id] = Answer(value: attended)
-            attendedFailure = nil
+            show(&answers[plan.id, default: Answer()])
+            answerFailure = nil
         }
         Task {
             do {
-                try await store.setAttended(attended, plan: plan.id)
+                try await write(store)
             } catch {
-                let why = "Couldn’t save attendance: \(error.localizedDescription)"
                 withAnimation(Motion.settle) {
-                    answers[plan.id] = nil
-                    attendedFailure = why
+                    answers[plan.id] = before
+                    answerFailure = "Couldn’t save \(what): \(error.localizedDescription)"
                 }
-                notices.post(Notice(key: "attended-failed-\(plan.id)", title: "Couldn’t save attendance", detail: "\(plan.title): \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", failure: true))
+                notices.post(Notice(key: "answer-failed-\(plan.id)", title: "Couldn’t save \(what)", detail: "\(plan.title): \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", failure: true))
             }
         }
     }
 
     /// Drops the answers Yaad now reports itself, once a reload has them.
     func settle(_ plans: [Plan]) {
-        for plan in plans where answers[plan.id].map({ $0.value == plan.attended }) == true {
-            answers[plan.id] = nil
+        for plan in plans {
+            guard var answer = answers[plan.id] else { continue }
+            if answer.attended == .some(plan.attended) { answer.attended = nil }
+            if answer.rsvp == .some(plan.rsvp) { answer.rsvp = nil }
+            answers[plan.id] = answer.attended == nil && answer.rsvp == nil ? nil : answer
         }
     }
 }

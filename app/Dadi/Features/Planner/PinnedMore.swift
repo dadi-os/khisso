@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// PinnedMore is the small popover behind the pinned strip's `+N`: the all-day plans that did not fit, as rows (the title, and
-/// the span of one that runs several days). A row opens the plan; a hold lifts it with the plan's menu.
+/// PinnedMore is the small popover behind the pinned strip's `+N`: the all-day plans that did not fit, as rows (the title, the
+/// span of one that runs several days, and Ankur's answer as a chip in the plan card's look). A row opens the plan; a hold lifts it with the plan's menu.
 struct PinnedMore: View {
     let model: PlannerModel
 
@@ -33,17 +33,34 @@ struct PinnedMore: View {
         .popoverPresentation()
     }
 
+    /// The dot before a row's title, across.
+    private static let dot: CGFloat = 7
+
     private func row(_ plan: Plan) -> some View {
-        HStack(spacing: Spacing.x3) {
-            Circle().fill(plan.tone).frame(width: 7, height: 7)
+        let look = PlanCardLook(PlanCardState.of(plan))
+        return HStack(spacing: Spacing.x3) {
+            if look.check {
+                Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Color.sageDeep)
+            } else {
+                Circle().fill(plan.tone).frame(width: Self.dot, height: Self.dot)
+            }
             Text(plan.title)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(plan.declined ? Color.inkMuted : .ink)
+                .foregroundStyle(look.muted ? Color.inkMuted : .ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
             Spacer(minLength: Spacing.x2)
             if let span = PlanFilter.spanRange(plan) {
                 Text(span).font(.footnote.monospacedDigit()).foregroundStyle(.inkMuted).lineLimit(1)
+            }
+            if let caption = look.caption {
+                Text(caption)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(look.muted ? Color.inkMuted : .ink)
+                    .lineLimit(1)
+                    .padding(.horizontal, Spacing.x2)
+                    .frame(minHeight: 24)
+                    .planCardSurface(look, radius: Radius.chip)
             }
         }
         .padding(.horizontal, Spacing.x4)

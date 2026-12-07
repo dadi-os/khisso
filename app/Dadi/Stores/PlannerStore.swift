@@ -1,8 +1,8 @@
 import Foundation
 
-/// Yaad's plans and tasks for every Planner view: what each reads for a day, a week, a month or Someday, the two writes
-/// (tick a task, say whether a plan was attended), and `changes`, which moves on every announcement from Yaad and on every
-/// (re)connect so the views read again when there is something new.
+/// Yaad's plans and tasks for every Planner view: what each reads for a day, a week, a month or Someday, the three writes
+/// (tick a task, say whether he is going to a plan and whether he was there), and `changes`, which moves on every
+/// announcement from Yaad and on every (re)connect so the views read again when there is something new.
 @MainActor
 @Observable
 final class PlannerStore {
@@ -37,6 +37,13 @@ final class PlannerStore {
     /// Records whether Ankur attended a plan; nil clears the answer.
     func setAttended(_ attended: Bool?, plan: String) async throws {
         _ = try await yaad.setAttended(attended, plan: plan)
+    }
+
+    /// Records whether Ankur is going to a plan; nil clears the answer. Yaad announces nothing for this write, so the store
+    /// moves `changes` itself and the views read again.
+    func setRsvp(_ rsvp: Rsvp?, plan: String) async throws {
+        _ = try await yaad.setRsvp(rsvp, plan: plan)
+        changes += 1
     }
 
     /// Follows Yaad's change stream until cancelled.

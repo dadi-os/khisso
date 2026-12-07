@@ -93,8 +93,7 @@ struct PinnedChip: View {
             }
             Text(plan.title)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(plan.declined || look.struck ? Color.inkMuted : .ink)
-                .strikethrough(look.struck)
+                .foregroundStyle(look.muted ? Color.inkMuted : .ink)
                 .lineLimit(1)
         }
         .padding(.horizontal, Spacing.x3)
@@ -102,6 +101,6 @@ struct PinnedChip: View {
         .planCardSurface(look, radius: Radius.chip)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(plan.title), \(PlanFilter.spanRange(plan) ?? "all day")\(plan.declined ? ", declined" : "")")
+        .accessibilityLabel("\(plan.title), \(PlanFilter.spanRange(plan) ?? "all day")\(look.caption.map { ", \($0)" } ?? "")")
     }
 }

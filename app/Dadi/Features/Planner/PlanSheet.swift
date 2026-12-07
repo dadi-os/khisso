@@ -2,10 +2,11 @@ import SwiftUI
 import UIKit
 
 /// PlanSheet is a plan's popover, in the app's popover language (Chaavi's item) and closed with a swipe down: the title over
-/// when it is and where it stands ("Starts in 25 min", "Attended"), its reach as a row of glass buttons (message the agent,
-/// join the call, directions), its answers (Attended | Didn't attend saves; Going | Not going opens the agent's chat with
-/// Ankur's answer ready and never writes), one card of its facts once each (local time, where, the call, course, keeper), and
-/// its notes.
+/// when it is and where the clock has it ("Starts in 25 min"), Ankur's answer as a chip in the plan card's look (Going, Not
+/// going hatched, Attended sage, Didn't attend light red), its reach as a row of glass buttons (message the agent, join the
+/// call, directions), its one question (Going | Not going until the plan has ended, Attended | Didn't attend after; each
+/// saves directly and the chosen one clears on a second tap), one card of its facts once each (local time, where, the call,
+/// course, keeper), and its notes.
 struct PlanSheet: View {
     /// The plan as it was opened; what shows is this with Ankur's unsaved answer over it.
     let plan: Plan
@@ -21,9 +22,10 @@ struct PlanSheet: View {
         ScrollView {
             VStack(spacing: Spacing.x4) {
                 PopoverHeader(symbol: plan.allDay ? "calendar" : "clock", title: plan.title, description: "\(planWhen(plan))\n\(Self.standing(plan, now: now))")
+                answerChip(plan)
                 reach(plan, agent: agent)
-                answers(plan, now: now, agent: agent)
-                if let failure = actions.attendedFailure { ProblemLabel(failure) }
+                answers(plan, now: now)
+                if let failure = actions.answerFailure { ProblemLabel(failure) }
                 facts(plan, agent: agent)
                 if !notes.isEmpty {
                     PopoverCard(title: "Notes") {
@@ -42,13 +44,27 @@ struct PlanSheet: View {
         .popoverPresentation()
     }
 
-    /// Where the plan stands, said once: what Ankur answered, else what the clock says.
+    /// Where the clock has the plan: "Starts in 25 min", "Now · 12 min left", "Ended 2h ago", "All day". What Ankur
+    /// answered is the chip's to say, so a plan he is not going to still says when it is.
     static func standing(_ plan: Plan, now: Date, calendar: Calendar = .current) -> String {
-        if plan.declined { return "Declined" }
-        let state = PlanTime.state(plan, now: now, nextID: nil)
-        if let answer = plan.attendedLabel { return state == .past ? PlanTime.situation(plan, now: now, state: state, calendar: calendar) : answer }
-        if plan.allDay { return plan.rsvp == .yes ? "Going" : PlanTime.status(plan, now: now, state: state, calendar: calendar) }
-        return PlanTime.status(plan, now: now, state: state, calendar: calendar) + (plan.rsvp == .yes && state != .past ? " · Going" : "")
+        let state: TimeState = plan.ended(now) ? .past : plan.startAt <= now && plan.endAt != nil ? .now : .later
+        return PlanTime.status(plan, now: now, state: state, calendar: calendar)
+    }
+
+    /// Ankur's answer in the plan card's look, under the header; nothing while he has not answered.
+    @ViewBuilder
+    private func answerChip(_ plan: Plan) -> some View {
+        let look = PlanCardLook(PlanCardState.of(plan))
+        if let caption = look.caption {
+            Label(caption, systemImage: look.check ? "checkmark" : "circle.fill")
+                .labelStyle(PickLabel(marked: look.check))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(look.muted ? Color.inkMuted : .ink)
+                .padding(.horizontal, Spacing.x3)
+                .frame(minHeight: 28)
+                .planCardSurface(look, radius: 14)
+                .accessibilityLabel(caption)
+        }
     }
 
     @ViewBuilder
@@ -94,26 +110,24 @@ struct PlanSheet: View {
         }
     }
 
-    /// Attended | Didn't attend once the plan has started, and Going | Not going while an agent keeps it and it has not ended.
+    /// The plan's one question: Going | Not going until it has ended, Attended | Didn't attend after.
     @ViewBuilder
-    private func answers(_ plan: Plan, now: Date, agent: String?) -> some View {
-        let started = !plan.declined && !plan.allDay && plan.startAt <= now
-        let tellable = agent != nil && !plan.declined && !(plan.endAt.map { $0 <= now } ?? false)
-        if started || tellable {
-            VStack(spacing: Spacing.x2) {
-                if started {
-                    pair("Attended", "Didn’t attend", chosen: plan.attended) { actions.setAttended(plan.attended == $0 ? nil : $0, on: plan) }
-                }
-                if tellable {
-                    pair("Going", "Not going", chosen: plan.rsvp.map { $0 == .yes }) { actions.tell(plan, going: $0) }
+    private func answers(_ plan: Plan, now: Date) -> some View {
+        Group {
+            if plan.ended(now) {
+                pair("Attended", "Didn’t attend", chosen: plan.attended, no: .lateLine) { actions.setAttended(plan.attended == $0 ? nil : $0, on: plan) }
+            } else {
+                pair("Going", "Not going", chosen: plan.rsvp.map { $0 == .yes }, no: .inkFaint) { going in
+                    let pick: Rsvp = going ? .yes : .no
+                    actions.setGoing(plan.rsvp == pick ? nil : pick, on: plan)
                 }
             }
-            .controlSize(.large)
         }
+        .controlSize(.large)
     }
 
-    /// Two answers side by side; the chosen one carries a check and the accent tint.
-    private func pair(_ first: String, _ second: String, chosen: Bool?, pick: @escaping (Bool) -> Void) -> some View {
+    /// Two answers side by side; the chosen one carries a check and its tint (the accent for yes, `no` for no).
+    private func pair(_ first: String, _ second: String, chosen: Bool?, no: Color, pick: @escaping (Bool) -> Void) -> some View {
         HStack(spacing: Spacing.x2) {
             ForEach([true, false], id: \.self) { value in
                 Button { pick(value) } label: {
@@ -124,8 +138,9 @@ struct PlanSheet: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
-                .tint(chosen == value ? Color.sage.opacity(0.35) : nil)
+                .tint(chosen == value ? (value ? Color.sage : no).opacity(0.35) : nil)
                 .accessibilityAddTraits(chosen == value ? .isSelected : [])
+                .accessibilityHint(chosen == value ? "Clears your answer" : "")
             }
         }
     }

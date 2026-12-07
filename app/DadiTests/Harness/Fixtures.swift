@@ -78,6 +78,7 @@ enum Fixtures {
         case ("yaad.dadi", "POST", "/planner/tasks"): return ["items": tasks(body: body)]
         case ("yaad.dadi", "PUT", "/planner/tasks/done"): return plannerMode == "writefail" ? nil : ["task_id": body["task_id"] ?? "", "done": body["done"] ?? false]
         case ("yaad.dadi", "PUT", "/planner/plans/attended"): return plannerMode == "writefail" ? nil : ["plan_id": body["plan_id"] ?? "", "attended": body["attended"] ?? NSNull()]
+        case ("yaad.dadi", "PUT", "/planner/plans/rsvp"): return plannerMode == "writefail" ? nil : ["plan_id": body["plan_id"] ?? "", "rsvp": body["rsvp"] ?? NSNull()]
         case ("yaad.dadi", "GET", "/counts"): return ["total": 320, "kinds": ["person": 72, "memory": 124, "place": 57, "plan": 64, "task": 63]]
         case ("ghar.dadi", "POST", let p) where p.hasSuffix("/command"): return gharMode == "refuse" ? nil : [String: Any]()
         case ("ghar.dadi", "GET", "/devices"): return gharMode == "fail" ? nil : ["devices": devices]
@@ -301,6 +302,20 @@ enum Fixtures {
                 plan("seminar", "Reading group", rel(105 + shift), rel(150 + shift), attended: done, owner: "manual"),
                 plan("advising", "Advising call", rel(180 + shift), rel(215 + shift), attended: done, place: ["id": "p9", "title": "Zoom", "address": "https://zoom.us/j/9876543210", "room": NSNull()], owner: "efficiency-specialist"),
             ] + today
+        }
+        if mode == "states" {
+            let rows: [(String, Any, Any)] = [
+                ("No answer", NSNull(), NSNull()), ("Going", "yes", NSNull()), ("Not going", "no", NSNull()), ("Attended", NSNull(), true),
+                ("Going, attended", "yes", true), ("Not going, attended", "no", true), ("Didn’t attend", NSNull(), false),
+                ("Going, didn’t attend", "yes", false), ("Not going, didn’t attend", "no", false),
+            ]
+            let past = rows.enumerated().map { i, row in plan("past\(i)", row.0, rel(Double(i) * 55 - 1665), rel(Double(i) * 55 - 1620), rsvp: row.1, attended: row.2, owner: "manual") }
+            let on = rows.prefix(3).enumerated().map { i, row in plan("on\(i)", row.0, rel(-20), rel(40), rsvp: row.1, owner: "manual") }
+            let later = rows.prefix(3).enumerated().map { i, row in plan("later\(i)", row.0, rel(Double(i) * 50 + 60), rel(Double(i) * 50 + 105), rsvp: row.1, owner: "manual") }
+            let pinned = [rows[1], rows[2], rows[3], rows[6]].enumerated().map { i, row in
+                plan("pinned\(i)", row.0, at(0), at(23, 59), rsvp: row.1, allDay: true, attended: row.2, owner: "manual")
+            }
+            today = past + on + later + pinned
         }
         if mode == "allday" {
             today += [

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Ankur's answer to a plan, as Yaad holds it; nil until he has answered.
-enum Rsvp: String, Decodable, Sendable, Hashable {
+enum Rsvp: String, Codable, Sendable, Hashable {
     case yes, no
 }
 
@@ -51,6 +51,17 @@ struct Plan: Decodable, Sendable, Hashable, Identifiable {
     /// This plan with Ankur's attendance answer set or cleared.
     func answered(attended: Bool?) -> Plan {
         Plan(id: id, title: title, body: body, rsvp: rsvp, startAt: startAt, endAt: endAt, allDay: allDay, timeZone: timeZone, attended: attended, place: place, hub: hub, owner: owner, notes: notes)
+    }
+
+    /// This plan with whether Ankur is going set or cleared.
+    func answered(rsvp: Rsvp?) -> Plan {
+        Plan(id: id, title: title, body: body, rsvp: rsvp, startAt: startAt, endAt: endAt, allDay: allDay, timeZone: timeZone, attended: attended, place: place, hub: hub, owner: owner, notes: notes)
+    }
+
+    /// The plan's end has passed, so the question is whether he was there and no longer whether he is going. A plan with
+    /// no end never ends.
+    func ended(_ now: Date) -> Bool {
+        endAt.map { $0 <= now } ?? false
     }
 }
 
@@ -131,4 +142,26 @@ struct AttendedRequest: Encodable, Sendable {
 struct AttendedResponse: Decodable, Sendable {
     let planId: String
     let attended: Bool?
+}
+
+/// Body of PUT /planner/plans/rsvp: whether Ankur is going to a plan, or null to clear it.
+struct RsvpRequest: Encodable, Sendable {
+    let planId: String
+    let rsvp: Rsvp?
+
+    private enum CodingKeys: String, CodingKey {
+        case planId, rsvp
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(planId, forKey: .planId)
+        try container.encode(rsvp, forKey: .rsvp)
+    }
+}
+
+/// PUT /planner/plans/rsvp: the answer Yaad saved.
+struct RsvpResponse: Decodable, Sendable {
+    let planId: String
+    let rsvp: Rsvp?
 }
