@@ -16,6 +16,9 @@ struct TimeBlock: View {
     let narrow: Bool
     let actions: PlannerActions
 
+    /// The tone dot before the title, across.
+    private static let dot: CGFloat = 7
+
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
 
@@ -33,7 +36,7 @@ struct TimeBlock: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: narrow ? .top : .center, spacing: Spacing.x2) {
                     if !narrow {
-                        Circle().fill(state == .now ? Color.sageDeep : state == .past || plan.declined ? .inkFaint : plan.tone).frame(width: 7, height: 7)
+                        Circle().fill(state == .now ? Color.sageDeep : state == .past || plan.declined ? .inkFaint : plan.tone).frame(width: Self.dot, height: Self.dot)
                     }
                     Text(plan.title)
                         .font((small || narrow ? Font.caption : .footnote).weight(state == .now ? .bold : .semibold))
@@ -57,7 +60,7 @@ struct TimeBlock: View {
                         .font(.caption)
                         .foregroundStyle(state == .now || state == .next ? Color.sageText : .inkMuted)
                         .lineLimit(1)
-                        .padding(.leading, 7 + Spacing.x2)
+                        .padding(.leading, Self.dot + Spacing.x2)
                 }
             }
             .padding(.horizontal, narrow ? Spacing.x1 + 2 : Spacing.x3)
