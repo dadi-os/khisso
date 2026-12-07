@@ -9,10 +9,11 @@ struct ComposerPlacementTests {
     private let screen = CGRect(x: 0, y: 0, width: 440, height: 956)
     private let socket = CGRect(x: 21, y: 817, width: 398, height: 48)
 
-    /// The bug of 2026-12-06: too much space between the composer and the keyboard. The gap is one constant, small enough
-    /// to read as standing on the keyboard, and the same from every resting place at every height the keyboard stands at.
+    /// The bug of 2026-12-06: too much space between the composer and the keyboard. The gap is one constant, the
+    /// system's (the 10 pt under Settings' search field on iOS 26: floating over the keyboard, not on it and not far from it),
+    /// and the same from every resting place at every height the keyboard stands at.
     @Test func theGapToTheKeyboardIsOneSmallConstant() {
-        #expect(ComposerPlacement.keyboardGap >= 0 && ComposerPlacement.keyboardGap <= 8)
+        #expect(ComposerPlacement.keyboardGap == 10)
         let slot = CGRect(x: 16, y: 860, width: 408, height: 46)
         for top in stride(from: CGFloat(800), through: 300, by: -0.5) {
             for rest in [ComposerPlacement.Rest.dock(socket), .slot(slot), .none] {

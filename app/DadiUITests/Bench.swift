@@ -8,7 +8,7 @@ import XCTest
 /// Tooling section lists the commands.
 @MainActor
 final class Bench: XCTestCase {
-    private let app = XCUIApplication()
+    private var app = XCUIApplication()
     /// The bursts still shooting, which the script waits for before it ends.
     private var bursts: [Burst] = []
 
@@ -59,8 +59,18 @@ final class Bench: XCTestCase {
         switch command {
         case "launch":
             app.launchArguments = argument.split(separator: " ").map(String.init)
-            // The fixture shell lives in the test bundle, which needs the test frameworks of the developer disk image.
-            app.launchEnvironment = app.launchArguments.contains("-fixture") ? ["DYLD_FRAMEWORK_PATH": "/System/Developer/Library/Frameworks", "DYLD_LIBRARY_PATH": "/System/Developer/usr/lib"] : [:]
+            // The fixture shell lives in the test bundle, which needs the test frameworks: the developer disk image's on a
+            // phone, the ones this runner was itself started with on a simulator.
+            #if targetEnvironment(simulator)
+            let frameworks = ProcessInfo.processInfo.environment.filter { ["DYLD_FRAMEWORK_PATH", "DYLD_LIBRARY_PATH"].contains($0.key) }
+            #else
+            let frameworks = ["DYLD_FRAMEWORK_PATH": "/System/Developer/Library/Frameworks", "DYLD_LIBRARY_PATH": "/System/Developer/usr/lib"]
+            #endif
+            app.launchEnvironment = app.launchArguments.contains("-fixture") ? frameworks : [:]
+            app.launch()
+        case "app":
+            // app <bundle id>: launches another app and aims the next steps at it (a system screen measured for reference).
+            app = XCUIApplication(bundleIdentifier: argument)
             app.launch()
         case "tab":
             try hittable(app.tabBars.buttons[argument], argument).tap()

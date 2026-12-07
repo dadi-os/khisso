@@ -76,9 +76,9 @@ struct ComposerPlacement: Equatable {
     var presence: CGFloat
 
     /// The one space between the composer's glass and the keyboard's top edge, in every place and at every height of the
-    /// composer. Zero: the glass stands on the keyboard's own glass, where the system puts an input accessory (measured on
-    /// the phone, 2026-12-06).
-    static let keyboardGap: CGFloat = 0
+    /// composer. The system's own: what iOS 26 leaves between a floating field and the keyboard (Settings' search field,
+    /// measured edge to edge, 2026-12-07).
+    static let keyboardGap: CGFloat = 10
     /// The space between the row and what is above it, which a page keeps clear.
     static let gap: CGFloat = Spacing.x2
     /// The open row's least height and the margin beside it.
