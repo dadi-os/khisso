@@ -76,8 +76,40 @@ struct NasClient: Sendable {
     }
 
     /// GET /fs/raw: the file's bytes, saved under its own name in a temporary folder for the caller to use and remove.
-    func download(_ entry: NasFileEntry) async throws -> URL {
-        try await client.download("/fs/raw", query: [URLQueryItem(name: "path", value: entry.path)], filename: entry.name, timeout: Self.fileTimeout)
+    /// `delegate` hears the transfer's task, for progress.
+    func download(_ entry: NasFileEntry, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> URL {
+        try await download(path: entry.path, named: entry.name, delegate: delegate)
+    }
+
+    /// GET /fs/raw for the file at `path`, saved as `name` like `download(_:)`.
+    func download(path: String, named name: String, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> URL {
+        try await client.download("/fs/raw", query: [URLQueryItem(name: "path", value: path)], filename: name, timeout: Self.fileTimeout, delegate: delegate)
+    }
+
+    /// POST /fs/mkdir: the folder at `path`; one that exists is fine, a file in the way is a `conflict`.
+    func makeFolder(_ path: String) async throws {
+        struct Body: Encodable { let path: String }
+        let _: NasPath = try await client.post("/fs/mkdir", body: Body(path: path))
+    }
+
+    /// POST /fs/move: renames or moves `from` to `to`, whose folder must exist. A taken `to` is a `conflict`; nothing is
+    /// overwritten.
+    func move(_ from: String, to: String) async throws {
+        struct Body: Encodable { let from: String; let to: String }
+        let _: NasPath = try await client.post("/fs/move", body: Body(from: from, to: to))
+    }
+
+    /// POST /fs/trash: moves `path` into the box's trash; nothing is deleted.
+    func trash(_ path: String) async throws {
+        struct Body: Encodable { let path: String }
+        let _: NasPath = try await client.post("/fs/trash", body: Body(path: path))
+    }
+
+    /// POST /fs/write: replaces the file at `path` with `data`, which travels inside the request, so it is for small files.
+    func write(_ data: Data, to path: String) async throws {
+        struct Body: Encodable { let path: String; let data: Data }
+        struct Written: Decodable { let bytes: Int }
+        let _: Written = try await client.post("/fs/write", body: Body(path: path, data: data), timeout: Self.fileTimeout)
     }
 
     /// POST /fs/upload: puts the file at `file` in `folder` (created when missing) under `name`. A taken name gets
@@ -122,3 +154,10 @@ struct StreamProfile: Sendable, Hashable {
 
     /// Nas's watch-only defaults, cheap enough to leave open on every pin.
     static let watch = StreamProfile(fps: 5, width: 960, kbps: 600)}
+
+extension NasClient: FolderListing {
+    /// GET /fs/list as the Files provider's entries; symlinks are left out.
+    func entries(of path: String) async throws -> [ProviderEntry] {
+        try await list(path).entries.compactMap(ProviderEntry.init)
+    }
+}

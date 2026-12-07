@@ -103,9 +103,9 @@ struct ServiceClient: Sendable {
     }
 
     /// GET `path` into a file named `filename` in a fresh temporary folder and return its URL, so QuickLook and Share show
-    /// the real name. The caller owns the file.
-    func download(_ path: String, query: [URLQueryItem] = [], filename: String, timeout: TimeInterval) async throws -> URL {
-        let (temporary, response) = try await session.download(for: request("GET", path, query: query, timeout: timeout))
+    /// the real name. The caller owns the file. `delegate` hears the transfer's task, for progress.
+    func download(_ path: String, query: [URLQueryItem] = [], filename: String, timeout: TimeInterval, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> URL {
+        let (temporary, response) = try await session.download(for: request("GET", path, query: query, timeout: timeout), delegate: delegate)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let body = (try? Data(contentsOf: temporary)) ?? Data()

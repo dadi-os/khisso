@@ -37,6 +37,9 @@ final class TunnelEngine: DadiEngine, @unchecked Sendable {
         if let observer = state.withLockUnchecked({ $0.observer }) { NotificationCenter.default.removeObserver(observer) }
     }
 
+    /// Whether extensions reach dadi through this engine: the VPN carries the whole phone.
+    static let reachesExtensions = true
+
     /// Installs or updates the VPN profile for `code`, with on demand enabled, and starts the tunnel. It returns at once; the
     /// profile and the tunnel come up behind it and `status()` follows them.
     static func start(code: SetupCode, onChange: @escaping @Sendable () -> Void) throws -> TunnelEngine {

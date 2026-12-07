@@ -11,6 +11,8 @@ struct EngineStatus: Equatable, Sendable {
 /// How a build reaches dadi: the in-app node (only the app's own traffic) or the device VPN (the whole phone, and the
 /// extensions). The connection drives either one the same way.
 protocol DadiEngine: AnyObject, Sendable {
+    /// Whether the engine carries the whole phone's traffic, so an extension can reach dadi too.
+    static var reachesExtensions: Bool { get }
     /// What the service clients send through: a session wired to the node's proxy, or the plain one the VPN routes.
     var session: URLSession { get }
 

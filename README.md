@@ -9,7 +9,7 @@ The network layer runs dadi's Tailscale node against the box's Headscale, so the
 - Headscale on the box (the control server in each setup code).
 - Tailscale `v1.82.0` (`tailscale.com`), used as a library: `ipn/ipnlocal`, `wgengine`, `ipn/store`, `wgengine/router`, and `tsnet` for the in-app node.
 - MarkdownView `3.0.0` (`github.com/LiYanan2004/MarkdownView`, MIT, on swift-markdown with Highlightr and SwiftMath) renders agent messages on the iPhone: CommonMark and GitHub tables, task lists, strikethrough and autolinks, LaTeX math (`\(…\)`, `$$…$$`, `\[…\]`, and `$…$` only when it reads as LaTeX, by thaali's rule, so prices stay prices), highlighted code, links, images and SVG, matching thaali's Streamdown. The watch does not link it (it cannot typeset math there); its previews, and the list's, read math as Unicode.
-- Apple: NetworkExtension, with an app and extension signed for the Network Extension entitlement (`packet-tunnel-provider`) and the App Group `group.com.dadi.khisso`, which needs the paid Developer Program (see Enabling the VPN). The in-app node needs no entitlement. WatchConnectivity between the iPhone and the watch. AuthenticationServices for AutoFill: an AutoFill credential provider extension and the app's credential identity store, which needs the AutoFill Credential Provider entitlement on the paid Developer Program (see Enabling AutoFill). CryptoKit signs passkey assertions.
+- Apple: NetworkExtension, with an app and extension signed for the Network Extension entitlement (`packet-tunnel-provider`) and the App Group `group.com.dadi.khisso`, which needs the paid Developer Program (see Enabling the VPN). The in-app node needs no entitlement. WatchConnectivity between the iPhone and the watch. AuthenticationServices for AutoFill: an AutoFill credential provider extension and the app's credential identity store, which needs the AutoFill Credential Provider entitlement on the paid Developer Program (see Enabling AutoFill). CryptoKit signs passkey assertions. FileProvider for the Files provider: a replicated File Provider extension and one domain, which needs no entitlement and no App Group (see Enabling the Files provider).
 
 ## Layout
 
@@ -23,13 +23,14 @@ khisso/
   app/                the dadi app for iPhone and its watch app (XcodeGen project.yml)
     Dadi/Types/       shared contracts: Hath, Yaad timeline, Ghar, Chaavi and Nas, Hath's agent presence (AgentState, Presence, AgentThought, ThreadItem, WorkBlock: read from Hath, never derived on the phone), plus values derived from the contracts (LightPreset)
     Dadi/Design/      tokens only: type scale (text styles, Dynamic Type), 4 pt Spacing, radii, motion with Reduce Motion read in one place, haptics; the field and reveal
-    Dadi/Core/        API clients (one per service) and ReconnectingStream, Autofill (the system's credential identities for the vault, the passkey assertion), Connection (setup code, the engine: in-app node or device VPN), the watch link, orientation, the app delegate, Push (registration, notification delegate, the extension's fetch), the Inbox upload
+    Dadi/Core/        API clients (one per service) and ReconnectingStream, Files (the Files provider's identity, versions, working set, paging, error mapping and domain), Autofill (the system's credential identities for the vault, the passkey assertion), Connection (setup code, the engine: in-app node or device VPN), the watch link, orientation, the app delegate, Push (registration, notification delegate, the extension's fetch), the Inbox upload
     Dadi/Components/  shared views in role folders: Agent, Controls, Files, Markdown, Sheets, States, Surfaces, Tasks, Thread (composer, camera)
     Dadi/Stores/      @MainActor domain stores that own their client, load state and stream: Threads, Agents, Planner, Ghar, Chaavi, System, Files; EventRouter applies Hath's events; DomainStores builds them once and places them in the environment
     Dadi/Features/    one folder per domain, composing components and reading stores: Join, Dadi (Agents list, router dock), Thread, Agent, Planner, Ghar, Chaavi, System, Watch (the relay); no feature uses another
     Dadi/App/         the shell that assembles the features: DadiApp, Home (the tab bar and each tab's navigation stack, the Agents stack or split view), the dock accessory; nothing below it uses it
     DadiTunnel/       the packet-tunnel extension (product DadiTunnel, com.dadi.khisso.tunnel): one class, the package's provider
     DadiAutofill/     the AutoFill credential provider extension (com.dadi.khisso.autofill): fills a Chaavi password, one-time code or passkey after Face ID, in a credential list for a field or by the identity the app stored (shares Types/Chaavi, ChaaviLogin, ChaaviPasskey, AutofillMatch, Core/Autofill/PasskeyAssertion, Core/API/ChaaviClient, ServiceClient, Transport, Stores/VaultLock, the type scale and spacing)
+    DadiFiles/        the File Provider extension (com.dadi.khisso.files): the box in the Files app (shares Core/Files, Core/API/NasClient, ServiceClient, Transport, ReconnectingStream, Types/Nas, Types/Date+Instant and Components/Files/BoxLink)
     DadiNotify/       the notification service extension: rewrites an alert push's placeholder into the message (shares Types/PushPayload, Types/MessagePreview and Core/Push/NotificationFetch)
     DadiWatch/        the watch app: Talk to Dadi, Today, Agents, Box (no complications)
     DadiTests/        unit suites, Architecture (the layout rules, read from the sources) and Harness (the screenshot scenes over stubbed services)
@@ -148,7 +149,8 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | Capability | What the user can do | Where in code (path) | Backend/API it uses (Hath/Yaad/Nas/Chaavi/Ghar route or SSE event) | States covered (loading/empty/offline/error) |
 | --- | --- | --- | --- | --- |
 | File viewer | See Agent threads: box:// links, the viewer sheet, Link from box | Components/Files/FileViewer.swift | Nas GET /fs/stat, /fs/list, /fs/raw | removed; error; loading |
-| Nas file API | The only Nas file calls are stat, list, raw download and multipart upload; there is no file browser, search or tree entry | Core/API/NasClient.swift | Nas /fs/stat, /fs/list, /fs/raw, /fs/upload | ServiceError with service code |
+| Nas file API | The app's own file calls are stat, list, raw download and multipart upload; there is no file browser, search or tree entry in the app. The Files provider also uses mkdir, move, trash and write | Core/API/NasClient.swift | Nas /fs/stat, /fs/list, /fs/raw, /fs/upload, /fs/mkdir, /fs/move, /fs/trash, /fs/write | ServiceError with service code |
+| Files provider | The box is a location named dadi in the Files app, once this device has joined on the device VPN build (the domain is added when it connects and removed by Forget this device). Any app can browse it, open a file (downloaded when opened, not before), save into it, and share from it; Files can upload, make a folder, rename, move and delete. The six home folders are fixed: they open and fill but do not rename, move or delete. Delete moves to the box's trash, as the app's files do. A file replaced from the phone is written whole in one request, so only files up to 8 MiB can be changed; a new file may be up to 200 MiB (Nas's upload limit). A change made on the box shows after at most 30 s, sooner when an agent's terminal or helper reports. The extension reaches Nas at `http://nas.dadi` over the device VPN; with the VPN down every call fails as server unreachable (Files shows the location as unavailable and the system retries by itself). Symlinks are not shown. A rename or move changes the item's identity, since a path is its identity (see Not supported) | DadiFiles/FileProviderExtension.swift; DadiFiles/ProviderBox.swift; DadiFiles/ProviderEnumerators.swift; DadiFiles/ProviderItem.swift; Core/Files/ProviderIdentity.swift; Core/Files/ProviderEntry.swift; Core/Files/ProviderWorkingSet.swift; Core/Files/ProviderPaging.swift; Core/Files/ProviderFailure.swift; Core/Files/FilesDomain.swift | Nas /fs/stat, /fs/list, /fs/raw, /fs/upload, /fs/mkdir, /fs/move, /fs/trash, /fs/write; SSE /events (a prompt to look again) | unreachable (VPN down); not found; name taken; changed on the box since (conflict); too large |
 
 ### Chaavi
 
@@ -278,7 +280,8 @@ It is read-only by default: a tap or hold on a switch, a slider, a light or a la
 - iPad and Mac: iPhone only (TARGETED_DEVICE_FAMILY 1, Mac designed-for-iPhone off).
 - Message history paging and in-thread search: GET /messages is read whole, no limit (Features/Thread/ThreadView.swift load).
 - Ghar rooms: tags only; no scenes beyond All off and Evening; no automation editing. Ghar pebbles have no drag-to-set-brightness (the scope slider and the sheet slab set it).
-- A file browser over Nas: box:// links, Inbox uploads, the viewer and Link from box only; no rename, move, new folder or trash (thaali's explorer has them).
+- A file browser over Nas in the app: box:// links, Inbox uploads, the viewer and Link from box only; no rename, move, new folder or trash (thaali's explorer has them). The Files app has them through the Files provider.
+- Files provider: identity is the box path, so a rename or move gives the item a new identifier, and the system may treat it as a delete and a new file (Nas would need a stable file id on its entries); a file larger than 8 MiB cannot be replaced from the phone (Nas's upload never overwrites and its write takes the bytes inside one request; it would need an overwrite mode on /fs/upload or a streamed PUT with a version check); Nas publishes no change for file writes, so a change shows by polling every 30 s or when a terminal or helper reports; no Recently Deleted (a deleted item is in the box's trash folder, which Nas does not list); no symlinks, no partial downloads, and no thumbnails beyond the system's own.
 - Attachments: Hath dropped them (thaali edc8f34); a file in a message is a box:// link and nothing else.
 - Forcing dark or light in the app: it follows the system.
 
@@ -416,7 +419,7 @@ The VPN is built and compiled, but nothing signs or runs it until the account ex
    ```
 4. `(cd app && xcodegen generate)`, archive and upload to TestFlight. The first launch asks the system's consent to add the dadi VPN; after that it starts by itself.
 
-The Files extension will share `group.com.dadi.khisso` and reach the box at `http://*.dadi` over the VPN; AutoFill reaches Chaavi the same way and needs no group. The simulator cannot run a packet tunnel; the VPN engine is checked on a device only.
+AutoFill and the Files provider reach the box at `http://*.dadi` over the VPN the same way and need no group. The simulator cannot run a packet tunnel; the VPN engine is checked on a device only.
 
 ## Enabling AutoFill
 
@@ -434,6 +437,17 @@ The AutoFill extension is built and embedded in every build, but only signs and 
 
 Check on a device: Face ID in the extension, dadi listed in Settings, a password fill in Safari and in a native app, a one-time code, a passkey sign-in, and the identities after a Chaavi change and after Forget this device. A request without a prior Face ID fails by design.
 
+## Enabling the Files provider
+
+The Files extension is built and embedded in every build, and needs no entitlement, no capability and no App Group: Apple has no capability for a File Provider, the extension keeps its state in its own container and the system keeps the downloaded files. The app adds the dadi domain only on the device VPN build (`DADI_VPN`), because the extension reaches `http://nas.dadi` itself and only the VPN carries it there (the in-app node serves the app alone).
+
+1. Do the VPN steps above (team, App Group, App IDs, the xcconfig lines).
+2. In Certificates, Identifiers & Profiles, register the App ID `com.dadi.khisso.files` with no capabilities. Let automatic signing create the profile.
+3. `(cd app && xcodegen generate)`, archive and upload to TestFlight. Nothing else goes in `Signing.xcconfig`.
+4. On the phone: open dadi once, so the domain is added, then open Files, tap Browse, and under Locations tap dadi (if it is not listed, tap the three dots at the top of Browse, Edit, and turn dadi on).
+
+With the VPN down the dadi location opens empty with an error and writes wait; the system retries by itself when the VPN is back (logged `files_unreachable`). Failures are logged by the extension under subsystem `com.dadi.khisso`, category `files`, as `code=files_*`. Check on a device: the location listed after joining and gone after Forget this device; browsing the six folders; open a file from Files and from another app; save a file into dadi from another app; upload from Files; make a folder; rename, move and delete; an agent's change to box files appearing in Files within 30 s; the VPN-down state and its recovery; a rename's behaviour (see Not supported); and the extension's memory while a large file downloads.
+
 ## CI / CD
 
 | Workflow | When | What |
@@ -443,4 +457,4 @@ Check on a device: Face ID in the extension, dadi listed in Settings, a password
 
 ## Logging / error codes
 
-Every log line is JSON with `time`, `level`, `service` (`dadi`) and `msg`. The extension hands lines to the provider, which writes them to `os.Logger` under the extension's bundle ID; the app logs to `os.Logger` under `com.dadi.khisso`. Service errors reach the app as `{error: {type, message}}` and are shown with their message.
+Every log line is JSON with `time`, `level`, `service` (`dadi`) and `msg`. The extension hands lines to the provider, which writes them to `os.Logger` under the extension's bundle ID; the app logs to `os.Logger` under `com.dadi.khisso`. Service errors reach the app as `{error: {type, message}}` and are shown with their message. The Files extension logs `code=files_*` lines under category `files` (`files_unreachable`, `files_not_found`, `files_name_taken`, `files_forbidden`, `files_too_large`, `files_anchor_expired`, `files_state_unreadable`).

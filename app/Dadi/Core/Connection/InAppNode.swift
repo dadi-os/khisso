@@ -30,6 +30,9 @@ final class InAppNode: DadiEngine, @unchecked Sendable {
         self.onChange = onChange
     }
 
+    /// Whether extensions reach dadi through this engine: only the app’s own traffic does.
+    static let reachesExtensions = false
+
     /// Starts the node with `code` and its state under `stateDirectory()`.
     /// `onChange` runs on a node thread whenever its state, peers or last error
     /// change.

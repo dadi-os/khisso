@@ -99,11 +99,13 @@ struct DadiApp: App {
         }
         .task(id: connection.state == .connected) {
             if connection.state == .connected, let hath = connection.services?.hath { await delegate.push.connected(hath: hath) }
+            if connection.state == .connected, Engine.reachesExtensions { await FilesDomain.add() }
         }
         .onChange(of: connection.state) { old, state in
             if state == .needsSetup, old != .needsSetup {
                 Task { await delegate.push.forgotten() }
                 Task { await CredentialIdentities.clear() }
+                Task { await FilesDomain.remove() }
             }
         }
         .onChange(of: scenePhase) { _, phase in

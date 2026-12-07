@@ -35,6 +35,7 @@ targets:
       - target: DadiWatch
       - target: DadiNotify
       - target: DadiAutofill
+      - target: DadiFiles
       - target: DadiTunnel
       - package: DadiTunnel
         product: DadiTunnelCore
@@ -97,6 +98,7 @@ targets:
       - Dadi/Components/Markdown/UnicodeMath.swift
       - Dadi/Components/Markdown/MathDelimiters.swift
       - Dadi/Types/Hath.swift
+      - Dadi/Types/Date+Instant.swift
       - Dadi/Fonts/NotoSansGujarati.ttf
       - path: Dadi/Assets.xcassets
         buildPhase: resources
@@ -222,6 +224,43 @@ targets:
               ProvidesPasswords: true
               ProvidesPasskeys: true
               ProvidesOneTimeCodes: true
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            dadi:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+  DadiFiles:
+    type: app-extension
+    platform: iOS
+    sources:
+      - DadiFiles
+      - Dadi/Core/Files
+      - Dadi/Core/API/NasClient.swift
+      - Dadi/Core/API/ServiceClient.swift
+      - Dadi/Core/API/Transport.swift
+      - Dadi/Core/API/ReconnectingStream.swift
+      - Dadi/Types/Nas.swift
+      - Dadi/Types/Date+Instant.swift
+      - Dadi/Components/Files/BoxLink.swift
+    settings:
+      base:
+        PRODUCT_NAME: DadiFiles
+        PRODUCT_MODULE_NAME: KhissoFiles
+        PRODUCT_BUNDLE_IDENTIFIER: com.dadi.khisso.files
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+    info:
+      path: DadiFiles/Info.plist
+      properties:
+        CFBundleDisplayName: dadi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.fileprovider-nonui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FileProviderExtension
+          NSExtensionFileProviderSupportsEnumeration: true
         NSAppTransportSecurity:
           NSExceptionDomains:
             dadi:

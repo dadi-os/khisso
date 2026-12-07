@@ -181,3 +181,8 @@ struct NasUploaded: Decodable, Sendable, Hashable {
     let name: String
     let size: Int64
 }
+
+/// The path Nas answers a folder, move or trash call with.
+struct NasPath: Decodable, Sendable, Hashable {
+    let path: String
+}

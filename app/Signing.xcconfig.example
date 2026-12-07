@@ -12,6 +12,9 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 // DADI_TUNNEL_ENTITLEMENTS is the extension's: the same Network Extension entitlement and App Group.
 // DADI_AUTOFILL_ENTITLEMENTS is the AutoFill extension's: the AutoFill credential provider entitlement. Turn it on with the
 // others; the extension reaches Chaavi over the VPN.
+// The Files provider extension (com.dadi.khisso.files) needs no entitlements file and no line here: register its App ID with no
+// capabilities (README, "Enabling the Files provider"). The app adds the dadi Files location only on the DADI_VPN build, because the
+// extension reaches the box over the VPN.
 // DADI_COMPILATION_CONDITIONS = DADI_VPN selects the device VPN as the engine at build time (Core/Connection/Engine.swift);
 // leave it out and the app runs the in-app node. Turn all four on together.
 // DADI_ENTITLEMENTS = Dadi.entitlements

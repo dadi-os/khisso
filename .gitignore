@@ -7,3 +7,4 @@ app/DadiAutofill/Info.plist
 app/DadiNotify/Info.plist
 app/DadiTunnel/Info.plist
 apple/.build/
+app/DadiFiles/Info.plist
