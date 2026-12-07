@@ -90,12 +90,14 @@ struct DadiApp: App {
     }
 }
 
-/// Home between sharp (0) and gone (1): one progress drives its blur, its fade and a slight settle, so powering off blurs it
-/// out gradually and connecting resolves it in from a blur, and a reversal mid-way carries on from where it is.
-private struct Veiled: ViewModifier {
+/// Home between sharp (0) and gone (1): one progress drives its blur and its fade, so powering off blurs it out gradually
+/// and connecting resolves it in from a blur, and a reversal mid-way carries on from where it is. Nothing here moves or
+/// scales Home: under a scale effect the system's tab bar is laid out without the bottom safe area, so the dock stood
+/// 34 pt high for as long as the veil ran and hopped down when it ended.
+struct Veiled: ViewModifier {
     let progress: Double
 
     func body(content: Content) -> some View {
-        content.blur(radius: 24 * progress).opacity(1 - progress).scaleEffect(1 - 0.02 * progress)
+        content.blur(radius: 24 * progress).opacity(1 - progress)
     }
 }

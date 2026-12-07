@@ -86,6 +86,51 @@ import UIKit
         try await Self.turn(toLandscape: false)
     }
 
+    /// Home resolving in from the mark and blurring back out, over and over, as powering on and off does (the app's own
+    /// transition over the fixture shell): where the tab bar, its accessory and the composer's words are drawn on every
+    /// frame, and time for screenshots from the Mac. Runs only when `KHISSO_LOADIN` is set.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["KHISSO_LOADIN"] != nil, "set by keyboard-regression/loadin.sh"))
+    func homeResolvesInWithItsDockInPlace() async throws {
+        let services = Services(session: PreviewHarness().session())
+        let found = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
+        let window = try #require(found)
+        let power = LoadInPower()
+        let dark = ProcessInfo.processInfo.environment["KHISSO_LOADIN"] == "dark"
+        window.rootViewController = UIHostingController(rootView: AnyView(LoadInHost(services: services, power: power).preferredColorScheme(dark ? .dark : .light).environment(\.scenePhase, .active)))
+        window.makeKeyAndVisible()
+        try await Task.sleep(for: .seconds(3))
+        NSLog("KBPROBE READY loadin")
+        var rows = ["ms,on,tabMinY,tabMaxY,accessoryMinX,accessoryMinY,accessoryMaxY,accessoryWidth,wordsMinX,wordsMinY,wordsMaxY"]
+        let began = CACurrentMediaTime()
+        func drawn(_ view: UIView?) -> CGRect {
+            guard let view, view.window != nil else { return .null }
+            let layer = view.layer.presentation() ?? view.layer
+            return layer.convert(layer.bounds, to: window.layer.presentation() ?? window.layer)
+        }
+        func find(_ view: UIView, _ match: (UIView) -> Bool) -> UIView? {
+            if match(view) { return view }
+            for sub in view.subviews { if let found = find(sub, match) { return found } }
+            return nil
+        }
+        for cycle in 0..<14 {
+            power.on.toggle()
+            let until = CACurrentMediaTime() + (power.on ? 1.5 : 1.0)
+            while CACurrentMediaTime() < until {
+                let bar = drawn(find(window) { $0 is UITabBar })
+                let accessory = drawn(find(window) { String(describing: type(of: $0)).contains("Accessory") })
+                let words = drawn(find(window) { ($0 as? UITextView)?.isEditable == true })
+                rows.append(([(CACurrentMediaTime() - began) * 1000, power.on ? 1 : 0, bar.minY, bar.maxY, accessory.minX, accessory.minY, accessory.maxY, accessory.width, words.minX, words.minY, words.maxY] as [Double]).map { String(format: "%.1f", $0) }.joined(separator: ","))
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            _ = cycle
+        }
+        let out = "\(shotsDir)/../probe"
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try rows.joined(separator: "\n").write(toFile: "\(out)/loadin.csv", atomically: true, encoding: .utf8)
+        power.on = false
+        try await Task.sleep(for: .seconds(2))
+    }
+
     private static func turn(toLandscape landscape: Bool) async throws {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         let want: UIInterfaceOrientation = landscape ? .landscapeLeft : .portrait
@@ -262,3 +307,28 @@ final class Sampler: NSObject {
         rows.append(cells.joined(separator: ","))
     }
 }
+
+/// Whether the fixture Home is on, as the connection's power is.
+@MainActor
+@Observable
+final class LoadInPower {
+    var on = false
+}
+
+/// The app's shell around a fixture Home: the field alone while off, Home resolving in through the app's own veil when on.
+struct LoadInHost: View {
+    let services: Services
+    let power: LoadInPower
+
+    var body: some View {
+        ZStack {
+            FieldBloom().ignoresSafeArea()
+            if power.on {
+                ShellHost(services: services, page: .dadi)
+                    .transition(.modifier(active: Veiled(progress: 1), identity: Veiled(progress: 0)).animation(.easeInOut(duration: 0.55)))
+            }
+        }
+        .animation(Motion.settle, value: power.on)
+    }
+}
+
