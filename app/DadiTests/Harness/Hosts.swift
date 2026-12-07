@@ -226,11 +226,23 @@ struct PlannerHost: View {
     var online = true
     var offset = 0
     var open: PlannerOpen?
+    /// Points to the hour, as a pinch would have left them; nil for the default.
+    var scale: Double?
 
     var body: some View {
         StoreHost(services: services) { stores, notices in
             PlannerFrame(store: stores.planner, notices: notices, online: online, offset: offset, open: open)
+                .defaultAppStorage(Self.defaults(scale))
         }
+    }
+
+    /// Settings of the scene's own, holding its scale.
+    private static func defaults(_ scale: Double?) -> UserDefaults {
+        let name = "planner.scene.\(scale ?? 0)"
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        defaults.removePersistentDomain(forName: name)
+        if let scale { defaults.set(scale, forKey: "planner.hourHeight") }
+        return defaults
     }
 }
 

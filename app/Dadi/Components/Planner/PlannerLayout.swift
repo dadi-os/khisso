@@ -3,7 +3,7 @@ import Foundation
 /// The timeline's pure layout: a day's timed plans as segments on a minute axis with side-by-side lanes for overlaps, and
 /// the month grid Go to date draws.
 enum PlannerLayout {
-    /// The least minutes a block is drawn for (38 pt at the timeline's 76 pt an hour), so a short plan stays tappable.
+    /// The least minutes a block is drawn for unless the timeline's scale asks for another, so a short plan stays tappable.
     static let minimumSpan = 30
 
     /// One block's part of one day, in wall-clock minutes after local midnight (7:30 AM is 450 on a

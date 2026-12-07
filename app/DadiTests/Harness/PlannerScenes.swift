@@ -21,6 +21,8 @@ extension Scenes {
         let pages: [[Scene]] = [
             shot("plannerDay") { ShellHost(services: services, page: .planner) },
             shot("plannerFew", planner: "few") { ShellHost(services: services, page: .planner) },
+            shot("plannerTight", both: false) { PlannerHost(services: services, scale: 26) },
+            shot("plannerWide", both: false) { PlannerHost(services: services, scale: 132) },
             shot("plannerAllDay", planner: "allday") { ShellHost(services: services, page: .planner) },
             shot("plannerMore", planner: "allday", wait: 8) { page(.more) },
             shot("plannerNight", planner: "overnight", hour: 23) { ShellHost(services: services, page: .planner) },

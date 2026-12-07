@@ -8,11 +8,11 @@ struct DayColumn: View {
     /// Local midnight of the day.
     let date: Date
     let metrics: TimelineMetrics
+    /// A double tap on open time, with where it fell down the day.
+    let resetScale: (CGFloat) -> Void
 
     /// Room between the blocks and the page's trailing edge.
     private static let trailing = Spacing.x4
-    /// The least height a block is drawn at.
-    private static let minimumBlock: CGFloat = 30
 
     var body: some View {
         let day = model.snapshot(of: date)
@@ -21,13 +21,17 @@ struct DayColumn: View {
         GeometryReader { proxy in
             let lane = max(0, proxy.size.width - Self.trailing)
             ZStack(alignment: .topLeading) {
+                Color.clear
+                    .contentShape(.rect)
+                    .gesture(SpatialTapGesture(count: 2).onEnded { resetScale($0.location.y) })
+                    .accessibilityHidden(true)
                 if waiting { skeleton(width: lane) }
-                ForEach(day.segments) { segment in
+                ForEach(PlannerLayout.segments(day.segments.map(\.block), on: date, minimum: metrics.minimumMinutes, calendar: calendar)) { segment in
                     let width = lane / CGFloat(segment.lanes)
-                    let height = max(Self.minimumBlock, CGFloat(segment.drawnEndMin - segment.startMin) * metrics.hour / 60 - 3)
+                    let height = max(TimelineMetrics.minimumBlock, CGFloat(segment.drawnEndMin - segment.startMin) * metrics.hour / 60) - 2
                     TimeBlock(plan: segment.block, state: day.state(of: segment.block), height: height, narrow: segment.lanes > 1, actions: model.actions)
                         .frame(width: max(0, width - 4), height: height)
-                        .offset(x: width * CGFloat(segment.lane), y: metrics.y(segment.startMin) + 1.5)
+                        .offset(x: width * CGFloat(segment.lane), y: metrics.y(segment.startMin) + 1)
                         .accessibilitySortPriority(Double(2000 - segment.startMin))
                 }
                 if day.isToday {

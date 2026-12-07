@@ -1,10 +1,16 @@
 import SwiftUI
 
-/// TimelineMetrics is the timeline's measure: how tall an hour is at the reader's text size, where a minute sits, and the
-/// width of the hour gutter.
+/// TimelineMetrics is the timeline's measure: how tall an hour is at the reader's scale and text size, where a minute sits,
+/// and the width of the hour gutter.
 struct TimelineMetrics: Equatable {
-    /// Points to the hour at the default text size.
-    static let baseHour: CGFloat = 76
+    /// Points to the hour until Ankur pinches: compact, most of a day on one screen.
+    static let defaultHour: CGFloat = 44
+    /// The scale's range at the default text size: from a whole day on one screen to a quarter hour that reads comfortably.
+    static let range: ClosedRange<CGFloat> = 26...132
+    /// The least height a block is drawn at, so its title fits and it can be tapped.
+    static let minimumBlock: CGFloat = 20
+    /// How much one step of the VoiceOver adjustment changes the scale.
+    static let step: CGFloat = 1.3
     /// Width of the hour-label gutter.
     static let gutter: CGFloat = 56
     /// Space above midnight and below the last hour.
@@ -13,13 +19,30 @@ struct TimelineMetrics: Equatable {
     /// Points to the hour.
     let hour: CGFloat
 
-    /// The measure at `size`: the hour grows with the text so a block's lines still fit.
-    init(size: DynamicTypeSize) {
-        hour = (Self.baseHour * TitleFit.lineScale(size: size)).rounded()
+    /// The measure at `size` with `base` points to the hour at the default text size: the hour grows with the text so a
+    /// block's lines still fit.
+    init(size: DynamicTypeSize, base: CGFloat = TimelineMetrics.defaultHour) {
+        hour = base * TitleFit.lineScale(size: size)
     }
+
+    /// `base` held inside the scale's range.
+    static func clamped(_ base: CGFloat) -> CGFloat {
+        min(max(base, range.lowerBound), range.upperBound)
+    }
+
+    /// The least minutes a block is drawn for at this scale, so a short plan keeps its title and its lane.
+    var minimumMinutes: Int { Int((Self.minimumBlock / hour * 60).rounded(.up)) }
+
+    /// The minute, with its fraction, at `y`.
+    func minute(at y: CGFloat) -> CGFloat { (y - Self.pad) * 60 / hour }
 
     /// Where `minute` after midnight sits.
     func y(_ minute: Int) -> CGFloat { Self.pad + CGFloat(minute) * hour / 60 }
+
+    /// The scroll offset that keeps `minute` at `y` in the window.
+    func offset(keeping minute: CGFloat, at y: CGFloat) -> CGFloat {
+        max(0, Self.pad + minute * hour / 60 - y)
+    }
 
     /// The whole day's height.
     var height: CGFloat { y(1440) + Self.pad }
@@ -30,9 +53,23 @@ struct TimelineMetrics: Equatable {
     }
 }
 
+/// A pinch under way: the scale it started from and the time under the fingers, which stays under them.
+private struct Pinch {
+    let base: CGFloat
+    let minute: CGFloat
+    let y: CGFloat
+}
+
+/// Where the hours are scrolled to, kept out of the view's state so scrolling redraws nothing.
+private final class ScrollTrack {
+    var y: CGFloat = 0
+}
+
 /// DayTimeline is the Planner's one scrolling thing: the 24 hours of the shown day. The hour lines stand still; the days are
 /// pages of a system paging scroll view laid over them, so a sideways swipe turns one day with the finger while the same hours
 /// stay in view, and a vertical one scrolls the hours. Today carries the needle. Arriving puts now a third of the way down.
+/// A pinch stretches or squeezes the hours around the time under the fingers (scrolling and the day swipe wait while it
+/// lasts), the scale is remembered, a double tap on open time goes back to the default, and VoiceOver adjusts it on the hours.
 struct DayTimeline: View {
     let model: PlannerModel
     /// False while dadi is out of reach: what shows is the last answer, dimmed.
@@ -54,6 +91,14 @@ struct DayTimeline: View {
     /// True while the pager is put back on its day after its width changed (the phone turned), when what the scroll view
     /// reports is not a choice.
     @State private var turning = false
+    /// Points to the hour at the default text size, as Ankur left it.
+    @AppStorage("planner.hourHeight") private var storedHour = Double(TimelineMetrics.defaultHour)
+    /// The scale while a pinch moves it; nil at rest.
+    @State private var liveHour: CGFloat?
+    @State private var pinch: Pinch?
+    @State private var track = ScrollTrack()
+    /// Bumped when a pinch reaches an end of the range, for the haptic.
+    @State private var limitHits = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.landscape) private var landscape
     @ReducedMotion private var reduced
@@ -71,7 +116,7 @@ struct DayTimeline: View {
     }
 
     var body: some View {
-        let metrics = TimelineMetrics(size: typeSize)
+        let metrics = TimelineMetrics(size: typeSize, base: liveHour ?? TimelineMetrics.clamped(storedHour))
         Group {
             if !model.loaded, let error = model.plansError {
                 ErrorCard(service: "Yaad", status: nil, message: error, retry: retry)
@@ -98,11 +143,20 @@ struct DayTimeline: View {
         return ScrollView {
             ZStack(alignment: .topLeading) {
                 HourLines(metrics: metrics, nowMinute: today ? nowMinute : nil)
+                    .accessibilityElement()
+                    .accessibilityLabel("Time scale")
+                    .accessibilityValue(viewport > 0 ? "About \(Int((viewport / metrics.hour).rounded())) hours on screen" : "")
+                    .accessibilityAdjustableAction { direction in
+                        rescale(to: (liveHour ?? storedHour) * (direction == .increment ? TimelineMetrics.step : 1 / TimelineMetrics.step), around: viewport / 2, metrics: metrics)
+                    }
+                    .accessibilityAction(named: "Reset scale") { rescale(to: TimelineMetrics.defaultHour, around: viewport / 2, metrics: metrics) }
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 0) {
                             ForEach(days, id: \.self) { date in
-                                DayColumn(model: model, date: date, metrics: metrics)
+                                DayColumn(model: model, date: date, metrics: metrics) { y in
+                                    rescale(to: TimelineMetrics.defaultHour, around: y - track.y, metrics: metrics)
+                                }
                                     .containerRelativeFrame(.horizontal)
                             }
                         }
@@ -111,6 +165,8 @@ struct DayTimeline: View {
                     .scrollIndicators(.hidden)
                     .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
                     .scrollPosition(id: $paged)
+                    .scrollDisabled(pinch != nil)
+                    .scrollEdgeEffectHidden(true, for: .all)
                     .clipped()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
                         turning = true
@@ -137,6 +193,10 @@ struct DayTimeline: View {
         }
         .scrollIndicators(.hidden)
         .scrollPosition($position)
+        .scrollDisabled(pinch != nil)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in track.y = y }
+        .simultaneousGesture(pinching(metrics))
+        .sensoryFeedback(.touch, trigger: limitHits)
         .contentMargins(.bottom, landscape ? Spacing.x6 : 140, for: .scrollContent)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             viewport = height
@@ -153,6 +213,41 @@ struct DayTimeline: View {
                     .font(.subheadline)
                     .foregroundStyle(.inkMuted)
                     .allowsHitTesting(false)
+            }
+        }
+    }
+
+    /// The pinch: the hours stretch with the fingers around the time under them, and stop at the ends of the range.
+    private func pinching(_ metrics: TimelineMetrics) -> some Gesture {
+        MagnifyGesture(minimumScaleDelta: 0.02)
+            .onChanged { value in
+                let started = pinch ?? Pinch(base: TimelineMetrics.clamped(storedHour), minute: metrics.minute(at: track.y + value.startLocation.y), y: value.startLocation.y)
+                if pinch == nil { pinch = started }
+                let asked = started.base * value.magnification
+                let next = TimelineMetrics.clamped(asked)
+                if next != asked, liveHour != next { limitHits += 1 }
+                liveHour = next
+                position.scrollTo(y: TimelineMetrics(size: typeSize, base: next).offset(keeping: started.minute, at: started.y))
+            }
+            .onEnded { _ in
+                if let liveHour { storedHour = Double(liveHour) }
+                (liveHour, pinch) = (nil, nil)
+            }
+    }
+
+    /// Sets the scale to `base` points an hour, keeping the time at `y` of the window where it is.
+    private func rescale(to base: CGFloat, around y: CGFloat, metrics: TimelineMetrics) {
+        let next = TimelineMetrics.clamped(base)
+        guard next != CGFloat(storedHour) else { return }
+        let minute = metrics.minute(at: track.y + y)
+        let offset = TimelineMetrics(size: typeSize, base: next).offset(keeping: minute, at: y)
+        if reduced {
+            storedHour = Double(next)
+            position.scrollTo(y: offset)
+        } else {
+            withAnimation(Motion.settle) {
+                storedHour = Double(next)
+                position.scrollTo(y: offset)
             }
         }
     }
@@ -189,7 +284,6 @@ private struct HourLines: View {
                 .offset(y: metrics.y(hour * 60))
             }
         }
-        .accessibilityHidden(true)
     }
 
     private func label(_ hour: Int) -> String {

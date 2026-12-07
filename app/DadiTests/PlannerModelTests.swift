@@ -204,11 +204,30 @@ struct DateMarkTests {
 struct TimelineMetricsTests {
     @Test func aMinuteSitsOnItsHourAndNowLandsAThirdOfTheWayDown() {
         let metrics = TimelineMetrics(size: .large)
-        #expect(metrics.hour == TimelineMetrics.baseHour)
+        #expect(metrics.hour == TimelineMetrics.defaultHour)
         #expect(metrics.y(60) - metrics.y(0) == metrics.hour)
         #expect(metrics.offset(showing: 13 * 60, viewport: 600) == metrics.y(13 * 60) - 200)
         #expect(metrics.offset(showing: 10, viewport: 600) == 0)
         #expect(TimelineMetrics(size: .accessibility2).hour > metrics.hour)
+    }
+
+    @Test func aPinchKeepsTheTimeUnderTheFingersAndStaysInRange() {
+        let before = TimelineMetrics(size: .large, base: 44)
+        let minute = before.minute(at: 500 + 180)
+        let after = TimelineMetrics(size: .large, base: 88)
+        let offset = after.offset(keeping: minute, at: 180)
+        #expect(abs(after.minute(at: offset + 180) - minute) < 0.001)
+        #expect(TimelineMetrics.clamped(5) == TimelineMetrics.range.lowerBound && TimelineMetrics.clamped(500) == TimelineMetrics.range.upperBound)
+        #expect(TimelineMetrics.range.contains(TimelineMetrics.defaultHour))
+        #expect(after.offset(keeping: 0, at: 300) == 0)
+    }
+
+    @Test func aShortPlanKeepsATappableHeightAtEveryScale() {
+        for base in [TimelineMetrics.range.lowerBound, TimelineMetrics.defaultHour, TimelineMetrics.range.upperBound] {
+            let metrics = TimelineMetrics(size: .large, base: base)
+            #expect(CGFloat(metrics.minimumMinutes) * metrics.hour / 60 >= TimelineMetrics.minimumBlock)
+        }
+        #expect(TimelineMetrics(size: .large, base: 132).minimumMinutes < 15)
     }
 
     @Test func thePagerReachesEveryDayOfTheRailsWeeks() {

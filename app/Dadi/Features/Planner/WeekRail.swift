@@ -56,6 +56,7 @@ struct WeekRail: View {
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             .scrollPosition(id: $week)
+            .scrollEdgeEffectHidden(true, for: .all)
             .clipped()
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
                 turning = true
