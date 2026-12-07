@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// DayColumn is one day's page of the timeline: its timed plans as blocks sized to their length, overlapping ones side by
+/// DayColumn is one day's page of the timeline: its own hour lines (so the whole day, lines and all, moves with a sideways
+/// swipe while the hour labels stay as the axis), its timed plans as blocks sized to their length, overlapping ones side by
 /// side, and on today the needle. VoiceOver reads the blocks in time order with the needle among them. While the day's plans
 /// have not been read it shows quiet stand-in slabs.
 struct DayColumn: View {
@@ -25,6 +26,15 @@ struct DayColumn: View {
                     .contentShape(.rect)
                     .gesture(SpatialTapGesture(count: 2).onEnded { resetScale($0.location.y) })
                     .accessibilityHidden(true)
+                Path { path in
+                    for hour in 0...24 {
+                        path.move(to: CGPoint(x: 0, y: metrics.y(hour * 60)))
+                        path.addLine(to: CGPoint(x: proxy.size.width, y: metrics.y(hour * 60)))
+                    }
+                }
+                .stroke(Color.rule, lineWidth: 0.5)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
                 if waiting { skeleton(width: lane) }
                 ForEach(PlannerLayout.segments(day.segments.map(\.block), on: date, minimum: metrics.minimumMinutes, calendar: calendar)) { segment in
                     let width = lane / CGFloat(segment.lanes)

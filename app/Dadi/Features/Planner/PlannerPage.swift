@@ -18,6 +18,8 @@ struct PlannerPage: View {
     @State private var model: PlannerModel
     /// Bumped to glide the timeline to now.
     @State private var scrollNow = 0
+    /// Where the day pager is mid-swipe, which the all-day strip follows.
+    @State private var pager = DayPagerTrack()
     /// Bumped to read Yaad again after a failed read.
     @State private var retries = 0
     @Environment(PlannerStore.self) private var planner
@@ -47,7 +49,7 @@ struct PlannerPage: View {
         let actions = model.actions
         VStack(spacing: 0) {
             top(day)
-            DayTimeline(model: model, online: online, scrollNow: scrollNow) { retries += 1 }
+            DayTimeline(model: model, online: online, scrollNow: scrollNow, pager: pager) { retries += 1 }
                 .mask {
                     VStack(spacing: 0) {
                         LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x3)
@@ -105,7 +107,7 @@ struct PlannerPage: View {
     private func top(_ day: PlannerDay) -> some View {
         VStack(spacing: Spacing.x2) {
             WeekRail(model: model)
-            if !day.pinned.isEmpty { PinnedStrip(day: day, actions: model.actions) }
+            PinnedPager(model: model, pager: pager)
             if model.loaded {
                 FeedBanner(online: online, error: model.plansError, readAt: model.readAt).padding(.horizontal, Spacing.x4)
             }

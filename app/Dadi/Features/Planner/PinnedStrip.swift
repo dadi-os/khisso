@@ -34,6 +34,38 @@ struct PinnedStrip: View {
     }
 }
 
+/// PinnedPager is the all-day strip as it moves with a sideways swipe of the timeline: the strip of the day leaving and
+/// the strip of the day coming in, side by side, following the finger with the day's page. At rest it is the shown day's strip.
+struct PinnedPager: View {
+    let model: PlannerModel
+    let pager: DayPagerTrack
+
+    var body: some View {
+        let moving = pager.fraction > 0 && pager.trailing != nil
+        let leading = moving ? pager.leading ?? model.day : model.day
+        ZStack(alignment: .topLeading) {
+            strip(leading)
+                .visualEffect { [fraction = moving ? pager.fraction : 0] content, proxy in content.offset(x: -fraction * proxy.size.width) }
+            if moving, let trailing = pager.trailing {
+                strip(trailing)
+                    .visualEffect { [fraction = pager.fraction] content, proxy in content.offset(x: (1 - fraction) * proxy.size.width) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .clipped()
+    }
+
+    @ViewBuilder
+    private func strip(_ date: Date) -> some View {
+        let day = model.snapshot(of: date)
+        if day.pinned.isEmpty {
+            Color.clear.frame(maxWidth: .infinity).frame(height: 0)
+        } else {
+            PinnedStrip(day: day, actions: model.actions).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// One pinned plan: its tone dot (a check once attended) and its title on one line, in the plan's look.
 struct PinnedChip: View {
     let plan: Plan

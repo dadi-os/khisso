@@ -53,6 +53,24 @@ struct TimelineMetrics: Equatable {
     }
 }
 
+/// DayPagerTrack is where the day pager is as a finger drags it: the day at its leading edge, the one coming in, and how far
+/// between them it is. Only what moves with the swipe above the hours (the all-day strip) reads it.
+@MainActor
+@Observable
+final class DayPagerTrack {
+    private(set) var leading: Date?
+    private(set) var trailing: Date?
+    /// 0 with `leading` filling the page, towards 1 as `trailing` comes in.
+    private(set) var fraction: CGFloat = 0
+
+    /// Writes where the pager is, when it has moved.
+    func set(leading: Date, trailing: Date?, fraction: CGFloat) {
+        let snapped = abs(fraction) < 0.002 ? 0 : fraction
+        guard self.leading != leading || self.trailing != trailing || abs(self.fraction - snapped) > 0.001 else { return }
+        (self.leading, self.trailing, self.fraction) = (leading, trailing, snapped)
+    }
+}
+
 /// A pinch under way: the scale it started from and the time under the fingers, which stays under them.
 private struct Pinch {
     let base: CGFloat
@@ -91,6 +109,8 @@ struct DayTimeline: View {
     /// True while the pager is put back on its day after its width changed (the phone turned), when what the scroll view
     /// reports is not a choice.
     @State private var turning = false
+    /// Where the day pager is between two days, for what moves with it above the hours.
+    let pager: DayPagerTrack
     /// Points to the hour at the default text size, as Ankur left it.
     @AppStorage("planner.hourHeight") private var storedHour = Double(TimelineMetrics.defaultHour)
     /// The scale while a pinch moves it; nil at rest.
@@ -103,8 +123,8 @@ struct DayTimeline: View {
     @Environment(\.landscape) private var landscape
     @ReducedMotion private var reduced
 
-    init(model: PlannerModel, online: Bool, scrollNow: Int, retry: @escaping () -> Void) {
-        (self.model, self.online, self.scrollNow, self.retry) = (model, online, scrollNow, retry)
+    init(model: PlannerModel, online: Bool, scrollNow: Int, pager: DayPagerTrack, retry: @escaping () -> Void) {
+        (self.model, self.online, self.scrollNow, self.retry, self.pager) = (model, online, scrollNow, retry, pager)
         _paged = State(initialValue: model.day)
         _days = State(initialValue: Self.days(around: model.clock.today, calendar: model.clock.calendar))
     }
@@ -167,6 +187,11 @@ struct DayTimeline: View {
                     .scrollPosition(id: $paged)
                     .scrollDisabled(pinch != nil)
                     .scrollEdgeEffectHidden(true, for: .all)
+                    .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.width > 0 ? $0.contentOffset.x / $0.containerSize.width : 0 } action: { _, page in
+                        let index = Int(page.rounded(.down))
+                        guard days.indices.contains(index) else { return }
+                        pager.set(leading: days[index], trailing: days.indices.contains(index + 1) ? days[index + 1] : nil, fraction: page - CGFloat(index))
+                    }
                     .clipped()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
                         turning = true
@@ -252,7 +277,7 @@ struct DayTimeline: View {
     }
 }
 
-/// The hour labels and one hairline an hour, which stand still while the days turn over them. The label nearest the needle
+/// The hour labels, the axis that stands still while the days (each with its own hour lines) turn beside it. The label nearest the needle
 /// makes room for its tab.
 private struct HourLines: View {
     let metrics: TimelineMetrics
@@ -263,7 +288,6 @@ private struct HourLines: View {
         ZStack(alignment: .topLeading) {
             ForEach(0...24, id: \.self) { hour in
                 ZStack(alignment: .topLeading) {
-                    Hairline().padding(.leading, TimelineMetrics.gutter)
                     Text(label(hour))
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.inkMuted)

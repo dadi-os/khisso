@@ -16,6 +16,8 @@ extension View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .fixedSize()
+                        .contentTransition(.opacity)
+                        .dadiAnimation(Motion.fast, value: title)
                         .accessibilityAddTraits(.isHeader)
                 }
                 .sharedBackgroundVisibility(.hidden)

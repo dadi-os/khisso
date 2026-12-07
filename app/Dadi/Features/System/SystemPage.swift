@@ -48,7 +48,7 @@ struct SystemPage: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.x2)], spacing: Spacing.x2) {
                                 let erring = Set(NasLogGroup.grouped(store.errors).map(\.entry.service))
                                 ForEach(status.services, id: \.name) { service in
-                                    HoldCell(corner: ServiceTile.corner, menu: [
+                                    PopoverCard(flush: true) { HoldCell(corner: ServiceTile.corner, menu: [
                                         erring.contains(service.name) ? [HoldItem(title: "Show its errors", symbol: "exclamationmark.bubble") {
                                             withAnimation(Motion.settle) { errorsFrom = service.name }
                                             focus = .errors
@@ -56,7 +56,7 @@ struct SystemPage: View {
                                         [HoldItem(title: "Copy status", symbol: "doc.on.doc") { copy("\(service.name.capitalized): \(service.healthy ? "healthy" : "down")") }],
                                     ]) {
                                         ServiceTile(service: service)
-                                    }
+                                    } }
                                 }
                             }
                         }

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One module's health as a tile of System's services grid, as the page drew it before it became a grouped list: a dot in
-/// its colour (sage, or the danger colour while it is down), its name and Healthy or Down, on the near-white card.
+/// its colour (sage, or the danger colour while it is down), its name and Healthy or Down. It draws no card of its own: the page sets it on the shared PopoverCard, as every other
+/// held row is (a material drawn inside the hold's own hosted view is not the page's material).
 struct ServiceTile: View {
     let service: NasStatus.Service
 
@@ -21,8 +22,6 @@ struct ServiceTile: View {
         }
         .padding(.horizontal, Spacing.x4)
         .frame(minHeight: 48)
-        .background(.thinMaterial, in: .rect(cornerRadius: Self.corner, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: Self.corner, style: .continuous).strokeBorder(Color.rule, lineWidth: 0.5) }
         .contentShape(.rect(cornerRadius: Self.corner, style: .continuous))
         .accessibilityElement(children: .combine)
     }
