@@ -1,4 +1,5 @@
 import CoreGraphics
+import UIKit
 import Foundation
 import Testing
 @testable import Khisso
@@ -92,5 +93,35 @@ struct ComposerPlacementTests {
         #expect(!row.contains("value: open") && !row.contains("value: morph") && !row.contains("keyboardTop"))
         let carrier = try String(contentsOf: folder.appendingPathComponent("ComposerCarrier.swift"), encoding: .utf8)
         #expect(carrier.components(separatedBy: "Motion.keyboard").count == 2)
+    }
+}
+
+/// The carrier lies over the whole screen and takes touches only where the composer is drawn.
+@MainActor
+@Suite struct ComposerCarrierTouchTests {
+    private func carrier(row: CGRect, tray: CGRect = .zero, trayHeight: CGFloat = 0) -> ComposerCarrierView {
+        let stage = ComposerStage()
+        (stage.rowFrame, stage.trayFrame, stage.trayHeight) = (row, tray, trayHeight)
+        let view = ComposerCarrierView(stage: stage)
+        view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let canvas = UIView(frame: view.bounds)
+        view.addSubview(canvas)
+        view.canvas = canvas
+        return view
+    }
+
+    @Test func theTabButtonBesideTheSocketOfAMinimisedDockIsNotTheComposers() {
+        // The dock minimised: the tab button in the corner, the socket beside it on the same line.
+        let view = carrier(row: CGRect(x: 92, y: 796, width: 294, height: 48), tray: CGRect(x: 16, y: 796, width: 370, height: 0))
+        #expect(view.hitTest(CGPoint(x: 46, y: 820), with: nil) == nil)
+        #expect(view.hitTest(CGPoint(x: 200, y: 820), with: nil) != nil)
+        #expect(view.hitTest(CGPoint(x: 200, y: 400), with: nil) == nil)
+        #expect(view.hitTest(CGPoint(x: 394, y: 820), with: nil) == nil)
+    }
+
+    @Test func theTrayTakesTouchesOnlyWhileItHoldsSomething() {
+        let row = CGRect(x: 16, y: 500, width: 370, height: 46), tray = CGRect(x: 16, y: 420, width: 370, height: 72)
+        #expect(carrier(row: row, tray: tray, trayHeight: 72).hitTest(CGPoint(x: 100, y: 450), with: nil) != nil)
+        #expect(carrier(row: row, tray: tray, trayHeight: 0).hitTest(CGPoint(x: 100, y: 450), with: nil) == nil)
     }
 }

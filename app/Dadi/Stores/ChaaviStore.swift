@@ -115,6 +115,23 @@ final class ChaaviStore {
         await load()
     }
 
+    /// Stars or unstars `item` as Ankur asks, recorded in `undo` so a shake takes it back; a failure either way is said as
+    /// the store's `error`.
+    func star(_ favorite: Bool, _ item: ChaaviItem, undo: UndoLedger) {
+        undo.record(key: "chaavi-star-\(item.id)", name: favorite ? "Add to Favorites" : "Remove from Favorites") { [weak self] in
+            self?.saveStar(!favorite, item)
+        } redo: { [weak self] in
+            self?.saveStar(favorite, item)
+        }
+        saveStar(favorite, item)
+    }
+
+    private func saveStar(_ favorite: Bool, _ item: ChaaviItem) {
+        Task {
+            do { try await setFavorite(favorite, item) } catch { self.error = error.localizedDescription }
+        }
+    }
+
     /// Deletes `item` and reads the vault again.
     func delete(_ item: ChaaviItem) async throws {
         try await chaavi.delete(item.id)

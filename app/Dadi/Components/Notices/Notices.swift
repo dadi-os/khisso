@@ -58,6 +58,14 @@ final class Notices {
     static let kept = 20
     private static let log = Logger(subsystem: "com.dadi.khisso", category: "notice")
 
+    /// What Ankur can take back, by a shake or a notice's Undo.
+    let undo: UndoLedger
+
+    /// - Parameter undo: the app's undo ledger; a test passes one over its own undo manager.
+    init(undo: UndoLedger = UndoLedger()) {
+        self.undo = undo
+    }
+
     /// The recent notices, newest first, one per key.
     private(set) var recent: [Notice] = []
 

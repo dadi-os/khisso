@@ -19,6 +19,7 @@ struct ChaaviList: View {
     let reveal: (ChaaviItem) -> Void
 
     @Environment(\.landscape) private var landscape
+    @Environment(Notices.self) private var notices
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicType
 
@@ -98,9 +99,7 @@ struct ChaaviList: View {
     }
 
     private func favorite(_ item: ChaaviItem) {
-        Task {
-            do { try await store.setFavorite(!item.favorite, item) } catch { store.error = error.localizedDescription }
-        }
+        store.star(!item.favorite, item, undo: notices.undo)
     }
 
     /// Seven rows of the right shape for the list to redact while the vault loads.

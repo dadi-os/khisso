@@ -86,7 +86,8 @@ struct ThreadFloat: View {
         }
     }
 
-    /// The glass circle that returns to the newest message: drawn at the pill's height, touched across at least 44 pt.
+    /// The glass circle that returns to the newest message: drawn and laid out at the pill's height, so the two stand on one
+    /// line with one bottom edge, and touched across at least 44 pt (the touch area reaches past its layout, as the pill's does).
     private var newest: some View {
         Button(action: toNewest) {
             Image(systemName: "chevron.down")
@@ -95,10 +96,11 @@ struct ThreadFloat: View {
                 .frame(width: side, height: side)
                 .frostedBacking(.circle)
                 .glassEffect(.regular.tint(Color.bone.opacity(0.6)).interactive(), in: .circle)
-                .frame(width: max(side, Self.target), height: max(side, Self.target))
+                .padding(max(0, (Self.target - side) / 2))
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
+        .padding(-max(0, (Self.target - side) / 2))
         .accessibilityLabel("Scroll to newest message")
     }
 

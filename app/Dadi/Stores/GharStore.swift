@@ -75,12 +75,12 @@ final class GharStore {
 
     /// Switches every device in `targets` that switches and answers.
     func setOn(_ on: Bool, _ targets: [GharDevice]) {
-        run(answering(targets.filter { $0.has("on_off") })) { $0.with("on", .bool(on)) } commands: { _ in [on ? .on : .off] }
+        run(answering(targets.filter { $0.has("on_off") }), undo: on ? "Turn On" : "Turn Off") { $0.with("on", .bool(on)) } commands: { _ in [on ? .on : .off] }
     }
 
     /// Sets every dimmable device in `targets` to `level`, which switches it on.
     func setLevel(_ level: Int, _ targets: [GharDevice]) {
-        run(answering(targets.filter { $0.has("level") })) {
+        run(answering(targets.filter { $0.has("level") }), undo: "Brightness") {
             $0.with("brightness", .number(Double(level))).with("on", .bool(level > 0))
         } commands: { _ in [.level(level)] }
     }
@@ -120,6 +120,20 @@ final class GharStore {
     /// Gives `device` exactly the tags named in `names`.
     @discardableResult
     func setTags(_ names: [String], on device: GharDevice) async -> Bool {
+        let before = self.device(device.id)?.tagNames ?? device.tagNames
+        let saved = await saveTags(names, on: device)
+        if saved, Set(before) != Set(names) {
+            notices.undo.record(key: "ghar-tags-\(device.id)", name: "Tag Change") { [weak self] in
+                Task { await self?.saveTags(before, on: device) }
+            } redo: { [weak self] in
+                Task { await self?.saveTags(names, on: device) }
+            }
+        }
+        return saved
+    }
+
+    @discardableResult
+    private func saveTags(_ names: [String], on device: GharDevice) async -> Bool {
         await edit("Couldn't tag \(device.name)") {
             replace(try await ghar.update(device.id, GharDevicePatch(tags: names)))
         }
@@ -226,10 +240,37 @@ final class GharStore {
         return online
     }
 
+    /// Puts each of `befores` that still answers back to whether it was on and how bright, as an undo does.
+    private func restore(_ befores: [GharDevice]) {
+        let was = Dictionary(befores.map { ($0.id, $0) }) { first, _ in first }
+        run(befores.compactMap { device($0.id) }.filter(\.isReachable)) { now in
+            guard let before = was[now.id] else { return now }
+            var next = now
+            next.state["on"] = before.state["on"]
+            if before.has("level") { next.state["brightness"] = before.state["brightness"] }
+            return next
+        } commands: { now in
+            guard let before = was[now.id] else { return [] }
+            let on = before.isOn ?? false
+            guard before.has("level"), on, let level = before.state["brightness"]?.value.number else { return [on ? .on : .off] }
+            return [.level(Int(level))]
+        }
+    }
+
     /// Shows each target changed at once, sends its commands in order, and
-    /// puts back every target Ghar refuses, naming it and Ghar's reason.
-    private func run(_ targets: [GharDevice], change: (GharDevice) -> GharDevice, commands: (GharDevice) -> [GharCommand]) {
+    /// puts back every target Ghar refuses, naming it and Ghar's reason. A change named by `undo` is recorded in the undo
+    /// ledger: its inverse puts the targets back as they were, through this same path.
+    private func run(_ targets: [GharDevice], undo: String? = nil, change: @escaping (GharDevice) -> GharDevice, commands: @escaping (GharDevice) -> [GharCommand]) {
         guard !targets.isEmpty else { return }
+        if let undo {
+            let ids = targets.map(\.id)
+            notices.undo.record(key: "ghar-\(ids.sorted().joined(separator: ","))", name: undo) { [weak self] in
+                self?.restore(targets)
+            } redo: { [weak self] in
+                guard let self else { return }
+                self.run(ids.compactMap { self.device($0) }.filter(\.isReachable), change: change, commands: commands)
+            }
+        }
         let jobs = targets.map { (before: $0, commands: commands($0)) }
         withAnimation(Self.motion) {
             for target in targets { replace(change(target)) }

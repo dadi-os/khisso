@@ -18,8 +18,10 @@ final class ComposerStage {
     /// True while the composer is out of its resting place on the keyboard (its own field holds the keyboard, or the
     /// keyboard has not set it down yet), so a page keeps room for it.
     var lifted = false
-    /// The composer, tray included, on the carrier's canvas: touches outside it are the page's.
-    @ObservationIgnored var frame = CGRect.zero
+    /// The composer's row and the tray above it on the carrier's canvas, each where it is drawn: touches outside them are
+    /// the page's and the dock's (the tab button beside the socket when the tab bar is minimised).
+    @ObservationIgnored var rowFrame = CGRect.zero
+    @ObservationIgnored var trayFrame = CGRect.zero
     /// The composer's row and the tray above it, as tall as they are now.
     var rowHeight: CGFloat = ComposerPlacement.rowHeight
     var trayHeight: CGFloat = 0
@@ -39,6 +41,11 @@ final class ComposerStage {
     /// The room a page keeps above its own bottom for the composer: the tray always, the row too while it is on the keyboard.
     var reserve: CGFloat {
         (trayHeight > 0 ? trayHeight + Spacing.x2 : 0) + (lifted ? rowHeight + ComposerPlacement.gap + ComposerPlacement.keyboardGap : 0)
+    }
+
+    /// Whether a touch at `point` on the carrier's canvas is the composer's: on its row, or on its tray while it has one.
+    func holds(_ point: CGPoint) -> Bool {
+        rowFrame.contains(point) || (trayHeight > 0 && trayFrame.contains(point))
     }
 
     /// How far above the keyboard a downward drag takes hold of it: the composer's own height, so the finger meets the

@@ -25,6 +25,7 @@ struct ChaaviPage: View {
     @State private var copies = 0
     @State private var problem: String?
     @Environment(\.landscape) private var landscape
+    @Environment(Notices.self) private var notices
 
     var body: some View {
         HStack(spacing: 0) {
@@ -81,7 +82,7 @@ struct ChaaviPage: View {
 
     private func detail(_ item: ChaaviItem) -> some View {
         ItemDetail(item: item, store: store, vault: store.vault, copy: clip, reveals: revealing == item.id, toggleFavorite: {
-            Task { do { try await store.setFavorite(!(store.items.first { $0.id == item.id } ?? item).favorite, item) } catch { problem = error.localizedDescription } }
+            store.star(!(store.items.first { $0.id == item.id } ?? item).favorite, item, undo: notices.undo)
         }, delete: {
             opened = nil
             deleting = item

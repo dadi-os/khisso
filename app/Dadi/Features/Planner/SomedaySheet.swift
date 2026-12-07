@@ -6,11 +6,10 @@ import SwiftUI
 /// field sits at the foot, within the thumb's reach, and rides the keyboard with the composer's gap. A task is given a day by
 /// asking the agent that keeps it: hold its row and choose a day under Schedule, or open it and pick one, and `SomedayAsks`
 /// sends that agent `Please schedule "…" for Fri, Nov 27.` as Ankur. The ring, or a swipe right, ticks a task with an Undo
-/// in the notice stream.
+/// in the notice stream, and a shake takes it back.
 struct SomedaySheet: View {
     @Environment(PlannerStore.self) private var planner
     @Environment(SomedayAsks.self) private var asks
-    @Environment(Notices.self) private var notices
     @Environment(AgentsStore.self) private var agentRoster
     @Environment(\.openURL) private var openURL
     let actions: PlannerActions
@@ -184,11 +183,16 @@ struct SomedaySheet: View {
     /// Ticks the task: struck through for 700 ms, then its row collapses, with an Undo notice that brings it back.
     private func tick(_ task: PlanTask) {
         guard !actions.ticker.isDone(task) else { return }
-        actions.ticker.tick(id: task.id, title: task.title, done: true)
-        notices.post(Notice(key: "someday-done-\(task.id)", title: "Checked off", detail: task.title, symbol: "checkmark.circle.fill", action: NoticeAction(title: "Undo") {
-            actions.ticker.tick(id: task.id, title: task.title, done: false)
+        actions.tick(task, done: true, noticeKey: "someday-done-\(task.id)") { [model] in
             withAnimation(Motion.exit) { model.restore(task.id) }
-        }))
+        } redone: {
+            leave(task)
+        }
+        leave(task)
+    }
+
+    /// Takes a ticked task's row away once its strike has been seen.
+    private func leave(_ task: PlanTask) {
         Task {
             do { try await Task.sleep(for: SomedayModel.strike) } catch { return }
             guard actions.ticker.isDone(task) else { return }

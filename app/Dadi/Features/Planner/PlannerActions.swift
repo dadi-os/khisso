@@ -89,12 +89,22 @@ final class PlannerActions {
         nameOf(agent)
     }
 
-    /// Ticks `task` or takes the tick back, on screen at once; a tick is posted to the notice stream with its Undo.
-    func tick(_ task: PlanTask, done: Bool) {
+    /// Ticks `task` or takes the tick back, on screen at once, and records it in the undo ledger (a shake takes it back); a
+    /// tick is posted to the notice stream, whose Undo is the same record. `undone` and `redone` run after the ledger's tick
+    /// each way, for a list that places the row itself (Someday).
+    func tick(_ task: PlanTask, done: Bool, noticeKey: String? = nil, undone: @escaping @MainActor () -> Void = {}, redone: @escaping @MainActor () -> Void = {}) {
         ticker.tick(id: task.id, title: task.title, done: done)
+        let key = "task-\(task.id)"
+        notices.undo.record(key: key, name: done ? "Check Off" : "Take Back") { [ticker] in
+            ticker.tick(id: task.id, title: task.title, done: !done)
+            undone()
+        } redo: { [ticker] in
+            ticker.tick(id: task.id, title: task.title, done: done)
+            redone()
+        }
         guard done else { return }
-        notices.post(Notice(key: "task-done-\(task.id)", title: "Checked off", detail: task.title, symbol: "checkmark.circle.fill", action: NoticeAction(title: "Undo") { [ticker] in
-            ticker.tick(id: task.id, title: task.title, done: false)
+        notices.post(Notice(key: noticeKey ?? "task-done-\(task.id)", title: "Checked off", detail: task.title, symbol: "checkmark.circle.fill", action: NoticeAction(title: "Undo") { [notices] in
+            notices.undo.revert(key, as: "Take Back")
         }))
     }
 
@@ -144,6 +154,19 @@ final class PlannerActions {
     /// Records whether Ankur attended `plan` (nil clears it), on screen at once and put back if it is not saved; a failure
     /// stays as a line on the page and in the plan's popover until the next answer, and is posted to the notice stream.
     func setAttended(_ attended: Bool?, on plan: Plan) {
+        let before = shown(plan).attended
+        if before != attended {
+            notices.undo.record(key: "attended-\(plan.id)", name: attended == nil ? "Clear Attendance" : attended == true ? "Attended" : "Didn’t Attend") { [weak self] in
+                self?.saveAttended(before, on: plan)
+            } redo: { [weak self] in
+                self?.saveAttended(attended, on: plan)
+            }
+        }
+        saveAttended(attended, on: plan)
+    }
+
+    /// Shows the answer at once and saves it, putting it back with the reason if it is not saved.
+    private func saveAttended(_ attended: Bool?, on plan: Plan) {
         withAnimation(Motion.fast) {
             answers[plan.id] = Answer(value: attended)
             attendedFailure = nil

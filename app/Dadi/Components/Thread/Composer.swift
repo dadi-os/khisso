@@ -53,12 +53,13 @@ struct Composer<Tray: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 waiting
                     .frame(width: place.openWidth)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.canvas)) } action: { stage.trayFrame = $0 }
                     .offset(x: place.openX)
                 row(place, open: place.morph == 1)
                     .frame(width: place.width)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.canvas)) } action: { stage.rowFrame = $0 }
                     .offset(x: place.x)
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.canvas)) } action: { stage.frame = $0 }
             .frame(width: screen.width, height: screen.height, alignment: .bottomLeading)
             .opacity(place.presence)
             .allowsHitTesting(place.presence > 0)

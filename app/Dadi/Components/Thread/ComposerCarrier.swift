@@ -253,7 +253,7 @@ final class ComposerCarrierView: UIView {
     required init?(coder: NSCoder) { fatalError("ComposerCarrierView is made in code") }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard let canvas, stage.frame.contains(canvas.convert(point, from: self)) else { return nil }
+        guard let canvas, stage.holds(canvas.convert(point, from: self)) else { return nil }
         return super.hitTest(point, with: event)
     }
 }
