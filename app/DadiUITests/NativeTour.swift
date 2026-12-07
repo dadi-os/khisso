@@ -191,7 +191,7 @@ final class NativeTour: XCTestCase {
         settle()
         tab("Planner")
         shot("planner\(suffix)")
-        app.buttons["Go to date"].firstMatch.tap()
+        app.buttons["Month"].firstMatch.tap()
         settle(2)
         shot("planner-goto\(suffix)")
         app.swipeDown(velocity: .fast)

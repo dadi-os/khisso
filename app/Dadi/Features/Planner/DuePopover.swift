@@ -3,7 +3,7 @@ import SwiftUI
 /// DuePopover is the Checklist for the shown day, as a full-page popover opened from the bar's Due button and closed with a
 /// swipe down: "n of m checked" over a progress line, then Past due, the day's open tasks and a folded Done, each present only
 /// when it has rows. A swipe right ticks a task, a swipe left messages the agent that keeps it, a tap opens its popover, a hold
-/// lifts the row with its menu, and a ticked row settles into Done. Someday is its one button. It reads the page's model, so
+/// lifts the row with its menu, and a ticked row settles into Done. It reads the page's model, so
 /// its count is the bar button's.
 struct DuePopover: View {
     let model: PlannerModel
@@ -14,9 +14,6 @@ struct DuePopover: View {
     @State private var doneOpen = false
     /// Whether the list was already complete when it opened, so the completion mark does not bounce for it.
     @State private var settledAtOpen: Bool?
-    /// How many things wait in Someday, on its button.
-    @State private var somedayCount: Int?
-    @State private var somedayShown = false
     /// The task opened over the list.
     @State private var detail: PlannerDetail?
 
@@ -30,9 +27,7 @@ struct DuePopover: View {
         }
         .padding(.top, Spacing.x6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .task(id: planner.changes) { somedayCount = try? await SomedayCount.of(planner) }
         .onAppear { if settledAtOpen == nil, day.tasksRead { settledAtOpen = day.total > 0 && day.left == 0 } }
-        .sheet(isPresented: $somedayShown) { SomedaySheet(actions: actions, online: online) }
         .plannerDetail($detail, actions: actions)
         .sensoryFeedback(.done, trigger: actions.ticker.ticks)
         .pagePopoverPresentation()
@@ -63,7 +58,6 @@ struct DuePopover: View {
                             .contentTransition(.numericText())
                     }
                     Spacer()
-                    somedayButton
                 }
                 if day.tasksRead, day.total > 0 {
                     ProgressView(value: Double(day.done), total: Double(day.total))
@@ -173,19 +167,5 @@ struct DuePopover: View {
         } open: {
             detail = .task(task)
         }
-    }
-
-    /// Opens Someday, with how many things wait there.
-    private var somedayButton: some View {
-        Button { somedayShown = true } label: {
-            HStack(spacing: Spacing.x2) {
-                Label("Someday", systemImage: "tray").fontWeight(.semibold)
-                if let somedayCount, somedayCount > 0 { Text("\(somedayCount)").monospacedDigit().foregroundStyle(.inkMuted) }
-            }
-            .font(.subheadline)
-            .foregroundStyle(.ink)
-        }
-        .buttonStyle(.glass)
-        .accessibilityLabel("Someday\(somedayCount.map { ", \($0)" } ?? "")")
     }
 }

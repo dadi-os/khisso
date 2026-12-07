@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// MonthOverview is one month as a Monday-first grid, for Go to date: each day its number over the rail's marks, the chosen day
+/// MonthOverview is one month as a Monday-first grid of six weeks (every month the same height, so the months page without
+/// a jump), for Go to date: each day its number over the rail's marks, the chosen day
 /// on a glass slab, today in the accent ink, and the neighbouring months' days quiet. A tap chooses a day.
 struct MonthOverview: View {
     let model: PlannerModel
@@ -9,7 +10,8 @@ struct MonthOverview: View {
 
     var body: some View {
         let calendar = model.clock.calendar
-        let days = PlannerLayout.monthGrid(month, calendar: calendar)
+        let grid = PlannerLayout.monthGrid(month, calendar: calendar)
+        let days = (0..<42).compactMap { offset in grid.first.flatMap { calendar.date(byAdding: .day, value: offset, to: $0) } }
         let marks = model.marks(for: days)
         let style = Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone)
         VStack(spacing: Spacing.x1) {

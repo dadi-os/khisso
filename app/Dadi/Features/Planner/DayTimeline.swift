@@ -207,14 +207,6 @@ struct DayTimeline: View {
         .onChange(of: scrollNow) { toNow(metrics, glide: true) }
         .onAppear { if placed, model.selection == nil { toNow(metrics, glide: false) } }
         .refreshable { await model.reload() }
-        .overlay {
-            if model.loaded, model.shown.isEmpty {
-                Text("Nothing planned")
-                    .font(.subheadline)
-                    .foregroundStyle(.inkMuted)
-                    .allowsHitTesting(false)
-            }
-        }
     }
 
     /// The pinch: the hours stretch with the fingers around the time under them, and stop at the ends of the range.

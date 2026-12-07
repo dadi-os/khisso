@@ -118,10 +118,13 @@ final class PlannerModel {
         apply(read, key: key)
     }
 
-    /// Widens the window to the whole weeks of `month`, for Go to date, and reads it when it is not held.
+    /// Widens the window to `month` and the months beside it (the six weeks each draws), for Go to date and the pages a swipe
+    /// brings in, and reads it when it is not held.
     func browse(month: Date) async {
-        let grid = PlannerLayout.monthGrid(month, calendar: clock.calendar)
-        guard let first = grid.first, let last = grid.last, let end = clock.calendar.date(byAdding: .day, value: 1, to: last) else { return }
+        let calendar = clock.calendar
+        guard let before = calendar.date(byAdding: .month, value: -1, to: month), let after = calendar.date(byAdding: .month, value: 1, to: month),
+              let first = PlannerLayout.monthGrid(before, calendar: calendar).first, let afterFirst = PlannerLayout.monthGrid(after, calendar: calendar).first,
+              let end = calendar.date(byAdding: .day, value: 42, to: afterFirst) else { return }
         browsed = DateInterval(start: first, end: end)
         if let covered, covered.start <= first, end <= covered.end { return }
         await reload()

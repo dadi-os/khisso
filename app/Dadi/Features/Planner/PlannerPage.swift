@@ -6,8 +6,8 @@ private struct PlannerReload: Hashable {
     let retry: Int
 }
 
-/// PlannerPage is the Planner: one page for one day. The bar holds the month, Go to date and the Due button with how many
-/// tasks are left; under it the week rail, then the day's all-day plans pinned, then the timeline, the only thing that
+/// PlannerPage is the Planner: one page for one day. The bar holds the month and three buttons (the month view, Someday,
+/// the day's tasks); under it the week rail, then the day's all-day plans pinned, then the timeline, the only thing that
 /// scrolls. Swiping the rail moves a week, swiping the timeline a day. Arriving shows now; a tap on the Planner tab goes to
 /// today and to now. Plans and tasks are read-only here: Ankur ticks a task, says whether he attended a plan, and messages
 /// the agent that keeps either.
@@ -59,14 +59,20 @@ struct PlannerPage: View {
         .pinnedLeadingTitle(title)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { actions.sheet = .goTo } label: { Label("Go to date", systemImage: "calendar") }
+                    Button { actions.sheet = .goTo } label: { Label("Month", systemImage: "calendar") }
                 }
-                ToolbarItem(placement: .topBarTrailing) { DueButton(day: day, failed: model.tasksError != nil) { actions.sheet = .due } }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { actions.sheet = .someday } label: { Label("Someday", systemImage: "tray") }
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { TasksButton(day: day, failed: model.tasksError != nil) { actions.sheet = .due } }
             }
             .sheet(item: Binding(get: { actions.sheet }, set: { actions.sheet = $0 })) { sheet in
                 switch sheet {
                 case .due: DuePopover(model: model, online: online)
                 case .goTo: GoToDate(model: model)
+                case .someday: SomedaySheet(actions: actions, online: online)
                 case .more: PinnedMore(model: model)
                 case .plan(let plan): PlanSheet(plan: plan, actions: actions)
                 case .task(let task): PlanTaskSheet(task: task, actions: actions)
@@ -113,26 +119,20 @@ struct PlannerPage: View {
     }
 }
 
-/// The bar's Due button: the checklist symbol with how many tasks are left for the shown day, in the late ink when one is past
-/// due; a filled check when the day's tasks are all done; the bare symbol when it has none; a warning when they did not load.
-private struct DueButton: View {
+/// The bar's Tasks button: the checklist symbol, in the late ink while a task of the shown day is past due, and a warning
+/// when the day's tasks did not load.
+private struct TasksButton: View {
     let day: PlannerDay
     /// The day's tasks did not load.
     let failed: Bool
     let open: () -> Void
 
     var body: some View {
-        let done = day.total > 0 && day.left == 0
         let warn = failed && !day.tasksRead
+        let late = day.left > 0 && day.hasPastDue
         Button(action: open) {
-            HStack(spacing: Spacing.x1) {
-                Image(systemName: warn ? "exclamationmark.triangle" : done ? "checkmark.circle.fill" : "checklist")
-                if day.left > 0 {
-                    Text("\(day.left)").font(.subheadline.weight(.semibold).monospacedDigit()).contentTransition(.numericText())
-                }
-            }
-            .foregroundStyle(day.left > 0 && day.hasPastDue ? Color.lateInk : done ? .sageDeep : .primary)
+            Image(systemName: warn ? "exclamationmark.triangle" : "checklist").foregroundStyle(late ? Color.lateInk : .primary)
         }
-        .accessibilityLabel(warn ? "Due, couldn’t load" : day.left > 0 ? "Due, \(day.left) left\(day.hasPastDue ? ", some past due" : "")" : done ? "Due, all done" : "Due")
+        .accessibilityLabel(warn ? "Tasks, couldn’t load" : late ? "Tasks, some past due" : "Tasks")
     }
 }

@@ -211,6 +211,7 @@ struct ShellHost: View {
 enum PlannerOpen {
     case due
     case goTo
+    case someday
     case more
     case plan(String)
     case task(String)
@@ -273,6 +274,7 @@ private struct PlannerFrame: View {
             switch open {
             case .due: actions.sheet = .due
             case .goTo: actions.sheet = .goTo
+            case .someday: actions.sheet = .someday
             case .more: actions.sheet = .more
             case .plan(let id): if let plan = model.plans.first(where: { $0.id == id }) { actions.sheet = .plan(plan) }
             case .task(let id): if let task = tasks.first(where: { $0.id == id }) { actions.sheet = .task(task) }

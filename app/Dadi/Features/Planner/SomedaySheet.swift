@@ -1,18 +1,6 @@
 import SwiftUI
 
-/// How many things wait in Someday: the open tasks with no close and the plans with a start but no end.
-enum SomedayCount {
-    /// The count of things waiting in Someday inside the look-ahead window.
-    static func of(_ planner: PlannerStore, calendar: Calendar = .current) async throws -> Int {
-        let today = calendar.startOfDay(for: .now)
-        guard let end = calendar.date(byAdding: .day, value: SomedaySheet.lookAheadDays, to: today) else { return 0 }
-        async let tasks = planner.somedayTasks()
-        async let plans = planner.plans(from: today, to: end)
-        return try await tasks.count + PlanFilter.loose(plans).count
-    }
-}
-
-/// Someday as a grouped list in a full-page popover, opened from the Checklist and closed with a swipe down (in landscape the list on the left and the days as a grid of tiles on the right): Tasks as quiet rows (ring, title, keeper and "Checked 3d ago"), repeated
+/// Someday as a grouped list in a full-page popover, opened from the Planner's bar and closed with a swipe down (in landscape the list on the left and the days as a grid of tiles on the right): Tasks as quiet rows (ring, title, keeper and "Checked 3d ago"), repeated
 /// titles folded into one counted expandable row, loose plans in their own section, and a strip of the next seven days at the
 /// foot. A task is given a day by asking the agent that keeps it: drop its row on a tile, or tap its Schedule then a tile, and
 /// `SomedayAsks` sends that agent `Please schedule "…" for Fri, Nov 27.` as Ankur. Tapping the ring ticks it with an Undo.

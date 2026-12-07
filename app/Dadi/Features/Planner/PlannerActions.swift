@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// What the Planner page has up: the Due checklist, Go to date, the all-day plans behind `+N`, or a plan or a task.
+/// What the Planner page has up: the Due checklist, the month, Someday, the all-day plans behind `+N`, or a plan or a task.
 enum PlannerSheet: Identifiable, Equatable {
     case due
     case goTo
+    case someday
     case more
     case plan(Plan)
     case task(PlanTask)
@@ -13,6 +14,7 @@ enum PlannerSheet: Identifiable, Equatable {
         switch self {
         case .due: "due"
         case .goTo: "goTo"
+        case .someday: "someday"
         case .more: "more"
         case .plan(let plan): "plan:\(plan.id)"
         case .task(let task): "task:\(task.id)"
