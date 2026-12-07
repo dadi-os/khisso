@@ -53,7 +53,6 @@ enum Scenes {
             Scene(name: "threadMenu", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Thread menu", shot: "threadMenuOpen", wait: 1.5)]),
             Scene(name: "threadSearch", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Thread menu", shot: "threadSearchMenu", wait: 1), Step(tap: "Search in thread", shot: "threadSearchOpen", wait: 1.5), Step(tap: "", typing: "quiz", shot: "threadSearchTyped", wait: 1.5)]),
             Scene(name: "thread", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist")))),
-            Scene(name: "somedayArmed", view: AnyView(someday(services, action: .arm)), wait: 8),
             Scene(name: "somedayAsked", view: AnyView(someday(services, action: .ask)), wait: 9),
             Scene(name: "somedaySendFailed", view: AnyView(someday(services, planner: "sendfail", action: .ask)), wait: 4.6),
             Scene(name: "somedayEmpty", view: AnyView(someday(services, planner: "empty")), wait: 6),

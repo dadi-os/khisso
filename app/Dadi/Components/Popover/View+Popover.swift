@@ -22,6 +22,14 @@ extension View {
             .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
     }
 
+    /// Presents this as a half-page popover in the same language (the Planner's Tasks): it opens at half the height and pulls
+    /// up to the whole of it, with the grabber and the app's field held still behind it, and no Done; a swipe down closes it.
+    func halfPopoverPresentation() -> some View {
+        presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
+    }
+
     /// Marks this as the content stack inside a popover's scroll view, whose height `popoverPresentation` fits the sheet to.
     func popoverContent() -> some View {
         background {

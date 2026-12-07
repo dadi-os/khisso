@@ -1,19 +1,17 @@
 import SwiftUI
 
-/// DuePopover is the Checklist for the shown day, as a full-page popover opened from the bar's Due button and closed with a
-/// swipe down: "n of m checked" over a progress line, then Past due, the day's open tasks and a folded Done, each present only
-/// when it has rows. A swipe right ticks a task, a swipe left messages the agent that keeps it, a tap opens its popover, a hold
-/// lifts the row with its menu, and a ticked row settles into Done. It reads the page's model, so
-/// its count is the bar button's.
+/// DuePopover is the Tasks popover: the shown day's checklist, opened from the bar's Tasks button at half the page (what is
+/// past due comes first, so the half shows what matters most) and pulled up to the whole of it; a swipe down closes it. Its
+/// header says "n of m checked" over a progress line; then Past due, the day's open tasks and a folded Done, each a card
+/// present only when it has rows. A swipe right ticks a task, a swipe left messages the agent that keeps it, a tap opens
+/// its popover, a hold lifts the row with its menu (TaskMenu), and a ticked row settles into Done. It reads the page's model.
 struct DuePopover: View {
     let model: PlannerModel
     /// False while dadi is out of reach: what shows is the last answer.
     let online: Bool
 
-    @Environment(PlannerStore.self) private var planner
+    @Environment(SomedayAsks.self) private var asks
     @State private var doneOpen = false
-    /// Whether the list was already complete when it opened, so the completion mark does not bounce for it.
-    @State private var settledAtOpen: Bool?
     /// The task opened over the list.
     @State private var detail: PlannerDetail?
 
@@ -27,53 +25,40 @@ struct DuePopover: View {
         }
         .padding(.top, Spacing.x6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onAppear { if settledAtOpen == nil, day.tasksRead { settledAtOpen = day.total > 0 && day.left == 0 } }
         .plannerDetail($detail, actions: actions)
         .sensoryFeedback(.done, trigger: actions.ticker.ticks)
-        .pagePopoverPresentation()
+        .sensoryFeedback(.done, trigger: asks.sent)
+        .sensoryFeedback(.fail, trigger: asks.failed)
+        .halfPopoverPresentation()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Checklist")
+        .accessibilityLabel("Tasks")
     }
 
-    /// "Due today", or "Due Fri, Dec 4".
+    /// "Tasks today", or "Tasks Fri, Dec 4".
     private func title(_ day: PlannerDay) -> String {
-        day.isToday ? "Due today" : "Due \(day.day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))"
+        day.isToday ? "Tasks today" : "Tasks \(day.day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))"
     }
 
     private func header(_ day: PlannerDay) -> some View {
-        let complete = day.total > 0 && day.left == 0
+        let counted = day.tasksRead && day.total > 0
+        let complete = counted && day.left == 0
         return VStack(spacing: Spacing.x3) {
-            PopoverHeader(symbol: "checklist", title: title(day))
-            VStack(spacing: Spacing.x2) {
-                HStack(spacing: Spacing.x2) {
-                    if !day.tasksRead || day.total == 0 {
-                        EmptyView()
-                    } else if complete {
-                        Completion(settled: settledAtOpen ?? false)
-                        Text("All done").font(.subheadline.weight(.semibold)).foregroundStyle(.sageDeep)
-                    } else {
-                        Text("\(day.done) of \(day.total) checked")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.inkMuted)
-                            .contentTransition(.numericText())
-                    }
-                    Spacer()
-                }
-                if day.tasksRead, day.total > 0 {
-                    ProgressView(value: Double(day.done), total: Double(day.total))
-                        .tint(complete ? Color.sageDeep : .sage)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Progress")
-                        .accessibilityValue("\(day.done) of \(day.total) checked")
-                }
+            PopoverHeader(symbol: complete ? "checkmark.circle" : "checklist", title: title(day), description: !counted ? nil : complete ? "All done" : "\(day.done) of \(day.total) checked")
+            if counted {
+                ProgressView(value: Double(day.done), total: Double(day.total))
+                    .tint(complete ? Color.sageDeep : .sage)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Progress")
+                    .accessibilityValue("\(day.done) of \(day.total) checked")
             }
             if let failure = actions.ticker.failure {
                 ProblemLabel("Couldn’t \(failure.done ? "check off" : "take back") \(failure.title): \(failure.message)")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if let problem = asks.problem { ProblemLabel(problem).frame(maxWidth: .infinity, alignment: .leading) }
         }
         .padding(.horizontal, Spacing.x5)
-        .padding(.bottom, Spacing.x2)
+        .padding(.bottom, Spacing.x1)
         .dadiAnimation(Motion.settle, value: day.done)
     }
 
@@ -84,25 +69,25 @@ struct DuePopover: View {
         } else if let error = model.tasksError {
             ErrorCard(service: "Yaad", status: nil, message: error) { Task { await model.loadDay() } }
                 .padding(.horizontal, Spacing.x5)
+                .padding(.top, Spacing.x3)
                 .frame(maxHeight: .infinity, alignment: .top)
         } else {
-            ChecklistSkeleton().padding(.horizontal, Spacing.x5).padding(.top, Spacing.x2).frame(maxHeight: .infinity, alignment: .top)
+            ChecklistSkeleton().padding(.horizontal, Spacing.x5).padding(.top, Spacing.x3).frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
     private func list(_ day: PlannerDay) -> some View {
         let groups = day.groups
-        let now = day.now
         return List {
-            FeedBanner(online: online, error: model.tasksError, readAt: model.readAt)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+            if !online || model.tasksError != nil {
+                FeedBanner(online: online, error: model.tasksError, readAt: model.readAt).plannerNote()
+            }
             if day.total == 0 {
                 ContentUnavailableView("Nothing to check off", systemImage: "checklist", description: Text("Tasks appear here as agents add them."))
-                    .listRowBackground(Color.clear)
+                    .plannerNote()
             }
-            section(groups.pastDue, title: "Past due", late: true, now: now)
-            section(groups.open, title: day.isToday ? "Today" : day.day.formatted(.dateTime.weekday(.wide)), late: false, now: now)
+            section(groups.pastDue, title: "Past due", day: day)
+            section(groups.open, title: day.isToday ? "Today" : day.day.formatted(.dateTime.weekday(.wide)), day: day)
             if !groups.done.isEmpty {
                 Section {
                     Expandable(isOpen: $doneOpen, look: .row) {
@@ -111,58 +96,45 @@ struct DuePopover: View {
                         Text("\(groups.done.count)")
                     } content: {
                         VStack(alignment: .leading, spacing: 0) {
-                            ForEach(groups.done) { task in row(task, now: now) }
+                            ForEach(groups.done) { task in row(task, day: day).padding(.horizontal, -Spacing.x4) }
                         }
                     }
+                    .listRowBackground(Rectangle().fill(.thinMaterial))
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 1)
+        .plannerList()
         .opacity(online ? 1 : 0.6)
         .dadiAnimation(Motion.exit, value: groups)
         .refreshable { await model.reload() }
     }
 
-    /// A group of tasks as an inset card under its title and count; nothing when the group is empty.
+    /// A group of tasks as a card under its title and count; nothing when the group is empty.
     @ViewBuilder
-    private func section(_ tasks: [PlanTask], title: String, late: Bool, now: Date) -> some View {
+    private func section(_ tasks: [PlanTask], title: String, day: PlannerDay) -> some View {
         if !tasks.isEmpty {
             Section {
                 ForEach(tasks) { task in
                     let done = actions.ticker.isDone(task)
-                    row(task, now: now)
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            Button { actions.tick(task, done: !done) } label: {
-                                Label(done ? "Take back" : "Check off", systemImage: done ? "arrow.uturn.backward" : "checkmark")
-                            }
-                            .tint(.sageDeep)
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if actions.agent(for: task.owner) != nil {
-                                Button { actions.messageOwner(task.owner) } label: { Label("Message agent", systemImage: "bubble.left") }
-                                    .tint(.tide)
-                            }
-                        }
+                    row(task, day: day)
+                        .plannerRow()
+                        .taskSwipes(task, done: done, actions: actions) { actions.tick(task, done: !done) }
                         .transition(.opacity)
                 }
             } header: {
-                HStack(spacing: Spacing.x1) {
-                    if late { Circle().fill(Color.lateDot).frame(width: 6, height: 6) }
-                    Text(title)
-                    Text("\(tasks.count)").foregroundStyle(.inkMuted)
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(late ? Color.lateInk : .ink)
-                .textCase(nil)
+                SectionHeader(title: title, count: "\(tasks.count)", compact: true)
             }
         }
     }
 
-    private func row(_ task: PlanTask, now: Date) -> some View {
+    private func row(_ task: PlanTask, day: PlannerDay) -> some View {
         let done = actions.ticker.isDone(task)
-        return ChecklistRow(task: task, done: done, now: now, menu: TaskMenu.sections(task, done: done, actions: actions)) {
+        let shown = task.marked(done: done)
+        let menu = TaskMenu.sections(task, done: done, on: day.day, actions: actions) { actions.schedule(task, on: $0, asks: asks) } open: { picking in
+            actions.pickingDay = picking ? task.id : nil
+            detail = .task(task)
+        }
+        return PlannerTaskRow(title: task.title, meta: TaskLogic.meta(shown, now: day.now), urgent: TaskLogic.isUrgent(shown, now: day.now), asked: asks.pending(for: task.id, at: day.now)?.text, done: done, menu: menu) {
             actions.tick(task, done: !done)
         } open: {
             detail = .task(task)

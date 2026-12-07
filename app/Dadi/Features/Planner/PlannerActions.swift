@@ -57,6 +57,8 @@ final class PlannerActions {
 
     /// The popover the page has up.
     var sheet: PlannerSheet?
+    /// The task whose popover opens with its date picker showing, as its menu's Pick a day asks.
+    var pickingDay: String?
     /// Why the last attendance answer was not saved.
     private(set) var attendedFailure: String?
 
@@ -101,6 +103,19 @@ final class PlannerActions {
         guard let agent = agent(for: owner) else { return }
         sheet = nil
         message(agent, nil)
+    }
+
+    /// Asks the agent that keeps `task` to schedule it on `day`, as Ankur; the ask shows on the task until it gains that day.
+    func schedule(_ task: PlanTask, on day: Date, asks: SomedayAsks) {
+        guard let agent = agent(for: task.owner) else { return }
+        Task { await asks.ask(task: task.id, title: task.title, agentId: agent, agentName: name(of: agent), day: day, now: clock.now, calendar: clock.calendar) }
+    }
+
+    /// Opens the keeping agent's chat with `Please move "…" to Someday.` ready, for Ankur to send.
+    func askSomeday(_ task: PlanTask) {
+        guard let agent = agent(for: task.owner) else { return }
+        sheet = nil
+        message(agent, "Please move \"\(SomedayAsks.cleanTitle(task.title))\" to Someday.")
     }
 
     /// Opens the keeping agent's chat with "I'm going to ..." or "I'm not going to ..." ready, for Ankur to send.

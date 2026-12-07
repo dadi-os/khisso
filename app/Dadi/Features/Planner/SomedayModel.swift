@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the Someday sheet holds between reads: the open tasks with no close and the plans with a start but no end, the search,
-/// which row is armed for a day, which repeated titles are open, and which ticked rows have finished their strike and left.
+/// which repeated titles are open, and which ticked rows have finished their strike and left.
 @MainActor
 @Observable
 final class SomedayModel {
@@ -17,8 +17,6 @@ final class SomedayModel {
     /// When the shown data last arrived.
     private(set) var readAt: Date?
     var query = ""
-    /// The task waiting for a day from the strip.
-    var armed: String?
     /// The repeated-title groups that are open.
     var open: Set<String> = []
     /// The ticked tasks whose rows have collapsed.

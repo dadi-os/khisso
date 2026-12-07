@@ -610,8 +610,6 @@ struct ChaaviItemHost: View {
 enum SomedayAction {
     /// Nothing: the list as it opens.
     case none
-    /// The first task's Schedule is armed, so the strip waits for a day.
-    case arm
     /// The first task is asked to be scheduled tomorrow, through the fixture transport.
     case ask
     /// The first task is ticked, still on its strike.
@@ -653,12 +651,9 @@ private struct SomedayFrame: View {
                 guard let task = model.tasks.first(where: { $0.id == "passport" }) else { return }
                 switch action {
                 case .none: break
-                case .arm: model.armed = task.id
                 case .ask:
-                    model.armed = task.id
                     let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))!
                     await asks.ask(task: task.id, title: task.title, agentId: task.owner, agentName: task.owner, day: tomorrow)
-                    model.armed = nil
                 case .tick: actions.ticker.tick(id: task.id, title: task.title, done: true)
                 }
             }

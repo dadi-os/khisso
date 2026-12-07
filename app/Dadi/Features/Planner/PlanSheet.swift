@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// PlanSheet is a plan's popover, in the app's popover language and closed with a swipe down: the title over when it is and
-/// where it stands ("Starts in 25 min", "Attended"), its facts once each (local time, where, the call, course, keeper), then
-/// its actions as glass buttons (Attended | Didn't attend saves; Going | Not going opens the agent's chat with Ankur's answer
-/// ready and never writes; Message agent; Join call), and its notes.
+/// PlanSheet is a plan's popover, in the app's popover language (Chaavi's item) and closed with a swipe down: the title over
+/// when it is and where it stands ("Starts in 25 min", "Attended"), its reach as a row of glass buttons (message the agent,
+/// join the call, directions), its answers (Attended | Didn't attend saves; Going | Not going opens the agent's chat with
+/// Ankur's answer ready and never writes), one card of its facts once each (local time, where, the call, course, keeper), and
+/// its notes.
 struct PlanSheet: View {
     /// The plan as it was opened; what shows is this with Ankur's unsaved answer over it.
     let plan: Plan
@@ -18,11 +19,12 @@ struct PlanSheet: View {
         let agent = actions.agent(for: plan.owner)
         let notes = ([plan.body] + plan.notes.map(\.title)).compactMap { $0 }.filter { !$0.isEmpty }
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.x3) {
+            VStack(spacing: Spacing.x4) {
                 PopoverHeader(symbol: plan.allDay ? "calendar" : "clock", title: plan.title, description: "\(planWhen(plan))\n\(Self.standing(plan, now: now))")
-                facts(plan, agent: agent)
-                buttons(plan, now: now, agent: agent)
+                reach(plan, agent: agent)
+                answers(plan, now: now, agent: agent)
                 if let failure = actions.attendedFailure { ProblemLabel(failure) }
+                facts(plan, agent: agent)
                 if !notes.isEmpty {
                     PopoverCard(title: "Notes") {
                         ForEach(Array(notes.enumerated()), id: \.offset) { _, text in
@@ -71,27 +73,43 @@ struct PlanSheet: View {
         }
     }
 
-    /// The actions in a fixed order: Attended | Didn't attend once the plan has started, Going | Not going while an agent
-    /// keeps it and it has not ended, Message agent, and Join call for a virtual plan.
+    /// Message the agent, join the call and directions, as glass buttons under the header; nothing when the plan has none.
     @ViewBuilder
-    private func buttons(_ plan: Plan, now: Date, agent: String?) -> some View {
-        let started = !plan.declined && !plan.allDay && plan.startAt <= now
-        let tellable = agent != nil && !plan.declined && !(plan.endAt.map { $0 <= now } ?? false)
-        VStack(spacing: Spacing.x2) {
-            if started {
-                pair("Attended", "Didn’t attend", chosen: plan.attended) { actions.setAttended(plan.attended == $0 ? nil : $0, on: plan) }
-            }
-            if tellable {
-                pair("Going", "Not going", chosen: plan.rsvp.map { $0 == .yes }) { actions.tell(plan, going: $0) }
-            }
-            if agent != nil || meetingLink(plan) != nil {
-                HStack(spacing: Spacing.x2) {
-                    if agent != nil { action("Message agent", symbol: "bubble.left") { actions.messageOwner(plan.owner) } }
-                    if let call = meetingLink(plan) { action("Join call", symbol: "video") { openURL(call.url) } }
+    private func reach(_ plan: Plan, agent: String?) -> some View {
+        let call = meetingLink(plan)
+        let directions = Directions.url(to: plan.place)
+        if agent != nil || call != nil || directions != nil {
+            HStack(spacing: Spacing.x4) {
+                if agent != nil {
+                    Button { actions.messageOwner(plan.owner) } label: { Image(systemName: "bubble.left") }.accessibilityLabel("Message agent")
+                }
+                if let call {
+                    Button { openURL(call.url) } label: { Image(systemName: "video") }.accessibilityLabel("Join call")
+                }
+                if let directions {
+                    Button { openURL(directions) } label: { Image(systemName: "map") }.accessibilityLabel("Directions")
                 }
             }
+            .planSheetButtons()
         }
-        .controlSize(.large)
+    }
+
+    /// Attended | Didn't attend once the plan has started, and Going | Not going while an agent keeps it and it has not ended.
+    @ViewBuilder
+    private func answers(_ plan: Plan, now: Date, agent: String?) -> some View {
+        let started = !plan.declined && !plan.allDay && plan.startAt <= now
+        let tellable = agent != nil && !plan.declined && !(plan.endAt.map { $0 <= now } ?? false)
+        if started || tellable {
+            VStack(spacing: Spacing.x2) {
+                if started {
+                    pair("Attended", "Didn’t attend", chosen: plan.attended) { actions.setAttended(plan.attended == $0 ? nil : $0, on: plan) }
+                }
+                if tellable {
+                    pair("Going", "Not going", chosen: plan.rsvp.map { $0 == .yes }) { actions.tell(plan, going: $0) }
+                }
+            }
+            .controlSize(.large)
+        }
     }
 
     /// Two answers side by side; the chosen one carries a check and the accent tint.
@@ -110,13 +128,6 @@ struct PlanSheet: View {
                 .accessibilityAddTraits(chosen == value ? .isSelected : [])
             }
         }
-    }
-
-    private func action(_ title: String, symbol: String, run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Label(title, systemImage: symbol).fontWeight(.semibold).foregroundStyle(.ink).frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.glass)
     }
 }
 
