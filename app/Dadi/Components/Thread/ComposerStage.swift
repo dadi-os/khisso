@@ -2,9 +2,9 @@ import SwiftUI
 import UIKit
 
 /// ComposerStage is what the one composer, the dock and the open thread share. The tracker writes where the dock's socket
-/// is drawn on every frame it moves (ComposerTracker); the carrier writes where the keyboard's top is headed and whether
-/// the composer is lifted on it, each time the system announces the keyboard (ComposerCarrier); a thread with no dock
-/// under it (landscape) writes the slot at its foot; the composer writes back what a page needs to keep clear of it.
+/// is drawn on every frame it moves (ComposerTracker); the carrier writes whether the composer is lifted on the keyboard
+/// and where the keyboard's top is headed, each time the system announces the keyboard (ComposerCarrier); a thread with no
+/// dock under it (landscape) writes the slot at its foot; the composer writes back what a page needs to keep clear of it.
 @MainActor
 @Observable
 final class ComposerStage {
@@ -31,14 +31,14 @@ final class ComposerStage {
 
     /// Where the composer rests while the keyboard is down: in the dock, in a page's slot, or nowhere (off screen).
     var rest: ComposerPlacement.Rest {
-        if let socket { return .dock(socket.insetBy(dx: -ComposerPlacement.socketOutset, dy: -ComposerPlacement.socketOutset)) }
+        if let socket { return .dock(socket) }
         if let slot { return .slot(slot) }
         return .none
     }
 
     /// The room a page keeps above its own bottom for the composer: the tray always, the row too while it is on the keyboard.
     var reserve: CGFloat {
-        (trayHeight > 0 ? trayHeight + Spacing.x2 : 0) + (lifted ? rowHeight + ComposerPlacement.gap : 0)
+        (trayHeight > 0 ? trayHeight + Spacing.x2 : 0) + (lifted ? rowHeight + ComposerPlacement.gap + ComposerPlacement.keyboardGap : 0)
     }
 
     /// How far above the keyboard a downward drag takes hold of it: the composer's own height, so the finger meets the
@@ -46,12 +46,12 @@ final class ComposerStage {
     var dismissPadding: CGFloat { lifted ? rowHeight : 0 }
 }
 
-/// ComposerPlacement is where the composer's row is in one of its two places: seated where it rests, or lifted flush on
-/// the keyboard's top (no gap: the keyboard's glass and the row read as one surface, as the system's own composers do).
-/// It is a pure function of where the row rests and where the keyboard's top is. The system carries the row with the
-/// keyboard (ComposerCarrier) and the row changes place and shape in one transaction on the keyboard's spring, so
-/// everything here, and every shape of the row that follows `morph`, travels on that one motion: nothing is placed frame
-/// by frame from a reading, and nothing rides a spring of its own.
+/// ComposerPlacement is the composer's geometry, as pure functions of where it rests and where the keyboard is.
+///
+/// Its bottom edge has one rule, `bottom`: on the keyboard's top with `keyboardGap` between them, and never below where it
+/// rests. The carrier holds the composer to that rule in every frame (ComposerCarrier), so the keyboard picks the composer
+/// up from where it rests, carries it, and sets it back down there. Its shape has two states, seated in the dock's socket
+/// or open (`shape`), and changes between them in one transaction on the keyboard's spring.
 struct ComposerPlacement: Equatable {
     /// Where the composer rests while the keyboard is down.
     enum Rest: Equatable {
@@ -63,53 +63,57 @@ struct ComposerPlacement: Equatable {
         case none
     }
 
-    /// The row's leading edge, width, bottom edge and least height on screen.
+    /// The row's leading edge, width and least height.
     var x: CGFloat
     var width: CGFloat
-    var bottom: CGFloat
     var minHeight: CGFloat
     /// The leading edge and width of the open row, which the tray keeps.
     var openX: CGFloat
     var openWidth: CGFloat
     /// 0 seated in the dock, 1 open.
     var morph: CGFloat
-    /// 0 unseen, 1 present: a composer with no resting place comes into view as it rises.
+    /// 0 unseen, 1 present: a composer with no resting place is seen only while it is lifted.
     var presence: CGFloat
 
-    /// The space between the row and what is above it (a page keeps it clear); the row has none below it on the keyboard.
+    /// The one space between the composer's glass and the keyboard's top edge, in every place and at every height of the
+    /// composer. Zero: the glass stands on the keyboard's own glass, where the system puts an input accessory (measured on
+    /// the phone, 2026-12-06).
+    static let keyboardGap: CGFloat = 0
+    /// The space between the row and what is above it, which a page keeps clear.
     static let gap: CGFloat = Spacing.x2
     /// The open row's least height and the margin beside it.
     static let rowHeight: CGFloat = 46
     static let margin: CGFloat = Spacing.x4
     /// The widest the open row grows.
     static let maxWidth: CGFloat = 680
-    /// How far the dock's glass capsule reaches beyond its content on every side.
-    static let socketOutset: CGFloat = 0
 
-    /// How much of the words the field shows: one line seated, every line open, and in between by `morph`, the value that
-    /// shapes the row, so the words fold with the glass on the one motion. Zero heights (not yet measured) show the words
-    /// whole.
-    static func shownWords(line: CGFloat, whole: CGFloat, morph: CGFloat) -> CGFloat {
-        let seated = line > 0 ? min(line, whole) : whole
-        return seated + (whole - seated) * min(1, max(0, morph))
+    /// The row's bottom edge with the keyboard's top at `keyboardTop` (nil while the keyboard is not the composer's) and its
+    /// resting place's bottom at `rest`: `keyboardGap` above the keyboard, and never below where it rests.
+    static func bottom(rest: CGFloat, keyboardTop: CGFloat?) -> CGFloat {
+        guard let keyboardTop else { return rest }
+        return min(rest, keyboardTop - keyboardGap)
     }
 
-    /// The placement for `rest` with the keyboard's top at `keyboardTop` (nil while it is down or belongs to another field),
-    /// on a screen `screen` in the same coordinates. Lifted, the row's bottom is the keyboard's top exactly, and never below
-    /// where it rests, so a finger that drags the keyboard under the dock leaves the row at the dock.
-    static func place(rest: Rest, keyboardTop: CGFloat?, screen: CGRect) -> ComposerPlacement {
+    /// The bottom edge of the resting place `rest` on a screen `screen`: with no resting place, the screen's foot.
+    static func restBottom(_ rest: Rest, screen: CGRect) -> CGFloat {
+        switch rest {
+        case .dock(let socket): socket.maxY
+        case .slot(let slot): slot.maxY
+        case .none: screen.maxY
+        }
+    }
+
+    /// The row's shape resting at `rest`, seated or `lifted` on the keyboard, on a screen `screen`.
+    static func shape(rest: Rest, lifted: Bool, screen: CGRect) -> ComposerPlacement {
         let openWidth = min(screen.width - 2 * margin, maxWidth)
         let openX = screen.midX - openWidth / 2
         switch rest {
-        case .dock(let socket):
-            guard let keyboardTop else {
-                return ComposerPlacement(x: socket.minX, width: socket.width, bottom: socket.maxY, minHeight: socket.height, openX: openX, openWidth: openWidth, morph: 0, presence: 1)
-            }
-            return ComposerPlacement(x: openX, width: openWidth, bottom: min(keyboardTop, socket.maxY), minHeight: rowHeight, openX: openX, openWidth: openWidth, morph: 1, presence: 1)
+        case .dock(let socket) where !lifted:
+            return ComposerPlacement(x: socket.minX, width: socket.width, minHeight: socket.height, openX: openX, openWidth: openWidth, morph: 0, presence: 1)
         case .slot(let slot):
-            return ComposerPlacement(x: slot.minX, width: slot.width, bottom: min(slot.maxY, keyboardTop ?? .infinity), minHeight: rowHeight, openX: slot.minX, openWidth: slot.width, morph: 1, presence: 1)
-        case .none:
-            return ComposerPlacement(x: openX, width: openWidth, bottom: keyboardTop ?? screen.maxY, minHeight: rowHeight, openX: openX, openWidth: openWidth, morph: 1, presence: keyboardTop == nil ? 0 : 1)
+            return ComposerPlacement(x: slot.minX, width: slot.width, minHeight: rowHeight, openX: slot.minX, openWidth: slot.width, morph: 1, presence: 1)
+        case .dock, .none:
+            return ComposerPlacement(x: openX, width: openWidth, minHeight: rowHeight, openX: openX, openWidth: openWidth, morph: 1, presence: lifted || rest != .none ? 1 : 0)
         }
     }
 }

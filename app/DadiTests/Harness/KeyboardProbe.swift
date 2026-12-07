@@ -12,7 +12,7 @@ import UIKit
 @Suite(.serialized) struct KeyboardProbe {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["KHISSO_PROBE"] != nil, "set by keyboard-regression/probe.sh"))
     func composerFollowsTheKeyboard() async throws {
-        let runs = (ProcessInfo.processInfo.environment["KHISSO_PROBE"] ?? "").split(separator: ",").map(String.init)
+        let runs = (ProcessInfo.processInfo.environment["KHISSO_PROBE"] ?? "").split(separator: ",").map(String.init).filter { $0 != "ladder" }
         let services = Services(session: PreviewHarness().session())
         let found = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
         let window = try #require(found)
@@ -32,6 +32,38 @@ import UIKit
             var notes: [String] = []
             guard let field = Self.field(in: window) else {
                 try "no field".write(toFile: "\(out)/\(run).txt", atomically: true, encoding: .utf8)
+                continue
+            }
+            if ProcessInfo.processInfo.environment["KHISSO_PROBE_HOLD"] != nil {
+                // The keyboard held up in each standing state, for a screenshot of the real screen from the Mac at each
+                // HOLD line, and the drawn numbers beside it.
+                let words = "Can you check the quiz date again before Thursday and tell me which chapters it covers, with the room and the time, and whether the review session on Wednesday is still on, because I would like to plan the week around it"
+                func hold(_ name: String) async throws {
+                    try await Task.sleep(for: .seconds(1.5))
+                    notes.append("\(name): \(sampler.last)")
+                    NSLog("KBPROBE HOLD \(run)-\(name)")
+                    try await Task.sleep(for: .seconds(5))
+                    NSLog("KBPROBE RELEASE")
+                    try await Task.sleep(for: .seconds(0.5))
+                }
+                field.becomeFirstResponder()
+                try await hold("empty")
+                field.insertText("Quiz")
+                try await hold("one")
+                field.insertText(String(words.dropFirst(4)))
+                try await hold("five")
+                field.autocorrectionType = .no
+                field.spellCheckingType = .no
+                field.inlinePredictionType = .no
+                field.reloadInputViews()
+                try await hold("five-plain")
+                field.selectAll(nil)
+                field.insertText("Quiz")
+                try await hold("one-plain")
+                field.resignFirstResponder()
+                try await hold("down")
+                sampler.stop()
+                try notes.joined(separator: "\n").write(toFile: "\(out)/\(run).txt", atomically: true, encoding: .utf8)
                 continue
             }
             if ProcessInfo.processInfo.environment["KHISSO_PROBE_CYCLE"] != nil {
@@ -84,6 +116,59 @@ import UIKit
             try notes.joined(separator: "\n").write(toFile: "\(out)/\(run).txt", atomically: true, encoding: .utf8)
         }
         try await Self.turn(toLandscape: false)
+    }
+
+    /// The composer rebuilt one part at a time, from a bare field on the keyboard to the whole shell, with the space
+    /// between the row and the keyboard measured at every rung (standing, and in every frame the keyboard is above where
+    /// the row rests): the rung at which the space appears names its cause. Runs when `KHISSO_PROBE` is `ladder`, and
+    /// writes `ladder.txt`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["KHISSO_PROBE"] == "ladder", "set by keyboard-regression/probe.sh"))
+    func theComposerRebuiltOnePartAtATime() async throws {
+        let found = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
+        let window = try #require(found)
+        let services = Services(session: PreviewHarness().session())
+        let socket = CGRect(x: 21, y: 817, width: 398, height: 48)
+        let foot = window.bounds.maxY
+        let long = "Can you check the quiz date again before Thursday and tell me which chapters it covers, with the room and the time, and whether the review session on Wednesday is still on"
+        let rungs: [(name: String, rest: CGFloat, words: String, view: AnyView)] = [
+            ("1 bare field, SwiftUI keyboard avoidance", foot - window.safeAreaInsets.bottom, "", AnyView(Color.clear.safeAreaInset(edge: .bottom, spacing: 0) { LadderField() })),
+            ("2 bare field on the keyboard guide", foot, "", AnyView(LadderCarried(rest: .none) { LadderField() })),
+            ("3 + glass, plus and send", foot, "Quiz", AnyView(LadderCarried(rest: .none) { LadderRow() })),
+            ("4 + five lines of words", foot, long, AnyView(LadderCarried(rest: .none) { LadderRow() })),
+            ("5 + resting in the dock, layout alone", socket.maxY, "", AnyView(LadderLaidOut(rest: socket.maxY) { LadderField() }.ignoresSafeArea())),
+            ("6 + resting in the dock, carried", socket.maxY, "", AnyView(LadderComposer(socket: socket))),
+            ("7 whole shell, thread", socket.maxY, long, AnyView(ShellHost(services: services, page: .thread("cse-431-specialist")).environment(\.scenePhase, .active))),
+            ("8 whole shell, Talk to Dadi", socket.maxY, long, AnyView(ShellHost(services: services, page: .dadi).environment(\.scenePhase, .active))),
+        ]
+        var lines = ["rung | standing gap | gap while the keyboard is above the rest (min..max) | frames"]
+        for rung in rungs {
+            window.rootViewController = UIHostingController(rootView: rung.view)
+            window.makeKeyAndVisible()
+            try await Task.sleep(for: .seconds(rung.name.contains("shell") ? 6 : 1.5))
+            guard let field = Self.field(in: window) else { lines.append("\(rung.name) | no field"); continue }
+            let sampler = Sampler(window: window)
+            sampler.start()
+            field.becomeFirstResponder()
+            try await Task.sleep(for: .seconds(1.2))
+            if !rung.words.isEmpty { field.insertText(rung.words) }
+            try await Task.sleep(for: .seconds(0.8))
+            let standing = sampler.samples.last.map { $0.guide - $0.bottom } ?? .nan
+            for _ in 0..<2 {
+                field.resignFirstResponder()
+                try await Task.sleep(for: .seconds(1.1))
+                field.becomeFirstResponder()
+                try await Task.sleep(for: .seconds(1.1))
+            }
+            field.resignFirstResponder()
+            try await Task.sleep(for: .seconds(1.1))
+            sampler.stop()
+            let above = sampler.samples.filter { $0.guide > 100 && $0.bottom > 100 && $0.guide < rung.rest - 0.5 }.map { $0.guide - $0.bottom }
+            lines.append(String(format: "%@ | %.1f | %.1f..%.1f | %d", rung.name, standing, above.min() ?? .nan, above.max() ?? .nan, above.count))
+        }
+        let out = "\(shotsDir)/../probe"
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try lines.joined(separator: "\n").write(toFile: "\(out)/ladder.txt", atomically: true, encoding: .utf8)
+        window.rootViewController = UIHostingController(rootView: FieldBloom().ignoresSafeArea())
     }
 
     /// Home resolving in from the mark and blurring back out, over and over, as powering on and off does (the app's own
@@ -237,6 +322,12 @@ final class Sampler: NSObject {
 
     func csv() -> String { rows.joined(separator: "\n") }
 
+    /// Every frame's keyboard top and the row's bottom edge: its glass, or under the words' own padding where it has none.
+    private(set) var samples: [(guide: CGFloat, bottom: CGFloat)] = []
+
+    /// The newest frame's row.
+    var last: String { rows.last ?? "" }
+
     private func drawn(_ layer: CALayer) -> CGRect {
         let shown = layer.presentation() ?? layer
         return shown.convert(shown.bounds, to: window.layer.presentation() ?? window.layer)
@@ -300,9 +391,12 @@ final class Sampler: NSObject {
             cells += [words.minX, words.minY, words.maxY, words.width].map { String(format: "%.2f", $0) }
             let clip = field.layer.superlayer?.superlayer.map { drawn($0) } ?? .null
             cells += [clip.minY, clip.maxY].map { String(format: "%.2f", $0) }
+            var bottom = words.maxY + Spacing.x3
             if let (frame, name) = glass(of: field) {
                 cells += [frame.minX, frame.minY, frame.maxY, frame.width].map { String(format: "%.2f", $0) } + [name]
+                if name.contains("Glass") { bottom = frame.maxY }
             }
+            samples.append((guideTop, bottom))
         }
         rows.append(cells.joined(separator: ","))
     }
@@ -332,3 +426,97 @@ struct LoadInHost: View {
     }
 }
 
+/// The ladder's bare row: a growing field with the composer's own padding and nothing else.
+struct LadderField: View {
+    @State private var text = ""
+
+    var body: some View {
+        TextField("Message", text: $text, axis: .vertical)
+            .lineLimit(1...6)
+            .padding(.vertical, Spacing.x3)
+            .padding(.horizontal, Spacing.x4)
+            .frame(minHeight: ComposerPlacement.rowHeight)
+            .padding(.horizontal, ComposerPlacement.margin)
+    }
+}
+
+/// The ladder's open row: the composer's glass, plus and send around the field.
+struct LadderRow: View {
+    @State private var text = ""
+    @State private var files: [DraftFile] = []
+    @State private var problem: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ComposerRow(text: $text, files: $files, prompt: "Message", label: "Message", subject: "", mark: false, working: false, busy: false, enabled: true,
+                    open: true, morph: 1, minHeight: ComposerPlacement.rowHeight, focused: $focused, problem: $problem) {}
+            .padding(.horizontal, ComposerPlacement.margin)
+    }
+}
+
+/// A row at the foot of the carrier's canvas, resting at `rest`.
+struct LadderCarried<Row: View>: View {
+    let rest: ComposerPlacement.Rest
+    @ViewBuilder let row: Row
+    @State private var stage = ComposerStage()
+
+    var body: some View {
+        ComposerCarrier(stage: stage, rest: rest) {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                row
+            }
+            .ignoresSafeArea()
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// The whole composer over a socket that stands still, with no shell around it.
+struct LadderComposer: View {
+    let socket: CGRect
+    @State private var stage = ComposerStage()
+    @State private var text = ""
+    @State private var files: [DraftFile] = []
+    @State private var focusing = false
+
+    var body: some View {
+        ComposerCarrier(stage: stage, rest: stage.rest) {
+            Composer(stage: stage, subject: "", text: $text, files: $files, placeholder: "Message", brief: "Message", mark: false, working: false, busy: false,
+                     enabled: true, focusing: $focusing) {} send: {}
+        }
+        .ignoresSafeArea()
+        .onAppear { stage.socket = socket }
+    }
+}
+
+/// A row on the keyboard guide and never below `rest`, by layout constraints alone: what the system does with them when
+/// nothing gives the row the keyboard's path.
+struct LadderLaidOut<Row: View>: UIViewControllerRepresentable {
+    let rest: CGFloat
+    @ViewBuilder let row: Row
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let controller = UIViewController()
+        let host = UIHostingController(rootView: VStack(spacing: 0) { Spacer(minLength: 0); row }.ignoresSafeArea())
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        controller.addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        controller.view.addSubview(host.view)
+        host.didMove(toParent: controller)
+        controller.view.keyboardLayoutGuide.usesBottomSafeArea = false
+        let tie = host.view.bottomAnchor.constraint(equalTo: controller.view.keyboardLayoutGuide.topAnchor)
+        tie.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: controller.view.leadingAnchor),
+            host.view.widthAnchor.constraint(equalTo: controller.view.widthAnchor),
+            host.view.heightAnchor.constraint(equalTo: controller.view.heightAnchor),
+            host.view.bottomAnchor.constraint(lessThanOrEqualTo: controller.view.topAnchor, constant: rest),
+            tie,
+        ])
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
+}

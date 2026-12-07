@@ -26,7 +26,7 @@ struct HomeComposer: View {
         ZStack {
             if thread == nil { ComposerScrim(stage: stage) }
             ComposerTracker(stage: stage, padding: stage.dismissPadding).allowsHitTesting(false)
-            ComposerCarrier(stage: stage) {
+            ComposerCarrier(stage: stage, rest: stage.rest) {
                 composer
                     .environment(fileStore)
                     .environment(\.holdsStill, held)

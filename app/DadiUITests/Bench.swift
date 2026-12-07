@@ -59,6 +59,8 @@ final class Bench: XCTestCase {
         switch command {
         case "launch":
             app.launchArguments = argument.split(separator: " ").map(String.init)
+            // The fixture shell lives in the test bundle, which needs the test frameworks of the developer disk image.
+            app.launchEnvironment = app.launchArguments.contains("-fixture") ? ["DYLD_FRAMEWORK_PATH": "/System/Developer/Library/Frameworks", "DYLD_LIBRARY_PATH": "/System/Developer/usr/lib"] : [:]
             app.launch()
         case "tab":
             try hittable(app.tabBars.buttons[argument], argument).tap()

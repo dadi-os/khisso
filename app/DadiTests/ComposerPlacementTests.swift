@@ -1,77 +1,95 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import Khisso
 
-/// The composer's two places: seated exactly on the dock, lifted flush on the keyboard's top (never under it, never a gap
-/// above it), and the one value that shapes the row and folds its words between them.
+/// The composer's one rule for its bottom edge (on the keyboard with one constant gap, never below where it rests), its
+/// two shapes, and the path the carrier rides while the keyboard animates.
 struct ComposerPlacementTests {
     private let screen = CGRect(x: 0, y: 0, width: 440, height: 956)
     private let socket = CGRect(x: 21, y: 817, width: 398, height: 48)
 
-    @Test func itSitsExactlyOnTheSocketWhileTheKeyboardIsDown() {
-        let place = ComposerPlacement.place(rest: .dock(socket), keyboardTop: nil, screen: screen)
-        #expect(CGRect(x: place.x, y: place.bottom - place.minHeight, width: place.width, height: place.minHeight) == socket)
-        #expect(place.morph == 0 && place.presence == 1)
-    }
-
-    /// The bug of 2026-12-05: the row floated a gap above the keyboard. Lifted, its bottom is the keyboard's top exactly at
-    /// every height the keyboard stands at (the shortcut bar of a hardware keyboard included), from every resting place.
-    @Test func liftedItSitsFlushOnTheKeyboardFromEveryRestingPlace() {
+    /// The bug of 2026-12-06: too much space between the composer and the keyboard. The gap is one constant, small enough
+    /// to read as standing on the keyboard, and the same from every resting place at every height the keyboard stands at.
+    @Test func theGapToTheKeyboardIsOneSmallConstant() {
+        #expect(ComposerPlacement.keyboardGap >= 0 && ComposerPlacement.keyboardGap <= 8)
         let slot = CGRect(x: 16, y: 860, width: 408, height: 46)
-        for top in stride(from: socket.maxY, through: 300, by: -0.5) {
+        for top in stride(from: CGFloat(800), through: 300, by: -0.5) {
             for rest in [ComposerPlacement.Rest.dock(socket), .slot(slot), .none] {
-                let place = ComposerPlacement.place(rest: rest, keyboardTop: top, screen: screen)
-                #expect(place.bottom == top)
-                #expect(place.morph == 1 && place.presence == 1 && place.minHeight == ComposerPlacement.rowHeight)
+                let bottom = ComposerPlacement.bottom(rest: ComposerPlacement.restBottom(rest, screen: screen), keyboardTop: top)
+                #expect(top - bottom == ComposerPlacement.keyboardGap)
             }
         }
-        let open = ComposerPlacement.place(rest: .dock(socket), keyboardTop: 620, screen: screen)
-        #expect(open.x == ComposerPlacement.margin && open.width == screen.width - 2 * ComposerPlacement.margin)
     }
 
-    /// A finger can drag the keyboard under the dock: the row stays at the dock and never follows it off the screen.
+    /// A keyboard under the resting place (on its way, or dragged down by a finger) leaves the row where it rests, and so
+    /// does a keyboard that is not the composer's.
     @Test func itNeverGoesBelowWhereItRests() {
-        for top in stride(from: socket.maxY, through: screen.maxY, by: 1) {
-            #expect(ComposerPlacement.place(rest: .dock(socket), keyboardTop: top, screen: screen).bottom == socket.maxY)
+        for top in stride(from: socket.maxY + ComposerPlacement.keyboardGap, through: screen.maxY, by: 1) {
+            #expect(ComposerPlacement.bottom(rest: socket.maxY, keyboardTop: top) == socket.maxY)
         }
+        #expect(ComposerPlacement.bottom(rest: socket.maxY, keyboardTop: nil) == socket.maxY)
+        #expect(ComposerPlacement.restBottom(.none, screen: screen) == screen.maxY)
     }
 
-    @Test func aSlotKeepsItsShapeAndOnlyRises() {
+    @Test func seatedItIsExactlyTheSocketAndLiftedItIsOpen() {
+        let seated = ComposerPlacement.shape(rest: .dock(socket), lifted: false, screen: screen)
+        #expect(seated.x == socket.minX && seated.width == socket.width && seated.minHeight == socket.height)
+        #expect(seated.morph == 0 && seated.presence == 1)
+        #expect(ComposerPlacement.restBottom(.dock(socket), screen: screen) == socket.maxY)
+        let open = ComposerPlacement.shape(rest: .dock(socket), lifted: true, screen: screen)
+        #expect(open.x == ComposerPlacement.margin && open.width == screen.width - 2 * ComposerPlacement.margin)
+        #expect(open.morph == 1 && open.presence == 1 && open.minHeight == ComposerPlacement.rowHeight)
+    }
+
+    @Test func aSlotKeepsItsShape() {
         let slot = CGRect(x: 300, y: 340, width: 500, height: 46)
-        let rest = ComposerPlacement.place(rest: .slot(slot), keyboardTop: nil, screen: CGRect(x: 0, y: 0, width: 956, height: 440))
-        let up = ComposerPlacement.place(rest: .slot(slot), keyboardTop: 240, screen: CGRect(x: 0, y: 0, width: 956, height: 440))
-        #expect(rest.bottom == slot.maxY && up.bottom == 240)
-        #expect(rest.x == up.x && rest.width == up.width && rest.morph == 1 && up.morph == 1)
+        let wide = CGRect(x: 0, y: 0, width: 956, height: 440)
+        let rest = ComposerPlacement.shape(rest: .slot(slot), lifted: false, screen: wide)
+        #expect(rest == ComposerPlacement.shape(rest: .slot(slot), lifted: true, screen: wide))
+        #expect(rest.x == slot.minX && rest.width == slot.width && rest.morph == 1 && rest.presence == 1)
     }
 
-    /// With no resting place the row waits unseen at the screen's foot, where the keyboard's top starts from, so the
-    /// keyboard carries it flush from its first frame.
-    @Test func withNoRestingPlaceItIsUnseenAtTheFootUntilTheKeyboardBringsIt() {
-        let down = ComposerPlacement.place(rest: .none, keyboardTop: nil, screen: screen)
-        #expect(down.presence == 0 && down.bottom == screen.maxY)
-        let up = ComposerPlacement.place(rest: .none, keyboardTop: 620, screen: screen)
-        #expect(up.presence == 1 && up.bottom == 620)
+    @Test func withNoRestingPlaceItIsSeenOnlyWhileLifted() {
+        #expect(ComposerPlacement.shape(rest: .none, lifted: false, screen: screen).presence == 0)
+        #expect(ComposerPlacement.shape(rest: .none, lifted: true, screen: screen).presence == 1)
     }
 
-    /// The bug of 2026-12-05: the words trailed the composer as it shrank into the dock. Every part of the row that changes
-    /// between its two places is a function of the placement alone, so one motion moves them all: the words' window is one
-    /// line seated, every line open, and in between exactly by `morph`, never ahead of it or behind.
-    @Test func theWordsFoldByTheValueThatShapesTheRow() {
-        let (line, whole): (CGFloat, CGFloat) = (22, 66)
-        let seated = ComposerPlacement.place(rest: .dock(socket), keyboardTop: nil, screen: screen)
-        let lifted = ComposerPlacement.place(rest: .dock(socket), keyboardTop: 609, screen: screen)
-        #expect(ComposerPlacement.shownWords(line: line, whole: whole, morph: seated.morph) == line)
-        #expect(ComposerPlacement.shownWords(line: line, whole: whole, morph: lifted.morph) == whole)
-        var last = line
-        for step in 0...100 {
-            let morph = CGFloat(step) / 100
-            let shown = ComposerPlacement.shownWords(line: line, whole: whole, morph: morph)
-            #expect(abs(shown - (line + (whole - line) * morph)) < 0.001)
-            #expect(shown >= last)
-            last = shown
+    /// The path the carrier rides while the keyboard comes up on the system's spring (read on the phone: mass 1, stiffness
+    /// 555.0265, damping 47.118, 0.3833 s, 347 pt): at rest until the keyboard reaches the dock, then on the keyboard at the
+    /// one gap in every frame, and it only ever rises. The composer parted from the keyboard by up to 91 pt before this.
+    @Test func theRideHoldsTheGapInEveryFrame() {
+        let flight = KeyboardFlight(from: 347, duration: 0.3833, mass: 1, stiffness: 555.0265, damping: 47.118)
+        #expect(flight.offset(after: 0) == 347 && flight.offset(after: 0.3833) == 0)
+        var last = CGFloat.infinity
+        for step in 0...400 {
+            let top = 609 + flight.offset(after: 0.3833 * Double(step) / 400)
+            let bottom = ComposerPlacement.bottom(rest: socket.maxY, keyboardTop: top)
+            #expect(bottom == min(socket.maxY, top - ComposerPlacement.keyboardGap))
+            #expect(bottom <= last)
+            last = bottom
         }
-        #expect(ComposerPlacement.shownWords(line: line, whole: line, morph: 0.5) == line)
-        #expect(ComposerPlacement.shownWords(line: 0, whole: whole, morph: 0) == whole)
-        #expect(ComposerPlacement.shownWords(line: line, whole: whole, morph: 3) == whole)
+        #expect(last == 609 - ComposerPlacement.keyboardGap)
+    }
+
+    @Test func aSpringGoesFromNoneToAllOfItsWay() {
+        for damping in [20.0, 47.118, 80.0] {
+            #expect(KeyboardFlight.response(mass: 1, stiffness: 555.0265, damping: damping, velocity: 0, at: 0) == 0)
+            #expect(abs(KeyboardFlight.response(mass: 1, stiffness: 555.0265, damping: damping, velocity: 0, at: 3) - 1) < 0.001)
+        }
+        let half = KeyboardFlight.response(mass: 1, stiffness: 555.0265, damping: 47.118, velocity: 0, at: 0.0712)
+        #expect(abs(half - 0.5) < 0.01)
+    }
+
+    /// One driver: the composer never places itself vertically or animates its own shape; the carrier's canvas carries the
+    /// glass and the words together, and the row changes shape only in the transaction the carrier opens.
+    @Test func onlyTheCarrierMovesTheComposer() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Dadi/Components/Thread")
+        let composer = try String(contentsOf: folder.appendingPathComponent("Composer.swift"), encoding: .utf8)
+        #expect(!composer.contains("offset(y:") && !composer.contains("keyboardTop"))
+        let row = try String(contentsOf: folder.appendingPathComponent("ComposerRow.swift"), encoding: .utf8)
+        #expect(!row.contains("value: open") && !row.contains("value: morph") && !row.contains("keyboardTop"))
+        let carrier = try String(contentsOf: folder.appendingPathComponent("ComposerCarrier.swift"), encoding: .utf8)
+        #expect(carrier.components(separatedBy: "Motion.keyboard").count == 2)
     }
 }

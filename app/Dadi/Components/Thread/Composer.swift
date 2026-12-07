@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// Composer is the one message composer: a single view, mounted once over the pages, that Talk to Dadi and every thread
-/// write through. It has two places: seated in the dock's socket as the dock's own words, and lifted flush on the keyboard
-/// (ComposerPlacement over ComposerStage). It stands at the foot of the carrier's canvas, which the system moves with the
-/// keyboard (ComposerCarrier), so the keyboard carries it; and it changes place, shape and words in one transaction on
-/// the keyboard's spring, so the glass, the words, the plus and the send button travel as one thing and land when the
-/// keyboard lands. A tap on the page above it, or a drag down there, sets it down (ComposerTracker). What waits to go with
-/// the message (the owner's `tray`, a refused file, the staged files) sits above it in either place.
+/// write through. It has two shapes: seated in the dock's socket as the dock's own words, and open on the keyboard
+/// (ComposerPlacement over ComposerStage). It stands at the foot of the carrier's canvas and never places itself
+/// vertically: the carrier holds the canvas's foot on the keyboard or where the composer rests (ComposerCarrier), so the
+/// glass and the words in it are carried as one thing. It changes shape in the one transaction the carrier opens on the
+/// keyboard's spring. A tap on the page above it, or a drag down there, sets it down (ComposerTracker). What waits to go
+/// with the message (the owner's `tray`, a refused file, the staged files) sits above it in either shape.
 ///
 /// Where there is no dock (landscape) it rests open in the slot a thread keeps at its foot, or unseen at the screen's foot
 /// for Talk to Dadi, and rides the keyboard the same way.
@@ -46,10 +46,10 @@ struct Composer<Tray: View>: View {
     }
 
     var body: some View {
-        // The carrier's canvas: as large as the screen, its bottom edge on the keyboard's top while the composer is lifted.
+        // The carrier's canvas: as large as the screen, its foot where the composer's bottom edge belongs.
         GeometryReader { canvas in
             let screen = CGRect(origin: .zero, size: canvas.size)
-            let place = ComposerPlacement.place(rest: stage.rest, keyboardTop: stage.lifted ? stage.keyboardTop : nil, screen: screen)
+            let place = ComposerPlacement.shape(rest: stage.rest, lifted: stage.lifted, screen: screen)
             VStack(alignment: .leading, spacing: 0) {
                 waiting
                     .frame(width: place.openWidth)
@@ -60,8 +60,6 @@ struct Composer<Tray: View>: View {
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.canvas)) } action: { stage.frame = $0 }
             .frame(width: screen.width, height: screen.height, alignment: .bottomLeading)
-            // Lifted, the canvas's foot is the keyboard's top; seated, the canvas fills the screen and the row rests above its foot.
-            .offset(y: stage.lifted ? 0 : place.bottom - screen.maxY)
             .opacity(place.presence)
             .allowsHitTesting(place.presence > 0)
             .accessibilityHidden(place.presence == 0)

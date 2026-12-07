@@ -51,8 +51,9 @@ struct ComposerRow: View {
     @State private var dismissing = false
     /// The row's width, which the open viewfinder fills.
     @State private var width: CGFloat = 0
-    /// The words' own height, every line laid out, and the height of one line: the field shows between the two by `morph`.
+    /// The field's height with every line laid out, the height the words span at the field's width, and the height of one line.
     @State private var wordsHeight: CGFloat = 0
+    @State private var spanHeight: CGFloat = 0
     @State private var lineHeight: CGFloat = 0
 
     /// What the plus is showing: itself, with its menu of sources, or the camera.
@@ -72,6 +73,9 @@ struct ComposerRow: View {
 
     /// The button is out while there is something to send or a send is in flight.
     private var showsSend: Bool { ready || busy }
+
+    /// The words show their last line alone: seated, once a line has been measured.
+    private var folded: Bool { !open && lineHeight > 0 }
 
     private var shape: some InsettableShape {
         RoundedRectangle(cornerRadius: minHeight / 2 + (ComposerPlacement.rowHeight / 2 - minHeight / 2) * morph, style: .continuous)
@@ -122,8 +126,9 @@ struct ComposerRow: View {
     }
 
     /// The mark and the words, which change with the subject inside the same glass. The words are always laid out whole and
-    /// shown through a window that `morph` sizes (ComposerPlacement.shownWords), held to their last line: the lines fold away
-    /// with the glass around them, on the motion that moves the row, never on a spring of their own.
+    /// shown through a window, every line open and their last line seated: the lines fold away with the glass around them
+    /// in the transaction that changes the row's shape, never on a spring of their own. The last line is found from the
+    /// words' own span, since the field keeps the height it had when a wider row re-wraps its words onto fewer lines.
     private var words: some View {
         HStack(spacing: Spacing.x2) {
             if mark { DadiMark(active: working).transition(.scale.combined(with: .opacity)) }
@@ -132,7 +137,12 @@ struct ComposerRow: View {
                 .lineLimit(1...6)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
-                .frame(height: ComposerPlacement.shownWords(line: lineHeight, whole: wordsHeight, morph: morph), alignment: .bottom)
+                .background(alignment: .top) {
+                    Text(verbatim: text.isEmpty ? " " : text + (text.hasSuffix("\n") ? " " : "")).lineLimit(6).fixedSize(horizontal: false, vertical: true).hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { spanHeight = $0 }
+                }
+                .offset(y: folded ? -max(0, spanHeight - lineHeight) : 0)
+                .frame(height: folded ? lineHeight : wordsHeight, alignment: .top)
                 .clipped()
                 .background {
                     Text(verbatim: " ").fixedSize().hidden()
@@ -143,6 +153,7 @@ struct ComposerRow: View {
                 .foregroundStyle(.ink)
                 .onSubmit(submit)
                 .accessibilityLabel(label)
+                .accessibilityAction { focused.wrappedValue = true }
                 .id(subject)
                 .transition(reduced ? AnyTransition.opacity : AnyTransition(.blurReplace))
         }

@@ -68,24 +68,39 @@ struct DadiApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                if (holding ? held : connection).state == .needsSetup {
-                    JoinView(connection: connection, wordmark: wordmark)
-                        .transition(.opacity)
-                } else {
-                    shell(holding ? held : connection)
-                }
+            #if DEBUG
+            if let page = FixtureLaunch.page {
+                FieldBloom().ignoresSafeArea().task { FixtureLaunch.mount(page) }
+            } else if FixtureLaunch.hostsTests {
+                FieldBloom().ignoresSafeArea()
+            } else {
+                root
             }
-            .animation(reduced ? nil : Motion.settle, value: connection.state)
-            .task {
-                connection.start()
-                await connection.watch()
+            #else
+            root
+            #endif
+        }
+    }
+
+    /// Join, Connecting or Home, as the connection is.
+    private var root: some View {
+        ZStack {
+            if (holding ? held : connection).state == .needsSetup {
+                JoinView(connection: connection, wordmark: wordmark)
+                    .transition(.opacity)
+            } else {
+                shell(holding ? held : connection)
             }
-            .onChange(of: scenePhase) { _, phase in
-                guard phase == .active else { return }
-                connection.refresh()
-                Task { await relay.push() }
-            }
+        }
+        .animation(reduced ? nil : Motion.settle, value: connection.state)
+        .task {
+            connection.start()
+            await connection.watch()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            connection.refresh()
+            Task { await relay.push() }
         }
     }
 }

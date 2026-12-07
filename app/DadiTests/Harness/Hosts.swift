@@ -678,3 +678,17 @@ struct RestoreHost: View {
             }
     }
 }
+
+/// FixtureShell takes the app's window for the fixture shell when a debug build is launched with `-fixture` (the app's
+/// FixtureLaunch finds it by name): Home over the stubbed services on a thread or on the Agents list, for the phone bench.
+@objc(FixtureShell) final class FixtureShell: NSObject {
+    @objc static func mount(_ page: String) {
+        MainActor.assumeIsolated {
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return }
+            AppOrientation.allow(.allButUpsideDown)
+            let services = Services(session: PreviewHarness().session())
+            let shell = ShellHost(services: services, page: page == "thread" ? .thread("cse-431-specialist") : .dadi)
+            window.rootViewController = UIHostingController(rootView: AnyView(shell.environment(\.scenePhase, .active)))
+        }
+    }
+}
