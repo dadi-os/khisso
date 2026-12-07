@@ -57,20 +57,17 @@ struct AddMenuTests {
     }
 }
 
-/// A command to a device that does not answer is a notice naming it, and the page's problem line until a change goes through.
+/// A command to a device that does not answer is the page's problem line naming it until a change goes through.
 @MainActor
-struct GharNoticeTests {
+struct GharProblemTests {
     private func device(_ name: String, online: Bool) throws -> GharDevice {
         let json = #"{"id":"\#(name)","name":"\#(name)","kind":"light","tags":[],"capabilities":[{"capability":"on_off","config":{}}],"online":\#(online),"state":{}}"#
         return try JSONDecoder().decode(GharDevice.self, from: Data(json.utf8))
     }
 
     @Test func switchingAnUnreachableDeviceNamesIt() throws {
-        let store = GharStore(ghar: GharClient(session: .shared), notices: Notices())
+        let store = GharStore(ghar: GharClient(session: .shared), undo: UndoLedger())
         store.setOn(true, [try device("Desk lamp", online: false)])
-        let notice = try #require(store.notices.recent.first)
-        #expect(notice.failure)
-        #expect(notice.title == "Desk lamp is unreachable")
         #expect(store.problem == "Desk lamp is unreachable")
     }
 
@@ -81,9 +78,7 @@ struct GharNoticeTests {
     }
 
     @Test func aRefusalCarriesGharsReason() {
-        let notice = GharStore.refused([(name: "Hall", reason: "Matter said no")])
-        #expect(notice.failure)
-        #expect(notice.detail == "Matter said no")
+        #expect(GharStore.refused([(name: "Hall", reason: "Matter said no")]) == "Couldn't change Hall: Matter said no")
     }
 }
 

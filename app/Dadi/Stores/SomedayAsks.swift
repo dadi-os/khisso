@@ -2,8 +2,7 @@ import Foundation
 
 /// Asking the agent that keeps a Someday task to give it a day, as thaali does: the words, the one-ask-per-task-and-day
 /// guard, and the send through Hath's message post as Ankur. An ask stays pending, shown on the task's row, until the task
-/// gains a close date (the planner reloads and it leaves Someday) or `ttl` passes; a failed send is put back with a notice that
-/// can retry. One object for the app, so a guard outlives the sheet it was asked from.
+/// gains a close date (the planner reloads and it leaves Someday) or `ttl` passes; a failed send is put back with a line saying why. One object for the app, so a guard outlives the sheet it was asked from.
 @MainActor
 @Observable
 final class SomedayAsks {
@@ -88,17 +87,15 @@ final class SomedayAsks {
 
     private var guardState = Guard()
     private let send: (_ content: String, _ agentId: String) async throws -> Void
-    private let notices: Notices
 
     /// - Parameter send: posts `content` to the agent with this id as Ankur.
-    init(send: @escaping (_ content: String, _ agentId: String) async throws -> Void, notices: Notices) {
+    init(send: @escaping (_ content: String, _ agentId: String) async throws -> Void) {
         self.send = send
-        self.notices = notices
     }
 
     /// An ask through `threads`' message post.
-    convenience init(threads: ThreadsStore, notices: Notices) {
-        self.init(send: { content, agentId in _ = try await threads.send(content, to: agentId) }, notices: notices)
+    convenience init(threads: ThreadsStore) {
+        self.init(send: { content, agentId in _ = try await threads.send(content, to: agentId) })
     }
 
     /// The ask waiting on `task`, or nil when none was made or it has gone stale.
@@ -107,7 +104,7 @@ final class SomedayAsks {
     }
 
     /// Asks `agentId` (shown as `agentName`) to schedule the task `title` on `day`. It shows as pending at once; a failed send puts
-    /// it back with a notice naming the problem and a Retry, and `problem` says so on the sheet. The same task and day is not sent twice while it waits.
+    /// it back, ready to ask again from its row, and `problem` says so on the sheet. The same task and day is not sent twice while it waits.
     func ask(task: String, title: String, agentId: String, agentName: String, day: Date, now: Date = .now, calendar: Calendar = .current) async {
         let key = Self.dayKey(day, calendar: calendar)
         guard guardState.begin(task: task, dayKey: key, at: now) else { return }
@@ -117,15 +114,11 @@ final class SomedayAsks {
             try await send(Self.message(title: title, day: day, calendar: calendar), agentId)
             sent += 1
             problem = nil
-            notices.post(Notice(key: "someday-ask-\(task)", title: "Sent to \(agentName)", detail: "\(Self.cleanTitle(title)) · \(label)", symbol: "checkmark.circle.fill"))
         } catch {
             guardState.release(task: task, dayKey: key)
             asks[task] = nil
             failed += 1
             problem = "Couldn't send to \(agentName): \(error.localizedDescription)"
-            notices.post(Notice(key: "someday-ask-\(task)", title: "Couldn't send to \(agentName)", detail: error.localizedDescription, symbol: "exclamationmark.triangle.fill", failure: true, action: NoticeAction(title: "Retry") {
-                Task { await self.ask(task: task, title: title, agentId: agentId, agentName: agentName, day: day, now: .now, calendar: calendar) }
-            }))
         }
     }
 }

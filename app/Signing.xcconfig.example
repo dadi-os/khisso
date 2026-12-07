@@ -1,3 +1,10 @@
 // Copy to Signing.xcconfig (gitignored) and set your Apple team.
 // A free Personal Team works; Xcode → Settings → Accounts shows its ID.
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+// Push notifications. Enable this line once the paid Apple Developer team is set above and the Push Notifications capability
+// exists for com.dadi.khisso; without it the app builds and runs under a free Personal Team, but the phone cannot register with
+// APNs (the app logs push_registration_failed and notifications do not arrive). Only the app target takes it, through
+// CODE_SIGN_ENTITLEMENTS = $(DADI_ENTITLEMENTS) in project.yml. The file holds aps-environment `development`, which Xcode
+// replaces by `production` for a TestFlight or App Store archive.
+// DADI_ENTITLEMENTS = Dadi.entitlements

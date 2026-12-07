@@ -109,23 +109,8 @@ import UIKit
     }
 }
 
-/// Every outcome goes to the one notice stream, folded by key, and the Agents page says the failures inline.
-@MainActor @Suite struct NoticeTests {
-    @Test func aRepeatFoldsIntoOneAndTheNewestComesFirst() {
-        let notices = Notices()
-        notices.post(Notice(key: "a", title: "First"))
-        notices.post(Notice(key: "b", title: "Second"))
-        notices.post(Notice(key: "a", title: "Again", failure: true))
-        #expect(notices.recent.map(\.title) == ["Again", "Second"])
-    }
-
-    @Test func onlyTheNewestAreKept() {
-        let notices = Notices()
-        for index in 0..<(Notices.kept + 5) { notices.post(Notice(key: "\(index)", title: "\(index)")) }
-        #expect(notices.recent.count == Notices.kept)
-        #expect(notices.recent.first?.key == "\(Notices.kept + 4)")
-    }
-
+/// The Agents page says the stores' failures inline.
+@MainActor @Suite struct HomeProblemTests {
     @Test func aStopThatFailedOrLeftHelpersRunningIsAFailureLine() throws {
         let failed = try #require(HomeProblems.stop(StopNotice(agentId: "a", result: nil, error: "Hath is down"), name: "finance"))
         #expect(failed.failure && failed.title == "Could not stop finance" && failed.detail == "Hath is down")

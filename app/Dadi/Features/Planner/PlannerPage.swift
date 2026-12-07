@@ -27,14 +27,14 @@ struct PlannerPage: View {
     @Environment(\.scenePhase) private var phase
 
     /// - Parameters:
-    ///   - notices: the notice stream ticks and failed writes are posted to.
+    ///   - undo: the ledger a tick and an answer are recorded in, for a shake to take back.
     ///   - clock: the Planner's clock; a scene passes one at a fixed time.
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
     ///   - reachable: whether an agent can still be messaged.
     ///   - nameOf: an agent's name for display.
-    init(store: PlannerStore, notices: Notices, online: Bool, clock: PlannerClock = PlannerClock(), message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
+    init(store: PlannerStore, undo: UndoLedger, online: Bool, clock: PlannerClock = PlannerClock(), message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
         self.online = online
-        let actions = PlannerActions(store: store, notices: notices, clock: clock, message: message, reachable: reachable, nameOf: nameOf)
+        let actions = PlannerActions(store: store, undo: undo, clock: clock, message: message, reachable: reachable, nameOf: nameOf)
         _model = State(initialValue: PlannerModel(store: store, actions: actions))
     }
 

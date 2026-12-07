@@ -37,21 +37,19 @@ struct ScenarioHost<Content: View>: View {
 /// Builds the domain stores for a scene over `services`, as Home does, and places them in the environment.
 struct StoreHost<Content: View>: View {
     @State private var stores: DomainStores
-    @State private var notices: Notices
     var follow = true
-    @ViewBuilder let content: (DomainStores, Notices) -> Content
+    @ViewBuilder let content: (DomainStores) -> Content
 
-    init(services: Services, follow: Bool = true, @ViewBuilder content: @escaping (DomainStores, Notices) -> Content) {
-        let notices = Notices()
-        _notices = State(initialValue: notices)
-        _stores = State(initialValue: DomainStores(services: services, notices: notices))
+    init(services: Services, follow: Bool = true, @ViewBuilder content: @escaping (DomainStores) -> Content) {
+        _stores = State(initialValue: DomainStores(services: services))
         self.follow = follow
         self.content = content
     }
 
     var body: some View {
-        content(stores, notices)
+        content(stores)
             .domainStores(stores)
+            .environment(Push())
             .task { if follow { await stores.follow() } }
     }
 }
@@ -68,7 +66,7 @@ struct TaskSheetHost: View {
             .task { await reload() }
             .sheet(isPresented: $presented) {
                 if let task {
-                    StoreHost(services: services, follow: false) { _, _ in
+                    StoreHost(services: services, follow: false) { _ in
                         TaskSheet(task: task, owner: task.owner) { await reload() }
                     }
                 }
@@ -95,12 +93,12 @@ struct RouterHost: View {
     @State private var dock = RouterDock()
     @State private var stage = ComposerStage()
     var body: some View {
-        StoreHost(services: services, follow: false) { stores, notices in
-            scene(stores, notices)
+        StoreHost(services: services, follow: false) { stores in
+            scene(stores)
         }
     }
 
-    private func scene(_ stores: DomainStores, _ notices: Notices) -> some View {
+    private func scene(_ stores: DomainStores) -> some View {
         ZStack(alignment: .bottom) {
             FieldBloom()
             DockAccessory(stage: stage).frame(height: 48).glassEffect(.regular, in: .capsule).padding(.horizontal, 16).padding(.bottom, 100)
@@ -110,7 +108,7 @@ struct RouterHost: View {
             try? mode.write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
             dock.draft = words
             if compose { dock.compose() }
-            if send { dock.send(threads: stores.threads, files: stores.files, sent: { _ in }, failed: { message in notices.post(Notice(key: "f", title: "Not sent, copied to your clipboard", detail: message, symbol: "exclamationmark.triangle.fill", failure: true)) }) }
+            if send { dock.send(threads: stores.threads, files: stores.files, sent: { _ in }) }
         }
     }
 }
@@ -151,8 +149,8 @@ struct PreloadedThreadHost: View {
     @State private var page: HomeView.Page = .dadi
 
     var body: some View {
-        StoreHost(services: services) { stores, notices in
-            PhoneHome(notices: notices, online: true, page: $page)
+        StoreHost(services: services) { stores in
+            PhoneHome(online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
                     await stores.threads.preloadThread(agentId: agentId)
@@ -170,8 +168,8 @@ struct PillLandingHost: View {
     @State private var page: HomeView.Page = .thread("cse-431-specialist")
 
     var body: some View {
-        StoreHost(services: services) { stores, notices in
-            PhoneHome(notices: notices, online: true, page: $page)
+        StoreHost(services: services) { stores in
+            PhoneHome(online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
                     HarnessState.hathOverride = nil
@@ -196,8 +194,8 @@ struct ShellHost: View {
     var drafts = ThreadDrafts()
 
     var body: some View {
-        StoreHost(services: services) { stores, notices in
-            PhoneHome(notices: notices, online: online, page: $page, drafts: drafts)
+        StoreHost(services: services) { stores in
+            PhoneHome(online: online, page: $page, drafts: drafts)
                 .task {
                     try? (routing ? "running" : "ok").write(toFile: "\(shotsDir)/../router.txt", atomically: true, encoding: .utf8)
                     await stores.threads.loadRouter()
@@ -231,8 +229,8 @@ struct PlannerHost: View {
     var scale: Double?
 
     var body: some View {
-        StoreHost(services: services) { stores, notices in
-            PlannerFrame(store: stores.planner, notices: notices, online: online, offset: offset, open: open)
+        StoreHost(services: services) { stores in
+            PlannerFrame(store: stores.planner, online: online, offset: offset, open: open)
                 .defaultAppStorage(Self.defaults(scale))
         }
     }
@@ -255,9 +253,9 @@ private struct PlannerFrame: View {
     @State private var model: PlannerModel
     @State private var reselect = TabReselect()
 
-    init(store: PlannerStore, notices: Notices, online: Bool, offset: Int, open: PlannerOpen?) {
+    init(store: PlannerStore, online: Bool, offset: Int, open: PlannerOpen?) {
         (self.online, self.offset, self.open) = (online, offset, open)
-        let actions = PlannerActions(store: store, notices: notices, message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
+        let actions = PlannerActions(store: store, undo: UndoLedger(), message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
         _model = State(initialValue: PlannerModel(store: store, actions: actions))
     }
 
@@ -381,7 +379,7 @@ struct SystemFocusHost: View {
     @State private var focus: SystemPage.Section?
 
     var body: some View {
-        StoreHost(services: services) { stores, _ in
+        StoreHost(services: services) { stores in
             SystemPage(store: stores.system, focus: $focus, nameOf: { $0 }, online: true)
                 .padding(.top, 60)
                 .background { FieldBloom() }
@@ -416,8 +414,8 @@ struct ComposeHost: View {
     let online: Bool
     @State private var page = HomeView.Page.dadi
     var body: some View {
-        StoreHost(services: services) { stores, notices in
-            PhoneHome(notices: notices, online: online, page: $page)
+        StoreHost(services: services) { stores in
+            PhoneHome(online: online, page: $page)
                 .task { await stores.threads.load() }
         }
     }
@@ -429,7 +427,7 @@ struct AgentSheetHost: View {
     var tall = false
 
     var body: some View {
-        StoreHost(services: services) { stores, _ in
+        StoreHost(services: services) { stores in
             let sheet = AgentSheet(agentId: "cse-431-specialist", selectAgent: { _ in }, openThread: { _ in })
                 .task { await stores.agents.refresh() }
             if tall {
@@ -526,7 +524,7 @@ struct WorkBlocksOpenHost: View {
     @Namespace private var flight
 
     var body: some View {
-        StoreHost(services: services) { _, _ in
+        StoreHost(services: services) { _ in
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(blocks) { block in
@@ -622,7 +620,7 @@ struct SomedayHost: View {
     var online = true
     var action = SomedayAction.none
     var body: some View {
-        StoreHost(services: services) { stores, _ in
+        StoreHost(services: services) { stores in
             SomedayFrame(store: stores.planner, asks: stores.somedayAsks, online: online, action: action)
         }
     }
@@ -639,7 +637,7 @@ private struct SomedayFrame: View {
         self.online = online
         self.asks = asks
         self.action = action
-        _actions = State(initialValue: PlannerActions(store: store, notices: Notices(), message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }))
+        _actions = State(initialValue: PlannerActions(store: store, undo: UndoLedger(), message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 }))
     }
 
     var body: some View {

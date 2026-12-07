@@ -11,22 +11,23 @@ final class DomainStores {
     let chaavi: ChaaviStore
     let system: SystemStore
     let files: FilesStore
-    let notices: Notices
+    /// What Ankur can take back, by a shake: one ledger for the app, which the stores and pages record into.
+    let undo: UndoLedger
     /// The asks to schedule a Someday task, kept for the app so a guard outlives the sheet.
     let somedayAsks: SomedayAsks
     private let events: EventRouter
 
-    /// - Parameter notices: where Ghar's refused commands appear.
-    init(services: Services, notices: Notices) {
+    /// - Parameter undo: the app's undo ledger; a test passes one over its own undo manager.
+    init(services: Services, undo: UndoLedger = UndoLedger()) {
+        self.undo = undo
         threads = ThreadsStore(hath: services.hath, seeded: true)
         agents = AgentsStore(hath: services.hath, seeded: true)
         planner = PlannerStore(yaad: services.yaad)
-        ghar = GharStore(ghar: services.ghar, notices: notices)
+        ghar = GharStore(ghar: services.ghar, undo: undo)
         chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard)
         system = SystemStore(nas: services.nas)
         files = FilesStore(nas: services.nas)
-        self.notices = notices
-        somedayAsks = SomedayAsks(threads: threads, notices: notices)
+        somedayAsks = SomedayAsks(threads: threads)
         events = EventRouter(hath: services.hath, threads: threads, agents: agents)
     }
 
@@ -53,7 +54,7 @@ extension View {
             .environment(stores.chaavi)
             .environment(stores.system)
             .environment(stores.files)
-            .environment(stores.notices)
+            .environment(stores.undo)
             .environment(stores.somedayAsks)
     }
 }

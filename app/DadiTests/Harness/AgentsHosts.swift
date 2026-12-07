@@ -10,8 +10,8 @@ struct AgentsShellHost: View {
     var reflowTo: Int?
 
     var body: some View {
-        StoreHost(services: services) { stores, notices in
-            PhoneHome(notices: notices, online: true, page: $page)
+        StoreHost(services: services) { stores in
+            PhoneHome(online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
                     try? await Task.sleep(for: .seconds(2.5))

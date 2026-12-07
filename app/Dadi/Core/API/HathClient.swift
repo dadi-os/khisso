@@ -132,6 +132,17 @@ struct HathClient: Sendable {
         try await client.post("/messages", body: MessageRequest(toAgentId: agentId, content: content))
     }
 
+    /// POST /push/devices: registers this phone's APNs token, or refreshes it. `push` in the answer is whether Hath is set up to
+    /// send to it.
+    func registerPushDevice(_ device: PushDevice) async throws -> PushRegistered {
+        try await client.post("/push/devices", body: device)
+    }
+
+    /// DELETE /push/devices/:token: forgets this phone's APNs token. Hath answers the same whether or not it knew it.
+    func removePushDevice(token: String) async throws {
+        try await client.delete("/push/devices/\(token)")
+    }
+
     /// Hath pings its event stream every 20 s, so this long without a byte
     /// means the connection is gone.
     static let eventsIdle: TimeInterval = 45

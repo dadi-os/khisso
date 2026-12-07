@@ -18,7 +18,7 @@ import Testing
     // MARK: Documentation
 
     private static var declaration: Regex<(Substring, Substring, Substring, Substring)> { #/^\s*(?:@\w+(?:\([^)]*\))?\s+)*((?:[a-z]+\s+)*?)(struct|class|enum|actor|protocol|typealias|func)\s+([^\s(<:{=]+)/# }
-    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "photoOutput", "numberOfPreviewItems", "previewController", "gestureRecognizer", "contextMenuInteraction", "application", "encode", "init", "reduce"]
+    private static let witnesses: Set<String> = ["body", "makeBody", "makeUIView", "updateUIView", "makeUIViewController", "updateUIViewController", "makeCoordinator", "sizeThatFits", "placeSubviews", "canInit", "canonicalRequest", "startLoading", "stopLoading", "photoOutput", "numberOfPreviewItems", "previewController", "gestureRecognizer", "contextMenuInteraction", "application", "userNotificationCenter", "encode", "init", "reduce"]
 
     /// Whether the declaration on `lines[index]` sits inside a function's body, where it is not an export.
     private static func isLocal(_ line: String, at index: Int, in lines: [String]) -> Bool {
@@ -105,12 +105,12 @@ import Testing
         #expect(offenders.isEmpty, "use HoldCell with HoldItem sections for a hold menu:\n    \(offenders.joined(separator: "\n    "))")
     }
 
-    /// Nothing draws a toast: outcomes go to the one notice stream (Notices) and the place of action says them inline.
+    /// Nothing draws a toast: the place of action says each outcome inline.
     @Test func thereAreNoToasts() {
         let offenders = SourceTree.files.flatMap { file in
             file.code.enumerated().filter { line in ["Toast(", "Toaster", ".toasts(", "ToastStack"].contains { line.element.contains($0) } }.map { "\(file.path):\($0.offset + 1)" }
         }
-        #expect(offenders.isEmpty, "post a Notice and say the outcome inline instead of a toast:\n    \(offenders.joined(separator: "\n    "))")
+        #expect(offenders.isEmpty, "say the outcome inline instead of a toast:\n    \(offenders.joined(separator: "\n    "))")
     }
 
     /// No row or section says None: an empty section is left out (ListedSection), and a picker's own "None" choice is a tag.

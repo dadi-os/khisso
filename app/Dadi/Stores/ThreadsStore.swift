@@ -144,6 +144,7 @@ final class ThreadsStore {
             let mark = try await hath.markRead(agentId, through: seq)
             setRead(agentId, readSeq: mark.readSeq, unread: mark.unread)
             sideProblem = nil
+            await NotificationClear.remove(agentId: agentId, through: seq)
         } catch is CancellationError {
             return
         } catch {

@@ -49,7 +49,7 @@ import Testing
         #expect(log.lines == ["undo task-1", "redo task-1", "undo task-1"])
     }
 
-    @Test func aNoticesUndoRunsTheInverseAndIsAnActionOfItsOwn() {
+    @Test func aRevertRunsTheInverseAndIsAnActionOfItsOwn() {
         let log = Log()
         record("task-1", "Check Off", log: log)
         #expect(ledger.revert("task-1", as: "Take Back"))

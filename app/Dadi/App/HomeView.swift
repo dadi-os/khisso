@@ -53,7 +53,6 @@ struct HomeView: View {
     /// False while dadi is out of reach and Home shows what it last reported.
     let online: Bool
     @State private var stores: DomainStores
-    @State private var notices: Notices
 
     @State private var page: Page = .dadi
     /// Bumped each time the app comes forward, which reopens the event streams
@@ -62,14 +61,12 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init(services: Services, online: Bool) {
-        let notices = Notices()
         self.online = online
-        _notices = State(initialValue: notices)
-        _stores = State(initialValue: DomainStores(services: services, notices: notices))
+        _stores = State(initialValue: DomainStores(services: services))
     }
 
     var body: some View {
-        PhoneHome(notices: notices, online: online, page: $page)
+        PhoneHome(online: online, page: $page)
             .domainStores(stores)
             .task { await stores.threads.load() }
             .task(id: stream) { await stores.follow() }

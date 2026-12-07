@@ -13,8 +13,8 @@ struct LandscapeShellHost: View {
     @State var page: HomeView.Page
 
     var body: some View {
-        StoreHost(services: services) { stores, notices in
-            PhoneHome(notices: notices, online: true, page: $page)
+        StoreHost(services: services) { stores in
+            PhoneHome(online: true, page: $page)
                 .task { await stores.threads.load() }
         }
     }
@@ -26,7 +26,7 @@ struct GharLandscapeHost: View {
     var inspect = true
 
     var body: some View {
-        GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
+        GharHost(store: GharStore(ghar: services.ghar, undo: UndoLedger())) { store in
             GharLandscapeScene(store: store, inspect: inspect)
         }
     }

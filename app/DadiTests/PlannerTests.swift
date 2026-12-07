@@ -349,15 +349,15 @@ struct YaadRoutesTests {
 extension Recorded {
 /// Going and attendance each show at once, are saved to Yaad directly, and are put back when they are not saved.
 @MainActor struct PlannerActionsTests {
-    private let notices: Notices
+    private let undo: UndoLedger
 
     init() {
         let manager = UndoManager()
-        notices = Notices(undo: UndoLedger(manager: { manager }))
+        undo = UndoLedger(manager: { manager })
     }
 
     private func actions(status: Int = 200, message: @escaping (String, String?) -> Void = { _, _ in }) -> PlannerActions {
-        PlannerActions(store: PlannerStore(yaad: YaadClient(session: Recording.session(status: status, reply: status == 200 ? #"{"plan_id":"a","attended":true}"# : #"{"error":{"type":"boom","message":"boom"}}"#))), notices: notices, message: message, reachable: { $0 == "schedule-specialist" }, nameOf: { $0 })
+        PlannerActions(store: PlannerStore(yaad: YaadClient(session: Recording.session(status: status, reply: status == 200 ? #"{"plan_id":"a","attended":true}"# : #"{"error":{"type":"boom","message":"boom"}}"#))), undo: undo, message: message, reachable: { $0 == "schedule-specialist" }, nameOf: { $0 })
     }
 
     @Test func anAttendanceAnswerShowsAtOnceAndIsSaved() async throws {
@@ -421,7 +421,7 @@ extension Recorded {
         let actions = actions()
         let plan = Day.plan("a", "14:00", "15:00")
         actions.setGoing(.yes, on: plan)
-        notices.undo.revert("going-a", as: "Clear Answer")
+        undo.revert("going-a", as: "Clear Answer")
         #expect(actions.shown(plan).rsvp == nil)
         try await Task.sleep(for: .milliseconds(300))
         #expect(Recording.seen.map(\.path) == ["/planner/plans/rsvp", "/planner/plans/rsvp"])
@@ -572,7 +572,7 @@ struct SomedayAskRecordedTests {
     @Test func oneAskPostsTheExactWordsToTheOwnerAsAMessage() async {
         let hath = HathClient(session: Recording.session(reply: #"{"to_agent_id":"schedule-specialist","content":"x","seq":4,"created_at":"2026-11-27T10:00:00.000Z"}"#))
         let threads = ThreadsStore(hath: hath)
-        let asks = SomedayAsks(threads: threads, notices: Notices())
+        let asks = SomedayAsks(threads: threads)
         await asks.ask(task: "t1", title: "Plan a weekend trip to Detroit", agentId: "schedule-specialist", agentName: "schedule-specialist", day: friday, calendar: calendar)
         #expect(Recording.seen.count == 1 && Recording.seen[0].method == "POST" && Recording.seen[0].path == "/messages")
         let body = try? JSONSerialization.jsonObject(with: Data(Recording.seen[0].body.utf8)) as? [String: String]
@@ -582,14 +582,11 @@ struct SomedayAskRecordedTests {
         #expect(Recording.seen.count == 1)
     }
 
-    @Test func aFailedSendPutsTheTaskBackWithARetryNotice() async {
+    @Test func aFailedSendPutsTheTaskBackWithALineSayingWhy() async {
         let hath = HathClient(session: Recording.session(status: 502, reply: #"{"error":{"type":"upstream","message":"Hath is down"}}"#))
-        let notices = Notices()
-        let asks = SomedayAsks(threads: ThreadsStore(hath: hath), notices: notices)
+        let asks = SomedayAsks(threads: ThreadsStore(hath: hath))
         await asks.ask(task: "t1", title: "Fix the gate", agentId: "a", agentName: "a", day: friday, now: friday, calendar: calendar)
         #expect(asks.pending(for: "t1", at: friday) == nil && asks.failed == 1)
-        let notice = notices.recent.first
-        #expect(notice?.failure == true && notice?.title == "Couldn't send to a" && notice?.action?.title == "Retry")
         #expect(asks.problem?.hasPrefix("Couldn't send to a: ") == true)
         await asks.ask(task: "t1", title: "Fix the gate", agentId: "a", agentName: "a", day: friday, now: friday, calendar: calendar)
         #expect(Recording.seen.count == 2)
@@ -603,11 +600,10 @@ struct SomedayAskRecordedTests {
         let session = Recording.session(status: 502, reply: #"{"error":{"type":"upstream_unreachable","message":"The router could not reach its model."}}"#)
         let dock = RouterDock()
         dock.draft = "Move the rent reminder"
-        var reported: String?
-        dock.send(threads: ThreadsStore(hath: HathClient(session: session)), files: FilesStore(nas: NasClient(session: session)), sent: { _ in }, failed: { reported = $0 })
+        dock.send(threads: ThreadsStore(hath: HathClient(session: session)), files: FilesStore(nas: NasClient(session: session)), sent: { _ in })
         for _ in 0..<100 where dock.sending { try await Task.sleep(for: .milliseconds(20)) }
         #expect(!dock.sending)
         #expect(dock.draft == "Move the rent reminder")
-        #expect(dock.sendError != nil && dock.sendError == reported)
+        #expect(dock.sendError?.isEmpty == false)
     }
 }

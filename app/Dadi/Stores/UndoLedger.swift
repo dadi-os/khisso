@@ -4,8 +4,8 @@ import UIKit
 /// UndoLedger is the app's one record of what Ankur can take back: each reversible action (a task checked off, an
 /// attendance answer, lights switched, a star) is recorded here under a key with its name, its real inverse and the action
 /// again. It registers them with the window's undo manager, so a shake offers "Undo Check Off" (and Redo after) by the
-/// system's own alert, and a text field keeps its own undo while it is edited. A notice's Undo runs the same record through
-/// `revert`. Only actions with a truthful inverse are recorded: nothing sent to an
+/// system's own alert, and a text field keeps its own undo while it is edited. `revert` takes the last record under a key back
+/// now. Only actions with a truthful inverse are recorded: nothing sent to an
 /// agent, deleted or stopped. The inverse runs through the same store path as the action, so its failure shows where the
 /// action's would.
 @MainActor
@@ -59,7 +59,7 @@ final class UndoLedger {
         register(entry, with: manager)
     }
 
-    /// Takes back the last action recorded under `key` now, as a notice's Undo does, and records that as an action of its
+    /// Takes back the last action recorded under `key` now, and records that as an action of its
     /// own named `name` ("Take Back"), which a shake can undo in turn. False when nothing is recorded under `key`.
     @discardableResult
     func revert(_ key: String, as name: String) -> Bool {

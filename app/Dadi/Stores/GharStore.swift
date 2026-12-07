@@ -3,10 +3,11 @@ import SwiftUI
 /// Ghar's devices and their tags for the Ghar pages, and every change made to them.
 /// A command changes what the pages show at once and is put back, with Ghar's
 /// reason, if Ghar refuses it; a rename or retag waits for Ghar's
-/// answer. Every failure of a change is posted to the app's one `notices` and kept as `problem` for the page to say.
+/// answer. Every failure of a change is kept as `problem` for the page to say.
 @Observable @MainActor
 final class GharStore {
     private let ghar: GharClient
+    private let undo: UndoLedger
 
     /// Moves each time Ghar announces a change and each time its stream (re)connects.
     private(set) var changes = 0
@@ -14,8 +15,6 @@ final class GharStore {
     private(set) var loaded = false
     /// Why the last read of Ghar failed.
     private(set) var error: String?
-    /// The app's notice stream, where each failed change is posted.
-    let notices: Notices
     /// What the last failed change came to ("Desk lamp is unreachable"), said on the page and the light's sheet until a
     /// change next goes through.
     private(set) var problem: String?
@@ -23,9 +22,10 @@ final class GharStore {
     /// devices so a light does not flicker back while Ghar is still switching it.
     private var inFlight: [String: Int] = [:]
 
-    init(ghar: GharClient, notices: Notices) {
+    /// - Parameter undo: the app's undo ledger, where each change that has a truthful inverse is recorded.
+    init(ghar: GharClient, undo: UndoLedger) {
         self.ghar = ghar
-        self.notices = notices
+        self.undo = undo
     }
 
     /// What the device list shows before it has rows.
@@ -123,7 +123,7 @@ final class GharStore {
         let before = self.device(device.id)?.tagNames ?? device.tagNames
         let saved = await saveTags(names, on: device)
         if saved, Set(before) != Set(names) {
-            notices.undo.record(key: "ghar-tags-\(device.id)", name: "Tag Change") { [weak self] in
+            undo.record(key: "ghar-tags-\(device.id)", name: "Tag Change") { [weak self] in
                 Task { await self?.saveTags(before, on: device) }
             } redo: { [weak self] in
                 Task { await self?.saveTags(names, on: device) }
@@ -188,7 +188,7 @@ final class GharStore {
             problem = nil
             return true
         } catch {
-            fail(Notice(key: "ghar-edit", title: label, detail: error.localizedDescription, symbol: NoticeModule.ghar.symbol, failure: true))
+            problem = "\(label): \(error.localizedDescription)"
             return false
         }
     }
@@ -208,26 +208,12 @@ final class GharStore {
         }
     }
 
-    /// The notice for devices that did not take a change, with Ghar's reason when one answered.
-    nonisolated static func refused(_ failures: [(name: String, reason: String)]) -> Notice {
+    /// The line for devices that did not take a change, with Ghar's reason when one answered.
+    nonisolated static func refused(_ failures: [(name: String, reason: String)]) -> String {
         let names = failures.map(\.name)
-        return Notice(
-            key: "ghar-refused",
-            title: names.count == 1 ? "Couldn't change \(names[0])" : "Couldn't change \(names.count) devices",
-            detail: failures.map { names.count == 1 ? $0.reason : "\($0.name): \($0.reason)" }.joined(separator: "\n"),
-            symbol: NoticeModule.ghar.symbol,
-            failure: true
-        )
-    }
-
-    private func showUnreachable(_ names: [String]) {
-        fail(Notice(key: "ghar-unreachable", title: Self.unreachableTitle(names), symbol: NoticeModule.ghar.symbol, failure: true))
-    }
-
-    /// Posts a failed change and keeps it as the page's `problem`.
-    private func fail(_ notice: Notice) {
-        problem = [notice.title, notice.detail].compactMap(\.self).joined(separator: ": ")
-        notices.post(notice)
+        let title = names.count == 1 ? "Couldn't change \(names[0])" : "Couldn't change \(names.count) devices"
+        let detail = failures.map { names.count == 1 ? $0.reason : "\($0.name): \($0.reason)" }.joined(separator: "\n")
+        return "\(title): \(detail)"
     }
 
     /// The part of `targets` that answers. When none does, the person is told who is unreachable, because
@@ -235,7 +221,7 @@ final class GharStore {
     private func answering(_ targets: [GharDevice]) -> [GharDevice] {
         let online = targets.filter(\.isReachable)
         if online.isEmpty, !targets.isEmpty {
-            showUnreachable(targets.map(\.name))
+            problem = Self.unreachableTitle(targets.map(\.name))
         }
         return online
     }
@@ -264,7 +250,7 @@ final class GharStore {
         guard !targets.isEmpty else { return }
         if let undo {
             let ids = targets.map(\.id)
-            notices.undo.record(key: "ghar-\(ids.sorted().joined(separator: ","))", name: undo) { [weak self] in
+            self.undo.record(key: "ghar-\(ids.sorted().joined(separator: ","))", name: undo) { [weak self] in
                 self?.restore(targets)
             } redo: { [weak self] in
                 guard let self else { return }
@@ -306,9 +292,9 @@ final class GharStore {
             }
             if failures.isEmpty { problem = nil }
             let silent = failures.filter(\.failure.unreachable)
-            if !silent.isEmpty { showUnreachable(silent.map(\.device.name)) }
+            if !silent.isEmpty { problem = Self.unreachableTitle(silent.map(\.device.name)) }
             let refused = failures.filter { !$0.failure.unreachable }
-            if !refused.isEmpty { fail(Self.refused(refused.map { ($0.device.name, $0.failure.reason) })) }
+            if !refused.isEmpty { problem = Self.refused(refused.map { ($0.device.name, $0.failure.reason) }) }
             await load()
         }
     }

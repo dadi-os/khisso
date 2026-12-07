@@ -19,7 +19,7 @@ struct ChaaviList: View {
     let reveal: (ChaaviItem) -> Void
 
     @Environment(\.landscape) private var landscape
-    @Environment(Notices.self) private var notices
+    @Environment(UndoLedger.self) private var undo
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicType
 
@@ -99,7 +99,7 @@ struct ChaaviList: View {
     }
 
     private func favorite(_ item: ChaaviItem) {
-        store.star(!item.favorite, item, undo: notices.undo)
+        store.star(!item.favorite, item, undo: undo)
     }
 
     /// Seven rows of the right shape for the list to redact while the vault loads.

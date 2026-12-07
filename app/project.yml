@@ -31,11 +31,13 @@ targets:
       - sdk: libresolv.tbd
       - package: MarkdownView
       - target: DadiWatch
+      - target: DadiNotify
     settings:
       base:
         PRODUCT_NAME: dadi
         PRODUCT_MODULE_NAME: Khisso
         PRODUCT_BUNDLE_IDENTIFIER: com.dadi.khisso
+        CODE_SIGN_ENTITLEMENTS: $(DADI_ENTITLEMENTS)
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
@@ -53,6 +55,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        UIBackgroundModes: [remote-notification]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
@@ -111,6 +114,36 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.dadi.khisso
         UIAppFonts: [NotoSansGujarati.ttf]
+  DadiNotify:
+    type: app-extension
+    platform: iOS
+    sources:
+      - DadiNotify
+      - Dadi/Types/PushPayload.swift
+      - Dadi/Types/MessagePreview.swift
+      - Dadi/Core/Push/NotificationFetch.swift
+    settings:
+      base:
+        PRODUCT_NAME: DadiNotify
+        PRODUCT_BUNDLE_IDENTIFIER: com.dadi.khisso.notify
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+    info:
+      path: DadiNotify/Info.plist
+      properties:
+        CFBundleDisplayName: dadi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            dadi:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
   DadiTests:
     type: bundle.unit-test
     platform: iOS

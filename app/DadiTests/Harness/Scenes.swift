@@ -105,17 +105,17 @@ enum Scenes {
             Scene(name: "agentTilesDark", view: AnyView(AgentTilesHost().preferredColorScheme(.dark)), wait: 1),
             Scene(name: "breadcrumbs", view: AnyView(BreadcrumbsHost()), wait: 2),
             Scene(name: "chaaviScoped", view: AnyView(ChaaviScopedHost(services: services)), wait: 4),
-            Scene(name: "agentPopover", view: AnyView(StoreHost(services: services) { stores, _ in
+            Scene(name: "agentPopover", view: AnyView(StoreHost(services: services) { stores in
                 PresentedHost { AgentSheet(agentId: "cse-431-specialist", selectAgent: { _ in }, openThread: { _ in }).task { await stores.agents.refresh() } }
             }), wait: 5),
             Scene(name: "chaaviItemPopover", view: AnyView(PresentedHost { ChaaviItemHost(services: services) }), wait: 5),
             Scene(name: "chaaviItem", view: AnyView(ChaaviItemHost(services: services).background(Color.boneRaised)), wait: 4),
-            Scene(name: "fileFolder", view: AnyView(StoreHost(services: services, follow: false) { _, _ in FileViewer(link: BoxLink(path: "/var/home/dadi/Inbox/2026-11", folder: true)) }), wait: 4),
+            Scene(name: "fileFolder", view: AnyView(StoreHost(services: services, follow: false) { _ in FileViewer(link: BoxLink(path: "/var/home/dadi/Inbox/2026-11", folder: true)) }), wait: 4),
             // Every hold surface with its touch-down card held up, so the held shape is seen to be the row's or card's own.
             Scene(name: "pressedAgents", view: AnyView(ShellHost(services: services, page: .dadi).environment(\.holdCardShown, true)), wait: 6),
             Scene(name: "pressedSystem", view: AnyView(ShellHost(services: services, page: .system).environment(Connection(showing: .connected)).environment(\.holdCardShown, true)), wait: 6),
             Scene(name: "pressedSystemDark", view: AnyView(ShellHost(services: services, page: .system).environment(Connection(showing: .connected)).environment(\.holdCardShown, true).preferredColorScheme(.dark)), wait: 6),
-            Scene(name: "pressedFiles", view: AnyView(StoreHost(services: services, follow: false) { _, _ in FileViewer(link: BoxLink(path: "/var/home/dadi/Inbox/2026-11", folder: true)) }.environment(\.holdCardShown, true)), wait: 4),
+            Scene(name: "pressedFiles", view: AnyView(StoreHost(services: services, follow: false) { _ in FileViewer(link: BoxLink(path: "/var/home/dadi/Inbox/2026-11", folder: true)) }.environment(\.holdCardShown, true)), wait: 4),
             Scene(name: "pressedThread", view: AnyView(ScenarioHost(scenario: "normal") { ShellHost(services: services, page: .thread("finance-specialist")) }.environment(\.holdCardShown, true)), wait: 8),
             Scene(name: "pressedWork", view: AnyView(WorkBlocksOpenHost(services: services).environment(\.holdCardShown, true)), wait: 3),
             Scene(name: "pressedPlanner", view: AnyView(ClockHost(hour: 13) { ScenarioHost(scenario: "normal", planner: "allday") { PlannerHost(services: services) } }.environment(\.holdCardShown, true)), wait: 7),

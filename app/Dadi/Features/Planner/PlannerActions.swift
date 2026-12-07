@@ -37,7 +37,7 @@ enum PlannerDetail: Identifiable, Equatable {
 
 /// What Ankur can do with a plan or task from anywhere on the Planner: tick a task, say whether he is going to a plan and
 /// whether he attended it (both saved to Yaad directly; no agent is asked), message the agent that keeps either, and open
-/// directions to a plan's place. Outcomes are said where they happen and posted to the notice stream; nothing is a toast.
+/// directions to a plan's place. Outcomes are said where they happen; nothing is a toast.
 @MainActor
 @Observable
 final class PlannerActions {
@@ -51,7 +51,7 @@ final class PlannerActions {
     /// The Planner's one clock, which every view that says a time reads.
     let clock: PlannerClock
     private let store: PlannerStore
-    private let notices: Notices
+    private let undo: UndoLedger
     private let message: (String, String?) -> Void
     private let reachable: (String) -> Bool
     private let nameOf: (String) -> String
@@ -65,20 +65,18 @@ final class PlannerActions {
     private(set) var answerFailure: String?
 
     /// - Parameters:
+    ///   - undo: the ledger a tick and an answer are recorded in, for a shake to take back.
     ///   - message: opens the thread of the agent with this id, with the text ready in its composer when given.
     ///   - reachable: whether an agent is still running.
     ///   - nameOf: an agent's name for display.
-    init(store: PlannerStore, notices: Notices, clock: PlannerClock = PlannerClock(), message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
+    init(store: PlannerStore, undo: UndoLedger, clock: PlannerClock = PlannerClock(), message: @escaping (String, String?) -> Void, reachable: @escaping (String) -> Bool, nameOf: @escaping (String) -> String) {
         self.store = store
-        self.notices = notices
+        self.undo = undo
         self.clock = clock
         self.message = message
         self.reachable = reachable
         self.nameOf = nameOf
         ticker = TaskTicker { id, done in try await store.setDone(done, task: id) }
-        ticker.reported = { failure in
-            notices.post(Notice(key: "task-failed-\(failure.id)", title: "Couldn’t update the task", detail: "\(failure.title): \(failure.message)", symbol: "exclamationmark.triangle.fill", failure: true))
-        }
     }
 
     /// The agent to message about something owned by `owner`; nil for a source and for a retired agent.
@@ -91,23 +89,17 @@ final class PlannerActions {
         nameOf(agent)
     }
 
-    /// Ticks `task` or takes the tick back, on screen at once, and records it in the undo ledger (a shake takes it back); a
-    /// tick is posted to the notice stream, whose Undo is the same record. `undone` and `redone` run after the ledger's tick
-    /// each way, for a list that places the row itself (Someday).
-    func tick(_ task: PlanTask, done: Bool, noticeKey: String? = nil, undone: @escaping @MainActor () -> Void = {}, redone: @escaping @MainActor () -> Void = {}) {
+    /// Ticks `task` or takes the tick back, on screen at once, and records it in the undo ledger (a shake takes it back). `undone` and `redone` run after the ledger's tick each way, for a list that places the row itself (Someday).
+    func tick(_ task: PlanTask, done: Bool, undone: @escaping @MainActor () -> Void = {}, redone: @escaping @MainActor () -> Void = {}) {
         ticker.tick(id: task.id, title: task.title, done: done)
         let key = "task-\(task.id)"
-        notices.undo.record(key: key, name: done ? "Check Off" : "Take Back") { [ticker] in
+        undo.record(key: key, name: done ? "Check Off" : "Take Back") { [ticker] in
             ticker.tick(id: task.id, title: task.title, done: !done)
             undone()
         } redo: { [ticker] in
             ticker.tick(id: task.id, title: task.title, done: done)
             redone()
         }
-        guard done else { return }
-        notices.post(Notice(key: noticeKey ?? "task-done-\(task.id)", title: "Checked off", detail: task.title, symbol: "checkmark.circle.fill", action: NoticeAction(title: "Undo") { [notices] in
-            notices.undo.revert(key, as: "Take Back")
-        }))
     }
 
     /// Opens the thread of the agent that keeps something owned by `owner`, closing whatever popover is up.
@@ -143,12 +135,11 @@ final class PlannerActions {
     }
 
     /// Records whether Ankur attended `plan` (nil clears it), on screen at once and put back if it is not saved; a failure
-    /// stays as a line on the page and in the plan's popover until the next answer, and is posted to the notice stream. A
-    /// shake takes it back.
+    /// stays as a line on the page and in the plan's popover until the next answer. A shake takes it back.
     func setAttended(_ attended: Bool?, on plan: Plan) {
         let before = shown(plan).attended
         if before != attended {
-            notices.undo.record(key: "attended-\(plan.id)", name: attended == nil ? "Clear Attendance" : attended == true ? "Attended" : "Didn’t Attend") { [weak self] in
+            undo.record(key: "attended-\(plan.id)", name: attended == nil ? "Clear Attendance" : attended == true ? "Attended" : "Didn’t Attend") { [weak self] in
                 self?.save(plan, what: "attendance", show: { $0.attended = .some(before) }) { try await $0.setAttended(before, plan: plan.id) }
             } redo: { [weak self] in
                 self?.save(plan, what: "attendance", show: { $0.attended = .some(attended) }) { try await $0.setAttended(attended, plan: plan.id) }
@@ -162,7 +153,7 @@ final class PlannerActions {
     func setGoing(_ rsvp: Rsvp?, on plan: Plan) {
         let before = shown(plan).rsvp
         if before != rsvp {
-            notices.undo.record(key: "going-\(plan.id)", name: rsvp == nil ? "Clear Answer" : rsvp == .yes ? "Going" : "Not Going") { [weak self] in
+            undo.record(key: "going-\(plan.id)", name: rsvp == nil ? "Clear Answer" : rsvp == .yes ? "Going" : "Not Going") { [weak self] in
                 self?.save(plan, what: "your answer", show: { $0.rsvp = .some(before) }) { try await $0.setRsvp(before, plan: plan.id) }
             } redo: { [weak self] in
                 self?.save(plan, what: "your answer", show: { $0.rsvp = .some(rsvp) }) { try await $0.setRsvp(rsvp, plan: plan.id) }
@@ -186,7 +177,6 @@ final class PlannerActions {
                     answers[plan.id] = before
                     answerFailure = "Couldn’t save \(what): \(error.localizedDescription)"
                 }
-                notices.post(Notice(key: "answer-failed-\(plan.id)", title: "Couldn’t save \(what)", detail: "\(plan.title): \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", failure: true))
             }
         }
     }

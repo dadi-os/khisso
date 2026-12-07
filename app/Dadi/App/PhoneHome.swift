@@ -4,15 +4,13 @@ import SwiftUI
 /// navigation stack with a real navigation bar, its title and its toolbar; Agents is a split view. Talk to Dadi is the tab
 /// bar's bottom accessory in portrait and a toolbar button in landscape, where a second bar would cost too much height.
 struct PhoneHome: View {
-    /// The app's notice stream, where a routed or failed send is posted.
-    let notices: Notices
     let online: Bool
     @Binding var page: HomeView.Page
 
     /// - Parameters:
     ///   - drafts: the thread drafts to start from; a scene passes some already typed.
-    init(notices: Notices, online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts()) {
-        (self.notices, self.online, _page, _drafts) = (notices, online, page, State(initialValue: drafts))
+    init(online: Bool, page: Binding<HomeView.Page>, drafts: ThreadDrafts = ThreadDrafts()) {
+        (self.online, _page, _drafts) = (online, page, State(initialValue: drafts))
     }
 
     /// What the Agents tab shows: the list or a thread, kept while another tab is open.
@@ -29,9 +27,11 @@ struct PhoneHome: View {
     @State private var reselect = TabReselect()
     @Environment(\.landscape) private var wide
 
+    @Environment(Push.self) private var push
     @Environment(ThreadsStore.self) private var threads
     @Environment(AgentsStore.self) private var agents
     @Environment(PlannerStore.self) private var plannerStore
+    @Environment(UndoLedger.self) private var undo
     @Environment(FilesStore.self) private var fileStore
     @Environment(GharStore.self) private var ghar
     @Environment(ChaaviStore.self) private var chaavi
@@ -53,12 +53,16 @@ struct PhoneHome: View {
                 }
             }
             .sensoryFeedback(.pick, trigger: page.tab)
+            .onChange(of: push.opening, initial: true) {
+                guard let agentId = push.opening else { return }
+                push.opening = nil
+                show(.thread(agentId))
+            }
             .onChange(of: page, initial: true) {
                 if page.tab == .dadi { dadiPage = page }
             }
             .overlay { HomeComposer(stage: stage, router: router, thread: openThread, routing: threads.routing, online: online, sendToRouter: sendToRouter) }
             .sensoryFeedback(.done, trigger: router.handedOff)
-            .homeNotices(notices)
             .environment(stage)
     }
 
@@ -73,7 +77,7 @@ struct PhoneHome: View {
             .badge(threads.unread)
             Tab("Planner", systemImage: "calendar", value: HomeView.Tab.planner) {
                 NavigationStack {
-                    PlannerPage(store: plannerStore, notices: notices, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:))
+                    PlannerPage(store: plannerStore, undo: undo, online: online, message: plannerMessage(_:ready:), reachable: agents.isActive, nameOf: threads.name(of:))
                         .fieldGround()
                         .toolbar { talkItem }
                 }
@@ -146,19 +150,12 @@ struct PhoneHome: View {
     }
 
     /// Hands the composer's words to the router and, once it has sent them, opens the thread it chose when the Agents list is
-    /// open; from any other page it posts where they went as a notice (opening it opens the thread), so the page is never taken
-    /// away. A failed send puts the draft back in the composer with a line saying why (RouterDock.sendError), copies it to the
-    /// clipboard and posts a notice; opening it reopens
-    /// the composer.
+    /// open; from any other page the page stays where it is. A failed send puts the draft back in the composer with a line
+    /// saying why (RouterDock.sendError).
     private func sendToRouter() {
         router.send(threads: threads, files: fileStore) { messages in
-            guard let first = messages.first else { return }
-            let agent = first.toAgentId
-            if case .dadi = page { return show(.thread(agent)) }
-            notices.post(Notice(key: "routed", title: "Sent to \(threads.name(of: agent))", detail: first.content, symbol: "checkmark.circle.fill") { show(.thread(agent)) })
-        } failed: { message in
-            UIPasteboard.general.string = router.draft
-            notices.post(Notice(key: "router-send-failed", title: "Not sent, copied to your clipboard", detail: message, symbol: "exclamationmark.triangle.fill", failure: true) { router.compose() })
+            guard let first = messages.first, case .dadi = page else { return }
+            show(.thread(first.toAgentId))
         }
     }
 

@@ -23,9 +23,9 @@ final class RouterDock {
 
     /// Uploads the staged files to the month's Inbox through `store`, then hands the router one link per file and the
     /// draft. `sent` runs with each message the router sent, once it is done; routing that sent nothing is a valid outcome
-    /// and leaves the dock quiet. `failed` runs with the reason after the draft is back in the composer, the files
-    /// with their own upload states so a retry skips those already on the box.
-    func send(threads: ThreadsStore, files store: FilesStore, sent: @escaping @MainActor ([RoutedMessage]) -> Void, failed: @escaping @MainActor (String) -> Void) {
+    /// and leaves the dock quiet. A failure puts the draft back in the composer, the files with their own upload states
+    /// so a retry skips those already on the box.
+    func send(threads: ThreadsStore, files store: FilesStore, sent: @escaping @MainActor ([RoutedMessage]) -> Void) {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !files.isEmpty, !sending else { return }
         draft = ""
@@ -46,7 +46,6 @@ final class RouterDock {
             } catch {
                 draft = text
                 sendError = error.localizedDescription
-                failed(error.localizedDescription)
             }
         }
     }

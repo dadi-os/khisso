@@ -26,8 +26,6 @@ final class TaskTicker {
     private let write: Write
     private(set) var marks: [String: Mark] = [:]
     private(set) var failure: Failure?
-    /// Hears each tick Yaad did not save.
-    @ObservationIgnored var reported: ((Failure) -> Void)?
     /// Bumped on each tick, for its haptic.
     private(set) var ticks = 0
 
@@ -74,7 +72,6 @@ final class TaskTicker {
                     marks[id] = nil
                     failure = failed
                 }
-                reported?(failed)
             }
         }
     }

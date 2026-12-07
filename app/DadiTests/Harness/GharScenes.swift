@@ -6,7 +6,7 @@ struct GharSheetHost: View {
     let services: Services
     let deviceId: String
     var body: some View {
-        GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
+        GharHost(store: GharStore(ghar: services.ghar, undo: UndoLedger())) { store in
             Color.clear.sheet(isPresented: .constant(true)) {
                 LightSheet(store: store, deviceId: deviceId).presentationDetents([.medium, .large])
             }
@@ -19,7 +19,7 @@ struct GharSheetHost: View {
 struct GharMotionHost: View {
     let services: Services
     var body: some View {
-        GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
+        GharHost(store: GharStore(ghar: services.ghar, undo: UndoLedger())) { store in
             NavigationStack { GharPage(store: store).fieldGround() }
                 .task {
                     try? await Task.sleep(for: .seconds(5))
@@ -34,7 +34,7 @@ struct GharTagHost: View {
     let services: Services
     let tagId: String
     var body: some View {
-        GharHost(store: GharStore(ghar: services.ghar, notices: Notices())) { store in
+        GharHost(store: GharStore(ghar: services.ghar, undo: UndoLedger())) { store in
             NavigationStack { TagPage(store: store, groupId: tagId) }
         }
     }

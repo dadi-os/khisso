@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a Stop is, for the Agents page and the notice stream: in flight (neither set), Hath's answer (whose `haltFailed` is never hidden) or why
+/// Where a Stop is, for the Agents page: in flight (neither set), Hath's answer (whose `haltFailed` is never hidden) or why
 /// it failed.
 struct StopNotice: Identifiable, Equatable {
     let id = UUID()

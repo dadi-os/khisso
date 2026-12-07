@@ -47,10 +47,3 @@ extension UIInterfaceOrientation {
         }
     }
 }
-
-/// Answers which orientations a window supports from `AppOrientation`.
-final class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        MainActor.assumeIsolated { AppOrientation.allowed }
-    }
-}

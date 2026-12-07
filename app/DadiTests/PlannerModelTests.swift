@@ -243,7 +243,7 @@ extension Recorded {
 @MainActor struct PlannerModelTests {
     private func model(_ hands: Hands, reply: String = #"{"items":[]}"#, status: Int = 200) -> PlannerModel {
         let store = PlannerStore(yaad: YaadClient(session: Recording.session(status: status, reply: reply)))
-        let actions = PlannerActions(store: store, notices: Notices(), clock: hands.clock(), message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
+        let actions = PlannerActions(store: store, undo: UndoLedger(), clock: hands.clock(), message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
         return PlannerModel(store: store, actions: actions)
     }
 
@@ -322,15 +322,15 @@ extension Recorded {
         #expect(!model.loaded && model.plansError?.contains("boom") == true && model.tasksError != nil && !model.shown.tasksRead)
     }
 
-    @Test func aTickPostsANoticeWithUndoAndMovesTheCountAtOnce() async {
+    @Test func aTickMovesTheCountAtOnceAndItsRingTakesItBack() async {
         let store = PlannerStore(yaad: YaadClient(session: Recording.session(reply: #"{"task_id":"t","done":true}"#)))
-        let notices = Notices()
-        let actions = PlannerActions(store: store, notices: notices, clock: Hands(Day.noon).clock(), message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
+        let actions = PlannerActions(store: store, undo: UndoLedger(), clock: Hands(Day.noon).clock(), message: { _, _ in }, reachable: { _ in true }, nameOf: { $0 })
         let task = Day.task("t", closes: Day.at("17:00"))
         actions.tick(task, done: true)
         #expect(actions.ticker.isDone(task))
         #expect(PlannerDay(day: Day.noon, plans: [], tasks: actions.ticker.shown([task]), placed: actions.ticker.placed([task]), now: Day.noon, calendar: Day.calendar).left == 0)
-        #expect(notices.recent.contains { $0.key == "task-done-t" && $0.action?.title == "Undo" })
+        actions.tick(task, done: false)
+        #expect(!actions.ticker.isDone(task))
         try? await Task.sleep(for: .milliseconds(300))
     }
 }

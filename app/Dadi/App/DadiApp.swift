@@ -97,11 +97,19 @@ struct DadiApp: App {
             connection.start()
             await connection.watch()
         }
+        .task(id: connection.state == .connected) {
+            if connection.state == .connected, let hath = connection.services?.hath { await delegate.push.connected(hath: hath) }
+        }
+        .onChange(of: connection.state) { old, state in
+            if state == .needsSetup, old != .needsSetup { Task { await delegate.push.forgotten() } }
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             connection.refresh()
             Task { await relay.push() }
+            Task { await delegate.push.foreground() }
         }
+        .environment(delegate.push)
     }
 }
 
