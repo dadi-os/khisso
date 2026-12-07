@@ -1,6 +1,6 @@
 import Foundation
 
-/// Chaavi, dadi's passwords: the vault's items, one-at-a-time reveals, new
+/// Chaavi, dadi's passwords: the vault's items, one-at-a-time reveals, the logins and passkeys AutoFill fills, new
 /// logins and notes, stars, deletes and generated passwords.
 struct ChaaviClient: Sendable {
     /// Chaavi's adapter on dadi, cleartext on the mesh.
@@ -62,6 +62,16 @@ struct ChaaviClient: Sendable {
         struct Response: Decodable { let value: String }
         let response: Response = try await client.post("/v1/items/\(itemId)/reveal", body: ChaaviReveal(field: field))
         return response.value
+    }
+
+    /// POST /v1/items/:id/login: the login's username and password together.
+    func login(of itemId: String) async throws -> ChaaviLogin {
+        try await client.post("/v1/items/\(itemId)/login", body: EmptyBody())
+    }
+
+    /// POST /v1/items/:id/passkey: the login's first passkey, key included.
+    func passkey(of itemId: String) async throws -> ChaaviPasskey {
+        try await client.post("/v1/items/\(itemId)/passkey", body: EmptyBody())
     }
 
     /// POST /v1/items/:id/totp: the current one-time code.

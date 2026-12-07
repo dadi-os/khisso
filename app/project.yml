@@ -34,6 +34,7 @@ targets:
       - package: MarkdownView
       - target: DadiWatch
       - target: DadiNotify
+      - target: DadiAutofill
       - target: DadiTunnel
       - package: DadiTunnel
         product: DadiTunnelCore
@@ -176,6 +177,56 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TunnelProvider
+  DadiAutofill:
+    type: app-extension
+    platform: iOS
+    sources:
+      - DadiAutofill
+      - Dadi/Types/Chaavi.swift
+      - Dadi/Types/ChaaviLogin.swift
+      - Dadi/Types/ChaaviPasskey.swift
+      - Dadi/Types/AutofillMatch.swift
+      - Dadi/Core/Autofill/PasskeyAssertion.swift
+      - Dadi/Core/API/ChaaviClient.swift
+      - Dadi/Core/API/ServiceClient.swift
+      - Dadi/Core/API/Transport.swift
+      - Dadi/Stores/VaultLock.swift
+      - Dadi/Design/Font+Dadi.swift
+      - Dadi/Design/Spacing.swift
+      - path: Dadi/Assets.xcassets
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: DadiAutofill
+        PRODUCT_MODULE_NAME: KhissoAutofill
+        PRODUCT_BUNDLE_IDENTIFIER: com.dadi.khisso.autofill
+        CODE_SIGN_ENTITLEMENTS: $(DADI_AUTOFILL_ENTITLEMENTS)
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+    info:
+      path: DadiAutofill/Info.plist
+      properties:
+        CFBundleDisplayName: dadi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSFaceIDUsageDescription: dadi asks for Face ID before filling a password, one-time code or passkey from Chaavi.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
+          NSExtensionAttributes:
+            ASCredentialProviderExtensionCapabilities:
+              ProvidesPasswords: true
+              ProvidesPasskeys: true
+              ProvidesOneTimeCodes: true
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            dadi:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
   DadiTests:
     type: bundle.unit-test
     platform: iOS

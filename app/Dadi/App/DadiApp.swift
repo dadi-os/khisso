@@ -101,7 +101,10 @@ struct DadiApp: App {
             if connection.state == .connected, let hath = connection.services?.hath { await delegate.push.connected(hath: hath) }
         }
         .onChange(of: connection.state) { old, state in
-            if state == .needsSetup, old != .needsSetup { Task { await delegate.push.forgotten() } }
+            if state == .needsSetup, old != .needsSetup {
+                Task { await delegate.push.forgotten() }
+                Task { await CredentialIdentities.clear() }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }

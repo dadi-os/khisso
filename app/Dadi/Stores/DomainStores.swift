@@ -24,7 +24,7 @@ final class DomainStores {
         agents = AgentsStore(hath: services.hath, seeded: true)
         planner = PlannerStore(yaad: services.yaad)
         ghar = GharStore(ghar: services.ghar, undo: undo)
-        chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard)
+        chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard, identities: CredentialIdentities(chaavi: services.chaavi))
         system = SystemStore(nas: services.nas)
         files = FilesStore(nas: services.nas)
         somedayAsks = SomedayAsks(threads: threads)

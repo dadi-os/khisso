@@ -14,6 +14,14 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
         let uris: [Uri]
         let hasPassword: Bool
         let hasTotp: Bool
+        /// The passkeys it holds, without key material; absent from a Chaavi that predates them.
+        var passkeys: [Passkey]? = nil
+    }
+
+    /// A passkey a login holds, as listed: which site and which account. Its key and credential come from `ChaaviPasskey`.
+    struct Passkey: Decodable, Sendable, Hashable {
+        let rpId: String
+        let userName: String?
     }
 
     /// The non-secret fields of a card, bank account, identity, license, passport or SSH key as listed, and which of its

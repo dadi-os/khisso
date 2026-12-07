@@ -3,6 +3,7 @@ app/Signing.xcconfig
 app/Khisso.xcodeproj/
 app/Dadi/Info.plist
 app/build/
+app/DadiAutofill/Info.plist
 app/DadiNotify/Info.plist
 app/DadiTunnel/Info.plist
 apple/.build/

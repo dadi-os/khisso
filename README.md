@@ -9,7 +9,7 @@ The network layer runs dadi's Tailscale node against the box's Headscale, so the
 - Headscale on the box (the control server in each setup code).
 - Tailscale `v1.82.0` (`tailscale.com`), used as a library: `ipn/ipnlocal`, `wgengine`, `ipn/store`, `wgengine/router`, and `tsnet` for the in-app node.
 - MarkdownView `3.0.0` (`github.com/LiYanan2004/MarkdownView`, MIT, on swift-markdown with Highlightr and SwiftMath) renders agent messages on the iPhone: CommonMark and GitHub tables, task lists, strikethrough and autolinks, LaTeX math (`\(…\)`, `$$…$$`, `\[…\]`, and `$…$` only when it reads as LaTeX, by thaali's rule, so prices stay prices), highlighted code, links, images and SVG, matching thaali's Streamdown. The watch does not link it (it cannot typeset math there); its previews, and the list's, read math as Unicode.
-- Apple: NetworkExtension, with an app and extension signed for the Network Extension entitlement (`packet-tunnel-provider`) and the App Group `group.com.dadi.khisso`, which needs the paid Developer Program (see Enabling the VPN). The in-app node needs no entitlement. WatchConnectivity between the iPhone and the watch.
+- Apple: NetworkExtension, with an app and extension signed for the Network Extension entitlement (`packet-tunnel-provider`) and the App Group `group.com.dadi.khisso`, which needs the paid Developer Program (see Enabling the VPN). The in-app node needs no entitlement. WatchConnectivity between the iPhone and the watch. AuthenticationServices for AutoFill: an AutoFill credential provider extension and the app's credential identity store, which needs the AutoFill Credential Provider entitlement on the paid Developer Program (see Enabling AutoFill). CryptoKit signs passkey assertions.
 
 ## Layout
 
@@ -23,12 +23,13 @@ khisso/
   app/                the dadi app for iPhone and its watch app (XcodeGen project.yml)
     Dadi/Types/       shared contracts: Hath, Yaad timeline, Ghar, Chaavi and Nas, Hath's agent presence (AgentState, Presence, AgentThought, ThreadItem, WorkBlock: read from Hath, never derived on the phone), plus values derived from the contracts (LightPreset)
     Dadi/Design/      tokens only: type scale (text styles, Dynamic Type), 4 pt Spacing, radii, motion with Reduce Motion read in one place, haptics; the field and reveal
-    Dadi/Core/        API clients (one per service) and ReconnectingStream, Connection (setup code, the engine: in-app node or device VPN), the watch link, orientation, the app delegate, Push (registration, notification delegate, the extension's fetch), the Inbox upload
+    Dadi/Core/        API clients (one per service) and ReconnectingStream, Autofill (the system's credential identities for the vault, the passkey assertion), Connection (setup code, the engine: in-app node or device VPN), the watch link, orientation, the app delegate, Push (registration, notification delegate, the extension's fetch), the Inbox upload
     Dadi/Components/  shared views in role folders: Agent, Controls, Files, Markdown, Sheets, States, Surfaces, Tasks, Thread (composer, camera)
     Dadi/Stores/      @MainActor domain stores that own their client, load state and stream: Threads, Agents, Planner, Ghar, Chaavi, System, Files; EventRouter applies Hath's events; DomainStores builds them once and places them in the environment
     Dadi/Features/    one folder per domain, composing components and reading stores: Join, Dadi (Agents list, router dock), Thread, Agent, Planner, Ghar, Chaavi, System, Watch (the relay); no feature uses another
     Dadi/App/         the shell that assembles the features: DadiApp, Home (the tab bar and each tab's navigation stack, the Agents stack or split view), the dock accessory; nothing below it uses it
     DadiTunnel/       the packet-tunnel extension (product DadiTunnel, com.dadi.khisso.tunnel): one class, the package's provider
+    DadiAutofill/     the AutoFill credential provider extension (com.dadi.khisso.autofill): fills a Chaavi password, one-time code or passkey after Face ID, in a credential list for a field or by the identity the app stored (shares Types/Chaavi, ChaaviLogin, ChaaviPasskey, AutofillMatch, Core/Autofill/PasskeyAssertion, Core/API/ChaaviClient, ServiceClient, Transport, Stores/VaultLock, the type scale and spacing)
     DadiNotify/       the notification service extension: rewrites an alert push's placeholder into the message (shares Types/PushPayload, Types/MessagePreview and Core/Push/NotificationFetch)
     DadiWatch/        the watch app: Talk to Dadi, Today, Agents, Box (no complications)
     DadiTests/        unit suites, Architecture (the layout rules, read from the sources) and Harness (the screenshot scenes over stubbed services)
@@ -162,6 +163,7 @@ Derived from the current code under `app/` (read-only audit, 2026-11-28); paths 
 | New item | A popover in the agent sheet's language (fitted, grabber, no Done; a swipe down cancels): the types Chaavi makes as tiles (login, secure note, card, identity, bank account, driver's license, passport, SSH key), then that type's form in near-white cards: the name; a login's website, username, a password Chaavi generates (another, longer or shorter, with or without symbols, or typed, with an eye) and one-time-code key; a note's text; or the type's own fields as Chaavi's create schema lists them, secrets in secure fields with an eye, a card's number, expiry month and year and code checked inline as Chaavi checks them; then folder, star and notes; Save is the prominent glass button. Holding the header chooses another type. There is no edit (Chaavi's client has no update) | Features/Chaavi/NewItemSheet.swift; NewItemField.swift; NewItemFieldRow.swift; Types/Chaavi.swift (ChaaviNewItem) | Chaavi POST /v1/items, /v1/generate | inline field problems; Chaavi's refusal |
 | Type icons | Every item shows its Chaavi type (login, note, card, identity, sshKey, bankAccount, driversLicense, passport) as one SF Symbol from one table, in a fixed half-side frame on a sage tile; the kind filter, search suggestions, detail and new item use the same table. Branded site icons were dropped at Ankur's request (they did not appear and are not wanted) | Components/Chaavi/ChaaviTypeIcon.swift; Types/Chaavi.swift (kindName) | - | unknown type draws a dashed square |
 | Landscape | The same page turned, at most 820 pt wide | Features/System/SystemPage.swift | Nas GET /status, /tasks, /clients, /logs | same |
+| AutoFill | Chaavi fills what Apple Passwords did, once Ankur turns it on under Settings > General > AutoFill & Passwords. The app keeps the system's credential identities (a site, an account and the item's id, never a secret) in step with the vault: replaced whole when Chaavi's stream connects and on each change, cleared when this device is forgotten, and not written while Chaavi is not the enabled provider (logged `autofill_provider_disabled`). In a field, a stored identity or the extension's list (the logins that fit the site first, then the rest, with search; Cancel is the one control) fills the login's password, its current one-time code or a passkey sign-in. Every fill runs Face ID first, so a request without interaction fails as needing it. The extension reads Chaavi at `http://chaavi.dadi` over the device VPN and signs passkey assertions itself (ES256 over Chaavi's stored key, as a synced passkey). Chaavi's service is unlocked on the box and returns plaintext on the mesh, so there is no client key to keep; a code is computed by Chaavi. Saving a new passkey, saving or generating passwords and filling text are not supported (see below) | DadiAutofill/CredentialProviderViewController.swift; DadiAutofill/AutofillList.swift; DadiAutofill/AutofillModel.swift; Core/Autofill/CredentialIdentities.swift; Core/Autofill/PasskeyAssertion.swift; Types/AutofillMatch.swift; Types/ChaaviLogin.swift; Types/ChaaviPasskey.swift; Stores/ChaaviStore.swift (follow) | Chaavi POST /v1/items/:id/login, /totp, /passkey; GET /v1/items; SSE /v1/events | loading; empty; no match; unreachable; Face ID cancelled, failed or unavailable |
 | Live | Vault reloads when Chaavi announces a change | Stores/ChaaviStore.swift | Chaavi SSE /v1/events | - |
 
 ### Ghar
@@ -268,6 +270,7 @@ It is read-only by default: a tap or hold on a switch, a slider, a light or a la
 - Takeover of an agent's browser or terminal: not supported (watch only; no input path). Pause, Resume and Stop task are the helper popover's controls (Components/Tasks/TaskSheet.swift); the agent is messaged from its thread.
 - Pause or Resume an agent: only Stop exists, held on the agent in the Agents list; Pause and Resume are for helper tasks (Components/Tasks/TaskSheet.swift).
 - Create, edit, delete or reschedule plans and tasks: Planner is read-only except tick, going and attended (Features/Planner/PlannerActions.swift).
+- AutoFill: saving a new passkey (Chaavi's create takes no passkey, so registration fails with "Chaavi can't save a new passkey yet"), saving or generating passwords, text to insert and a stored passkey's signature counter (Chaavi has no update for it; a passkey signs with the count it was stored with); only a login's first passkey is used. The extension is untested on a device until enrollment.
 - Edit a Chaavi item: create, favorite and delete only (Core/API/ChaaviClient.swift has no update).
 - Forget this device while online: Forget exists only on the mark screen (Features/Join/ConnectingView.swift), reached whenever dadi is down or by System's power button; there is no settings page.
 - Widgets, Live Activities, App Intents, Shortcuts, Share extension, URL scheme, watch complications: none.
@@ -413,7 +416,23 @@ The VPN is built and compiled, but nothing signs or runs it until the account ex
    ```
 4. `(cd app && xcodegen generate)`, archive and upload to TestFlight. The first launch asks the system's consent to add the dadi VPN; after that it starts by itself.
 
-Chaavi and Files extensions will share `group.com.dadi.khisso` and reach the box at `http://*.dadi` over the VPN. The simulator cannot run a packet tunnel; the VPN engine is checked on a device only.
+The Files extension will share `group.com.dadi.khisso` and reach the box at `http://*.dadi` over the VPN; AutoFill reaches Chaavi the same way and needs no group. The simulator cannot run a packet tunnel; the VPN engine is checked on a device only.
+
+## Enabling AutoFill
+
+The AutoFill extension is built and embedded in every build, but only signs and runs as a credential provider once the paid team has its entitlement. Chaavi is unlocked on the box and answers in plaintext on the mesh, so the extension keeps no key and no Keychain access group; it needs the device VPN (above), because it reaches `http://chaavi.dadi` itself.
+
+1. Do the VPN steps above (team, App Group, App IDs).
+2. In Certificates, Identifiers & Profiles, enable the AutoFill Credential Provider capability (`com.apple.developer.authentication-services.autofill-credential-provider`) on the App IDs `com.dadi.khisso` and register `com.dadi.khisso.autofill` with it. Let automatic signing create the profiles.
+3. Add to `app/Signing.xcconfig` (with the three VPN lines):
+   ```
+   DADI_AUTOFILL_ENTITLEMENTS = Autofill.entitlements
+   ```
+   `Dadi.entitlements` already carries the entitlement for the app, so `DADI_ENTITLEMENTS` must be on too.
+4. `(cd app && xcodegen generate)`, archive and upload to TestFlight.
+5. On the phone: Settings > General > AutoFill & Passwords, turn AutoFill on, turn on dadi, and turn Passwords off. Open dadi once so it stores the identities.
+
+Check on a device: Face ID in the extension, dadi listed in Settings, a password fill in Safari and in a native app, a one-time code, a passkey sign-in, and the identities after a Chaavi change and after Forget this device. A request without a prior Face ID fails by design.
 
 ## CI / CD
 

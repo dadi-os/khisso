@@ -3,13 +3,18 @@
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 // Paid team entitlements (Apple Developer Program). Enable these lines once the team is set above and the App IDs
-// com.dadi.khisso and com.dadi.khisso.tunnel have their capabilities (README, "Enabling the VPN"); without them the app builds
+// com.dadi.khisso, com.dadi.khisso.tunnel and com.dadi.khisso.autofill have their capabilities (README, "Enabling the VPN" and
+// "Enabling AutoFill"); without them the app builds
 // and runs under a free Personal Team with the in-app node, and the phone cannot register with APNs (push_registration_failed).
 // DADI_ENTITLEMENTS is the app's file: aps-environment (`development`, which Xcode replaces by `production` for a TestFlight or
-// App Store archive), the Network Extension packet-tunnel-provider entitlement and the App Group group.com.dadi.khisso.
+// App Store archive), the AutoFill credential provider entitlement, the Network Extension packet-tunnel-provider entitlement and
+// the App Group group.com.dadi.khisso.
 // DADI_TUNNEL_ENTITLEMENTS is the extension's: the same Network Extension entitlement and App Group.
+// DADI_AUTOFILL_ENTITLEMENTS is the AutoFill extension's: the AutoFill credential provider entitlement. Turn it on with the
+// others; the extension reaches Chaavi over the VPN.
 // DADI_COMPILATION_CONDITIONS = DADI_VPN selects the device VPN as the engine at build time (Core/Connection/Engine.swift);
-// leave it out and the app runs the in-app node. Turn all three on together.
+// leave it out and the app runs the in-app node. Turn all four on together.
 // DADI_ENTITLEMENTS = Dadi.entitlements
 // DADI_TUNNEL_ENTITLEMENTS = Tunnel.entitlements
+// DADI_AUTOFILL_ENTITLEMENTS = Autofill.entitlements
 // DADI_COMPILATION_CONDITIONS = DADI_VPN

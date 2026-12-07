@@ -51,6 +51,8 @@ final class ChaaviStore {
     }
 
     private let chaavi: ChaaviClient
+    /// The AutoFill identities kept in step with the vault; nil keeps none (the harness and tests).
+    private let identities: CredentialIdentities?
     let vault: VaultLock
     /// Where the open folder and the kind are kept between launches; nil keeps nothing (the harness and tests).
     private let remember: UserDefaults?
@@ -68,9 +70,11 @@ final class ChaaviStore {
     private static let scopeKey = "chaavi.scope"
     private static let kindKey = "chaavi.kind"
 
-    /// A store over `chaavi`; with `remember` it reopens the folder and kind the page was last left on.
-    init(chaavi: ChaaviClient, remember: UserDefaults? = nil, vault: VaultLock = VaultLock()) {
+    /// A store over `chaavi`; with `remember` it reopens the folder and kind the page was last left on; with `identities` it
+    /// keeps the system's AutoFill identities in step with the vault while it follows Chaavi.
+    init(chaavi: ChaaviClient, remember: UserDefaults? = nil, vault: VaultLock = VaultLock(), identities: CredentialIdentities? = nil) {
         self.chaavi = chaavi
+        self.identities = identities
         self.vault = vault
         self.remember = remember
         scope = remember?.string(forKey: Self.scopeKey)
@@ -138,9 +142,24 @@ final class ChaaviStore {
         await load()
     }
 
-    /// Follows Chaavi's change stream until cancelled.
+    /// Follows Chaavi's change stream until cancelled, replacing the AutoFill identities when it connects and on each change,
+    /// whether or not the Chaavi page is open.
     func follow() async {
-        await ReconnectingStream(name: "Chaavi", open: chaavi.changes).run(connected: { changes += 1 }, received: { _ in changes += 1 })
+        await ReconnectingStream(name: "Chaavi", open: chaavi.changes).run(
+            connected: {
+                changes += 1
+                await syncIdentities()
+            },
+            received: { _ in
+                changes += 1
+                await syncIdentities()
+            }
+        )
+    }
+
+    /// Replaces the AutoFill identities with what the vault holds now.
+    private func syncIdentities() async {
+        await identities?.sync()
     }
 
     /// The secret `field` of an item, which the caller has unlocked the vault for.
