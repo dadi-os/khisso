@@ -6,6 +6,8 @@ import SwiftUI
 /// ink. Custom because Apple has no week rail; the paging, glass and text styles are the system's.
 struct WeekRail: View {
     let model: PlannerModel
+    /// Where the day pager is mid-swipe, which the slab follows.
+    let pager: DayPagerTrack
 
     /// The week the rail has paged to, by its Monday.
     @State private var week: Date?
@@ -14,7 +16,6 @@ struct WeekRail: View {
     /// True while the rail is put back on its week after its width changed (the phone turned), when what the scroll view
     /// reports is not a choice.
     @State private var turning = false
-    @Namespace private var slab
     @ReducedMotion private var reduced
 
     /// How long the system takes to turn the page to landscape or back.
@@ -22,8 +23,8 @@ struct WeekRail: View {
     /// How many weeks either side of this one the rail reaches.
     nonisolated static let reach = 104
 
-    init(model: PlannerModel) {
-        self.model = model
+    init(model: PlannerModel, pager: DayPagerTrack) {
+        (self.model, self.pager) = (model, pager)
         _week = State(initialValue: PlannerCalendar.monday(of: model.day, calendar: model.clock.calendar))
         _weeks = State(initialValue: Self.weeks(around: model.clock.today, calendar: model.clock.calendar))
     }
@@ -47,7 +48,7 @@ struct WeekRail: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(weeks, id: \.self) { monday in
-                        RailWeek(model: model, monday: monday, slab: slab)
+                        RailWeek(model: model, monday: monday, pager: pager)
                             .containerRelativeFrame(.horizontal)
                     }
                 }
@@ -92,7 +93,7 @@ struct WeekRail: View {
 private struct RailWeek: View {
     let model: PlannerModel
     let monday: Date
-    let slab: Namespace.ID
+    let pager: DayPagerTrack
 
     @ReducedMotion private var reduced
 
@@ -103,6 +104,11 @@ private struct RailWeek: View {
         HStack(spacing: 0) {
             ForEach(days, id: \.self) { date in
                 cell(date, mark: marks[date] ?? DateMark(), calendar: calendar)
+            }
+        }
+        .background {
+            if let offset = calendar.dateComponents([.day], from: monday, to: model.day).day, (0..<7).contains(offset) {
+                RailSlab(model: model, pager: pager, weekday: offset)
             }
         }
         .padding(.horizontal, Spacing.x3)
@@ -127,16 +133,33 @@ private struct RailWeek: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity)
             .padding(.vertical, Spacing.x2)
-            .background {
-                if chosen {
-                    Color.clear.glassEffect(.regular.tint(Color.sage.opacity(0.18)), in: shape).matchedGeometryEffect(id: "slab", in: slab)
-                }
-            }
             .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(date.formatted(style.weekday(.wide).month(.wide).day()) + (today ? ", today" : "") + mark.spoken)
         .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// The glass slab under the chosen day. It follows the day pager: while a finger drags the timeline towards a neighbouring
+/// day the slab slides towards that day's cell by the same share, and stops at the week's edge (the rail pages when the day
+/// lands in another week). It is the only part of the rail that reads the pager on every frame.
+private struct RailSlab: View {
+    let model: PlannerModel
+    let pager: DayPagerTrack
+    /// The chosen day's place in its week, Monday 0.
+    let weekday: Int
+
+    var body: some View {
+        let ahead = pager.leading.flatMap { model.clock.calendar.dateComponents([.day], from: model.day, to: $0).day }.map { CGFloat($0) + pager.fraction } ?? 0
+        let place = min(6, max(0, CGFloat(weekday) + (abs(ahead) <= 1 ? ahead : 0)))
+        GeometryReader { box in
+            Color.clear
+                .glassEffect(.regular.tint(Color.sage.opacity(0.18)), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                .frame(width: box.size.width / 7)
+                .offset(x: place * box.size.width / 7)
+        }
+        .accessibilityHidden(true)
     }
 }
 

@@ -1,76 +1,5 @@
 import SwiftUI
 
-/// TimelineMetrics is the timeline's measure: how tall an hour is at the reader's scale and text size, where a minute sits,
-/// and the width of the hour gutter.
-struct TimelineMetrics: Equatable {
-    /// Points to the hour until Ankur pinches: compact, most of a day on one screen.
-    static let defaultHour: CGFloat = 44
-    /// The scale's range at the default text size: from a whole day on one screen to a quarter hour that reads comfortably.
-    static let range: ClosedRange<CGFloat> = 26...132
-    /// The least height a block is drawn at, so its title fits and it can be tapped.
-    static let minimumBlock: CGFloat = 20
-    /// How much one step of the VoiceOver adjustment changes the scale.
-    static let step: CGFloat = 1.3
-    /// Width of the hour-label gutter.
-    static let gutter: CGFloat = 56
-    /// Space above midnight and below the last hour.
-    static let pad: CGFloat = 12
-
-    /// Points to the hour.
-    let hour: CGFloat
-
-    /// The measure at `size` with `base` points to the hour at the default text size: the hour grows with the text so a
-    /// block's lines still fit.
-    init(size: DynamicTypeSize, base: CGFloat = TimelineMetrics.defaultHour) {
-        hour = base * TitleFit.lineScale(size: size)
-    }
-
-    /// `base` held inside the scale's range.
-    static func clamped(_ base: CGFloat) -> CGFloat {
-        min(max(base, range.lowerBound), range.upperBound)
-    }
-
-    /// The least minutes a block is drawn for at this scale, so a short plan keeps its title and its lane.
-    var minimumMinutes: Int { Int((Self.minimumBlock / hour * 60).rounded(.up)) }
-
-    /// The minute, with its fraction, at `y`.
-    func minute(at y: CGFloat) -> CGFloat { (y - Self.pad) * 60 / hour }
-
-    /// Where `minute` after midnight sits.
-    func y(_ minute: Int) -> CGFloat { Self.pad + CGFloat(minute) * hour / 60 }
-
-    /// The scroll offset that keeps `minute` at `y` in the window.
-    func offset(keeping minute: CGFloat, at y: CGFloat) -> CGFloat {
-        max(0, Self.pad + minute * hour / 60 - y)
-    }
-
-    /// The whole day's height.
-    var height: CGFloat { y(1440) + Self.pad }
-
-    /// The scroll offset that puts `minute` a third of the way down a window `viewport` tall; the scroll view stops it at its end.
-    func offset(showing minute: Int, viewport: CGFloat) -> CGFloat {
-        max(0, y(minute) - viewport / 3)
-    }
-}
-
-/// DayPagerTrack is where the day pager is as a finger drags it: the day at its leading edge, the one coming in, and how far
-/// between them it is. Only what moves with the swipe above the hours (the all-day strip) reads it.
-@MainActor
-@Observable
-final class DayPagerTrack {
-    private(set) var leading: Date?
-    private(set) var trailing: Date?
-    /// 0 with `leading` filling the page, towards 1 as `trailing` comes in.
-    private(set) var fraction: CGFloat = 0
-
-    /// Writes where the pager is, when it has moved.
-    func set(leading: Date, trailing: Date?, fraction: CGFloat) {
-        let snapped = abs(fraction) < 0.002 ? 0 : fraction
-        guard self.leading != leading || self.trailing != trailing || abs(self.fraction - snapped) > 0.001 else { return }
-        (self.leading, self.trailing, self.fraction) = (leading, trailing, snapped)
-    }
-}
-
 /// A pinch under way: the scale it started from and the time under the fingers, which stays under them.
 private struct Pinch {
     let base: CGFloat
@@ -109,6 +38,8 @@ struct DayTimeline: View {
     /// True while the pager is put back on its day after its width changed (the phone turned), when what the scroll view
     /// reports is not a choice.
     @State private var turning = false
+    /// True for the moment a day fades out under Reduce Motion.
+    @State private var faded = false
     /// Where the day pager is between two days, for what moves with it above the hours.
     let pager: DayPagerTrack
     /// Points to the hour at the default text size, as Ankur left it.
@@ -153,7 +84,13 @@ struct DayTimeline: View {
         .onChange(of: model.day) { old, shown in
             guard !turning, paged != shown else { return }
             let step = abs(model.clock.calendar.dateComponents([.day], from: old, to: shown).day ?? 2)
-            if step == 1 && !reduced { withAnimation(Motion.snap) { paged = shown } } else { paged = shown }
+            if reduced {
+                crossFade(to: shown)
+            } else if step == 1 {
+                withAnimation(Motion.snap) { paged = shown }
+            } else {
+                paged = shown
+            }
         }
     }
 
@@ -206,6 +143,7 @@ struct DayTimeline: View {
                     }
                 }
                 .padding(.leading, TimelineMetrics.gutter)
+                .opacity(faded ? 0 : 1)
                 if today {
                     NeedleTab(now: model.clock.now, calendar: model.clock.calendar)
                         .offset(y: metrics.y(nowMinute) - NeedleTab.height / 2)
@@ -232,6 +170,17 @@ struct DayTimeline: View {
         .onChange(of: scrollNow) { toNow(metrics, glide: true) }
         .onAppear { if placed, model.selection == nil { toNow(metrics, glide: false) } }
         .refreshable { await model.reload() }
+    }
+
+    /// Under Reduce Motion a day chosen elsewhere (a rail cell, Today, the month, the dock) does not slide in: the day
+    /// fades out, changes, and fades back.
+    private func crossFade(to shown: Date) {
+        withAnimation(.easeOut(duration: 0.12)) { faded = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            paged = shown
+            withAnimation(.easeIn(duration: 0.18)) { faded = false }
+        }
     }
 
     /// The pinch: the hours stretch with the fingers around the time under them, and stop at the ends of the range.

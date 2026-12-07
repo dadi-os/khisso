@@ -35,34 +35,46 @@ struct PinnedStrip: View {
 }
 
 /// PinnedPager is the all-day strip as it moves with a sideways swipe of the timeline: the strip of the day leaving and
-/// the strip of the day coming in, side by side, following the finger with the day's page. At rest it is the shown day's strip.
+/// the strip of the day coming in, side by side, following the finger with the day's page. At rest it is the shown day's
+/// strip. The strips are built when the days change; only their offset follows the pager frame by frame (PinnedSlide).
 struct PinnedPager: View {
     let model: PlannerModel
     let pager: DayPagerTrack
 
     var body: some View {
-        let moving = pager.fraction > 0 && pager.trailing != nil
-        let leading = moving ? pager.leading ?? model.day : model.day
-        ZStack(alignment: .topLeading) {
-            strip(leading)
-                .visualEffect { [fraction = moving ? pager.fraction : 0] content, proxy in content.offset(x: -fraction * proxy.size.width) }
-            if moving, let trailing = pager.trailing {
-                strip(trailing)
-                    .visualEffect { [fraction = pager.fraction] content, proxy in content.offset(x: (1 - fraction) * proxy.size.width) }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .clipped()
+        let leading = pager.leading ?? model.day
+        PinnedSlide(pager: pager, leading: strip(leading), trailing: pager.trailing.map { strip($0) })
     }
 
     @ViewBuilder
     private func strip(_ date: Date) -> some View {
         let day = model.snapshot(of: date)
-        if day.pinned.isEmpty {
-            Color.clear.frame(maxWidth: .infinity).frame(height: 0)
-        } else {
-            PinnedStrip(day: day, actions: model.actions).frame(maxWidth: .infinity, alignment: .leading)
+        if !day.pinned.isEmpty {
+            PinnedStrip(day: day, actions: model.actions).padding(.top, Spacing.x2).frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// Two all-day strips side by side, set where the day pager is: the one piece of the strip that is redrawn as a swipe moves.
+private struct PinnedSlide<Leading: View, Trailing: View>: View {
+    let pager: DayPagerTrack
+    let leading: Leading
+    let trailing: Trailing?
+
+    var body: some View {
+        let fraction = pager.fraction
+        ZStack(alignment: .topLeading) {
+            leading
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .visualEffect { content, proxy in content.offset(x: -fraction * proxy.size.width) }
+            if fraction > 0, let trailing {
+                trailing
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .visualEffect { content, proxy in content.offset(x: (1 - fraction) * proxy.size.width) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .clipped()
     }
 }
 

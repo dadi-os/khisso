@@ -105,14 +105,14 @@ struct PlannerPage: View {
 
     /// What stays above the hours: the rail, the pinned plans, and a line when what shows is old or a write failed.
     private func top(_ day: PlannerDay) -> some View {
-        VStack(spacing: Spacing.x2) {
-            WeekRail(model: model)
+        VStack(spacing: 0) {
+            WeekRail(model: model, pager: pager)
             PinnedPager(model: model, pager: pager)
             if model.loaded {
-                FeedBanner(online: online, error: model.plansError, readAt: model.readAt).padding(.horizontal, Spacing.x4)
+                FeedBanner(online: online, error: model.plansError, readAt: model.readAt).padding(.horizontal, Spacing.x4).padding(.top, Spacing.x2)
             }
             if let failure = model.actions.attendedFailure {
-                ProblemLabel(failure).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.x5)
+                ProblemLabel(failure).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.x5).padding(.top, Spacing.x2)
             }
         }
         .padding(.bottom, Spacing.x2)
