@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// PresenceGridLayout lays the Now grid's tiles in rows of `columns`, each row as tall as its tallest tile (names wrap, so rows
+/// PresenceGridLayout lays the Now grid's tiles (and Ghar's device cards) in rows of `columns`, each row as tall as its tallest tile (names wrap, so rows
 /// differ), the last row centred. Custom because LazyVGrid cannot centre a short last row or animate tiles to new columns; being a
 /// Layout, a change of columns or of tiles animates every tile to its new place.
 struct PresenceGridLayout: Layout {
@@ -8,6 +8,9 @@ struct PresenceGridLayout: Layout {
     let columns: Int
     var hSpacing: CGFloat = Spacing.x3
     var vSpacing: CGFloat = Spacing.x6
+
+    /// How far a tile's content sits inside its HoldCell card: the card that rises under a finger and lifts with the menu.
+    static let cellInsets = EdgeInsets(top: Spacing.x2, leading: Spacing.x3, bottom: Spacing.x2, trailing: Spacing.x3)
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let w = proposal.width ?? 400

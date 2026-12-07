@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Ghar: the house by its tags. Under the pinned title one line says what is on and where; then every tag, widest first, with
-/// its partial state, its power button and its devices as pebbles, and the devices with no tag last. A house of few tags lays
-/// every group open with pebbles as large as the page allows (GharHouse.layout); a house of many is a list of compact rows that
-/// open onto the tag's page. Tap a pebble to switch it, hold it or a tag for its menu. All off sits in the bar while a light is
-/// on. The page reads Ghar again whenever Ghar announces a change, so changes made elsewhere show up at once.
+/// Ghar: the house by its tags, under the pinned title: every tag, widest first, with its partial state, its power button and
+/// its devices as cards around their pebbles, and the devices with no tag last. A house of few tags lays every group open with
+/// pebbles as large as the page allows (GharHouse.layout); a house of many is a list of compact cards that open onto the tag's
+/// page, pushed as any page is. Tap a pebble to switch it; hold a device or a group for its menu. All off sits in the bar while
+/// a light is on. The page reads Ghar again whenever Ghar announces a change, so changes made elsewhere show up at once.
 struct GharPage: View {
     let store: GharStore
 
@@ -19,8 +19,9 @@ struct GharPage: View {
     @State private var room: CGSize = .zero
     @State private var switched = 0
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
-    @Namespace private var zoom
     @Environment(\.landscape) private var landscape
+    @Environment(\.gharRehearsal) private var rehearsal
+    @State private var rehearsed = false
 
     /// The new tag sheet, holding the devices ticked when it opens.
     private struct NewTag: Identifiable {
@@ -55,17 +56,19 @@ struct GharPage: View {
         .gharTagEditing(store, renaming: $renaming, deleting: $deleting)
         .navigationDestination(item: $opened) { id in
             TagPage(store: store, groupId: id)
-                .navigationTransition(.zoom(sourceID: id, in: zoom))
         }
         .pinnedLeadingTitle("Ghar")
         .toolbar {
             if !GharHouse.lit(store.devices).isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("All off") {
+                    Button {
                         switched += 1
                         store.allOff()
+                    } label: {
+                        Text("All off").padding(.horizontal, Spacing.x1).frame(minHeight: 44)
                     }
                 }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             if store.loaded, !store.devices.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -75,43 +78,55 @@ struct GharPage: View {
         }
         .sensoryFeedback(.press, trigger: switched)
         .task(id: store.changes) { await store.load() }
+        .task(id: rehearsal) { await rehearse() }
+    }
+
+    /// Plays the harness's rehearsal: opens the group or the light it names once the page has settled, then goes back.
+    private func rehearse() async {
+        guard let rehearsal, !rehearsed else { return }
+        rehearsed = true
+        try? await Task.sleep(for: .seconds(GharRehearsal.opensAfter))
+        if let device = store.devices.first(where: { "light \($0.id)" == rehearsal }) { focused = device } else { opened = rehearsal }
+        // Not this task: the page leaves the screen once the group's page covers it, which would cancel the wait.
+        Task { @MainActor [$focused, $opened] in
+            try? await Task.sleep(for: .seconds(GharRehearsal.closesAfter))
+            ($focused.wrappedValue, $opened.wrappedValue) = (nil, nil)
+        }
     }
 
     private var portrait: some View {
         let groups = GharHouse.groups(store.devices)
-        let layout = GharHouse.layout(groups, width: room.width - 2 * Spacing.x5, height: room.height - Spacing.x2, scale: scale)
+        let layout = GharHouse.layout(groups, width: room.width - 2 * Spacing.x5, height: room.height - GharHouse.Measure.top, scale: scale)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if store.loaded, !store.devices.isEmpty {
-                    Text(GharHouse.houseLine(store.devices))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
-                        .frame(minHeight: GharHouse.Measure.top * scale, alignment: .topLeading)
-                }
                 VStack(alignment: .leading, spacing: Spacing.x2) {
                     if let error = store.error, !store.devices.isEmpty { ProblemLabel(error, font: .callout) }
                     if let problem = store.problem { ProblemLabel(problem, font: .callout) }
                 }
+                .padding(.bottom, store.error != nil || store.problem != nil ? Spacing.x3 : 0)
                 switch layout {
                 case .open(let pebble):
                     VStack(alignment: .leading, spacing: GharHouse.Measure.gap) {
                         ForEach(groups) { group in
-                            GharGroupSection(store: store, group: group, cell: GharHouse.Measure.cell(pebble), zoom: zoom, menu: menu(group), openGroup: { opened = group.id }, openDevice: { focused = $0 }, addLights: { filling = $0 }) { making = NewTag(preselected: Set(group.devices.map(\.id))) }
+                            GharGroupSection(store: store, group: group, pebble: pebble, menu: menu(group), openGroup: { opened = group.id }, openDevice: { focused = $0 }, addLights: { filling = $0 }) { making = NewTag(preselected: Set(group.devices.map(\.id))) }
+                                .transition(.opacity)
                         }
                     }
+                    .transition(.opacity)
                 case .list:
                     VStack(spacing: Spacing.x2) {
                         ForEach(groups) { group in
-                            GharGroupRow(store: store, group: group, zoom: zoom, menu: menu(group)) { opened = group.id }
+                            GharGroupRow(store: store, group: group, menu: menu(group)) { opened = group.id }
+                                .transition(.opacity)
                         }
                     }
+                    .transition(.opacity)
                 }
                 GharPhase(store: store, columns: 3)
             }
-            .dadiAnimation(Motion.settle, value: layout)
+            .dadiAnimation(Motion.reflow, value: GharPage.shape(groups, layout))
             .padding(.horizontal, Spacing.x5)
-            .padding(.top, Spacing.x2)
+            .padding(.top, GharHouse.Measure.top)
             .padding(.bottom, Self.bottom)
             .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
@@ -122,6 +137,12 @@ struct GharPage: View {
             room = size
         }
         .refreshable { await store.load() }
+    }
+
+    /// What moves the page's groups: which groups there are, how many devices each holds, and the layout. A change reflows them
+    /// on Motion.reflow (cards glide, rows fade in and out); a light switching does not.
+    private static func shape(_ groups: [GharHouse.Group], _ layout: GharHouse.Layout) -> String {
+        "\(groups.map { "\($0.id):\($0.devices.count)" })\(layout)"
     }
 
     /// The room left under the last group for the dock's accessory.
@@ -148,4 +169,16 @@ struct GharPage: View {
             [HoldItem(title: "Delete tag", symbol: "trash", destructive: true) { deleting = tag }],
         ]
     }
+}
+
+/// GharRehearsal is when the harness's open scenes open a group or a light on the Ghar page and go back (`gharRehearsal`):
+/// the harness cannot touch the screen, so the page plays the opening that a screen recording of the simulator films.
+enum GharRehearsal {
+    static let opensAfter: Double = 6.5
+    static let closesAfter: Double = 4
+}
+
+extension EnvironmentValues {
+    /// A group id, or "light <device id>", the Ghar page opens and closes on its own, for the harness's opening frames; nil in the app.
+    @Entry var gharRehearsal: String?
 }

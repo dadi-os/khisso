@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ghar in landscape, a switchboard: the house line, then every group open with its head, brightness and pebbles as wide as
+/// Ghar in landscape, a switchboard: every group open with its head, brightness and pebbles as wide as
 /// the room allows, widest tag first and the devices with no tag last. All off rides in the bar as in portrait. The light's
 /// inspector docks on the trailing edge in place of the sheet and the groups give it room.
 struct GharLandscape: View {
@@ -31,18 +31,16 @@ struct GharLandscape: View {
     private var groups: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x5) {
-                if store.loaded, !store.devices.isEmpty {
-                    Text(GharHouse.houseLine(store.devices)).font(.subheadline).foregroundStyle(.secondary)
-                }
                 if let error = store.error, !store.devices.isEmpty { ProblemLabel(error, font: .callout) }
                 if let problem = store.problem { ProblemLabel(problem, font: .callout) }
                 ForEach(GharHouse.groups(store.devices)) { group in
-                    GharGroupSection(store: store, group: group, cell: 116, focused: focused, menu: menu(group), openGroup: { openGroup(group.id) }, openDevice: { focused = $0 }, addLights: addLights) {
+                    GharGroupSection(store: store, group: group, pebble: 104, focused: focused, menu: menu(group), openGroup: { openGroup(group.id) }, openDevice: { focused = $0 }, addLights: addLights) {
                         tagThese(Set(group.devices.map(\.id)))
                     }
                 }
                 GharPhase(store: store, columns: 5)
             }
+            .dadiAnimation(Motion.reflow, value: GharHouse.groups(store.devices).map { "\($0.id):\($0.devices.count)" })
             .padding(.horizontal, Spacing.x4)
             .padding(.top, Spacing.x1)
             .padding(.bottom, Spacing.x4)

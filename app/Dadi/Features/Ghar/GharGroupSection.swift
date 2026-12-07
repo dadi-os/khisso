@@ -1,17 +1,16 @@
 import SwiftUI
 
-/// GharGroupSection is one group of the house laid open: its head (name, partial state, power), the group's brightness when it
-/// holds a dimmable light, and its devices as pebbles, the tag's grid ending in its add pebble. The open layout of a house of
-/// few tags.
+/// GharGroupSection is one group of the house laid open: its card (name with its partial state, which opens the group's page,
+/// its power button, and its brightness when it holds a dimmable light), then its devices as their own cards, the tag's grid
+/// ending in its add card. The group's card is one HoldCell: a hold lifts it whole with the group's menu; a device's hold lifts just its own card, so no card sits in another. The open layout of
+/// a house of few tags.
 struct GharGroupSection: View {
     let store: GharStore
     let group: GharHouse.Group
-    /// The pebble cell's width at the default text size.
-    let cell: CGFloat
+    /// The pebble's diameter at the default text size.
+    let pebble: CGFloat
     /// The light whose inspector is docked beside the page (landscape).
     var focused: GharDevice?
-    /// The zoom transition's namespace, shared with the group's page.
-    var zoom: Namespace.ID?
     let menu: [[HoldItem]]
     /// Opens the group's page.
     let openGroup: () -> Void
@@ -22,34 +21,32 @@ struct GharGroupSection: View {
 
     var body: some View {
         let summary = GharHouse.summarize(group.devices)
-        VStack(alignment: .leading, spacing: Spacing.x3) {
-            HStack(spacing: Spacing.x3) {
-                HoldCell(action: openGroup, title: group.name, hugs: true, menu: menu) {
-                    SectionHeader(title: group.name, count: GharHouse.detail(summary), chevron: true) { EmptyView() }
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
+        VStack(alignment: .leading, spacing: GharHouse.Measure.beforeCards) {
+            HoldCell(title: group.name, menu: menu) {
+                VStack(alignment: .leading, spacing: Spacing.x2) {
+                    HStack(spacing: Spacing.x3) {
+                        Button(action: openGroup) {
+                            SectionHeader(title: group.name, count: GharHouse.detail(summary), chevron: true) { EmptyView() }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(group.name)
+                        .accessibilityValue(GharHouse.detail(summary))
+                        .accessibilityHint("Opens \(group.name). Hold for its menu.")
+                        if summary.power != nil {
+                            GharPowerButton(summary: summary, name: group.name) { store.switchGroup(group.devices) }
+                        }
+                    }
+                    if summary.dimmable {
+                        LevelBar(summary: summary) { store.setLevel($0, GharHouse.lights(group.devices)) }
+                            .transition(.opacity)
+                    }
                 }
-                .modifier(ZoomSource(id: group.id, zoom: zoom))
-                .accessibilityHint("Opens \(group.name). Hold for its menu.")
-                Spacer(minLength: 0)
-                if summary.power != nil {
-                    GharPowerButton(summary: summary, name: group.name) { store.switchGroup(group.devices) }
-                }
+                .padding(GharHouse.Measure.inset)
             }
-            if summary.dimmable {
-                LevelBar(summary: summary) { store.setLevel($0, GharHouse.lights(group.devices)) }
-            }
-            GharPebbles(store: store, devices: group.devices, tag: group.tag, focused: focused, cell: cell, open: openDevice, addLights: addLights, tagThese: group.tag == nil ? tagThese : nil)
+            GharPebbles(store: store, devices: group.devices, tag: group.tag, focused: focused, pebble: pebble, open: openDevice, addLights: addLights, tagThese: group.tag == nil ? tagThese : nil)
         }
-    }
-}
-
-/// Marks a view as the source of the group page's zoom transition when a namespace is given.
-struct ZoomSource: ViewModifier {
-    let id: String
-    let zoom: Namespace.ID?
-
-    func body(content: Content) -> some View {
-        if let zoom { content.matchedTransitionSource(id: id, in: zoom) } else { content }
+        .padding(.horizontal, -GharHouse.Measure.inset)
     }
 }

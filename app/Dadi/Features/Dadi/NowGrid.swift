@@ -28,8 +28,7 @@ struct NowGrid: View {
                     HoldCell(action: { open(tile.id) }, menu: AgentHoldMenu.sections(tile, open: open, details: details, markRead: markRead, stop: stop)) {
                         PresenceTile(entry: tile, side: plan.side)
                             .frame(maxWidth: .infinity)
-                            .padding(.horizontal, Spacing.x3)
-                            .padding(.vertical, Spacing.x2)
+                            .padding(PresenceGridLayout.cellInsets)
                             .background(selected == tile.id ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
                     }
                     .frame(maxWidth: .infinity)

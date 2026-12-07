@@ -52,6 +52,11 @@ extension Scenes {
         func group(_ mode: String, _ id: String) -> some View {
             ScenarioHost(scenario: "normal", ghar: mode) { GharTagHost(services: services, tagId: id) }
         }
+        /// A still each second while the page rehearses an opening and its way back (GharRehearsal), long enough for a screen
+        /// recording of the simulator to hold the whole move: `<name>-NN`.
+        func frames(_ name: String) -> [Step] {
+            (0..<14).map { Step(tap: "", shot: String(format: "\(name)-%02d", $0), wait: 1) }
+        }
         func shot(_ name: String, wait: TimeInterval = 5, dark: Bool = false, type: DynamicTypeSize? = nil, steps: [Step] = [], @ViewBuilder _ view: () -> some View) -> Scene {
             let sized = AnyView(view().dynamicTypeSize(type ?? .large))
             return Scene(name: name, view: dark ? AnyView(DarkHost { sized }) : sized, wait: wait, steps: steps)
@@ -61,9 +66,16 @@ extension Scenes {
             shot("gharDark", wait: 8, dark: true) { page() },
             shot("gharColors") { page("colors") },
             shot("gharPressed") { page("colors").environment(\.holdCardShown, true) },
+            shot("gharPressedDark", wait: 8, dark: true) { page("colors").environment(\.holdCardShown, true) },
+            shot("gharKindsPressed") { page("kinds").environment(\.holdCardShown, true) },
+            shot("gharKindsPressedDark", wait: 8, dark: true) { page("kinds").environment(\.holdCardShown, true) },
             shot("gharColorsDark", wait: 8, dark: true) { page("colors") },
             shot("gharXXL", type: .accessibility2) { page("colors") },
             shot("gharMotion", wait: 4, steps: [Step(tap: "", shot: "gharMotionA", wait: 1.15), Step(tap: "", shot: "gharMotionB", wait: 0.3), Step(tap: "", shot: "gharMotionC", wait: 1.6)]) { ScenarioHost(scenario: "normal", ghar: "colors") { GharMotionHost(services: services) } },
+            shot("gharOpen", wait: 6, steps: frames("gharOpen")) { page("colors").environment(\.gharRehearsal, "t1") },
+            shot("gharOpenKinds", wait: 6, steps: frames("gharOpenKinds")) { page("kinds").environment(\.gharRehearsal, "k1") },
+            shot("gharOpenLight", wait: 6, steps: frames("gharOpenLight")) { page("kinds").environment(\.gharRehearsal, "light e1") },
+            shot("gharOpenDark", wait: 6, dark: true, steps: frames("gharOpenDark")) { page("kinds").environment(\.gharRehearsal, "k1") },
             shot("gharKinds") { page("kinds") },
             shot("gharKindsDark", wait: 8, dark: true) { page("kinds") },
             shot("gharMany") { page("many") },

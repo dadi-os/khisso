@@ -93,25 +93,6 @@ struct GharHouseTests {
         #expect(GharHouse.group(GharHouse.untaggedID, in: [sofa, porch])?.devices.map(\.id) == ["h5"])
     }
 
-    @Test func whereOnNamesTheNarrowestTagsThatHoldEveryLitLight() throws {
-        let (sofa, shelf, counter, bed, porch) = try house()
-        #expect(GharHouse.whereOn([sofa, shelf, counter, bed]) == ["kitchen", "living"])
-        let hall = try device("h6", "Hall", on: true, tags: ["all lights"])
-        #expect(GharHouse.whereOn([sofa, counter, hall]) == ["kitchen", "living", "all lights"])
-        let litPorch = porch.with("on", .bool(true))
-        #expect(GharHouse.whereOn([sofa, litPorch]) == nil)
-    }
-
-    @Test func theHouseInOneLine() throws {
-        let (sofa, shelf, counter, bed, _) = try house()
-        #expect(GharHouse.houseLine([sofa, shelf, counter, bed]) == "2 lights on: kitchen and living")
-        #expect(GharHouse.houseLine([shelf, bed]) == "All lights are off")
-        #expect(GharHouse.houseLine([sofa, bed.with("reachable", .bool(false))]) == "1 light on: living · 1 unreachable")
-        #expect(GharHouse.houseLine([try kettle]) == "1 device")
-        let many = try ["a", "b", "c", "d"].enumerated().map { try device("m\($0.offset)", $0.element, on: true, tags: [$0.element]) }
-        #expect(GharHouse.houseLine(many) == "4 lights on")
-    }
-
     @Test func aGroupSwitchesOffWhenAnyIsOnElseOnAndAllOffTakesTheLit() throws {
         #expect(GharHouse.switching([try desk, try left]) == false)
         #expect(GharHouse.switching([try left, try device("d7", "Other")]) == true)
@@ -127,14 +108,14 @@ struct GharHouseTests {
             GharHouse.groups(try sizes.enumerated().flatMap { try room($0.offset, $0.element) })
         }
         // An iPhone 17 Pro's page: 362 pt across, about 620 pt between the bar and the dock.
-        #expect(GharHouse.layout(try groups(3), width: 362, height: 620) == .open(pebble: 128))
-        #expect(GharHouse.layout(try groups(3, 2), width: 362, height: 620) == .open(pebble: 72))
+        #expect(GharHouse.layout(try groups(3), width: 362, height: 620) == .open(pebble: 120))
+        #expect(GharHouse.layout(try groups(3, 2), width: 362, height: 620) == .open(pebble: 88))
         #expect(GharHouse.layout(try groups(3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1), width: 362, height: 620) == .list)
-        #expect(GharHouse.layout(try groups(4, 4, 3), width: 362, height: 620) == .open(pebble: 90))
+        #expect(GharHouse.layout(try groups(4, 4, 3), width: 362, height: 620) == .open(pebble: 88))
         #expect(GharHouse.layout(try groups(4, 3, 3, 2, 2), width: 362, height: 620) == .list)
-        #expect(GharHouse.layout(try groups(3), width: 0, height: 0) == .open(pebble: 90))
+        #expect(GharHouse.layout(try groups(3), width: 0, height: 0) == .open(pebble: 88))
         // Larger text needs more room for the same house.
-        #expect(GharHouse.openHeight(try groups(3, 2), width: 362, pebble: 90, scale: 1.4) > GharHouse.openHeight(try groups(3, 2), width: 362, pebble: 90, scale: 1))
+        #expect(GharHouse.openHeight(try groups(3, 2), width: 362, pebble: 88, scale: 1.4) > GharHouse.openHeight(try groups(3, 2), width: 362, pebble: 88, scale: 1))
     }
 
     @Test func theGlyphTableIsThaalis() {

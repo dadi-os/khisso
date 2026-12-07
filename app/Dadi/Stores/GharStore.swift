@@ -231,10 +231,10 @@ final class GharStore {
     private func run(_ targets: [GharDevice], change: (GharDevice) -> GharDevice, commands: (GharDevice) -> [GharCommand]) {
         guard !targets.isEmpty else { return }
         let jobs = targets.map { (before: $0, commands: commands($0)) }
-        for target in targets {
-            replace(change(target))
-            inFlight[target.id, default: 0] += 1
+        withAnimation(Self.motion) {
+            for target in targets { replace(change(target)) }
         }
+        for target in targets { inFlight[target.id, default: 0] += 1 }
         let ghar = ghar
         Task {
             let failures = await withTaskGroup(of: (GharDevice, Failure?).self) { group in
@@ -260,7 +260,7 @@ final class GharStore {
                 let left = (inFlight[job.before.id] ?? 1) - 1
                 inFlight[job.before.id] = left > 0 ? left : nil
             }
-            withAnimation(Motion.snap) {
+            withAnimation(Self.motion) {
                 for failure in failures { replace(failure.device) }
             }
             if failures.isEmpty { problem = nil }
@@ -271,6 +271,10 @@ final class GharStore {
             await load()
         }
     }
+
+    /// How a light's change shows everywhere it is drawn (pebbles, rings, power buttons, lines, All off): the page's settle,
+    /// none under Reduce Motion.
+    private static var motion: Animation? { UIAccessibility.isReduceMotionEnabled ? nil : Motion.settle }
 
     private func replace(_ device: GharDevice) {
         guard let index = devices.firstIndex(where: { $0.id == device.id }) else { return }

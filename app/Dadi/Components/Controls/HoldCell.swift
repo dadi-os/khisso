@@ -187,6 +187,17 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
+    /// The card does not rise under a finger that is on a slider (a group's brightness) or on a HoldCell inside this one, whose
+    /// own card answers it.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var view = touch.view
+        while let current = view, current !== self {
+            if current is UISlider || current is HoldCellView { return false }
+            view = current.superview
+        }
+        return true
+    }
+
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
         guard !menu.isEmpty else { return nil }
         let sections = menu, title = title ?? ""

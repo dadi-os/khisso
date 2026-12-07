@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// GharGroupRow is one group of the house as a compact glass row: its name and partial state, a few of its devices as small
-/// pebbles, and its power button. A tap opens the group's page with every pebble; a hold opens its menu. The list layout of a
-/// house of many tags.
+/// GharGroupRow is one group of the house as a compact glass card: its name and partial state, a few of its devices as small
+/// pebbles, and its power button. A tap pushes the group's page; a hold lifts the card itself (the
+/// HoldCell's card is the glass card's own shape, so nothing sits in it) with the group's menu. The list layout of a house of
+/// many tags.
 struct GharGroupRow: View {
     let store: GharStore
     let group: GharHouse.Group
-    var zoom: Namespace.ID?
     let menu: [[HoldItem]]
     let openGroup: () -> Void
 
@@ -18,14 +18,24 @@ struct GharGroupRow: View {
 
     var body: some View {
         let summary = GharHouse.summarize(group.devices)
-        HoldCell(action: openGroup, title: group.name, menu: menu) {
+        HoldCell(title: group.name, menu: menu) {
             HStack(spacing: Spacing.x3) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(group.name).font(.headline).foregroundStyle(.primary).lineLimit(2)
-                    Text(GharHouse.detail(summary)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
+                Button(action: openGroup) {
+                    HStack(spacing: Spacing.x3) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(group.name).font(.headline).foregroundStyle(.primary).lineLimit(2)
+                            Text(GharHouse.detail(summary)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
+                        }
+                        Spacer(minLength: 0)
+                        if !typeSize.isAccessibilitySize { pebbles }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
                 }
-                Spacer(minLength: 0)
-                if !typeSize.isAccessibilitySize { pebbles }
+                .buttonStyle(.plain)
+                .accessibilityLabel(group.name)
+                .accessibilityValue(GharHouse.detail(summary))
+                .accessibilityHint("Opens \(group.name). Hold for its menu.")
                 if summary.power != nil {
                     GharPowerButton(summary: summary, name: group.name) { store.switchGroup(group.devices) }
                 }
@@ -37,8 +47,6 @@ struct GharGroupRow: View {
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .contentShape(.rect)
         }
-        .modifier(ZoomSource(id: group.id, zoom: zoom))
-        .accessibilityHint("Opens \(group.name). Hold for its menu.")
     }
 
     /// A few of the group's devices as small pebbles, display only, and how many more there are.

@@ -2,9 +2,9 @@ import CoreGraphics
 import Foundation
 
 /// GharHouse reads the house the way the Ghar page shows it: every tag with its devices (widest first), the devices with no
-/// tag last, what each group says without opening it (3 of 5 on, 1 unreachable), and the house in one line. It is the same
-/// reading as Thaali's `features/ghar/model.ts` (`houseGroups`, `summarize`, `groupLine`, `whereOn`, `houseLine`,
-/// `houseLayout`), so both apps say the same thing about the same house. Everything is derived from the one device list.
+/// tag last, and what each group says without opening it (3 of 5 on, 1 unreachable). It is the same reading as Thaali's
+/// `features/ghar/model.ts` (`houseGroups`, `summarize`, `groupLine`, `houseLayout`), so both apps say the same thing about
+/// the same house. Everything is derived from the one device list.
 enum GharHouse {
     /// One group on the page: a tag with the devices that carry it, or the devices that carry no tag (`tag` nil).
     struct Group: Identifiable, Hashable {
@@ -103,37 +103,6 @@ enum GharHouse {
         summary.unreachable > 0 ? "\(line(summary)) · \(summary.unreachable) unreachable" : line(summary)
     }
 
-    /// Where the lit lights are, as the narrowest tags that together hold every one of them: tags are walked smallest first and
-    /// a tag is named only when it holds a lit light no named tag already covers, so "all lights" is not named when the rooms
-    /// explain it. Nil when a lit light carries no tag (the tags would not say where everything lit is).
-    static func whereOn(_ devices: [GharDevice]) -> [String]? {
-        let lit = devices.filter { $0.isLight && $0.isLit }
-        if lit.contains(where: { $0.tags.isEmpty }) { return nil }
-        var covered: Set<String> = []
-        var places: [String] = []
-        let narrowestFirst = tagGroups(devices).sorted { $0.devices.count != $1.devices.count ? $0.devices.count < $1.devices.count : byName($0.name, $1.name) }
-        for group in narrowestFirst where group.devices.contains(where: { $0.isLight && $0.isLit && !covered.contains($0.id) }) {
-            places.append(group.name)
-            covered.formUnion(group.devices.map(\.id))
-        }
-        return places
-    }
-
-    /// The most places the house line names before it only counts.
-    static let placesNamed = 3
-
-    /// The house in one line: "3 lights on: kitchen lights and living room lights · 1 unreachable".
-    static func houseLine(_ devices: [GharDevice]) -> String {
-        let summary = summarize(devices)
-        let places = summary.on > 0 ? whereOn(devices) : nil
-        let named = places.flatMap { $0.isEmpty || $0.count > placesNamed ? nil : $0 }
-        let where_ = named.map { ": \(listed($0))" } ?? ""
-        let state = summary.lights == 0 ? "\(devices.count) \(devices.count == 1 ? "device" : "devices")"
-            : summary.on == 0 ? "All lights are off"
-            : "\(summary.on) \(summary.on == 1 ? "light" : "lights") on\(where_)"
-        return summary.unreachable > 0 ? "\(state) · \(summary.unreachable) unreachable" : state
-    }
-
     /// The lights a group's switch, brightness and the house's All off act on: lights that switch. A plug or fan under a tag is
     /// switched on its own.
     static func lights(_ devices: [GharDevice]) -> [GharDevice] {
@@ -150,11 +119,6 @@ enum GharHouse {
         lights(devices).filter(\.isLit)
     }
 
-    /// "a", "a and b", "a, b and c".
-    private static func listed(_ names: [String]) -> String {
-        names.count <= 1 ? (names.first ?? "") : "\(names.dropLast().joined(separator: ", ")) and \(names[names.count - 1])"
-    }
-
     private static func byName(_ a: String, _ b: String) -> Bool { a.localizedStandardCompare(b) == .orderedAscending }
 
     private static func sorted(_ devices: [GharDevice]) -> [GharDevice] { devices.sorted { byName($0.name, $1.name) } }
@@ -168,28 +132,31 @@ extension GharHouse {
         case list
     }
 
-    /// The pebble diameters an open layout tries, largest first, in points at the default text size. 90 is the page's pebble.
-    static let pebbleSizes: [CGFloat] = [128, 108, 90, 72]
+    /// The pebble diameters an open layout tries, largest first, in points at the default text size. 88 is the page's own
+    /// pebble, three cards across a phone.
+    static let pebbleSizes: [CGFloat] = [120, 100, pagePebble, 72]
+    static let pagePebble: CGFloat = 88
 
     /// The page's measures the layout is worked out from, in points at the default text size; the views draw to the same numbers.
     enum Measure {
-        /// A pebble's cell is this much wider than the pebble (the pebble is nine tenths of its cell) and this much taller (its
-        /// name on up to two lines and its one short line).
-        static func cell(_ pebble: CGFloat) -> CGFloat { pebble / 0.9 }
-        static let cellText: CGFloat = 64
-        /// Between pebble cells: across, and down.
-        static let cellGap: CGFloat = 8
-        static let rowGap: CGFloat = 20
-        /// A group's head, the brightness bar under it when it has a dimmable light, and the space before its pebbles.
+        /// A device's card around its pebble, with the pinned agents' tile insets (PresenceGridLayout.cellInsets): the pebble
+        /// and the insets across, and the pebble, its name on up to two lines, its one short line and the insets down.
+        static func card(_ pebble: CGFloat) -> CGFloat { pebble + 2 * Spacing.x3 }
+        static let cardText: CGFloat = 64 + 2 * Spacing.x2
+        /// Between cards, across and down: the pinned agents' grid spacing (PresenceGridLayout's defaults).
+        static let cardGap: CGFloat = Spacing.x3
+        static let rowGap: CGFloat = Spacing.x6
+        /// A group's head, the brightness bar under it when it has a dimmable light, and the space before its cards.
         static let head: CGFloat = 52
         static let level: CGFloat = 52
-        static let beforePebbles: CGFloat = 12
-        /// Between groups.
-        static let gap: CGFloat = 28
+        static let beforeCards: CGFloat = Spacing.x2
+        /// Between groups, and around a group inside its hold card.
+        static let gap: CGFloat = Spacing.x4
+        static let inset: CGFloat = Spacing.x3
         /// A compact row in the list, gap included.
         static let row: CGFloat = 80
-        /// The house line over everything.
-        static let top: CGFloat = 36
+        /// Between the bar and the first group.
+        static let top: CGFloat = Spacing.x4
     }
 
     /// The list is chosen over an open layout that would scroll only when its rows fill at least this share of the height.
@@ -199,28 +166,28 @@ extension GharHouse {
     /// The height of the open layout at `pebble`, one group under another, on a page `width` wide with text grown by `scale`.
     /// Every group's grid ends in one more pebble: Add for a tag, Tag for the devices with no tag.
     static func openHeight(_ groups: [Group], width: CGFloat, pebble: CGFloat, scale: CGFloat) -> CGFloat {
-        let cell = Measure.cell(pebble) * scale
-        let across = max(1, Int((width + Measure.cellGap) / (cell + Measure.cellGap)))
-        let cellHeight = pebble * scale + Measure.cellText * scale
-        return groups.reduce(Measure.top * scale) { total, group in
-            let cells = group.devices.count + 1
-            let rows = Int((Double(cells) / Double(across)).rounded(.up))
+        let card = Measure.card(pebble) * scale
+        let across = max(1, Int((width + Measure.cardGap) / (card + Measure.cardGap)))
+        let cardHeight = pebble * scale + Measure.cardText * scale
+        return groups.reduce(Measure.top) { total, group in
+            let cards = group.devices.count + 1
+            let rows = Int((Double(cards) / Double(across)).rounded(.up))
             let level = summarize(group.devices).dimmable ? Measure.level * scale : 0
-            return total + Measure.gap + Measure.head * scale + level + Measure.beforePebbles + CGFloat(rows) * cellHeight + CGFloat(max(0, rows - 1)) * Measure.rowGap
+            return total + Measure.gap + 2 * Measure.inset + Measure.head * scale + level + Measure.beforeCards + CGFloat(rows) * cardHeight + CGFloat(max(0, rows - 1)) * Measure.rowGap
         }
     }
 
     /// The layout that fills the page best: every group open on its devices with the largest pebbles at which the whole house
     /// fits without scrolling; when even the smallest does not fit, the list of compact rows if the rows alone fill most of the
-    /// height, else the open layout at the page's own 90 pt pebbles, which scrolls. A house of few tags is its devices; a house
-    /// of many is its tags. Not yet measured (a zero size) is the open layout at 90 pt.
+    /// height, else the open layout at the page's own 88 pt pebbles, which scrolls. A house of few tags is its devices; a house
+    /// of many is its tags. Not yet measured (a zero size) is the open layout at 88 pt.
     static func layout(_ groups: [Group], width: CGFloat, height: CGFloat, scale: CGFloat = 1) -> Layout {
-        let resting = Layout.open(pebble: 90)
+        let resting = Layout.open(pebble: Self.pagePebble)
         guard !groups.isEmpty, width > 0, height > 0 else { return resting }
         if let pebble = pebbleSizes.first(where: { openHeight(groups, width: width, pebble: $0, scale: scale) <= height }) {
             return .open(pebble: pebble)
         }
-        let list = Measure.top * scale + CGFloat(groups.count) * Measure.row * scale
+        let list = Measure.top + CGFloat(groups.count) * Measure.row * scale
         return list >= height * listFills ? .list : resting
     }
 }

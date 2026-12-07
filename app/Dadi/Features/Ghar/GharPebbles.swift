@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// GharPebbles lays devices out as a grid of light pebbles: tap switches a light (one that cannot be switched or is out of
-/// reach opens its sheet), hold lifts it into the system context menu with its settings, brightness steps and tags. A tag's
-/// grid ends with a pebble that adds lights to it; the grid of the devices with no tag ends with one that tags them. The grid fits as many columns as the room and the text size allow.
+/// GharPebbles lays devices out as cards around their light pebbles, spaced and held as the pinned agents' tiles are (the same
+/// PresenceGridLayout, insets and HoldCell card): tap switches a light (one that cannot be switched or is out of reach opens
+/// its sheet), hold lifts the card with its settings, brightness steps and tags. A tag's grid ends with a card that adds lights
+/// to it; the grid of the devices with no tag ends with one that tags them. As many cards sit across as the width and the text
+/// size allow, and cards glide to their places as devices come and go.
 struct GharPebbles: View {
     let store: GharStore
     let devices: [GharDevice]
-    /// The tag these devices were chosen by, which the closing add pebble belongs to.
+    /// The tag these devices were chosen by, which the closing add card belongs to.
     var tag: GharDevice.Tag?
     /// The light whose inspector is docked beside the grid, if any.
     var focused: GharDevice?
@@ -17,13 +19,12 @@ struct GharPebbles: View {
     /// Opens the new tag sheet with these devices ticked; given for the devices with no tag.
     var tagThese: (() -> Void)?
 
-    @ScaledMetric(relativeTo: .title) private var cell: CGFloat = 100
+    @ScaledMetric(relativeTo: .title) private var pebble: CGFloat = GharHouse.pagePebble
+    @State private var width: CGFloat = 0
     @State private var switched = 0
-    /// A fixed column count (landscape, where a house's lights fit one row), or nil to fit as many as the width allows.
-    private let fixedColumns: Int?
 
-    /// A pebble grid whose cells are `cell` points wide at the default text size; landscape asks for larger ones.
-    init(store: GharStore, devices: [GharDevice], tag: GharDevice.Tag? = nil, focused: GharDevice? = nil, cell: CGFloat = 100, columns: Int? = nil, open: @escaping (GharDevice) -> Void, addLights: @escaping (GharDevice.Tag) -> Void, tagThese: (() -> Void)? = nil) {
+    /// A grid whose pebbles are `pebble` points across at the default text size.
+    init(store: GharStore, devices: [GharDevice], tag: GharDevice.Tag? = nil, focused: GharDevice? = nil, pebble: CGFloat = GharHouse.pagePebble, open: @escaping (GharDevice) -> Void, addLights: @escaping (GharDevice.Tag) -> Void, tagThese: (() -> Void)? = nil) {
         self.store = store
         self.devices = devices
         self.tag = tag
@@ -31,43 +32,45 @@ struct GharPebbles: View {
         self.open = open
         self.addLights = addLights
         self.tagThese = tagThese
-        self.fixedColumns = columns
-        _cell = ScaledMetric(wrappedValue: cell, relativeTo: .title)
-    }
-
-    private var gridColumns: [GridItem] {
-        guard let fixedColumns else { return [GridItem(.adaptive(minimum: cell, maximum: cell * 1.5), spacing: Spacing.x2, alignment: .top)] }
-        return Array(repeating: GridItem(.flexible(minimum: cell * 0.8, maximum: cell * 1.5), spacing: Spacing.x2, alignment: .top), count: fixedColumns)
+        _pebble = ScaledMetric(wrappedValue: pebble, relativeTo: .title)
     }
 
     var body: some View {
-        LazyVGrid(columns: gridColumns, spacing: Spacing.x5) {
+        let card = GharHouse.Measure.card(pebble)
+        let room = width > 0 ? width : 360
+        let columns = max(1, Int((room + GharHouse.Measure.cardGap) / (card + GharHouse.Measure.cardGap)))
+        PresenceGridLayout(columns: columns) {
             ForEach(devices) { device in
-                HoldCell(action: { tap(device) }, menu: menu(device)) {
-                    LightPebble(device: device, size: cell * 0.9, selected: focused?.id == device.id)
+                HoldCell(action: { tap(device) }, title: device.name, menu: menu(device)) {
+                    LightPebble(device: device, size: pebble, selected: focused?.id == device.id)
+                        .padding(PresenceGridLayout.cellInsets)
                 }
                 .accessibilityIdentifier("light-pebble")
+                .transition(.opacity)
             }
             if let tag {
-                Button { addLights(tag) } label: { closingPebble("Add", symbol: "plus") }
+                Button { addLights(tag) } label: { closing("Add", symbol: "plus") }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Add lights to \(tag.name)")
             } else if let tagThese {
-                Button(action: tagThese) { closingPebble("Tag", symbol: "tag") }
+                Button(action: tagThese) { closing("Tag", symbol: "tag") }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Tag these devices")
             }
         }
-        .dadiAnimation(Motion.settle, value: devices.map(\.id))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .dadiAnimation(Motion.reflow, value: "\(devices.map(\.id))\(columns)")
         .sensoryFeedback(.press, trigger: switched)
     }
 
-    private func closingPebble(_ title: String, symbol: String) -> some View {
+    /// The card that closes a grid: a dashed glass pebble that adds lights to the tag or tags the untagged devices.
+    private func closing(_ title: String, symbol: String) -> some View {
         VStack(spacing: Spacing.x2) {
-            GlassPebble(symbol: symbol, hue: .sageDeep, ink: .sageDeep, size: cell * 0.9, strength: 0, ring: .dashed(.sageDeep))
+            GlassPebble(symbol: symbol, hue: .sageDeep, ink: .sageDeep, size: pebble, strength: 0, ring: .dashed(.sageDeep))
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.sageDeep)
         }
         .frame(maxWidth: .infinity)
+        .padding(PresenceGridLayout.cellInsets)
         .contentShape(.rect)
     }
 
@@ -81,7 +84,7 @@ struct GharPebbles: View {
     private func menu(_ device: GharDevice) -> [[HoldItem]] {
         var control: [HoldItem] = []
         if device.isReachable, device.has("on_off") {
-            control.append(HoldItem(title: device.isOn == true ? "Turn off" : "Turn on", symbol: device.isOn == true ? "lightbulb.slash" : "lightbulb.fill") {
+            control.append(HoldItem(title: device.isLit ? "Turn off" : "Turn on", symbol: device.isLit ? "lightbulb.slash" : "lightbulb.fill") {
                 switched += 1
                 store.toggle(device)
             })
