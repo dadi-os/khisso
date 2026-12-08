@@ -1,9 +1,10 @@
 import Foundation
 
 /// WorkWake is what started a finished work block when Ankur did not: a reminder firing, another agent's message, or Hath's
-/// notice, read from the block's first entry (Thaali's wake.ts). A reminder is a marker above the block's pill with its title;
-/// an agent or Hath is a faint "Woken by" line under it. A block that follows Ankur's own message was woken by it, and one
-/// whose first entries are on a page not read yet is not known; neither has a wake.
+/// notice, read from the block's first entry only (Thaali's wake.ts; the rule is "Wake-cause line (Thaali and Khisso)" in
+/// Thaali's README). Whatever the cause, it is one line directly above the block's pill and nowhere else: never under the
+/// pill, never inside it. A block that follows Ankur's own message was woken by it, and one whose first entries are on a
+/// page not read yet is not known; neither has a line. Each block is read on its own, so consecutive wakes each carry theirs.
 enum WorkWake: Equatable {
     case reminder(title: String?)
     case agent(String)
@@ -24,17 +25,18 @@ enum WorkWake: Equatable {
         }
     }
 
-    /// The reminder marker's words, its title or "Reminder"; nil for any other wake.
-    var marker: String? {
-        if case .reminder(let title) = self { title ?? "Reminder" } else { nil }
-    }
-
-    /// The faint line under the pill, "Woken by statement-helper" or "Woken by Hath", the agent named by `name`; nil for a reminder.
-    func line(name: (String) -> String) -> String? {
+    /// The line above the pill: a reminder's title or "Reminder", "Woken by statement-helper" (the agent named by `name`),
+    /// or "Woken by Hath".
+    func header(name: (String) -> String) -> String {
         switch self {
+        case .reminder(let title): title ?? "Reminder"
         case .agent(let id): "Woken by \(name(id))"
         case .notice: "Woken by Hath"
-        case .reminder: nil
         }
+    }
+
+    /// The line as VoiceOver reads it: a reminder's title is said as a reminder's.
+    func spoken(name: (String) -> String) -> String {
+        if case .reminder = self { "Reminder: \(header(name: name))" } else { header(name: name) }
     }
 }

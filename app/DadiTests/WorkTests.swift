@@ -53,8 +53,6 @@ struct WorkDecodingTests {
         #expect(WorkFormat.worked(start) == "Worked for 5s" && WorkFormat.facts(start) == " · 1 tool call · 100 tokens")
         #expect(WorkFormat.spoken(start) == "Worked for 5 seconds, 1 tool call, 100 tokens")
         #expect([820, 2_440, 24_400, 999_400, 999_600, 1_240_000].map { WorkFormat.tokens($0) } == ["820", "2.4k", "24k", "999k", "1M", "1.2M"])
-        let usage = WorkFormat.usage(start)
-        #expect(usage.title == "100 tokens processed" && usage.lines[1] == ["1 model call", "1 tool call"])
         let names = ["b": "Planner"]
         let other = DurableMessage(seq: 1, fromAgentId: "b", toAgentId: "a", content: "x", kind: .message, createdAt: .now)
         let reminder = DurableMessage(seq: 2, fromAgentId: "a", toAgentId: "a", content: "x", kind: .reminder, createdAt: .now)
@@ -178,11 +176,11 @@ struct WorkEntriesTests {
         func arrival(_ kind: MessageKind, from: String? = "statement-helper", title: String? = nil) -> DurableMessage {
             DurableMessage(seq: 1, fromAgentId: from, toAgentId: "a", content: "Pay rent: the note", kind: kind, reminderTitle: title, createdAt: .now)
         }
-        #expect(WorkWake.of(try woken(by: arrival(.reminder, title: " Pay rent ")), afterAnkur: false)?.marker == "Pay rent")
-        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.marker == "Reminder")
-        #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: false)?.line { $0 == "statement-helper" ? "Statements" : $0 } == "Woken by Statements")
-        #expect(WorkWake.of(try woken(by: arrival(.notice, from: nil)), afterAnkur: false)?.line { $0 } == "Woken by Hath")
-        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.line { $0 } == nil)
+        #expect(WorkWake.of(try woken(by: arrival(.reminder, title: " Pay rent ")), afterAnkur: false)?.header { $0 } == "Pay rent")
+        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.header { $0 } == "Reminder")
+        #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: false)?.header { $0 == "statement-helper" ? "Statements" : $0 } == "Woken by Statements")
+        #expect(WorkWake.of(try woken(by: arrival(.notice, from: nil)), afterAnkur: false)?.header { $0 } == "Woken by Hath")
+        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.spoken { $0 } == "Reminder: Reminder")
         #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: true) == nil, "Ankur's message woke it")
         #expect(WorkWake.of(try woken(by: arrival(.message), ord: 3), afterAnkur: false) == nil, "its first entries are not read yet")
     }

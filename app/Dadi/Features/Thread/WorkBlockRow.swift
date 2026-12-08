@@ -3,10 +3,10 @@ import SwiftUI
 /// A finished block of the agent's work between two messages of its thread (or before the first), as Hath groups it, drawn
 /// as the status pill it was while it ran (StatusPill), centred: "Worked for 3m · 6 tool calls · 24k tokens" (Hath's active
 /// time, gaps left out; tool calls without `yield`; every token its calls moved) or "Failed after 40s" in the late tone. What
-/// it thought lives inside it, never at the thread's root. A reminder that started it is a one-line marker above the pill
-/// with the reminder's title; another agent or Hath that woke it is a faint "Woken by" line under it (WorkWake). A tap grows
-/// the pill out to the sides and down into everything the block did, which came with the page, so it opens at once, and
-/// ends on its usage. The running block is not drawn here: the live pill above the composer carries it, and when it stops
+/// it thought lives inside it, never at the thread's root. What started it, when Ankur's message did not, is one faint line directly
+/// above the pill and never under it: a reminder's title, "Woken by" the agent, or "Woken by Hath" (WorkWake). A tap grows
+/// the pill out to the sides and down into everything the block did, which came with the page, so it opens at once; its
+/// usage is the pill's own line and is not said again inside. The running block is not drawn here: the live pill above the composer carries it, and when it stops
 /// that pill lands here (`flight`).
 struct WorkBlockRow: View {
     let agentId: String
@@ -26,9 +26,10 @@ struct WorkBlockRow: View {
     var body: some View {
         let wake = wake
         VStack(spacing: Spacing.x1) {
-            if let marker = wake?.marker {
-                Text(marker).font(.caption).foregroundStyle(.inkFaint).lineLimit(1)
-                    .accessibilityLabel("Reminder: \(marker)")
+            if let wake {
+                let name = { (id: String) in agents.agents[id]?.name ?? id }
+                Text(wake.header(name: name)).font(.caption).foregroundStyle(.inkFaint).lineLimit(1)
+                    .accessibilityLabel(wake.spoken(name: name))
             }
             StatusPill(kind: block.failed ? .failed : .worked, label: WorkFormat.worked(block), quiet: WorkFormat.facts(block),
                        spoken: WorkFormat.spoken(block), open: open, toggle: toggle, identifier: "thread-work") {
@@ -36,9 +37,6 @@ struct WorkBlockRow: View {
             }
             .matchedGeometryEffect(id: Self.flightId(block.id), in: flight)
             .frame(maxWidth: .infinity)
-            if let line = wake?.line(name: { agents.agents[$0]?.name ?? $0 }) {
-                Text(line).font(.caption2).foregroundStyle(.inkFaint).lineLimit(1)
-            }
         }
         .padding(.top, ThreadSpacing.gap)
     }

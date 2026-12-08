@@ -25,17 +25,6 @@ enum WorkFormat {
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// The usage an open pill ends on, as Thaali's tooltip words it: the tokens processed as its title, each part, then
-    /// plainly how many model calls and how many tool calls.
-    static func usage(_ block: WorkBlock) -> (title: String, lines: [[String]]) {
-        let usage = block.usage
-        return ("\(usage.total.formatted()) tokens processed", [
-            ["Read from cache \(usage.cacheRead.formatted())", "Written to cache \(usage.cacheWrite.formatted())",
-             "Read fresh \(usage.inputTokens.formatted())", "Written \(usage.outputTokens.formatted())"],
-            ["\(usage.calls.formatted()) model \(usage.calls == 1 ? "call" : "calls")", "\(block.toolCalls.formatted()) tool \(block.toolCalls == 1 ? "call" : "calls")"],
-        ])
-    }
-
     /// Who an arrival in a block is from, in words: "Reminder", "Hath's notice", or "Planner sent a message" (`name` of the
     /// sending agent's id).
     static func arrival(_ message: DurableMessage, name: (String) -> String) -> String {

@@ -17,7 +17,7 @@ enum StatusPillKind: Equatable {
 /// chevron when it opens; where the line does not fit, the facts drop before the words cut. Shut, it takes a tap across
 /// 44 pt though it is drawn 32. A tap opens it: a block grows out to the sides and down to the column's width, the live pill grows
 /// up over the thread with its face staying where it was; corners ease from the capsule to 18 pt and the content fades in
-/// under (or over) a hairline, which ends on its usage (WorkBody). It has no hold: a menu of figures is not a menu. Custom because Apple has no
+/// under (or over) a hairline (WorkBody). It has no hold: a menu of figures is not a menu. Custom because Apple has no
 /// status pill; the glass is the system's.
 struct StatusPill<Content: View>: View {
     /// Which way an open pill grows: down in the thread under its face, up over the thread above the composer.

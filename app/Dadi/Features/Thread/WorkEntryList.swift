@@ -3,7 +3,7 @@ import SwiftUI
 /// The entries of an open work block, oldest to newest, as flat rows on one leading edge: each model turn's thought, words
 /// and tool-call rows (thoughts inline, in order, never folded into a group), what reached the agent that is not a thread
 /// message (another agent's message, a reminder firing, Hath's notice) as a quiet arrival row, and where its work stopped on
-/// an error. A reminder that started the block is the thread's marker above its pill (WorkWake), not a row. No clock column:
+/// an error. What started the block is the thread's line above its pill (WorkWake), not a row. No clock column:
 /// the pill says how long it took.
 struct WorkEntryList: View {
     /// The agent whose work it is; a truncated result is fetched under its id.

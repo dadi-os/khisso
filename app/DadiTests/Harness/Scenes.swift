@@ -82,6 +82,7 @@ enum Scenes {
             Scene(name: "agentSheetFullDark", view: AnyView(AgentSheetHost(services: services, tall: true).preferredColorScheme(.dark)), wait: 5),
             Scene(name: "threadWorkOpen", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Worked for 30 seconds, 3 tool calls, 72 thousand tokens", shot: "threadWorkOpened", wait: 3)]),
             Scene(name: "threadWoken", view: AnyView(ScenarioHost(scenario: "normal", hath: "woken") { ShellHost(services: services, page: .thread("cse-431-specialist")) }), wait: 7),
+            Scene(name: "threadWokenDark", view: AnyView(ScenarioHost(scenario: "normal", hath: "woken") { ShellHost(services: services, page: .thread("cse-431-specialist")).preferredColorScheme(.dark) }), wait: 7),
             Scene(name: "workBlocksOpen", view: AnyView(WorkBlocksOpenHost(services: services)), wait: 3),
             Scene(name: "workBlocksOpenXXL", view: AnyView(WorkBlocksOpenHost(services: services).dynamicTypeSize(.accessibility2)), wait: 3),
             Scene(name: "pillLanding", view: AnyView(PillLandingHost(services: services)), wait: 3.5, steps: [

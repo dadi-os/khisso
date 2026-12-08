@@ -49,22 +49,6 @@ struct WorkBody: View, Equatable {
                 WorkEntryList(agentId: agentId, workId: block.id, entries: block.entries)
             }
             if live { LiveThinking(thought: thought) }
-            usage
         }
-    }
-
-    /// What the block's model calls moved, quietly at the end: the tokens processed, then each part and the calls.
-    private var usage: some View {
-        let usage = WorkFormat.usage(block)
-        return VStack(alignment: .leading, spacing: Spacing.x1) {
-            Text(usage.title).font(.caption.weight(.medium)).foregroundStyle(.inkMuted)
-            ForEach(usage.lines, id: \.self) { line in
-                Text(line.joined(separator: " · ")).font(.caption2).foregroundStyle(.inkFaint)
-            }
-        }
-        .monospacedDigit()
-        .padding(.top, Spacing.x1)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 }
