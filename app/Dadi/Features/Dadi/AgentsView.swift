@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// Agents, as a list that pins its live agents above it: an agent that starts working, waits or has unread replies leaves its
-/// row and flies up into the Now grid of glass tiles, and flies back into its place in the list when it is idle again. The grid
-/// is only there while someone is live (no placeholder); with nobody live the page is the plain list, and the Idle header
-/// appears only to divide the list from a grid above it. Under Reduce Motion the move is a cross-fade.
+/// Agents, as one list with the unread pinned above it: an agent with replies Ankur has not read leaves its row and flies up
+/// into the grid of glass tiles, and flies back into its place in the list once they are read. Nothing else pins: working and
+/// waiting agents stay in the list with the idle ones, in the same order, each saying what it is doing on its row. The grid
+/// is only there while something is unread (no placeholder), and the list under it has no header. Under Reduce Motion the
+/// move is a cross-fade.
 /// The page is one plain scroll (not a List: a List cell gives all its content one context menu, so tiles could not each be
 /// held). A tile or a row opens the agent's thread: beside the list where there is room, pushed where there is not (a thread
 /// not read ahead is read before it opens); tiles and rows are HoldCells: a hold lifts that cell on its card with its menu (Open
-/// Thread, Agent Details, Mark as Read, Stop), which replaced the List-only swipe. The title shares the bar with the search button (no filter: Ankur wants Now and Idle always); Talk to Dadi is the
+/// Thread, Agent Details, Mark as Read, Stop), which replaced the List-only swipe. The title shares the bar with the search button (no filter); Talk to Dadi is the
 /// tab bar's accessory, not this page.
 struct AgentsView: View {
     /// Every active agent, as the stores read them.
@@ -27,13 +28,11 @@ struct AgentsView: View {
     /// Marks an agent's thread read through its newest message.
     let markRead: (String) -> Void
 
-    /// The one left edge of the page: the list's margin, which the Idle header and the rows' avatars sit on with no inset of
-    /// their own, the width of the system's large-title margin on this phone (20 pt).
+    /// The one left edge of the page: the list's margin, the width of the system's large-title margin on this phone (20 pt).
     static let edge = Spacing.x5
-    /// How far the Idle section (its header and its rows together) sits inside that edge on both sides.
-    static let idleInset = Spacing.x2
-    /// The one gap between blocks: the bar's row to the Now tiles, and the last status line to the Idle header (each tile's
-    /// own 4 pt press padding makes both 20 pt to the ink).
+    /// How far the list's rows sit inside that edge on both sides.
+    static let rowInset = Spacing.x2
+    /// The one gap between blocks: the bar's row to the pinned tiles, and the tiles to the list's first row.
     static let sectionGap = Spacing.x4
 
     @State private var query = ""
@@ -60,15 +59,13 @@ struct AgentsView: View {
                     ProblemLabel(error).padding(.bottom, Spacing.x3)
                 }
                 ForEach(problems, id: \.self) { ProblemLabel($0).padding(.bottom, Spacing.x3) }
-                if !split.now.isEmpty {
-                    NowGrid(tiles: split.now, selected: widthClass == .regular ? selection : nil, pins: pins, moves: !reduceMotion, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
+                if !split.pinned.isEmpty {
+                    NowGrid(tiles: split.pinned, selected: widthClass == .regular ? selection : nil, pins: pins, moves: !reduceMotion, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
+                        .padding(.bottom, split.list.isEmpty ? 0 : Self.sectionGap)
                         .transition(.opacity)
                 }
-                if !split.rest.isEmpty {
-                    if !split.now.isEmpty { listHeader(split.rest.count).transition(.opacity) }
-                    ForEach(Array(split.rest.enumerated()), id: \.element.id) { index, entry in
-                        row(entry, last: index == split.rest.count - 1)
-                    }
+                ForEach(Array(split.list.enumerated()), id: \.element.id) { index, entry in
+                    row(entry, last: index == split.list.count - 1)
                 }
             }
             .padding(.horizontal, Self.edge)
@@ -83,7 +80,7 @@ struct AgentsView: View {
         .onChange(of: searching) { _, open in if !open { searchFocused = false } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .pinnedLeadingTitle("Agents")
-        .animation(reduceMotion ? .easeInOut(duration: 0.25) : Motion.reflow, value: "\(entries.map(\.id))\(split.now.map(\.id))")
+        .animation(reduceMotion ? .easeInOut(duration: 0.25) : Motion.reflow, value: "\(entries.map(\.id))\(split.pinned.map(\.id))")
         .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
             Button("Stop", role: .destructive) {
                 if let id = stopping?.id { Task { await agents.stop(agentId: id) } }
@@ -94,12 +91,6 @@ struct AgentsView: View {
             Text("Stops its work and its helper tasks.")
         }
         .sensoryFeedback(.caution, trigger: stopping?.id)
-    }
-
-    /// "Idle" with how many are listed under it, the count in the same text style.
-    private func listHeader(_ count: Int) -> some View {
-        SectionHeader(title: "Idle", count: "\(count)")
-            .padding(.horizontal, Self.idleInset)
     }
 
     /// The failed, empty and no-match states, as the system draws them.
@@ -122,21 +113,21 @@ struct AgentsView: View {
             } description: {
                 Text("Tell Dadi what you need. It lands with the agent who owns it, and its thread opens.")
             }
-        } else if split.now.isEmpty, split.rest.isEmpty, !query.isEmpty {
+        } else if split.pinned.isEmpty, split.list.isEmpty, !query.isEmpty {
             ContentUnavailableView.search(text: query)
         }
     }
 
-    /// One idle agent as a HoldCell: a tap opens its thread, a hold lifts the row on its card with its menu; a hairline under it as Thaali's rail rows.
+    /// One listed agent as a HoldCell: a tap opens its thread, a hold lifts the row on its card with its menu; a hairline under it as Thaali's rail rows.
     private func row(_ entry: AgentEntry, last: Bool) -> some View {
         HoldCell(action: { selection = entry.id }, menu: AgentHoldMenu.sections(entry, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })) {
             AgentRow(entry: entry)
                 .padding(.vertical, Spacing.x3)
-                .padding(.horizontal, Self.idleInset)
+                .padding(.horizontal, Self.rowInset)
                 .background(selection == entry.id && widthClass == .regular ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
         }
             .overlay(alignment: .bottom) {
-                if !last { Hairline().padding(.leading, Self.idleInset + 40 + Spacing.x4).padding(.trailing, Self.idleInset) }
+                if !last { Hairline().padding(.leading, Self.rowInset + 40 + Spacing.x4).padding(.trailing, Self.rowInset) }
             }
             .matchedGeometryEffect(id: reduceMotion ? "row \(entry.id)" : entry.id, in: pins, properties: .position)
             .transition(.opacity)

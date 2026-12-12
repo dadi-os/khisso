@@ -45,8 +45,10 @@ struct AgentSurfaceTests {
         }
         #expect(entry(Self.presence(.working, activity: "Reading piazza.com")).line == "Reading piazza.com")
         #expect(entry(Self.presence(.working)).line == "Working")
-        #expect(entry(Self.presence(.waiting, activity: "Waiting on a browser helper (piazza.com)")).line == "Waiting")
-        #expect(entry(.quiet).line.isEmpty, "an idle agent is in Now only for its unread replies, which its dot shows")
+        #expect(entry(Self.presence(.waiting, activity: "Waiting on a browser helper (piazza.com)")).line == "Waiting on a browser helper (piazza.com)")
+        #expect(entry(Self.presence(.waiting)).doing == "Waiting" && entry(.quiet).doing == nil)
+        #expect(entry(Self.presence(.working)).isBusy && !entry(Self.presence(.working)).isPinned, "working pins nothing")
+        #expect(entry(.quiet).line.isEmpty, "an idle agent with nothing unread has no line of its own")
     }
 
     @Test func wordsAReminderAndHowItRepeats() throws {

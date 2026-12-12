@@ -29,23 +29,32 @@ import Testing
         AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thread: thread)
     }
 
-    @Test func nowHoldsWhoWorksWaitsOrHasUnreadInThatOrder() throws {
+    @Test func onlyUnreadPinsAndEveryoneElseIsOneListNewestFirst() throws {
         let entries = [
             entry("idle-old", thread: try thread("idle-old", at: "2026-11-02T10:00:00-05:00")),
-            entry("unread", thread: try thread("unread", at: "2026-11-09T09:00:00-05:00", unread: 1)),
-            entry("waiting", .waiting), entry("working-b", .working), entry("working-a", .working),
+            entry("unread-old", thread: try thread("unread-old", at: "2026-11-08T09:00:00-05:00", unread: 1)),
+            entry("unread-working", .working, thread: try thread("unread-working", at: "2026-11-09T09:00:00-05:00", unread: 2)),
+            entry("waiting", .waiting), entry("working", .working, thread: try thread("working", at: "2026-11-05T10:00:00-05:00")),
             entry("idle-new", thread: try thread("idle-new", at: "2026-11-09T14:00:00-05:00")), entry("idle-none"),
         ]
         let split = AgentGroups.split(entries, matching: "")
-        #expect(split.now.map(\.id) == ["working-a", "working-b", "waiting", "unread"])
-        #expect(split.rest.map(\.id) == ["idle-new", "idle-old", "idle-none"])
+        #expect(split.pinned.map(\.id) == ["unread-working", "unread-old"], "working or waiting pins nothing; unread does, newest first")
+        #expect(split.list.map(\.id) == ["idle-new", "working", "idle-old", "idle-none", "waiting"])
     }
 
-    @Test func theSearchAndTheFilterNarrowBothHalves() throws {
-        let entries = [entry("alpha", .working), entry("alpine"), entry("beta", .working), entry("gamma")]
-        #expect(AgentGroups.split(entries, matching: " ALP ").now.map(\.id) == ["alpha"])
-        #expect(AgentGroups.split(entries, matching: " ALP ").rest.map(\.id) == ["alpine"])
-        #expect(AgentGroups.split(entries, matching: "zzz") == AgentGroups.Split(now: [], rest: []))
+    @Test func whatAnAgentIsDoingNeverMovesItsRow() throws {
+        func order(_ state: AgentState) throws -> [String] {
+            AgentGroups.split([entry("a", thread: try thread("a", at: "2026-11-09T14:00:00-05:00")), entry("b", state, thread: try thread("b", at: "2026-11-08T14:00:00-05:00")),
+                               entry("c", thread: try thread("c", at: "2026-11-07T14:00:00-05:00"))], matching: "").list.map(\.id)
+        }
+        #expect(try order(.idle) == ["a", "b", "c"] && order(.working) == ["a", "b", "c"] && order(.waiting) == ["a", "b", "c"])
+    }
+
+    @Test func theSearchNarrowsBothHalves() throws {
+        let entries = [entry("alpha", thread: try thread("alpha", at: "2026-11-09T14:00:00-05:00", unread: 1)), entry("alpine"), entry("beta", .working), entry("gamma")]
+        #expect(AgentGroups.split(entries, matching: " ALP ").pinned.map(\.id) == ["alpha"])
+        #expect(AgentGroups.split(entries, matching: " ALP ").list.map(\.id) == ["alpine"])
+        #expect(AgentGroups.split(entries, matching: "zzz") == AgentGroups.Split(pinned: [], list: []))
     }
 
     @Test func showsTheTimeTodayThenTheDay() throws {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// NowGrid is the glass grid of the agents that are working, waiting, have unread replies or leave something open. Few agents get
-/// large tiles, many get smaller ones, and the grid springs as agents start, finish and are read. A tap opens the agent's thread;
+/// NowGrid is the glass grid of the pinned agents: those with replies Ankur has not read, and nobody else (working or waiting
+/// pins nothing). Few agents get large tiles, many get smaller ones, and the grid springs as replies arrive and are read. A tap opens the agent's thread;
 /// a hold lifts the tile with its menu (HoldCell). Under Reduce Motion the grid reflows without the spring.
 struct NowGrid: View {
     let tiles: [AgentEntry]

@@ -1,7 +1,7 @@
 import Foundation
 
-/// AgentEntry is one active agent as the Agents page shows it: who it is, what Hath says it is doing (and thinking), the
-/// and its thread with Ankur when there is one. It is a snapshot the page builds from
+/// AgentEntry is one active agent as the Agents page shows it: who it is, what Hath says it is doing, and its thread
+/// with Ankur when there is one. It is a snapshot the page builds from
 /// the stores on each read; the page never keeps one.
 struct AgentEntry: Identifiable, Equatable {
     let id: String
@@ -15,36 +15,28 @@ struct AgentEntry: Identifiable, Equatable {
     /// How many replies Ankur has not read.
     var unread: Int { thread?.unread ?? 0 }
 
-    /// Whether the agent belongs in Now: it works or waits, or has replies Ankur has not read.
-    var isNow: Bool { presence.state == .working || presence.state == .waiting || unread > 0 }
+    /// Whether the agent is pinned above the list: only for replies Ankur has not read. Working or waiting pins nothing.
+    var isPinned: Bool { unread > 0 }
 
-    /// Now's order: working, then waiting, then the rest with unread replies.
-    var rank: Int {
-        switch presence.state {
-        case .working: return 0
-        case .waiting: return 1
-        case .idle: return 2
-        }
+    /// Whether the agent is working or waiting now, wherever it sits on the page.
+    var isBusy: Bool { presence.state == .working || presence.state == .waiting }
+
+    /// What a working or waiting agent is doing, in Hath's own sentence (`presence.activity`: "Reading piazza.com",
+    /// "Waiting on a browser helper (cse.msu.edu)"), else the state's word; nil at rest. The page has three states, idle,
+    /// working and waiting: a stopped agent reads as idle.
+    var doing: String? {
+        isBusy ? presence.activity ?? presence.state.label : nil
     }
 
-    /// The tile's one line under the name: what Hath says is in flight (its activity), else the state's
-    /// word; Waiting for the waiting agent (its target is in the hold menu's peek); "N unread" for an idle agent, which
-    /// is in Now only for its unread replies. The page has three states, idle, working and waiting: a stopped agent reads as idle. A working or waiting agent's state wins over its unread count.
+    /// A pinned tile's one line under the name: what the agent is doing while it works or waits, else "N unread".
     var line: String {
-        switch presence.state {
-        case .working:
-            return presence.activity ?? presence.state.label
-        case .waiting:
-            return presence.state.label
-        case .idle:
-            return unread > 0 ? "\(unread) unread" : ""
-        }
+        doing ?? (unread > 0 ? "\(unread) unread" : "")
     }
 
     /// Everything the tile's marks say, for VoiceOver: the name, the state, the line and whether replies are unread.
     var words: String {
         var parts = [name, presence.state.words]
-        if presence.state == .working || presence.state == .waiting, line != presence.state.label { parts.append(line) }
+        if let doing, doing != presence.state.label { parts.append(doing) }
         if unread > 0 { parts.append("unread replies") }
         return parts.joined(separator: ", ")
     }

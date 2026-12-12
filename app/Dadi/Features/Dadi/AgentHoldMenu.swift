@@ -1,6 +1,6 @@
 import Foundation
 
-/// AgentHoldMenu is the menu a hold on a Now tile or a list row opens, the same for both: the thread and the agent's details
+/// AgentHoldMenu is the menu a hold on a pinned tile or a list row opens, the same for both: the thread and the agent's details
 /// first, then Mark as Read while replies wait, then Stop while the agent works or waits (it asks first). This is the only place
 /// Stop lives: never in the agent's sheet.
 enum AgentHoldMenu {

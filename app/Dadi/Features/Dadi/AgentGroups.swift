@@ -1,22 +1,21 @@
 import Foundation
 
-/// How the Agents page sorts its agents: the split into Now and the list (narrowed only by search), and how a
-/// conversation's time reads.
+/// How the Agents page sorts its agents: the split into the pinned agents and the list (narrowed only by search), and how
+/// a conversation's time reads.
 enum AgentGroups {
-    /// What the page keeps of the agents: Now (working, waiting or unread) and the rest of the active agents.
+    /// What the page keeps of the agents: those pinned (replies Ankur has not read, and nothing else) and everyone else in
+    /// one list, working, waiting and idle together.
     struct Split: Equatable {
-        let now: [AgentEntry]
-        let rest: [AgentEntry]
+        let pinned: [AgentEntry]
+        let list: [AgentEntry]
     }
 
-
-    /// `entries` the search (a name holding `query`) keeps, split into Now, ordered by rank then name, and the rest,
-    /// the agents with a thread newest first, then those with none by name.
+    /// `entries` the search (a name holding `query`) keeps, split into the pinned and the list. Both are ordered one way:
+    /// the agents with a thread newest message first (by name on a tie), then those with none by name. What an agent is
+    /// doing is no part of the order, so nothing moves when it starts, waits or stops.
     static func split(_ entries: [AgentEntry], matching query: String) -> Split {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let kept = entries.filter { (needle.isEmpty || $0.name.lowercased().contains(needle)) }
-        let now = kept.filter(\.isNow).sorted { ($0.rank, $0.name) < ($1.rank, $1.name) }
-        let rest = kept.filter { !$0.isNow }.sorted { a, b in
+        let kept = entries.filter { (needle.isEmpty || $0.name.lowercased().contains(needle)) }.sorted { a, b in
             switch (a.thread, b.thread) {
             case let (x?, y?): x.lastAt != y.lastAt ? x.lastAt > y.lastAt : a.name < b.name
             case (_?, nil): true
@@ -24,7 +23,7 @@ enum AgentGroups {
             case (nil, nil): a.name < b.name
             }
         }
-        return Split(now: now, rest: rest)
+        return Split(pinned: kept.filter(\.isPinned), list: kept.filter { !$0.isPinned })
     }
 
     /// The heading of the day `date` falls on: "Today", "Yesterday", else the day itself ("Mon, Oct 26").
