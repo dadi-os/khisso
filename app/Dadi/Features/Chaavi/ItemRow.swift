@@ -21,7 +21,7 @@ struct ItemRow: View {
                 }
             }
             Spacer(minLength: Spacing.x2)
-            Text(item.usedAge()).font(.meta).foregroundStyle(item.isStale() ? AnyShapeStyle(.inkFaint) : AnyShapeStyle(.inkMuted)).monospacedDigit().accessibilityLabel(item.lastUsed.map { "Last used \(RelativeAge.spoken(item.usedAge()))" } ?? "Never used")
+            Text(item.usedAge()).font(.meta).foregroundStyle(item.isStale() ? AnyShapeStyle(.inkFaint) : AnyShapeStyle(.inkMuted)).monospacedDigit().accessibilityLabel(item.lastUsed.map { _ in "Last used \(RelativeAge.spoken(item.usedAge()))" } ?? "Never used")
         }
         .contentShape(.rect)
     }
