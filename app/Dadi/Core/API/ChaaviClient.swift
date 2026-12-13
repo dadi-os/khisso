@@ -9,22 +9,13 @@ struct ChaaviClient: Sendable {
     let client: ServiceClient
 
     /// `actor` names this caller to Chaavi (`X-Dadi-Actor`) so a use of a secret is recorded as made by it: the app is
-    /// `khisso`, the AutoFill extension `khisso-autofill`, the identity sync `khisso-sync`.
+    /// `khisso`, the AutoFill extension `khisso-autofill`.
     init(session: URLSession, actor: String = "khisso") {
         self.init(transport: Transport(session: session), actor: actor)
     }
 
     init(transport: Transport, actor: String = "khisso") {
         client = ServiceClient(transport: transport, baseURL: Self.baseURL, headers: ["X-Dadi-Actor": actor])
-    }
-
-    /// The same client, acting as `actor`.
-    func acting(as actor: String) -> ChaaviClient {
-        ChaaviClient(client: ServiceClient(transport: client.transport, baseURL: client.baseURL, headers: ["X-Dadi-Actor": actor]))
-    }
-
-    private init(client: ServiceClient) {
-        self.client = client
     }
 
     /// What GET /v1/events announces: the vault's items or folders changed, or one item's secret was used (which changes

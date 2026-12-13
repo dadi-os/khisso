@@ -13,9 +13,10 @@ struct CredentialIdentities: Sendable {
     let chaavi: ChaaviClient
 
     /// The identities for `items`: for each login with a password one per site it lists, with its username (its name when it
-    /// has none); one per site for a one-time code; and one per passkey in `passkeys` (by item id), whose key material is
-    /// not copied.
-    static func identities(for items: [ChaaviItem], passkeys: [String: ChaaviPasskey] = [:]) -> [any ASCredentialIdentity] {
+    /// has none); one per site for a one-time code; and one per passkey it lists, from the listing's credential id alone, so
+    /// no key is read and no use is recorded. The user handle is not listed, so it is empty here; the extension signs with the
+    /// stored passkey's own.
+    static func identities(for items: [ChaaviItem]) -> [any ASCredentialIdentity] {
         var identities: [any ASCredentialIdentity] = []
         for item in items where item.type == "login" {
             guard let login = item.login else { continue }
@@ -26,9 +27,9 @@ struct CredentialIdentities: Sendable {
             if login.hasTotp {
                 identities += hosts.map { ASOneTimeCodeCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: $0, type: .domain), label: item.name, recordIdentifier: item.id) }
             }
-            if let passkey = passkeys[item.id], let id = passkey.credentialID, let handle = passkey.userHandleBytes {
-                let userName = login.passkeys?.first { $0.rpId == passkey.rpId }?.userName ?? login.username ?? item.name
-                identities.append(ASPasskeyCredentialIdentity(relyingPartyIdentifier: passkey.rpId, userName: userName, credentialID: id, userHandle: handle, recordIdentifier: item.id))
+            for passkey in login.passkeys ?? [] {
+                guard let id = Data(base64Encoded: passkey.credentialId) else { continue }
+                identities.append(ASPasskeyCredentialIdentity(relyingPartyIdentifier: passkey.rpId, userName: passkey.userName ?? login.username ?? item.name, credentialID: id, userHandle: Data(), recordIdentifier: item.id))
             }
         }
         return identities
@@ -49,18 +50,8 @@ struct CredentialIdentities: Sendable {
             Self.log.error("code=autofill_vault_unread \(error.localizedDescription, privacy: .public)")
             return
         }
-        // A passkey's credential id is only served with its key, and serving it records a use; the sync reads it under its own name.
-        let reader = chaavi.acting(as: "khisso-sync")
-        var passkeys: [String: ChaaviPasskey] = [:]
-        for item in items where item.login?.passkeys?.isEmpty == false {
-            do {
-                passkeys[item.id] = try await reader.passkey(of: item.id)
-            } catch {
-                Self.log.error("code=autofill_passkey_unread item=\(item.id, privacy: .public) \(error.localizedDescription, privacy: .public)")
-            }
-        }
         do {
-            try await store.replaceCredentialIdentities(Self.identities(for: items, passkeys: passkeys))
+            try await store.replaceCredentialIdentities(Self.identities(for: items))
         } catch {
             Self.log.error("code=autofill_identities_not_saved \(error.localizedDescription, privacy: .public)")
         }

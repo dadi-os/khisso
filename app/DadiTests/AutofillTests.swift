@@ -71,13 +71,12 @@ import Testing
     }
 
     @Test func aPasskeyBecomesAnIdentityWithoutItsKey() throws {
-        let item = login("p1", "GitHub", "ankur", sites: ["github.com"], password: false, passkeys: [.init(rpId: "github.com", userName: "ankur@work")])
-        let passkey = ChaaviPasskey(credentialId: Data([1, 2, 3]).base64EncodedString(), rpId: "github.com", privateKey: "SECRET", userHandle: Data([9]).base64EncodedString(), signCount: 0, resident: true)
-        let identities = CredentialIdentities.identities(for: [item], passkeys: ["p1": passkey])
+        let item = login("p1", "GitHub", "ankur", sites: ["github.com"], password: false, passkeys: [.init(credentialId: Data([1, 2, 3]).base64EncodedString(), rpId: "github.com", userName: "ankur@work")])
+        let identities = CredentialIdentities.identities(for: [item])
         let identity = try #require(identities.first as? ASPasskeyCredentialIdentity)
         #expect(identities.count == 1)
         #expect(identity.relyingPartyIdentifier == "github.com" && identity.userName == "ankur@work" && identity.recordIdentifier == "p1")
-        #expect(identity.credentialID == Data([1, 2, 3]) && identity.userHandle == Data([9]))
+        #expect(identity.credentialID == Data([1, 2, 3]) && identity.userHandle == Data())
     }
 
     // MARK: Passkey assertion
@@ -125,8 +124,8 @@ import Testing
         #expect(login.username == nil && login.password == "pw")
         let passkey = try ServiceJSON.decoder.decode(ChaaviPasskey.self, from: Data(#"{"credentialId":"AQID","rpId":"github.com","privateKey":"AQID","userHandle":"","signCount":7,"resident":true}"#.utf8))
         #expect(passkey.credentialID == Data([1, 2, 3]) && passkey.signCount == 7 && passkey.userHandleBytes == Data())
-        let listed = try ServiceJSON.decoder.decode(ChaaviItem.self, from: Data(#"{"id":"1","name":"GitHub","favorite":false,"type":"login","login":{"username":"a","uris":[{"uri":"github.com"}],"hasPassword":true,"hasTotp":false,"passkeys":[{"rpId":"github.com","userName":"a","creationDate":"2026-01-01T00:00:00.000Z"}]}}"#.utf8))
-        #expect(listed.login?.passkeys == [.init(rpId: "github.com", userName: "a")])
+        let listed = try ServiceJSON.decoder.decode(ChaaviItem.self, from: Data(#"{"id":"1","name":"GitHub","favorite":false,"type":"login","login":{"username":"a","uris":[{"uri":"github.com"}],"hasPassword":true,"hasTotp":false,"passkeys":[{"credentialId":"AQID","rpId":"github.com","userName":"a","creationDate":"2026-01-01T00:00:00.000Z"}]}}"#.utf8))
+        #expect(listed.login?.passkeys == [.init(credentialId: "AQID", rpId: "github.com", userName: "a")])
         let older = try ServiceJSON.decoder.decode(ChaaviItem.self, from: Data(#"{"id":"1","name":"GitHub","favorite":false,"type":"login","login":{"uris":[],"hasPassword":true,"hasTotp":false}}"#.utf8))
         #expect(older.login?.passkeys == nil)
     }

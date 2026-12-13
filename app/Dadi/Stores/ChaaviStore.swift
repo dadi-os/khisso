@@ -186,7 +186,7 @@ final class ChaaviStore {
 
     /// Follows Chaavi's event stream until cancelled, replacing the AutoFill identities when it connects and on each change,
     /// whether or not the Chaavi page is open. A recorded use only reads the items again, for their last use: it changes
-    /// nothing AutoFill holds, and the sync's own passkey reads would otherwise announce themselves as uses without end.
+    /// nothing AutoFill holds, so the identities are not replaced.
     func follow() async {
         await ReconnectingStream(name: "Chaavi", open: chaavi.events).run(
             connected: {

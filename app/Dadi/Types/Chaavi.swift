@@ -20,6 +20,8 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
 
     /// A passkey a login holds, as listed: which site and which account. Its key and credential come from `ChaaviPasskey`.
     struct Passkey: Decodable, Sendable, Hashable {
+        /// The credential id, standard base64; a public identifier, listed so AutoFill's identities need no read of the key.
+        let credentialId: String
         let rpId: String
         let userName: String?
     }
@@ -89,7 +91,7 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
         }
 
         /// Who used it, as a name: "Browser helper", "Terminal helper", "Thaali", "Khisso", "Khisso AutoFill" (its own fill
-        /// from the credential list or QuickType), "Khisso sync"; "Unknown" when the caller did not say.
+        /// from the credential list or QuickType); "Unknown" when the caller did not say.
         var actor: String {
             guard let by else { return "Unknown" }
             if by == "khisso", how == "autofill" { return "Khisso AutoFill" }
@@ -99,7 +101,6 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
             case "thaali": return "Thaali"
             case "khisso": return "Khisso"
             case "khisso-autofill": return "Khisso AutoFill"
-            case "khisso-sync": return "Khisso sync"
             default: return by
             }
         }
