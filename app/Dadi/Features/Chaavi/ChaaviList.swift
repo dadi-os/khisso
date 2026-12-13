@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The vault as an inset grouped list on the field's ground, with no header (the bar's menu says what it shows): the items,
-/// favorites first. A tap opens an item (after Face ID), a hold lifts it with its menu, a swipe left deletes after asking.
+/// favorites first (or by when each was last used). A tap opens an item (after Face ID), a hold lifts it with its menu, a swipe left deletes after asking.
 /// Loading, an empty vault, no search match and an unreachable vault each have their own state.
 struct ChaaviList: View {
     let store: ChaaviStore
@@ -105,18 +105,17 @@ struct ChaaviList: View {
     /// Seven rows of the right shape for the list to redact while the vault loads.
     private static let placeholders = (0..<7).map { ChaaviItem(id: "placeholder-\($0)", name: "Vault item name", type: "login", login: .init(username: "username@example.com", uris: [], hasPassword: true, hasTotp: false)) }
 
-    /// Items matching the search across the vault, or the browsed folder's items of the chosen kind, favorites first, then by name.
+    /// Items matching the search across the vault, or the browsed folder's items of the chosen kind, in the store's order (favorites first by name, most recently used, or longest unused).
     static func shown(_ store: ChaaviStore, query: String) -> [ChaaviItem] {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
         let base = needle.isEmpty
             ? (store.kind == .all ? FolderTree.items(in: store.scope, folders: store.folders, items: store.items) : store.items.filter(store.kind.holds))
             : store.items
-        return base
-            .filter { item in
-                needle.isEmpty || item.name.lowercased().contains(needle)
-                    || (item.login?.username?.lowercased().contains(needle) ?? false)
-                    || (item.host?.lowercased().contains(needle) ?? false)
-            }
-            .sorted { ($0.favorite ? 0 : 1, $0.name.lowercased()) < ($1.favorite ? 0 : 1, $1.name.lowercased()) }
+        let matching = base.filter { item in
+            needle.isEmpty || item.name.lowercased().contains(needle)
+                || (item.login?.username?.lowercased().contains(needle) ?? false)
+                || (item.host?.lowercased().contains(needle) ?? false)
+        }
+        return store.order.sorted(matching)
     }
 }

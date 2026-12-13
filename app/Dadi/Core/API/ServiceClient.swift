@@ -61,13 +61,16 @@ enum ServiceJSON {
 struct ServiceClient: Sendable {
     let transport: Transport
     let baseURL: URL
+    /// Headers every request carries, such as Chaavi's `X-Dadi-Actor`.
+    let headers: [String: String]
 
     /// The session the transport sends through at this moment, read per request.
     private var session: URLSession { get throws { try transport.session() } }
 
-    init(transport: Transport, baseURL: URL) {
+    init(transport: Transport, baseURL: URL, headers: [String: String] = [:]) {
         self.transport = transport
         self.baseURL = baseURL
+        self.headers = headers
     }
 
     init(session: URLSession, baseURL: URL) {
@@ -247,6 +250,7 @@ struct ServiceClient: Sendable {
         var req = URLRequest(url: components.url!, timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue(UUID().uuidString.lowercased(), forHTTPHeaderField: "X-Request-Id")
+        for (name, value) in headers { req.setValue(value, forHTTPHeaderField: name) }
         return req
     }
 

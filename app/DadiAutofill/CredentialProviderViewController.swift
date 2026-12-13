@@ -10,7 +10,7 @@ import os
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     private static let log = Logger(subsystem: "com.dadi.khisso.autofill", category: "autofill")
 
-    private let chaavi = ChaaviClient(session: URLSession(configuration: .ephemeral))
+    private let chaavi = ChaaviClient(session: URLSession(configuration: .ephemeral), actor: "khisso-autofill")
     private let vault = VaultLock()
     private var model: AutofillModel?
 

@@ -8,17 +8,58 @@ struct ChaaviClient: Sendable {
 
     let client: ServiceClient
 
-    init(session: URLSession) {
-        self.init(transport: Transport(session: session))
+    /// `actor` names this caller to Chaavi (`X-Dadi-Actor`) so a use of a secret is recorded as made by it: the app is
+    /// `khisso`, the AutoFill extension `khisso-autofill`, the identity sync `khisso-sync`.
+    init(session: URLSession, actor: String = "khisso") {
+        self.init(transport: Transport(session: session), actor: actor)
     }
 
-    init(transport: Transport) {
-        client = ServiceClient(transport: transport, baseURL: Self.baseURL)
+    init(transport: Transport, actor: String = "khisso") {
+        client = ServiceClient(transport: transport, baseURL: Self.baseURL, headers: ["X-Dadi-Actor": actor])
     }
 
-    /// GET /v1/events: one element per change to the vault's items or folders.
-    func changes() async throws -> AsyncThrowingStream<Void, Error> {
-        try await client.changes("/v1/events")
+    /// The same client, acting as `actor`.
+    func acting(as actor: String) -> ChaaviClient {
+        ChaaviClient(client: ServiceClient(transport: client.transport, baseURL: client.baseURL, headers: ["X-Dadi-Actor": actor]))
+    }
+
+    private init(client: ServiceClient) {
+        self.client = client
+    }
+
+    /// What GET /v1/events announces: the vault's items or folders changed, or one item's secret was used (which changes
+    /// neither, so it needs no AutoFill resync).
+    enum Event: Sendable, Equatable {
+        case changed
+        case used(id: String)
+    }
+
+    /// GET /v1/events: one element per event. An event that is not a recognised use reads as a change, which makes the
+    /// store read the vault again.
+    func events() async throws -> AsyncThrowingStream<Event, Error> {
+        let lines = try await client.lines("/v1/events", idle: 45)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await line in lines where line.hasPrefix("data:") {
+                        continuation.yield(Self.event(from: line))
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// The event one `data:` line carries.
+    static func event(from line: String) -> Event {
+        struct Wire: Decodable { let type: String; let id: String? }
+        if let wire = try? JSONDecoder().decode(Wire.self, from: Data(line.dropFirst("data:".count).utf8)), wire.type == "used", let id = wire.id {
+            return .used(id: id)
+        }
+        return .changed
     }
 
     /// GET /v1/items.

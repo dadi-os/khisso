@@ -443,8 +443,8 @@ enum Fixtures {
         ]
     }
 
-    static func vault(_ id: String, _ name: String, user: String?, uri: String?, totp: Bool = false, fav: Bool = false, folder: String? = nil, type: String = "login", detail: [String: Any]? = nil, notes: Bool = false, updatedDaysAgo: Double = 20, password: Bool = true) -> [String: Any] {
-        var item: [String: Any] = ["id": id, "name": name, "favorite": fav, "folder_id": folder ?? NSNull(), "type": type, "has_notes": notes, "revision_date": ago(updatedDaysAgo * 1440),
+    static func vault(_ id: String, _ name: String, user: String?, uri: String?, totp: Bool = false, fav: Bool = false, folder: String? = nil, type: String = "login", detail: [String: Any]? = nil, notes: Bool = false, updatedDaysAgo: Double = 20, password: Bool = true, usedMinutesAgo: Double? = nil, usedBy: String? = nil, usedHow: String = "login") -> [String: Any] {
+        var item: [String: Any] = ["id": id, "lastUsed": usedMinutesAgo.map { ["at": ago($0), "by": usedBy ?? NSNull(), "how": usedHow] as [String: Any] } ?? NSNull(), "name": name, "favorite": fav, "folder_id": folder ?? NSNull(), "type": type, "has_notes": notes, "revision_date": ago(updatedDaysAgo * 1440),
          "login": type == "login" ? ["username": user ?? NSNull(), "uris": uri.map { [["uri": $0]] } ?? [], "has_password": password, "has_totp": totp] as [String: Any] : NSNull()]
         if type != "login", let detail { item[type] = detail }
         return item
@@ -474,10 +474,10 @@ enum Fixtures {
         default: break
         }
         return [
-            vault("i1", "LinkedIn", user: nil, uri: "linkedin.com", totp: true, fav: true, updatedDaysAgo: 54),
-            vault("i2", "MSU NetID", user: "desaia11", uri: "msu.edu", folder: "f1", updatedDaysAgo: 47),
-            vault("i3", "GitHub", user: nil, uri: "github.com", totp: true, folder: "f2", updatedDaysAgo: 47),
-            vault("i4", "Anthropic", user: "ankur@example.com", uri: "console.anthropic.com", folder: "f3", updatedDaysAgo: 9),
+            vault("i1", "LinkedIn", user: nil, uri: "linkedin.com", totp: true, fav: true, updatedDaysAgo: 54, usedMinutesAgo: 120, usedBy: "browser-helper:b1"),
+            vault("i2", "MSU NetID", user: "desaia11", uri: "msu.edu", folder: "f1", updatedDaysAgo: 47, usedMinutesAgo: 60 * 24 * 130, usedBy: "terminal-helper:t2", usedHow: "secret"),
+            vault("i3", "GitHub", user: nil, uri: "github.com", totp: true, folder: "f2", updatedDaysAgo: 47, usedMinutesAgo: 60 * 24 * 3, usedBy: "thaali", usedHow: "totp"),
+            vault("i4", "Anthropic", user: "ankur@example.com", uri: "console.anthropic.com", folder: "f3", updatedDaysAgo: 9, usedMinutesAgo: 25, usedBy: "khisso-autofill", usedHow: "login"),
             vault("i5", "Trello", user: nil, uri: "trello.com", updatedDaysAgo: 47),
             vault("i6", "Wi-Fi at home", user: nil, uri: nil, type: "note", notes: true, updatedDaysAgo: 49),
             vault("i7", "Apple Card", user: nil, uri: nil, type: "card", detail: ["brand": "Mastercard", "exp_month": "11", "exp_year": "2029", "has_number": true, "has_code": true]),

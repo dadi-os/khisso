@@ -3,7 +3,7 @@ import SwiftUI
 /// A vault item's popover, opened after Face ID: the type's glyph and the item's name centred (its site under them), its
 /// actions as a row of glass buttons (open the site, star, delete), then one card of its fields in the order a login reads
 /// (username, password, one-time code, the type's other secrets and plain fields, the website), its notes, the type's other
-/// details, and a quiet card of where it is filed and when it changed. Every field has its own copy button that answers in
+/// details, and a quiet card of what it is, where it is filed, when it was last used and by whom, and when it changed. Every field has its own copy button that answers in
 /// place with a check and a haptic; secrets show dots until one tap reveals them, and everything revealed is hidden again
 /// when the popover closes or the app leaves the screen. Copies stay on this device and clear after 90 s.
 struct ItemDetail: View {
@@ -139,6 +139,7 @@ struct ItemDetail: View {
         if let folder = store.folders.first(where: { $0.id == item.folderId })?.name {
             facts.append((label: "Folder", value: folder.split(separator: FolderTree.separator).joined(separator: " › ")))
         }
+        facts += current.usedFacts()
         if let changed = item.revisionDate { facts.append((label: "Updated", value: RelativeAge.text(changed, now: .now))) }
         return facts
     }

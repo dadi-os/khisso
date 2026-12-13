@@ -115,6 +115,57 @@ struct ChaaviPageTests {
     }
 }
 
+/// When and by whom an item was last used: what Chaavi serves, how it reads and how it orders the list.
+struct ChaaviUsageTests {
+    private let now = Date(timeIntervalSince1970: 1_795_000_000)
+
+    private func item(_ id: String, _ name: String, usedHoursAgo: Double? = nil, by: String? = "thaali", how: String = "reveal", favorite: Bool = false) -> ChaaviItem {
+        ChaaviItem(id: id, name: name, favorite: favorite, lastUsed: usedHoursAgo.map { .init(at: now.addingTimeInterval(-$0 * 3600), by: by, how: how) })
+    }
+
+    @Test func decodesLastUsedAndNull() throws {
+        let used = try ServiceJSON.decoder.decode(ChaaviItem.self, from: Data(#"{"id":"a","name":"A","favorite":false,"type":"note","lastUsed":{"at":"2026-11-02T18:11:52.486Z","by":"browser-helper:b1","how":"login"}}"#.utf8))
+        let never = try ServiceJSON.decoder.decode(ChaaviItem.self, from: Data(#"{"id":"b","name":"B","favorite":false,"type":"note","lastUsed":null}"#.utf8))
+        #expect(used.lastUsed?.by == "browser-helper:b1" && used.lastUsed?.how == "login")
+        #expect(never.lastUsed == nil)
+    }
+
+    @Test func namesTheActorAndTheUse() {
+        func used(_ by: String?, _ how: String = "login") -> ChaaviItem.LastUsed { .init(at: now, by: by, how: how) }
+        #expect(used("browser-helper:agent-7").actor == "Browser helper")
+        #expect(used("terminal-helper:a").actor == "Terminal helper")
+        #expect(used("thaali").actor == "Thaali")
+        #expect(used("khisso", "copy").actor == "Khisso")
+        #expect(used("khisso", "autofill").actor == "Khisso AutoFill")
+        #expect(used("khisso-autofill").actor == "Khisso AutoFill")
+        #expect(used(nil).actor == "Unknown")
+        #expect(used("thaali", "totp").action == "one-time code")
+    }
+
+    @Test func rowsAndFactsSayWhenOrNever() {
+        let used = item("a", "A", usedHoursAgo: 3, by: "browser-helper:x", how: "login")
+        #expect(used.usedAge(now: now) == "3h" && !used.isStale(now: now))
+        #expect(used.usedFacts(now: now).map(\.value) == ["3h ago", "Browser helper \u{B7} signed in"])
+        let never = item("b", "B")
+        #expect(never.usedAge(now: now) == "Never" && never.isStale(now: now))
+        #expect(never.usedFacts(now: now).map(\.value) == ["Never"])
+        #expect(item("c", "C", usedHoursAgo: 91 * 24).isStale(now: now))
+    }
+
+    @Test func ordersByRecentAndIdleWithNeverUsedAtTheEnds() {
+        let items = [item("1", "b", usedHoursAgo: 5), item("2", "a"), item("3", "c", usedHoursAgo: 1), item("4", "d", usedHoursAgo: 900)]
+        #expect(ChaaviStore.Order.recent.sorted(items).map(\.name) == ["c", "b", "d", "a"])
+        #expect(ChaaviStore.Order.idle.sorted(items).map(\.name) == ["a", "d", "b", "c"])
+        #expect(ChaaviStore.Order.name.sorted(items + [item("5", "z", favorite: true)]).map(\.name) == ["z", "a", "b", "c", "d"])
+    }
+
+    @Test func aUsedEventIsNotAChange() {
+        #expect(ChaaviClient.event(from: #"data: {"type":"used","id":"abc","at":"2026-12-13T10:00:00.000Z"}"#) == .used(id: "abc"))
+        #expect(ChaaviClient.event(from: #"data: {"type":"changed","at":"2026-12-13T10:00:00.000Z"}"#) == .changed)
+        #expect(ChaaviClient.event(from: "data: not json") == .changed)
+    }
+}
+
 /// A new item's body and form: every type Chaavi makes, its fields under the type's name, and a card checked as Chaavi checks it.
 struct NewItemTests {
     @Test func aTypesFieldsGoOutUnderItsName() throws {

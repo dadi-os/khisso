@@ -75,6 +75,51 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
         func has(_ field: String) -> Bool { flags.contains("has" + field.prefix(1).uppercased() + field.dropFirst()) }
     }
 
+    /// The last time an item's secret was used: when, by whom (the caller's `X-Dadi-Actor`, nil when it sent none) and how
+    /// (reveal, totp, login, card, passkey, secret, autofill or copy).
+    struct LastUsed: Decodable, Sendable, Hashable {
+        let at: Date
+        let by: String?
+        let how: String
+
+        init(at: Date, by: String? = nil, how: String = "reveal") {
+            self.at = at
+            self.by = by
+            self.how = how
+        }
+
+        /// Who used it, as a name: "Browser helper", "Terminal helper", "Thaali", "Khisso", "Khisso AutoFill" (its own fill
+        /// from the credential list or QuickType), "Khisso sync"; "Unknown" when the caller did not say.
+        var actor: String {
+            guard let by else { return "Unknown" }
+            if by == "khisso", how == "autofill" { return "Khisso AutoFill" }
+            switch by.split(separator: ":").first.map(String.init) ?? by {
+            case "browser-helper": return "Browser helper"
+            case "terminal-helper": return "Terminal helper"
+            case "thaali": return "Thaali"
+            case "khisso": return "Khisso"
+            case "khisso-autofill": return "Khisso AutoFill"
+            case "khisso-sync": return "Khisso sync"
+            default: return by
+            }
+        }
+
+        /// What the use did, in a word or two: "signed in", "one-time code", "copied".
+        var action: String {
+            switch how {
+            case "reveal": "revealed"
+            case "totp": "one-time code"
+            case "login": "signed in"
+            case "card": "card filled"
+            case "passkey": "passkey"
+            case "secret": "secret read"
+            case "autofill": "filled"
+            case "copy": "copied"
+            default: how
+            }
+        }
+    }
+
     let id: String
     let name: String
     let favorite: Bool
@@ -89,6 +134,8 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
     let hasNotes: Bool
     /// When the item was last changed.
     let revisionDate: Date?
+    /// The last use of its secret; nil when it has never been used (or Chaavi predates the record).
+    let lastUsed: LastUsed?
 
     private struct Key: CodingKey {
         let stringValue: String
@@ -98,7 +145,7 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
         init?(intValue: Int) { nil }
     }
 
-    init(id: String, name: String, favorite: Bool = false, folderId: String? = nil, type: String = "login", login: Login? = nil, detail: Detail? = nil, hasNotes: Bool = false, revisionDate: Date? = nil) {
+    init(id: String, name: String, favorite: Bool = false, folderId: String? = nil, type: String = "login", login: Login? = nil, detail: Detail? = nil, hasNotes: Bool = false, revisionDate: Date? = nil, lastUsed: LastUsed? = nil) {
         self.id = id
         self.name = name
         self.favorite = favorite
@@ -108,6 +155,7 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
         self.detail = detail
         self.hasNotes = hasNotes
         self.revisionDate = revisionDate
+        self.lastUsed = lastUsed
     }
 
     init(from decoder: Decoder) throws {
@@ -121,6 +169,7 @@ struct ChaaviItem: Decodable, Sendable, Hashable, Identifiable {
         detail = type == "login" ? nil : try item.decodeIfPresent(Detail.self, forKey: Key(type))
         hasNotes = try item.decodeIfPresent(Bool.self, forKey: Key("hasNotes")) ?? false
         revisionDate = try item.decodeIfPresent(Date.self, forKey: Key("revisionDate"))
+        lastUsed = try item.decodeIfPresent(LastUsed.self, forKey: Key("lastUsed"))
     }
 
     /// Every type Chaavi stores (`ItemType::ALL`), in the order Thaali's folder pane lists them.

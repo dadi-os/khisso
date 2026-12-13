@@ -50,6 +50,44 @@ final class ChaaviStore {
         }
     }
 
+    /// How the list is ordered: by name (favorites first), by most recent use, or by longest unused first.
+    enum Order: String, CaseIterable {
+        case name, recent, idle
+
+        /// The order as the menu names it.
+        var title: String {
+            switch self {
+            case .name: "Name"
+            case .recent: "Recently used"
+            case .idle: "Longest unused"
+            }
+        }
+
+        /// The SF Symbol the menu shows beside it.
+        var symbol: String {
+            switch self {
+            case .name: "textformat"
+            case .recent: "clock"
+            case .idle: "moon.zzz"
+            }
+        }
+
+        /// `items` in this order. Recent puts never-used last; idle puts them first, as the likeliest to clear out; ties and
+        /// the name order keep favorites first, then the name.
+        func sorted(_ items: [ChaaviItem]) -> [ChaaviItem] {
+            let byName = { (a: ChaaviItem, b: ChaaviItem) in (a.favorite ? 0 : 1, a.name.lowercased()) < (b.favorite ? 0 : 1, b.name.lowercased()) }
+            guard self != .name else { return items.sorted(by: byName) }
+            return items.sorted { a, b in
+                switch (a.lastUsed?.at, b.lastUsed?.at) {
+                case (nil, nil): return byName(a, b)
+                case (nil, _): return self == .idle
+                case (_, nil): return self == .recent
+                case (let x?, let y?): return x == y ? byName(a, b) : (self == .recent ? x > y : x < y)
+                }
+            }
+        }
+    }
+
     private let chaavi: ChaaviClient
     /// The AutoFill identities kept in step with the vault; nil keeps none (the harness and tests).
     private let identities: CredentialIdentities?
@@ -66,9 +104,12 @@ final class ChaaviStore {
     /// The folder being browsed; nil at the top.
     var scope: String? { didSet { remember?.set(scope, forKey: Self.scopeKey) } }
     var kind = Kind.all { didSet { remember?.set(kind.stored, forKey: Self.kindKey) } }
+    /// How the list is ordered.
+    var order = Order.name { didSet { remember?.set(order.rawValue, forKey: Self.orderKey) } }
 
     private static let scopeKey = "chaavi.scope"
     private static let kindKey = "chaavi.kind"
+    private static let orderKey = "chaavi.order"
 
     /// A store over `chaavi`; with `remember` it reopens the folder and kind the page was last left on; with `identities` it
     /// keeps the system's AutoFill identities in step with the vault while it follows Chaavi.
@@ -79,6 +120,7 @@ final class ChaaviStore {
         self.remember = remember
         scope = remember?.string(forKey: Self.scopeKey)
         kind = Kind(stored: remember?.string(forKey: Self.kindKey))
+        order = remember?.string(forKey: Self.orderKey).flatMap(Order.init(rawValue:)) ?? .name
     }
 
     /// Reads every item and folder.
@@ -142,17 +184,23 @@ final class ChaaviStore {
         await load()
     }
 
-    /// Follows Chaavi's change stream until cancelled, replacing the AutoFill identities when it connects and on each change,
-    /// whether or not the Chaavi page is open.
+    /// Follows Chaavi's event stream until cancelled, replacing the AutoFill identities when it connects and on each change,
+    /// whether or not the Chaavi page is open. A recorded use only reads the items again, for their last use: it changes
+    /// nothing AutoFill holds, and the sync's own passkey reads would otherwise announce themselves as uses without end.
     func follow() async {
-        await ReconnectingStream(name: "Chaavi", open: chaavi.changes).run(
+        await ReconnectingStream(name: "Chaavi", open: chaavi.events).run(
             connected: {
                 changes += 1
                 await syncIdentities()
             },
-            received: { _ in
-                changes += 1
-                await syncIdentities()
+            received: { event in
+                switch event {
+                case .changed:
+                    changes += 1
+                    await syncIdentities()
+                case .used:
+                    await load()
+                }
             }
         )
     }

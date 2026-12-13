@@ -49,10 +49,12 @@ struct CredentialIdentities: Sendable {
             Self.log.error("code=autofill_vault_unread \(error.localizedDescription, privacy: .public)")
             return
         }
+        // A passkey's credential id is only served with its key, and serving it records a use; the sync reads it under its own name.
+        let reader = chaavi.acting(as: "khisso-sync")
         var passkeys: [String: ChaaviPasskey] = [:]
         for item in items where item.login?.passkeys?.isEmpty == false {
             do {
-                passkeys[item.id] = try await chaavi.passkey(of: item.id)
+                passkeys[item.id] = try await reader.passkey(of: item.id)
             } catch {
                 Self.log.error("code=autofill_passkey_unread item=\(item.id, privacy: .public) \(error.localizedDescription, privacy: .public)")
             }
