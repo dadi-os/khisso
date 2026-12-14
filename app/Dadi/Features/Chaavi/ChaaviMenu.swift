@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Chaavi's one glass menu in the navigation bar: what the page shows and in what order (by name, most recently used, longest unused). The vault by kind with counts (all, favorites, logins,
+/// Chaavi's one glass menu in the navigation bar: what the page shows. The vault by kind with counts (all, favorites, logins,
 /// notes, the rest), then the folders, each one that holds folders a submenu that opens it or goes deeper. While a kind or a
 /// folder narrows the page the button turns prominent and names it. The lock is not here: it is the gate beside the list's title.
 struct ChaaviMenu: View {
@@ -24,14 +24,7 @@ struct ChaaviMenu: View {
     }
 
     var body: some View {
-        GlassMenu(title: "Vault", symbol: "line.3.horizontal.decrease", active: Self.narrowing(store) ?? (store.order == .name ? nil : store.order.title)) {
-            Section("Order") {
-                ForEach(ChaaviStore.Order.allCases, id: \.self) { order in
-                    Toggle(isOn: Binding { store.order == order } set: { _ in withAnimation(Motion.settle) { store.order = order } }) {
-                        Label(order.title, systemImage: order.symbol)
-                    }
-                }
-            }
+        GlassMenu(title: "Vault", symbol: "line.3.horizontal.decrease", active: Self.narrowing(store)) {
             Section {
                 ForEach([ChaaviStore.Kind.all, .favorites] + store.typesHeld.map(ChaaviStore.Kind.type), id: \.self) { kind in
                     Toggle(isOn: Binding { store.kind == kind && (kind != .all || store.scope == nil) } set: { _ in choose(kind, nil) }) {

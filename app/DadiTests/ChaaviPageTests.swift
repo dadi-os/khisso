@@ -115,7 +115,7 @@ struct ChaaviPageTests {
     }
 }
 
-/// When and by whom an item was last used: what Chaavi serves, how it reads and how it orders the list.
+/// When and by whom an item was last used: what Chaavi serves and how it reads.
 struct ChaaviUsageTests {
     private let now = Date(timeIntervalSince1970: 1_795_000_000)
 
@@ -150,13 +150,6 @@ struct ChaaviUsageTests {
         #expect(never.usedAge(now: now) == "Never" && never.isStale(now: now))
         #expect(never.usedFacts(now: now).map(\.value) == ["Never"])
         #expect(item("c", "C", usedHoursAgo: 91 * 24).isStale(now: now))
-    }
-
-    @Test func ordersByRecentAndIdleWithNeverUsedAtTheEnds() {
-        let items = [item("1", "b", usedHoursAgo: 5), item("2", "a"), item("3", "c", usedHoursAgo: 1), item("4", "d", usedHoursAgo: 900)]
-        #expect(ChaaviStore.Order.recent.sorted(items).map(\.name) == ["c", "b", "d", "a"])
-        #expect(ChaaviStore.Order.idle.sorted(items).map(\.name) == ["a", "d", "b", "c"])
-        #expect(ChaaviStore.Order.name.sorted(items + [item("5", "z", favorite: true)]).map(\.name) == ["z", "a", "b", "c", "d"])
     }
 
     @Test func aUsedEventIsNotAChange() {

@@ -105,7 +105,7 @@ struct ChaaviList: View {
     /// Seven rows of the right shape for the list to redact while the vault loads.
     private static let placeholders = (0..<7).map { ChaaviItem(id: "placeholder-\($0)", name: "Vault item name", type: "login", login: .init(username: "username@example.com", uris: [], hasPassword: true, hasTotp: false)) }
 
-    /// Items matching the search across the vault, or the browsed folder's items of the chosen kind, in the store's order (favorites first by name, most recently used, or longest unused).
+    /// Items matching the search across the vault, or the browsed folder's items of the chosen kind, in the list's one order: favorites first, then by name.
     static func shown(_ store: ChaaviStore, query: String) -> [ChaaviItem] {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
         let base = needle.isEmpty
@@ -116,6 +116,6 @@ struct ChaaviList: View {
                 || (item.login?.username?.lowercased().contains(needle) ?? false)
                 || (item.host?.lowercased().contains(needle) ?? false)
         }
-        return store.order.sorted(matching)
+        return matching.sorted { ($0.favorite ? 0 : 1, $0.name.lowercased()) < ($1.favorite ? 0 : 1, $1.name.lowercased()) }
     }
 }
