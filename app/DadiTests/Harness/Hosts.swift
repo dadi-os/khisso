@@ -688,14 +688,32 @@ struct RestoreHost: View {
 
 /// FixtureShell takes the app's window for the fixture shell when a debug build is launched with `-fixture` (the app's
 /// FixtureLaunch finds it by name): Home over the stubbed services on a thread or on the Agents list, for the phone bench.
+/// `thread:<mode>` opens the thread with Hath answering in that mode (`longdone`: a long thread whose last item is a
+/// Worked-for pill). On a simulator it also writes where the thread's end rests to `/tmp/khisso-end.log` four times a
+/// second (Drive.measureEnd), so a run of real drags can be read back.
 @objc(FixtureShell) final class FixtureShell: NSObject {
     @objc static func mount(_ page: String) {
         MainActor.assumeIsolated {
             guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return }
             AppOrientation.allow(.allButUpsideDown)
+            let parts = page.split(separator: ":").map(String.init)
+            if parts.count > 1 { HarnessState.hathOverride = parts[1] }
             let services = Services(session: PreviewHarness().session())
-            let shell = ShellHost(services: services, page: page == "thread" ? .thread("cse-431-specialist") : .dadi)
+            let shell = ShellHost(services: services, page: parts.first == "thread" ? .thread("cse-431-specialist") : .dadi)
             window.rootViewController = UIHostingController(rootView: AnyView(shell.environment(\.scenePhase, .active)))
+            #if targetEnvironment(simulator)
+            let log = "/tmp/khisso-end.log"
+            FileManager.default.createFile(atPath: log, contents: nil)
+            let began = Date()
+            Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
+                MainActor.assumeIsolated {
+                    guard let end = Drive.measureEnd(window), let handle = FileHandle(forWritingAtPath: log) else { return }
+                    handle.seekToEndOfFile()
+                    handle.write(Data(String(format: "%6.2f %@\n", Date().timeIntervalSince(began), end).utf8))
+                    handle.closeFile()
+                }
+            }
+            #endif
         }
     }
 }

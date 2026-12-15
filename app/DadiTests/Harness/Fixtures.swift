@@ -137,7 +137,7 @@ enum Fixtures {
         let mode = hathMode
         var main = presence("idle")
         switch mode {
-        case "working":
+        case "working", "emptyworking":
             main = presence("working", activity: "Reading cse.msu.edu", since: 4)
         case "waiting":
             main = presence("waiting", activity: "Waiting on efficiency-specialist and a browser helper (cse.msu.edu)", waitingOn: [["kind": "agent", "agent_id": "efficiency-specialist"], browserTarget], since: 6)
@@ -161,7 +161,8 @@ enum Fixtures {
     }
 
     static var messages: [[String: Any]] {
-        if hathMode == "long" {
+        if hathMode.hasPrefix("empty") { return [] }
+        if hathMode.hasPrefix("long") {
             let links = "Sources: https://cse.msu.edu/431/schedule/week-11/graph-algorithms-quiz-practice and [the syllabus](https://example.com/syllabus), also www.example.org/a, <https://example.net/x>, [mail](mailto:prof@msu.edu), `https://code.example`."
             let short = "Both pending charges are expected. The Spotify renewal lands on the 3rd and the gym is monthly, so nothing needs your attention before Friday."
             return (1...26).map { (n: Int) -> [String: Any] in
@@ -197,7 +198,7 @@ enum Fixtures {
     /// A page of /thread: everything, or in the long thread the newest dozen items with a cursor to the rest (View more).
     static func threadPage(before: String?) -> [String: Any] {
         let items = threadItems
-        guard hathMode == "long", items.count > 12 else { return ["items": items, "next_before": NSNull()] }
+        guard hathMode.hasPrefix("long"), items.count > 12 else { return ["items": items, "next_before": NSNull()] }
         return before == nil ? ["items": Array(items.suffix(12)), "next_before": "c1"] : ["items": Array(items.dropLast(12)), "next_before": NSNull()]
     }
 
@@ -208,11 +209,14 @@ enum Fixtures {
     /// The thread as /thread groups it, each block with its entries: each thread message, the finished work that answered
     /// Ankur's question (after his message 7), the work a reminder started after the agent's answer (after 8; another agent
     /// started it in `woken`), and the trailing block after the newest message, which the agent works in (`working`, its
-    /// call in flight on it) or finished (`idle`).
+    /// call in flight on it) or finished (`idle`, and `longdone` in the long thread, so a Worked-for pill is the last thing
+    /// in the thread). `empty` is an agent with no thread with Ankur; `emptyworking` the same agent at work, its running
+    /// block the thread's only item.
     static var threadItems: [[String: Any]] {
         let newest = messages.compactMap { $0["seq"] as? Int }.max()
-        let running = hathMode != "idle"
+        let running = !["idle", "longdone", "empty"].contains(hathMode)
         let inFlight: Any = running ? ["step": 3, "thinking": "The course page lists the quiz; next I check the lab slot.", "started_at": ago(2.9)] : NSNull()
+        if hathMode == "emptyworking" { return [workBlock("work-0", from: 4, to: nil, activeSeconds: 240, toolCalls: 22, running: true, entries: workEntries, inFlight: inFlight)] }
         return messages.flatMap { message -> [[String: Any]] in
             let seq = message["seq"] as? Int
             let item: [String: Any] = ["type": "message", "message": message.merging(["id": "m\(seq ?? 0)"]) { first, _ in first }]

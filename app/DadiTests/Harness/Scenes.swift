@@ -21,6 +21,8 @@ struct Step {
     var typing: String?
     let shot: String
     var wait: TimeInterval = 1.5
+    /// Something done to the window in place of a tap or typing (a scroll, giving up the keyboard).
+    var act: (@MainActor (UIWindow) -> Void)?
 }
 
 enum Scenes {
@@ -28,6 +30,18 @@ enum Scenes {
     @MainActor
     static func someday(_ services: Services, planner: String = "busy", online: Bool = true, action: SomedayAction = .none) -> some View {
         ClockHost(hour: 13) { ScenarioHost(scenario: "normal", planner: planner) { SomedayHost(services: services, online: online, action: action) } }
+    }
+
+    /// A thread taken through the states its end must hold in: the keyboard up, the keyboard down again, scrolled to its top
+    /// and back to its end, a shot at each.
+    @MainActor
+    static func threadEndSteps(_ name: String) -> [Step] {
+        [
+            Step(tap: "", typing: "Check the quiz date", shot: "\(name)Keyboard", wait: 2.5),
+            Step(tap: "", shot: "\(name)KeyboardDown", wait: 2.5, act: { $0.endEditing(true) }),
+            Step(tap: "", shot: "\(name)Top", wait: 2, act: { Drive.scrollThread($0, toEnd: false) }),
+            Step(tap: "", shot: "\(name)Back", wait: 2.5, act: { Drive.scrollThread($0, toEnd: true) }),
+        ]
     }
 
     @MainActor
@@ -53,6 +67,12 @@ enum Scenes {
             Scene(name: "threadMenu", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Thread menu", shot: "threadMenuOpen", wait: 1.5)]),
             Scene(name: "threadSearch", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7, steps: [Step(tap: "Thread menu", shot: "threadSearchMenu", wait: 1), Step(tap: "Search in thread", shot: "threadSearchOpen", wait: 1.5), Step(tap: "", typing: "quiz", shot: "threadSearchTyped", wait: 1.5)]),
             Scene(name: "thread", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist")))),
+            Scene(name: "threadPillLast", view: AnyView(ScenarioHost(scenario: "normal", hath: "idle") { ShellHost(services: services, page: .thread("cse-431-specialist")) }), wait: 7, steps: threadEndSteps("threadPillLast")),
+            Scene(name: "threadPillLastLong", view: AnyView(ScenarioHost(scenario: "normal", hath: "longdone") { ShellHost(services: services, page: .thread("cse-431-specialist")) }), wait: 7, steps: threadEndSteps("threadPillLastLong")),
+            Scene(name: "threadPillLastDark", view: AnyView(ScenarioHost(scenario: "normal", hath: "longdone") { ShellHost(services: services, page: .thread("cse-431-specialist")).preferredColorScheme(.dark) }), wait: 7),
+            Scene(name: "threadEmpty", view: AnyView(ScenarioHost(scenario: "normal", hath: "empty") { ShellHost(services: services, page: .thread("cse-431-specialist")) }), wait: 7),
+            Scene(name: "threadEmptyWorking", view: AnyView(ScenarioHost(scenario: "normal", hath: "emptyworking") { ShellHost(services: services, page: .thread("cse-431-specialist")) }), wait: 7),
+            Scene(name: "threadEmptyWorkingDark", view: AnyView(ScenarioHost(scenario: "normal", hath: "emptyworking") { ShellHost(services: services, page: .thread("cse-431-specialist")).preferredColorScheme(.dark) }), wait: 7),
             Scene(name: "somedayAsked", view: AnyView(someday(services, action: .ask)), wait: 9),
             Scene(name: "somedaySendFailed", view: AnyView(someday(services, planner: "sendfail", action: .ask)), wait: 4.6),
             Scene(name: "somedayEmpty", view: AnyView(someday(services, planner: "empty")), wait: 6),

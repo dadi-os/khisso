@@ -45,11 +45,16 @@ final class ThreadScroller: NSObject {
         ScrollViewProbe { [weak self] view in
             guard let self else { return }
             let first = scrollView == nil
-            scrollView = view
+            drive(view)
             if first { DispatchQueue.main.async { [weak self] in self?.reveal?() } }
         }
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
+    }
+
+    /// Makes `view` the scroll view this scroller drives: the one the probe found, or a test's own.
+    func drive(_ view: UIScrollView) {
+        scrollView = view
     }
 
     /// Scrolls to the end of the thread: over ``duration`` on an ease-out curve, or at once when `animated` is false (Reduce
@@ -109,8 +114,36 @@ final class ThreadScroller: NSObject {
             if Self.distanceToEnd(old) <= Self.slack || old.contentInsets.bottom != new.contentInsets.bottom { drifted = true }
             return
         }
-        guard Self.distanceToEnd(old) <= Self.slack else { return }
+        guard Self.distanceToEnd(old) <= Self.slack else {
+            if awaiting != nil { followOnceStill() }
+            return
+        }
         land(view)
+    }
+
+    /// Set while the list rests away from an end that is still moving (the keyboard or the dock mid-animation as the list came
+    /// to rest, a row still easing shut as its hold ended): how near the end it must rest, once the end is still, to be
+    /// carried there, and whether over ``duration`` or at once. Nil otherwise.
+    private var awaiting: (within: CGFloat, animated: Bool)?
+    /// The look that runs once the end has stopped moving (`followOnceStill`).
+    private var stillCheck: DispatchWorkItem?
+    /// How long the end must have been still before the list is looked at again.
+    static let stillFor: TimeInterval = 0.15
+
+    /// Looks again once the end has been still for a moment, and carries the list there if it now rests near enough.
+    /// Following each step of the end's own animation would move the list toward an end that is still coming to meet it, so
+    /// the list would pass it and come back.
+    private func followOnceStill() {
+        stillCheck?.cancel()
+        let check = DispatchWorkItem { [weak self] in
+            guard let self, let wanted = awaiting, let view = scrollView else { return }
+            awaiting = nil
+            guard link == nil, holds == 0, !view.isTracking, !view.isDecelerating else { return }
+            let short = Self.bottom(of: view) - view.contentOffset.y
+            if short != 0, short <= wanted.within { toBottom(animated: wanted.animated) }
+        }
+        stillCheck = check
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.stillFor, execute: check)
     }
 
     /// Where the list was, and how tall its content, when older history began to be put above it (`keepPlace`).
@@ -131,17 +164,31 @@ final class ThreadScroller: NSObject {
     /// Leaves the list where it is for `duration` while a row eases its height open or closed. Following the end on every frame
     /// of that transition re-pinned the offset as the content grew, which moved the content again, so the list never settled
     /// (the app never went idle); the opened row stays where Ankur tapped it instead, and the end is followed again after.
+    /// Nothing else moves the list once the transition is over, and the row may still be easing as the hold ends, so the
+    /// list is looked at once the end is still: resting within a row of the end (the last pill shut again, which left it
+    /// 11 to 15 pt short with the pill's foot in the bar's fade), it is carried there over ``duration``.
     func hold(for duration: TimeInterval) {
         holds += 1
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in self?.holds -= 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in
+            guard let self else { return }
+            holds -= 1
+            guard holds == 0 else { return }
+            awaiting = (Self.slack, true)
+            followOnceStill()
+        }
     }
 
     /// Called when the list comes to rest: an end that moved under the finger is followed now, over ``duration`` (at once when
-    /// `animated` is false), if the list stopped near it.
+    /// `animated` is false), if the list stopped near it. The end may still be moving then: a keyboard dragged away keeps
+    /// falling after the finger lifts, and the dock is still expanding, so the list can look out of reach of an end that is
+    /// on its way to it (measured: 212 pt from the end as the list came to rest, 40 pt once the keyboard was down, the last
+    /// pill left under the composer). So when it is out of reach it is looked at once more when the inset has stopped moving.
     func settled(animated: Bool) {
+        stillCheck?.cancel()
+        awaiting = nil
         guard drifted, let view = scrollView else { return }
         drifted = false
-        if Self.bottom(of: view) - view.contentOffset.y <= Self.reach { toBottom(animated: animated) }
+        if Self.bottom(of: view) - view.contentOffset.y <= Self.reach { toBottom(animated: animated) } else { awaiting = (Self.reach, animated) }
     }
 
     /// How far `geometry` rests from the end of its content, past the bottom inset.
