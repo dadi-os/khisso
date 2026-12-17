@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The entries of an open work block, oldest to newest, as flat rows on one leading edge: each model turn's thought, words
 /// and tool-call rows (thoughts inline, in order, never folded into a group), what reached the agent that is not a thread
-/// message (another agent's message, a reminder firing, Hath's notice) as a quiet arrival row, and where its work stopped on
+/// message (another agent's message, a reminder firing, one of Hath's reports) as a quiet arrival row, and where its work stopped on
 /// an error. What started the block is the thread's line above its pill (WorkWake), not a row. No clock column:
 /// the pill says how long it took.
 struct WorkEntryList: View {
@@ -64,7 +64,7 @@ private struct TurnBlock: View {
 }
 
 /// Something that reached the agent while it worked, in order with the thoughts and calls around it and quieter than the
-/// agent's own words: who sent it ("Planner sent a message", "Reminder", "Hath's notice") over a faint excerpt cut to three
+/// agent's own words: who sent it ("Planner sent a message", "Reminder", "Helper reported") over a faint excerpt cut to three
 /// lines with Read more (ThoughtRow, quiet), so another agent's long draft never reads as this agent's words or its reply.
 private struct ArrivalRow: View {
     let message: DurableMessage
@@ -74,10 +74,9 @@ private struct ArrivalRow: View {
     var body: some View {
         let from = WorkFormat.arrival(message) { agents.agents[$0]?.name ?? $0 }
         VStack(alignment: .leading, spacing: Spacing.x1) {
-            Label { Text(from) } icon: { Image(systemName: "tray.and.arrow.down").accessibilityHidden(true) }
-                .labelStyle(.titleAndIcon)
+            Text(from)
                 .font(.caption)
-                .foregroundStyle(.inkFaint)
+                .foregroundStyle(message.kind == .failure ? WorkFormat.failureTint : .inkFaint)
             ThoughtRow(text: message.content, quiet: true)
         }
         .accessibilityElement(children: .contain)

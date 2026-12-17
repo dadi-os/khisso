@@ -1,14 +1,14 @@
 import Foundation
 
-/// WorkWake is what started a work block (finished in the thread, or carried by the live pill) when Ankur did not: a reminder firing, another agent's message, or Hath's
-/// notice, read from the block's first entry only (Thaali's wake.ts; the rule is "Wake-cause line (Thaali and Khisso)" in
+/// WorkWake is what started a work block (finished in the thread, or carried by the live pill) when Ankur did not: a reminder firing, another agent's message, or one of Hath's
+/// reports, read from the block's first entry only (Thaali's wake.ts; the rule is "Wake-cause line (Thaali and Khisso)" in
 /// Thaali's README). Whatever the cause, it is one line directly above the block's pill and nowhere else: never under the
 /// pill, never inside it. A block that follows Ankur's own message was woken by it, and one whose first entries are on a
 /// page not read yet is not known; neither has a line. Each block is read on its own, so consecutive wakes each carry theirs.
 enum WorkWake: Equatable {
     case reminder(title: String?)
     case agent(String)
-    case notice
+    case report(MessageKind, content: String)
 
     /// What woke `block`, or nil when Ankur's message did (`afterAnkur`) or its first entry is not held.
     static func of(_ block: WorkBlock, afterAnkur: Bool) -> WorkWake? {
@@ -18,9 +18,9 @@ enum WorkWake: Equatable {
         case .reminder:
             let title = message.reminderTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return .reminder(title: title.isEmpty ? nil : title)
-        case .notice:
-            return .notice
-        default:
+        case .helperResult, .toolResult, .watch, .failure:
+            return .report(message.kind!, content: message.content)
+        case .message, .utterance, nil:
             return message.fromAgentId.map { .agent($0) }
         }
     }
@@ -32,13 +32,18 @@ enum WorkWake: Equatable {
         return of(block, afterAnkur: after?.fromUser == true)
     }
 
+    /// Whether Hath stopped the agent's work: the line is then tinted (WorkFormat.failureTint).
+    var isFailure: Bool {
+        if case .report(.failure, _) = self { true } else { false }
+    }
+
     /// The line above the pill: a reminder's title or "Reminder", "Woken by statement-helper" (the agent named by `name`),
-    /// or "Woken by Hath".
+    /// "Helper reported", "Tool result", "Wait timed out", or "Stopped: <reason>".
     func header(name: (String) -> String) -> String {
         switch self {
         case .reminder(let title): title ?? "Reminder"
         case .agent(let id): "Woken by \(name(id))"
-        case .notice: "Woken by Hath"
+        case .report(let kind, let content): kind == .failure ? "\(WorkFormat.reportWords(kind)): \(WorkFormat.failureReason(content))" : WorkFormat.reportWords(kind)
         }
     }
 

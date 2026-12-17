@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// The words a thread's work blocks and their entries use.
 enum WorkFormat {
@@ -25,15 +25,35 @@ enum WorkFormat {
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// Who an arrival in a block is from, in words: "Reminder", "Hath's notice", or "Planner sent a message" (`name` of the
+    /// Who an arrival in a block is from, in words: "Reminder", "Helper reported", "Stopped", or "Planner sent a message" (`name` of the
     /// sending agent's id).
     static func arrival(_ message: DurableMessage, name: (String) -> String) -> String {
         switch message.kind {
         case .reminder: "Reminder"
-        case .notice: "Hath's notice"
-        default: message.fromAgentId.map { "\(name($0)) sent a message" } ?? "A message arrived"
+        case .helperResult, .toolResult, .watch, .failure: reportWords(message.kind!)
+        case .message, .utterance, nil: message.fromAgentId.map { "\(name($0)) sent a message" } ?? "A message arrived"
         }
     }
+
+    /// What each of Hath's reports is called in the thread; a failure's reason follows it in the wake line.
+    static func reportWords(_ kind: MessageKind) -> String {
+        switch kind {
+        case .helperResult: "Helper reported"
+        case .toolResult: "Tool result"
+        case .watch: "Wait timed out"
+        case .failure: "Stopped"
+        case .message, .reminder, .utterance: ""
+        }
+    }
+
+    /// A failure's reason cut to its first line, at most 120 characters (the whole of it is in the block).
+    static func failureReason(_ content: String) -> String {
+        let line = (content.split(separator: "\n", omittingEmptySubsequences: false).first.map(String.init) ?? "").trimmingCharacters(in: .whitespaces)
+        return line.count > 120 ? String(line.prefix(119)).trimmingCharacters(in: .whitespaces) + "…" : line
+    }
+
+    /// The muted red a failure reads in: its words only, never a fill, badge or icon.
+    static let failureTint = Color.danger.mix(with: .inkFaint, by: 0.38)
 
     /// A token count in a few figures: "820", "2.4k", "24k", "1.2M"; `spoken` says it in words ("24 thousand").
     static func tokens(_ n: Int, spoken: Bool = false) -> String {

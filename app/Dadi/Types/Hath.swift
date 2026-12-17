@@ -35,13 +35,25 @@ struct ThreadReadRequest: Encodable, Sendable {
     let seq: Int
 }
 
-/// What a message is: `notice` is Hath's note to an agent, `reminder` a reminder firing (the agent to itself) and
-/// `utterance` Ankur's words to the router.
+/// What a message is: `reminder` a reminder firing (the agent to itself), `utterance` Ankur's words to the router, and
+/// Hath's reports to an agent: `helperResult` a helper's answer, `toolResult` a tool's late result, `watch` a wait that
+/// timed out, `failure` where its work stopped (its content is the reason).
 enum MessageKind: String, Decodable, Sendable, Hashable {
     case message
-    case notice
     case reminder
     case utterance
+    case helperResult = "helper_result"
+    case toolResult = "tool_result"
+    case watch
+    case failure
+
+    /// Whether this is one of Hath's reports rather than a message in the thread.
+    var isReport: Bool {
+        switch self {
+        case .helperResult, .toolResult, .watch, .failure: true
+        case .message, .reminder, .utterance: false
+        }
+    }
 }
 
 /// One durable message in a human thread, from GET /agents/:id/messages.
@@ -53,7 +65,7 @@ struct DurableMessage: Decodable, Sendable, Hashable, Identifiable {
     /// Nil when it was sent to Ankur.
     let toAgentId: String?
     let content: String
-    /// Hath's own notes and reminder firings are not part of the thread; a message is `message` or absent.
+    /// Hath's reports and reminder firings are not part of the thread; a message is `message` or absent.
     let kind: MessageKind?
     /// A reminder firing's plain title ("Weekly content batch"); nil when it has none and on every other kind.
     var reminderTitle: String? = nil

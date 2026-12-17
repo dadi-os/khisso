@@ -41,7 +41,7 @@ struct WorkTurn: Decodable, Sendable, Hashable {
 }
 
 /// Something that reached the agent in a block that is not a thread message: another agent's message, a reminder firing,
-/// Hath's notice.
+/// one of Hath's reports.
 struct WorkArrival: Decodable, Sendable, Hashable {
     let ord: Int
     let at: Date

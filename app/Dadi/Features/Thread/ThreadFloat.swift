@@ -73,7 +73,7 @@ struct ThreadFloat: View {
                 VStack(spacing: Spacing.x1) {
                     if let wake, carried != nil {
                         let name = { (id: String) in agents.agents[id]?.name ?? id }
-                        Text(wake.header(name: name)).font(.caption).foregroundStyle(.inkFaint).lineLimit(1)
+                        Text(wake.header(name: name)).font(.caption).foregroundStyle(wake.isFailure ? WorkFormat.failureTint : .inkFaint).lineLimit(1)
                             .accessibilityLabel(wake.spoken(name: name))
                             .transition(.opacity)
                     }

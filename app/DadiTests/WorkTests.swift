@@ -243,7 +243,12 @@ struct WorkEntriesTests {
         #expect(WorkWake.of(try woken(by: arrival(.reminder, title: " Pay rent ")), afterAnkur: false)?.header { $0 } == "Pay rent")
         #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.header { $0 } == "Reminder")
         #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: false)?.header { $0 == "statement-helper" ? "Statements" : $0 } == "Woken by Statements")
-        #expect(WorkWake.of(try woken(by: arrival(.notice, from: nil)), afterAnkur: false)?.header { $0 } == "Woken by Hath")
+        func header(_ kind: MessageKind) throws -> String? { WorkWake.of(try woken(by: arrival(kind, from: nil)), afterAnkur: false)?.header { $0 } }
+        #expect(try header(.helperResult) == "Helper reported")
+        #expect(try header(.toolResult) == "Tool result")
+        #expect(try header(.watch) == "Wait timed out")
+        #expect(try header(.failure) == "Stopped: Pay rent: the note")
+        #expect(WorkWake.of(try woken(by: arrival(.failure, from: nil)), afterAnkur: false)?.isFailure == true)
         #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.spoken { $0 } == "Reminder: Reminder")
         #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: true) == nil, "Ankur's message woke it")
         #expect(WorkWake.of(try woken(by: arrival(.message), ord: 3), afterAnkur: false) == nil, "its first entries are not read yet")
