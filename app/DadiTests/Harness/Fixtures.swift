@@ -137,7 +137,7 @@ enum Fixtures {
         let mode = hathMode
         var main = presence("idle")
         switch mode {
-        case "working", "emptyworking":
+        case "working", "emptyworking", "wokenlong":
             main = presence("working", activity: "Reading cse.msu.edu", since: 4)
         case "waiting":
             main = presence("waiting", activity: "Waiting on efficiency-specialist and a browser helper (cse.msu.edu)", waitingOn: [["kind": "agent", "agent_id": "efficiency-specialist"], browserTarget], since: 6)
@@ -209,19 +209,21 @@ enum Fixtures {
     /// The thread as /thread groups it, each block with its entries: each thread message, the finished work that answered
     /// Ankur's question (after his message 7), the work a reminder started after the agent's answer (after 8; another agent
     /// started it in `woken`), and the trailing block after the newest message, which the agent works in (`working`, its
-    /// call in flight on it) or finished (`idle`, and `longdone` in the long thread, so a Worked-for pill is the last thing
-    /// in the thread). `empty` is an agent with no thread with Ankur; `emptyworking` the same agent at work, its running
+    /// call in flight on it) or finished (`idle`, `waiting`, as Hath runs a block only while its agent works, and `longdone`
+    /// in the long thread, so a Worked-for pill is the last thing in the thread). In `wokenlong` an agent with a long name
+    /// started both the block after 8 and the trailing one, so the cause line is far wider than the pill under it. `empty` is an agent with no thread with Ankur; `emptyworking` the same agent at work, its running
     /// block the thread's only item.
     static var threadItems: [[String: Any]] {
         let newest = messages.compactMap { $0["seq"] as? Int }.max()
-        let running = !["idle", "longdone", "empty"].contains(hathMode)
+        let running = !["idle", "longdone", "empty", "waiting"].contains(hathMode)
         let inFlight: Any = running ? ["step": 3, "thinking": "The course page lists the quiz; next I check the lab slot.", "started_at": ago(2.9)] : NSNull()
         if hathMode == "emptyworking" { return [workBlock("work-0", from: 4, to: nil, activeSeconds: 240, toolCalls: 22, running: true, entries: workEntries, inFlight: inFlight)] }
         return messages.flatMap { message -> [[String: Any]] in
             let seq = message["seq"] as? Int
             let item: [String: Any] = ["type": "message", "message": message.merging(["id": "m\(seq ?? 0)"]) { first, _ in first }]
             if seq == newest {
-                return [item, workBlock("work-\(seq ?? 0)", from: 4, to: running ? nil : 0.5, activeSeconds: 240, toolCalls: 22, running: running, entries: workEntries, inFlight: inFlight)]
+                return [item, workBlock("work-\(seq ?? 0)", from: 4, to: running ? nil : 0.5, activeSeconds: 240, toolCalls: 22, running: running,
+                                        entries: hathMode == "wokenlong" ? workEntriesWoken + workEntries.map { $0.merging(["ord": ($0["ord"] as? Int ?? 0) + 2]) { _, new in new } } : workEntries, inFlight: inFlight)]
             }
             switch seq {
             case 7: return [item, workBlock("work-7", from: 9, to: 8.5, activeSeconds: 30, toolCalls: 3, entries: workEntriesPast)]
@@ -256,8 +258,9 @@ enum Fixtures {
         var firing = workMessage("n3", seq: 11, kind: "reminder", from: "cse-431-specialist", to: "cse-431-specialist", "Weekly course review: check the due dates on the course page and note any change.", at: 6)
         firing["reminder_title"] = "Weekly course review"
         let note = workMessage("n4", seq: 11, kind: "message", from: "efficiency-specialist", to: "cse-431-specialist", "Ankur moved his Thursday lab to Friday; check the quiz prep still fits.", at: 6)
+            .merging(hathMode == "wokenlong" ? ["from_agent_id": "international-student-services-coordination-specialist"] : [:]) { _, new in new }
         return [
-            ["ord": 0, "at": ago(6), "type": "message", "message": hathMode == "woken" ? note : firing],
+            ["ord": 0, "at": ago(6), "type": "message", "message": hathMode.hasPrefix("woken") ? note : firing],
             ["ord": 1, "at": ago(5.6), "type": "turn", "thinking": "The due dates match last week's.", "text": "No changes this week.", "calls": [Any]()],
         ]
     }

@@ -32,12 +32,12 @@ struct ThreadView: View {
     @State private var openBlocks: Set<String> = []
     /// The live pill is open.
     @State private var liveOpen = false
-    /// The block that last landed from the live pill, until Hath's presence moves on.
-    @State private var landed: String?
+    /// The block the live pill carries, which it keeps while the agent is not at rest (ThreadHistory.carried), and what the
+    /// pill last said. In the frame the pill lets the block go this still names it, so its row knows it is the pill landing.
+    @State private var held: String?
+    @State private var said = StatusPillKind.working
     /// How many pages the thread has read on its own to make a cut-off oldest block whole.
     @State private var autoPages = 0
-    /// True while the list rests at its end, so the live pill lands in the thread by flying there.
-    @State private var atEnd = true
     /// The scroll geometry the float reads, kept out of this body (ThreadRoom).
     @State private var room = ThreadRoom()
     /// True once Ankur has scrolled this thread with his finger; until then the button never shows. The view is rebuilt per
@@ -55,7 +55,6 @@ struct ThreadView: View {
     @State private var unreadTaken = false
     /// Whether the search field has the keyboard; tied to `searching` so its close button really closes it.
     @FocusState private var searchFocused: Bool
-    @Namespace private var flight
 
     /// The pages read beyond the first to make a cut-off oldest block whole before asking with a button.
     static let autoPageLimit = 10
@@ -64,7 +63,9 @@ struct ThreadView: View {
     private var presence: Presence { agents.presence(of: agentId) }
     private var history: ThreadHistory? { threads.history[agentId] }
     private var messages: [DurableMessage] { history?.messages.shown ?? [] }
-    private var running: WorkBlock? { history?.running }
+    private var carried: WorkBlock? { history?.carried(state: presence.state, held: held) }
+    private var live: StatusPillKind? { ThreadFloat.kind(state: presence.state, running: carried?.running == true) }
+    private var wake: WorkWake? { carried.flatMap { WorkWake.of($0, in: history) } }
     /// What reads the newest page again: a reconnect, the agent's work changing, a message in its thread, Ankur's send.
     private var newestTriggers: [Int] {
         [threads.connections, agents.workChanges[agentId] ?? 0, threads.messageChanges[agentId] ?? 0, draft.delivered?.seq ?? 0]
@@ -75,9 +76,9 @@ struct ThreadView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ThreadTop(agentId: agentId, name: name, history: history, loadError: loadError) { Task { await older() } }
-                    ForEach(ThreadRow.rows(history?.items ?? [])) { row($0) }
+                    ForEach(ThreadRow.rows(history?.items ?? [], carried: carried?.id)) { row($0) }
                     Color.clear
-                        .frame(height: ThreadSpacing.end + (ThreadFloat.kind(state: presence.state, running: running != nil, landed: landed != nil) != nil ? StatusPillKind.height + Spacing.x2 : 0))
+                        .frame(height: ThreadSpacing.end + ThreadFloat.height(live, cause: wake != nil))
                         .id(ThreadScroller.end)
                 }
                 .background { scroller.probe() }
@@ -92,7 +93,6 @@ struct ThreadView: View {
             .scrollEdgeEffectStyle(.soft, for: .bottom)
             .accessibilityIdentifier("thread-messages")
             .onScrollGeometryChange(for: Bool.self) { [room] in ThreadView.isFar($0, wasFar: room.farFromBottom) } action: { room.farFromBottom = $1 }
-            .onScrollGeometryChange(for: Bool.self) { ThreadScroller.distanceToEnd($0) <= 120 } action: { atEnd = $1 }
             .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { room.visibleHeight = $1 }
             .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { scroller.keepEnd(from: $0, to: $1) }
             .onScrollPhaseChange { _, phase in
@@ -105,10 +105,9 @@ struct ThreadView: View {
         }
         .overlay(alignment: .top) { HostPin(agentId: agentId, owner: name) }
         .overlay(alignment: .bottom) {
-            ThreadFloat(agentId: agentId, state: presence.state, running: running, landed: landed, open: $liveOpen, flight: flight, flies: atEnd && !reduceMotion,
+            ThreadFloat(agentId: agentId, presence: presence, carried: carried, wake: wake, open: $liveOpen, lands: held != nil,
                         newestArmed: userScrolled && !searching, room: room) { scroller.toBottom(animated: !reduceMotion) }
         }
-        .animation(reduceMotion ? nil : Motion.flight, value: running?.id)
         .safeAreaBar(edge: .bottom, spacing: 0) {
             ThreadFoot(searching: searching, search: (matches.count, found.flatMap { matches.firstIndex(of: $0) }), step: { jump(to: ThreadSearch.step(from: found, in: matches, by: $0)) })
         }
@@ -134,12 +133,13 @@ struct ThreadView: View {
         .sensoryFeedback(.arrive, trigger: received)
         .task(id: newestTriggers) { await readNewest() }
         .task(id: history?.opensCutOff == true ? history?.nextBefore : nil) { await wholeOldestBlock() }
-        .onChange(of: running?.id) { old, new in
-            guard let old, old != new else { return }
-            landed = old
-            liveOpen = false
+        .onChange(of: carried?.id, initial: true) { old, new in
+            held = new
+            if old != nil, old != new { liveOpen = false }
         }
-        .onChange(of: presence.state) { landed = nil }
+        .onChange(of: live, initial: true) { _, now in
+            if let now { said = now } else { liveOpen = false }
+        }
         .onChange(of: messages.last?.seq) { old, new in
             guard let old, let new, new > old, messages.last?.fromUser == false else { return }
             received += 1
@@ -151,7 +151,7 @@ struct ThreadView: View {
         switch row {
         case .work(let block):
             WorkBlockRow(agentId: agentId, block: block, open: openBlocks.contains(block.id), toggle: { toggle(block.id) },
-                         earlier: history?.isPartial(block) == true ? earlier : nil, flight: flight)
+                         earlier: history?.isPartial(block) == true ? earlier : nil, landing: held == block.id ? PillLanding(word: ThreadFloat.word(said), kind: said) : nil)
         case .message(let message, let previous, let afterWork):
             if previous == nil { DayMark(date: message.createdAt).padding(.top, message.seq == messages.first?.seq ? 0 : ThreadSpacing.gap) }
             ThreadMessage(message: message, opening: ThreadSpacing.opening(of: message, after: afterWork ? nil : previous),

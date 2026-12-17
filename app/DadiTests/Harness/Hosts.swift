@@ -160,26 +160,45 @@ struct PreloadedThreadHost: View {
     }
 }
 
-/// A thread whose running block finishes mid-scene, so the live pill leaves the composer and lands in the thread as its
-/// block: after `after` seconds Hath answers as idle, a `work_changed` reads the newest page again, then the roster follows.
-struct PillLandingHost: View {
+/// A thread whose agent changes state mid-scene, so the live pill is seen moving between working and waiting, landing in
+/// the thread as its block, or taking the block back up when the agent is woken: it opens as `start`, and each phase,
+/// `after` seconds on, makes Hath answer as `hath`. Presence moves first and the newest page is read after, as live, except
+/// into idle, where the page is read first and the roster follows.
+struct PillPhasesHost: View {
     let services: Services
-    var after: Double = 4
+    let start: String
+    let phases: [(after: Double, hath: String)]
     @State private var page: HomeView.Page = .thread("cse-431-specialist")
 
+    @State private var ready = false
+
+    init(services: Services, start: String = "working", phases: [(after: Double, hath: String)] = [(4, "idle")]) {
+        (self.services, self.start, self.phases) = (services, start, phases)
+    }
+
     var body: some View {
+        if ready { shell } else { Color.clear.task { HarnessState.hathOverride = start; ready = true } }
+    }
+
+    private var shell: some View {
         StoreHost(services: services) { stores in
             PhoneHome(online: true, page: $page)
                 .task { await stores.threads.load() }
                 .task {
-                    HarnessState.hathOverride = nil
-                    try? await Task.sleep(for: .seconds(after))
-                    HarnessState.hathOverride = "idle"
-                    await stores.agents.apply(.workChanged(agentId: "cse-431-specialist"))
-                    try? await Task.sleep(for: .seconds(0.8))
-                    await stores.agents.refresh()
+                    for phase in phases {
+                        try? await Task.sleep(for: .seconds(phase.after))
+                        HarnessState.hathOverride = phase.hath
+                        if phase.hath == "idle" {
+                            await stores.agents.apply(.workChanged(agentId: "cse-431-specialist"))
+                            try? await Task.sleep(for: .seconds(0.8))
+                            await stores.agents.refresh()
+                        } else {
+                            await stores.agents.refresh()
+                            try? await Task.sleep(for: .seconds(0.3))
+                            await stores.agents.apply(.workChanged(agentId: "cse-431-specialist"))
+                        }
+                    }
                 }
-                .onDisappear { HarnessState.hathOverride = nil }
         }
     }
 }
@@ -521,14 +540,13 @@ struct ActivityPillsHost: View {
 /// the answer's block with thoughts inline and another agent's arrival, and the reminder-woken block with its marker.
 struct WorkBlocksOpenHost: View {
     let services: Services
-    @Namespace private var flight
 
     var body: some View {
         StoreHost(services: services) { _ in
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(blocks) { block in
-                        WorkBlockRow(agentId: "cse-431-specialist", block: block, open: true, toggle: {}, flight: flight)
+                        WorkBlockRow(agentId: "cse-431-specialist", block: block, open: true, toggle: {})
                     }
                 }
                 .padding(.horizontal, 16)
@@ -689,7 +707,8 @@ struct RestoreHost: View {
 /// FixtureShell takes the app's window for the fixture shell when a debug build is launched with `-fixture` (the app's
 /// FixtureLaunch finds it by name): Home over the stubbed services on a thread or on the Agents list, for the phone bench.
 /// `thread:<mode>` opens the thread with Hath answering in that mode (`longdone`: a long thread whose last item is a
-/// Worked-for pill). On a simulator it also writes where the thread's end rests to `/tmp/khisso-end.log` four times a
+/// Worked-for pill); `phases:<mode>:<seconds>=<mode>,…` opens it in a mode and moves Hath through the others (PillPhasesHost),
+/// so the live pill's changes can be recorded. On a simulator it also writes where the thread's end rests to `/tmp/khisso-end.log` four times a
 /// second (Drive.measureEnd), so a run of real drags can be read back.
 @objc(FixtureShell) final class FixtureShell: NSObject {
     @objc static func mount(_ page: String) {
@@ -699,7 +718,16 @@ struct RestoreHost: View {
             let parts = page.split(separator: ":").map(String.init)
             if parts.count > 1 { HarnessState.hathOverride = parts[1] }
             let services = Services(session: PreviewHarness().session())
-            let shell = ShellHost(services: services, page: parts.first == "thread" ? .thread("cse-431-specialist") : .dadi)
+            let shell: AnyView
+            if parts.first == "phases", parts.count > 2 {
+                let phases = parts[2].split(separator: ",").compactMap { phase -> (after: Double, hath: String)? in
+                    let pair = phase.split(separator: "=").map(String.init)
+                    return pair.count == 2 ? Double(pair[0]).map { ($0, pair[1]) } : nil
+                }
+                shell = AnyView(PillPhasesHost(services: services, start: parts[1], phases: phases))
+            } else {
+                shell = AnyView(ShellHost(services: services, page: parts.first == "thread" ? .thread("cse-431-specialist") : .dadi))
+            }
             window.rootViewController = UIHostingController(rootView: AnyView(shell.environment(\.scenePhase, .active)))
             #if targetEnvironment(simulator)
             let log = "/tmp/khisso-end.log"

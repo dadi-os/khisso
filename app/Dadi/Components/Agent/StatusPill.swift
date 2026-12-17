@@ -12,9 +12,11 @@ enum StatusPillKind: Equatable {
 /// StatusPill is the one status pill, in two places: the live pill above a thread's composer (`working`, `waiting`) and every
 /// finished "Worked for" or "Failed after" block in the thread (Thaali's WorkPill, its spec in thaali
 /// src/features/chat/work/WorkPill.md). Khisso's status pill is the reference look and the blocks take it: a soft glass capsule
-/// 32 pt tall (it grows with the text size), a 1 pt rim, one line of 13 pt (footnote) with its glyph (the three flowing
-/// dots working, none waiting, a sage bolt worked, a warning in the late tone failed), its words and quieter facts, and a
-/// chevron when it opens; where the line does not fit, the facts drop before the words cut. Shut, it takes a tap across
+/// 32 pt tall (it grows with the text size), a 1 pt rim, one line of 13 pt (footnote) with its glyph (the three dots,
+/// flowing while working and parked while waiting; a sage bolt worked, a warning in the late tone failed), its words and
+/// quieter facts, and a chevron when it opens. Working and waiting are one pill: the same sage capsule, never a muted or
+/// separate one, whose dots glide between the two poses and whose word fades over a width held for both (`holding`), so
+/// nothing around it moves; where the line does not fit, the facts drop before the words cut. Shut, it takes a tap across
 /// 44 pt though it is drawn 32. A tap opens it: a block grows out to the sides and down to the column's width, the live pill grows
 /// up over the thread with its face staying where it was; corners ease from the capsule to 18 pt and the content fades in
 /// under (or over) a hairline (WorkBody). It has no hold: a menu of figures is not a menu. Custom because Apple has no
@@ -37,7 +39,9 @@ struct StatusPill<Content: View>: View {
     var grow = Grow.down
     /// The widest it opens; the column's width when nil.
     var maxOpen: CGFloat?
-    /// Opens or shuts it; nil when it does not open (a waiting pill, a working pill with no block read yet).
+    /// Words whose width the face keeps room for, so a change between them ("working", "waiting") moves nothing.
+    var holding: [String] = []
+    /// Opens or shuts it; nil when it does not open.
     var toggle: (() -> Void)?
     /// The face's accessibility identifier, for the UI bench.
     var identifier = "status-pill"
@@ -66,7 +70,7 @@ struct StatusPill<Content: View>: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(rim, lineWidth: 1))
         .glassEffect(.regular.tint(Color.bone.opacity(open ? 0.92 : 0.6)), in: shape)
-        .shadow(color: .black.opacity(kind == .waiting ? 0.04 : 0.08), radius: kind == .waiting ? 2 : 8, y: kind == .waiting ? 1 : 3)
+        .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
         .background {
             // The shut capsule is drawn 32 pt tall but takes a tap across 44: the bands above and below it open it too.
             if let toggle, !open {
@@ -102,13 +106,12 @@ struct StatusPill<Content: View>: View {
         // Thaali's face: 13 pt medium words, 7 pt between glyph, words and caret, 14 pt sides (10 pt before the dots).
         HStack(spacing: Spacing.x2 - 1) {
             glyph
-            (Text(label).fontWeight(.medium).foregroundStyle(ink) + Text(facts ? quiet : "").foregroundStyle(Color.inkMuted.opacity(0.85)))
-                .font(.footnote)
-                .tracking(kind == .working || kind == .waiting ? 0.4 : 0)
-                .monospacedDigit()
-                .lineLimit(1)
-                .id(label)
-                .transition(.opacity)
+            ZStack {
+                ForEach(holding, id: \.self) { words(Text($0).fontWeight(.medium)).hidden() }
+                words(Text(label).fontWeight(.medium).foregroundStyle(ink) + Text(facts ? quiet : "").foregroundStyle(Color.inkMuted.opacity(0.85)))
+                    .id(label)
+                    .transition(.opacity)
+            }
             if toggle != nil {
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
@@ -117,7 +120,7 @@ struct StatusPill<Content: View>: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.leading, kind == .working ? Spacing.x2 + 2 : Spacing.x3 + 2)
+        .padding(.leading, live ? Spacing.x2 + 2 : Spacing.x3 + 2)
         .padding(.trailing, Spacing.x3 + 2)
         .frame(height: height)
         .frame(maxWidth: open ? .infinity : nil)
@@ -126,11 +129,18 @@ struct StatusPill<Content: View>: View {
         .accessibilityLabel(spoken ?? label)
     }
 
+    /// True for the live pill's kinds, which share one look.
+    private var live: Bool { kind == .working || kind == .waiting }
+
+    /// The face's line of type.
+    private func words(_ text: Text) -> some View {
+        text.font(.footnote).tracking(live ? 0.4 : 0).monospacedDigit().lineLimit(1)
+    }
+
     @ViewBuilder
     private var glyph: some View {
         switch kind {
-        case .working: ProcessingMark(scale: markScale)
-        case .waiting: EmptyView()
+        case .working, .waiting: ProcessingMark(scale: markScale, parked: kind == .waiting)
         case .worked: Image(systemName: "bolt.fill").font(.caption).foregroundStyle(Color.sage)
         case .failed: Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Color.lateInk)
         }
@@ -147,8 +157,7 @@ struct StatusPill<Content: View>: View {
 
     private var ink: Color {
         switch kind {
-        case .working: .sageText
-        case .waiting: .inkMuted
+        case .working, .waiting: .sageText
         case .worked: .ink
         case .failed: .lateInk
         }
@@ -156,9 +165,8 @@ struct StatusPill<Content: View>: View {
 
     private var rim: Color {
         switch kind {
-        case .waiting: Color.inkFaint.opacity(0.28)
         case .failed: Color.lateInk.opacity(0.45)
-        case .working, .worked: Color.sageLine.opacity(0.6)
+        case .working, .waiting, .worked: Color.sageLine.opacity(0.6)
         }
     }
 }

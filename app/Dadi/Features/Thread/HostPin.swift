@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The agent's newest live browser and newest live terminal floating over the top of its open thread, a true overlay: the
 /// previews span the thread's width (side by side when both are live), 16:9, on a soft shadow with no plate behind them, and
+/// sit close under the agent's name pill (the bar's own margin is the only gap, about 12 pt; an inset of their own doubled it) and
 /// take no layout space, so the messages never move when one appears, goes or changes size (they pass under it). Only the
 /// cards take touches; tapping one opens its card. Shown only while the app is forward and a live task exists; the tasks are read again on
 /// every Nas change and, while a browser is live, every two seconds, since the page in front changes with no
@@ -40,7 +41,6 @@ struct HostPin: View {
             }
         }
         .padding(.horizontal, Spacing.x4)
-        .padding(.top, Spacing.x2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Motion.settle, value: pins)
         .task(id: Reload(changes: system.changes, forward: scenePhase == .active)) { await follow() }

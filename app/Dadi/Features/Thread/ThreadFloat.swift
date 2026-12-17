@@ -5,24 +5,28 @@ import SwiftUI
 /// of the bottom bar, so it appearing or leaving never changes the bar's height or the list's insets. The button is a plain
 /// 44 pt glass circle with a chevron that scales and fades in and out. Only the pill and the button take touches.
 ///
-/// The live pill (StatusPill) says `working` with the three flowing dots while the agent works (or while the thread still
-/// holds its running block), and `waiting`, still and quieter, while it watches; nothing at rest. A tap grows it up over the thread, its face staying where it was, into everything the agent is
-/// thinking and doing now, live, following its newest line unless the reader scrolled up. When the block stops, the pill
-/// leaves the composer and lands in the thread as the block's pill (WorkBlockRow, matched by `flight`) while the thread rests
-/// at its end; scrolled up, it simply goes.
+/// The live pill (StatusPill) is one pill for working and waiting: it says `working` with the three dots flowing while the
+/// agent works (or while the thread still holds its running block) and `waiting` with the dots parked while it watches,
+/// the dots gliding between the two and the word fading in place; nothing at rest. What woke the block it carries is one
+/// faint line directly above it, the same line that sits above the block in the thread (WorkWake). A tap grows it up over
+/// the thread, its face staying where it was: a pinned top that says what Hath says the agent is doing now, what it waits
+/// on and for how long (LiveStatus), and under it, scrolling, everything the agent thought and did in the block the pill
+/// carries, live, following its newest line unless the reader scrolled up. It opens before any block exists, onto the top
+/// alone. A waiting agent keeps the block it ended with in the pill. When the agent rests, or something newer follows the
+/// block, the pill is gone and the block is in the thread in the same frame, still saying the pill's word, which it
+/// rewrites into its own line (WorkBlockRow): never two pills. A pill that carried nothing fades.
 struct ThreadFloat: View {
     let agentId: String
     /// What Hath says the agent is doing.
-    let state: AgentState
-    /// The block the agent works in now, as the thread holds it.
-    let running: WorkBlock?
-    /// The block that last landed in the thread; while Hath's presence still says working after it, the pill stays gone.
-    let landed: String?
+    let presence: Presence
+    /// The block the pill carries (ThreadHistory.carried).
+    let carried: WorkBlock?
+    /// What woke that block, when Ankur's message did not.
+    let wake: WorkWake?
     /// The pill is open.
     @Binding var open: Bool
-    /// The namespace the pill flies in, and whether it flies (the thread rests at its end and motion is on).
-    let flight: Namespace.ID
-    let flies: Bool
+    /// True while the pill carries a block that will land in the thread when it goes: it then goes at once, without a fade.
+    let lands: Bool
     /// True once Ankur has scrolled the thread and while the search is closed: the button then shows while the newest message
     /// is more than a screen away (`room`).
     let newestArmed: Bool
@@ -40,24 +44,42 @@ struct ThreadFloat: View {
     private var showsNewest: Bool { newestArmed && room.farFromBottom }
     /// The tallest the open pill's body grows before it scrolls: six tenths of the thread's height, at most 480 pt.
     private var bodyLimit: CGFloat { min(room.visibleHeight * 0.6, 480) }
+    private var kind: StatusPillKind? { Self.kind(state: presence.state, running: carried?.running == true) }
 
-    /// What the live pill says, or nil when there is no pill: `working` while the agent works or the thread still holds its
-    /// running block, `waiting` while it watches.
-    static func kind(state: AgentState, running: Bool, landed: Bool) -> StatusPillKind? {
-        if running { return .working }
+    /// What the live pill says, or nil when there is no pill: `waiting` while the agent watches, `working` while it works
+    /// or the thread still holds its running block.
+    static func kind(state: AgentState, running: Bool) -> StatusPillKind? {
         switch state {
-        case .waiting: return .waiting
-        case .working: return landed ? nil : .working
-        case .idle: return nil
+        case .waiting: .waiting
+        case .working: .working
+        case .idle: running ? .working : nil
         }
     }
 
+    /// The live pill's word for `kind`.
+    static func word(_ kind: StatusPillKind) -> String { kind == .waiting ? "waiting" : "working" }
+
+    /// The room the float takes above the thread's foot, which the thread's end keeps clear: the pill and, with a cause, its line.
+    static func height(_ kind: StatusPillKind?, cause: Bool) -> CGFloat {
+        kind == nil ? 0 : StatusPillKind.height + Spacing.x2 + (cause ? causeHeight : 0)
+    }
+
+    /// The cause line's height with its gap to the pill, at the default text size.
+    private static let causeHeight: CGFloat = 20
+
     var body: some View {
         HStack(alignment: .bottom, spacing: Spacing.x2) {
-            if let kind = Self.kind(state: state, running: running != nil, landed: landed != nil) {
-                pill(kind)
-                    .matchedGeometryEffect(id: flies && running != nil ? WorkBlockRow.flightId(running!.id) : "live-pill", in: flight)
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
+            if let kind {
+                VStack(spacing: Spacing.x1) {
+                    if let wake, carried != nil {
+                        let name = { (id: String) in agents.agents[id]?.name ?? id }
+                        Text(wake.header(name: name)).font(.caption).foregroundStyle(.inkFaint).lineLimit(1)
+                            .accessibilityLabel(wake.spoken(name: name))
+                            .transition(.opacity)
+                    }
+                    pill(kind)
+                }
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
             }
             if showsNewest && !open {
                 newest.transition(.scale.combined(with: .opacity))
@@ -65,23 +87,27 @@ struct ThreadFloat: View {
         }
         .padding(.horizontal, Spacing.x4)
         .padding(.bottom, Spacing.x2)
-        .animation(reduced ? nil : Motion.settle, value: Self.kind(state: state, running: running != nil, landed: landed != nil))
+        .animation(reduced || (kind == nil && lands) ? nil : Motion.settle, value: kind)
         .animation(.smooth(duration: 0.25), value: showsNewest)
     }
 
     private func pill(_ kind: StatusPillKind) -> some View {
-        StatusPill(kind: kind, label: kind == .working ? "working" : "waiting", open: open && running != nil, grow: .up, maxOpen: 560,
-                   toggle: running == nil ? nil : { if reduced { open.toggle() } else { withAnimation(Motion.grow) { open.toggle() } } },
+        StatusPill(kind: kind, label: Self.word(kind), open: open, grow: .up, maxOpen: 560, holding: ["working", "waiting"],
+                   toggle: { if reduced { open.toggle() } else { withAnimation(Motion.grow) { open.toggle() } } },
                    identifier: "status-pill") {
-            if let running {
-                ScrollView {
-                    WorkBody(block: running, agentId: agentId, live: true, thought: agents.thoughts[agentId]).equatable()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bodyHeight = $0 }
+            VStack(spacing: Spacing.x3) {
+                LiveStatus(presence: presence) { agents.agents[$0]?.name ?? $0 }
+                if let carried {
+                    Hairline()
+                    ScrollView {
+                        WorkBody(block: carried, agentId: agentId, live: true, thought: presence.state == .working ? agents.thoughts[agentId] : nil).equatable()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bodyHeight = $0 }
+                    }
+                    .defaultScrollAnchor(.bottom)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(bodyHeight, bodyLimit))
+                    .accessibilityLabel("What the agent is doing now")
                 }
-                .defaultScrollAnchor(.bottom)
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(height: min(bodyHeight, bodyLimit))
-                .accessibilityLabel("What the agent is doing now")
             }
         }
     }

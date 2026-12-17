@@ -41,6 +41,15 @@ struct ThreadHistory: Sendable, Equatable {
         items.lazy.compactMap { if case .work(let block) = $0, block.running { block } else { nil } }.first
     }
 
+    /// The block the live pill carries: the running one, else the newest item when it is a block and the agent waits, or still
+    /// works and the pill already held it (`held`), so working and waiting are one pill with one body and a block is drawn
+    /// in the thread only once the pill lets it go: when the agent rests or something newer follows it.
+    func carried(state: AgentState, held: String?) -> WorkBlock? {
+        if let running { return running }
+        guard case .work(let newest)? = items.last else { return nil }
+        return state == .waiting || (state == .working && held == newest.id) ? newest : nil
+    }
+
     /// Whether `block` has entries on an older page not read yet: its oldest held entry is not its first.
     func isPartial(_ block: WorkBlock) -> Bool {
         nextBefore != nil && (block.entries.first?.ord ?? 0) > 0

@@ -2,7 +2,7 @@ import Foundation
 
 /// ThreadRow is one row of a thread as it draws its held history: a message with what it needs for its rhythm (the message
 /// before it on the same day, nil after a day's mark, and whether a work block sits between them), or a finished work block.
-/// The running block is not a row: the live pill carries it.
+/// The block the live pill carries (the running one, or the one a waiting agent ended with) is not a row.
 enum ThreadRow: Identifiable, Equatable {
     case message(DurableMessage, previous: DurableMessage?, afterWork: Bool)
     case work(WorkBlock)
@@ -15,13 +15,13 @@ enum ThreadRow: Identifiable, Equatable {
         }
     }
 
-    /// The rows of `items`, oldest first.
-    static func rows(_ items: [ThreadItem]) -> [ThreadRow] {
+    /// The rows of `items`, oldest first, without the running block or the one the live pill carries (`carried`).
+    static func rows(_ items: [ThreadItem], carried: String? = nil) -> [ThreadRow] {
         var rows: [ThreadRow] = []
         var previous: DurableMessage?
         for item in items {
             switch item {
-            case .work(let block) where !block.running:
+            case .work(let block) where !block.running && block.id != carried:
                 rows.append(.work(block))
             case .message(let message) where message.conversational:
                 let sameDay = previous.map { Calendar.current.isDate($0.createdAt, inSameDayAs: message.createdAt) } ?? false

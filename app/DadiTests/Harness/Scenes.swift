@@ -26,6 +26,11 @@ struct Step {
 }
 
 enum Scenes {
+    /// `count` frames of a scene in motion, a tenth of a second apart (and the time each takes to draw), named `name` and a number.
+    static func frames(_ name: String, _ count: Int) -> [Step] {
+        (1...count).map { Step(tap: "", shot: "\(name)\($0 < 10 ? "0" : "")\($0)", wait: 0.1) }
+    }
+
     /// The Someday sheet over the checklist, with `planner` as the fixture mode.
     @MainActor
     static func someday(_ services: Services, planner: String = "busy", online: Bool = true, action: SomedayAction = .none) -> some View {
@@ -105,10 +110,12 @@ enum Scenes {
             Scene(name: "threadWokenDark", view: AnyView(ScenarioHost(scenario: "normal", hath: "woken") { ShellHost(services: services, page: .thread("cse-431-specialist")).preferredColorScheme(.dark) }), wait: 7),
             Scene(name: "workBlocksOpen", view: AnyView(WorkBlocksOpenHost(services: services)), wait: 3),
             Scene(name: "workBlocksOpenXXL", view: AnyView(WorkBlocksOpenHost(services: services).dynamicTypeSize(.accessibility2)), wait: 3),
-            Scene(name: "pillLanding", view: AnyView(PillLandingHost(services: services)), wait: 3.5, steps: [
-                Step(tap: "", shot: "pillLanding1", wait: 0.6), Step(tap: "", shot: "pillLanding2", wait: 0.15), Step(tap: "", shot: "pillLanding3", wait: 0.15),
-                Step(tap: "", shot: "pillLanding4", wait: 0.15), Step(tap: "", shot: "pillLanding5", wait: 1.5),
-            ]),
+            Scene(name: "pillWaits", view: AnyView(PillPhasesHost(services: services, phases: [(4, "waiting")])), wait: 3.7, steps: frames("pillWaits", 12)),
+            Scene(name: "pillWorksAgain", view: AnyView(PillPhasesHost(services: services, start: "waiting", phases: [(4, "working")])), wait: 3.7, steps: frames("pillWorksAgain", 12)),
+            Scene(name: "pillWaitingLands", view: AnyView(PillPhasesHost(services: services, start: "waiting", phases: [(4, "idle")])), wait: 4.5, steps: frames("pillWaitingLands", 18)),
+            Scene(name: "pillWaitingLandsDark", view: AnyView(PillPhasesHost(services: services, start: "waiting", phases: [(4, "idle")]).preferredColorScheme(.dark)), wait: 4.5, steps: frames("pillWaitingLandsDark", 18)),
+            Scene(name: "pillWoken", view: AnyView(PillPhasesHost(services: services, start: "idle", phases: [(4, "working")])), wait: 3.7, steps: frames("pillWoken", 12)),
+            Scene(name: "pillLanding", view: AnyView(PillPhasesHost(services: services)), wait: 4.5, steps: frames("pillLanding", 18)),
             Scene(name: "threadEdges", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist"))), wait: 7),
             Scene(name: "threadEdgesDark", view: AnyView(ShellHost(services: services, page: .thread("cse-431-specialist")).preferredColorScheme(.dark)), wait: 7),
             Scene(name: "agentsOpen", view: AnyView(ShellHost(services: services, page: .dadi)), wait: 6, steps: [Step(tap: "finance-specialist", shot: "agentsOpened", wait: 3)]),

@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import Khisso
 
 /// Examples in the shapes of hath docs/thread-api.md.
@@ -136,6 +138,68 @@ struct ThreadHistoryTests {
         guard case .message(_, _, let afterWork) = ThreadRow.rows(history.items)[3] else { Issue.record("not a message"); return }
         #expect(afterWork)
     }
+
+    @Test func aWaitingAgentKeepsItsLastBlockInTheLivePill() throws {
+        let history = ThreadHistory(try page([message(5), block("work-5", [0]), message(6), block("work-6", [0])], next: nil))
+        #expect(history.carried(state: .waiting, held: nil)?.id == "work-6", "the block it ended with stays in the pill")
+        #expect(ThreadRow.rows(history.items, carried: "work-6").map(\.id) == ["m5", "work-5", "m6"], "and is not drawn in the thread")
+        #expect(history.carried(state: .idle, held: "work-6") == nil, "at rest the pill lets it go")
+        #expect(history.carried(state: .working, held: "work-6")?.id == "work-6", "woken from a wait, the pill carries on before the page says running")
+        #expect(history.carried(state: .working, held: nil) == nil, "a block the pill never held stays in the thread")
+        let answered = ThreadHistory(try page([message(6), block("work-6", [0]), message(7)], next: nil))
+        #expect(answered.carried(state: .waiting, held: "work-6") == nil, "something newer follows it: the pill has no block")
+        let running = ThreadHistory(try page([message(6), block("work-6", [0], running: true)], next: nil))
+        #expect(running.carried(state: .idle, held: nil)?.id == "work-6")
+    }
+
+    @Test func theLandedPillRubsOutItsWordAndTypesItsLine() {
+        let frames = Retype.frames(from: "waiting", to: "Worked for 3m · 6 tool calls")
+        #expect(frames.prefix(7).map(\.text) == ["waitin", "waiti", "wait", "wai", "wa", "w", ""] && frames.prefix(7).allSatisfy(\.erasing))
+        #expect(frames[0].after == Retype.beat && frames[1].after == Retype.erase)
+        #expect(frames[7].text == "W" && !frames[7].erasing && frames.last?.text == "Worked for 3m · 6 tool calls")
+        let typing = frames.dropFirst(7).reduce(Duration.zero) { $0 + $1.after }
+        #expect(typing <= .milliseconds(Retype.typing), "the whole line is typed within the limit")
+        #expect(Retype.frames(from: "working", to: "working").isEmpty)
+    }
+
+    /// The pill under a cause line far wider than it is exactly as wide as the same pill alone, before and after it has been
+    /// opened once: the line above never sets the shut pill's width.
+    @MainActor @Test func aShutPillIsItsOwnWidthUnderAWiderCauseLine() {
+        let alone = PillWidth(), under = PillWidth()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let host = UIHostingController(rootView: VStack(spacing: 40) {
+            PillProbe(width: alone, cause: nil)
+            PillProbe(width: under, cause: "Woken by international-student-services-coordination-specialist")
+        })
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        let settle = { for _ in 0..<4 { host.view.setNeedsLayout(); host.view.layoutIfNeeded(); RunLoop.main.run(until: .now.addingTimeInterval(0.1)) } }
+        settle()
+        #expect(alone.value > 60 && alone.value < 200, "the pill hugs its words")
+        #expect(abs(under.value - alone.value) < 0.5, "a wide cause line does not widen the pill")
+        under.open = true
+        settle()
+        #expect(under.value > alone.value + 100, "open, it takes the column")
+        under.open = false
+        for _ in 0..<3 { settle() }
+        #expect(abs(under.value - alone.value) < 0.5, "shut again, it is its own width again")
+    }
+
+    @MainActor @Test func theLivePillsTopSaysWhatHathSays() {
+        let name = { (id: String) in id == "planner" ? "Planner" : id }
+        let browser = Presence.Target(kind: .helper, task: "task/browser/4", helper: "browser", status: "working", host: "cse.msu.edu", agentId: nil)
+        let other = Presence.Target(kind: .agent, task: nil, helper: nil, status: nil, host: nil, agentId: "planner")
+        let waiting = Presence(state: .waiting, activity: "Waiting on planner and a browser helper (cse.msu.edu)", waitingOn: [other, browser], since: .now)
+        #expect(LiveStatus.head(waiting) == "Waiting on" && LiveStatus.line(waiting) == nil)
+        #expect(LiveStatus.rows(waiting, name: name) == [.init(name: "Planner", detail: ""), .init(name: "browser helper", detail: "cse.msu.edu · working")])
+        let gone = Presence.Target(kind: .helper, task: "task/terminal/2", helper: "terminal", status: nil, host: nil, agentId: nil)
+        #expect(LiveStatus.rows(Presence(state: .waiting, activity: nil, waitingOn: [gone], since: nil), name: name) == [.init(name: "terminal helper", detail: "")])
+        let watching = Presence(state: .waiting, activity: "Waiting for a reply", waitingOn: [], since: nil)
+        #expect(LiveStatus.head(watching) == "Waiting" && LiveStatus.line(watching) == "Waiting for a reply")
+        let working = Presence(state: .working, activity: "Reading cse.msu.edu", waitingOn: [], since: .now)
+        #expect(LiveStatus.head(working) == "Now" && LiveStatus.line(working) == "Reading cse.msu.edu" && LiveStatus.rows(working, name: name).isEmpty)
+        #expect(LiveStatus.head(Presence(state: .working, activity: nil, waitingOn: [], since: nil)) == "Working")
+    }
 }
 
 /// An open block's tool calls read their target and their input and result.
@@ -252,3 +316,25 @@ struct HaltTests {
     }
 }
 
+/// A shut pill's measured width, and whether the probe holds it open.
+@MainActor @Observable
+private final class PillWidth {
+    var value: CGFloat = 0
+    var open = false
+}
+
+/// A block's pill as WorkBlockRow lays it out: the cause line, when there is one, directly above the centred pill.
+private struct PillProbe: View {
+    let width: PillWidth
+    let cause: String?
+
+    var body: some View {
+        VStack(spacing: Spacing.x1) {
+            if let cause { Text(cause).font(.caption).lineLimit(1) }
+            StatusPill(kind: .worked, label: "Worked for 20s", open: width.open, toggle: { width.open.toggle() }) { Text("What it did").frame(height: 80) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width.value = $0 }
+                .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, Spacing.x4)
+    }
+}

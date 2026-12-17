@@ -31,12 +31,12 @@ struct AgentSurfaceTests {
         #expect([LastActive.reading, .failed, .never, .working].map { AgentFacts.lastActiveText($0, now: now) } == ["—", "Unknown", "Never", "Working now"])
     }
     @Test func theLivePillSaysOnlyWorkingOrWaitingAndStaysWhileItsBlockRuns() {
-        #expect(ThreadFloat.kind(state: .working, running: false, landed: false) == .working)
-        #expect(ThreadFloat.kind(state: .waiting, running: false, landed: false) == .waiting)
-        #expect(ThreadFloat.kind(state: .idle, running: false, landed: false) == nil)
-        #expect(ThreadFloat.kind(state: .idle, running: true, landed: false) == .working, "presence went idle before the newest page")
-        #expect(ThreadFloat.kind(state: .working, running: false, landed: true) == nil, "its block landed before presence moved on")
-        #expect(ThreadFloat.kind(state: .waiting, running: false, landed: true) == .waiting)
+        #expect(ThreadFloat.kind(state: .working, running: false) == .working)
+        #expect(ThreadFloat.kind(state: .waiting, running: false) == .waiting)
+        #expect(ThreadFloat.kind(state: .waiting, running: true) == .waiting, "waiting is the same pill, whatever the page still says")
+        #expect(ThreadFloat.kind(state: .idle, running: false) == nil)
+        #expect(ThreadFloat.kind(state: .idle, running: true) == .working, "presence went idle before the newest page")
+        #expect(ThreadFloat.word(.working) == "working" && ThreadFloat.word(.waiting) == "waiting")
     }
 
     @Test func tilesSayWhatPresenceSays() throws {

@@ -155,6 +155,18 @@ struct ThinkingMarkTests {
         #expect(middle.center.x > start.center.x)
         #expect(ProcessingMark.pose(0, ms: 1400).center.y > middle.center.y)
     }
+
+    @Test func parkedDotsRestEvenlyOnTheLineAndGlideThere() {
+        let rests = (0..<3).map { ProcessingMark.rest($0) }
+        #expect(rests.allSatisfy { $0.center.y == ProcessingMark.size.height / 2 && $0.scale == 1 && $0.opacity == 0.7 })
+        #expect(abs((rests[1].center.x - rests[0].center.x) - (rests[2].center.x - rests[1].center.x)) < 0.001)
+        #expect(abs(rests[1].center.x - ProcessingMark.size.width / 2) < 0.001)
+        for ms in [0.0, 400, 1400] {
+            let flowing = ProcessingMark.pose(1, ms: ms), parked = ProcessingMark.pose(1, ms: ms, park: 1), half = ProcessingMark.pose(1, ms: ms, park: 0.5)
+            #expect(parked.center == rests[1].center && parked.opacity == 0.7, "parked is the rest whatever the flow")
+            #expect(abs(half.center.x - (flowing.center.x + rests[1].center.x) / 2) < 0.001, "halfway there, halfway between")
+        }
+    }
 }
 
 /// Hath's read state: each thread's unread count and mark, and the event that
