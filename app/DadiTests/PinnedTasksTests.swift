@@ -5,7 +5,8 @@ import Testing
 @Suite struct PinnedTasksTests {
     private func task(_ kind: String, _ id: String, status: String = "working", resource: String? = "1", at: String, url: String? = nil) throws -> NasTask {
         let active = url.map { #","active_url":"\#($0)""# } ?? ""
-        let json = #"{"task":"task/\#(kind)/\#(id)","kind":"\#(kind)","owner":"a","purpose":"p","status":"\#(status)","resource":\#(resource.map { "\"\($0)\"" } ?? "null"),"state":"s","last_activity":"\#(at)"\#(active)}"#
+        let hold = kind == "browser" ? #""tab":\#(resource.map { "\"t-\($0)\"" } ?? "null")"# : #""resource":\#(resource.map { "\"\($0)\"" } ?? "null")"#
+        let json = #"{"task":"task/\#(kind)/\#(id)","kind":"\#(kind)","owner":"a","purpose":"p","status":"\#(status)",\#(hold),"state":"s","last_activity":"\#(at)"\#(active)}"#
         return try ServiceJSON.decoder.decode(NasTask.self, from: Data(json.utf8))
     }
 

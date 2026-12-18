@@ -128,19 +128,6 @@ struct NasClient: Sendable {
         let response: Response = try await client.get("/terminals/\(Self.escaped(id))/capture", query: [URLQueryItem(name: "lines", value: String(lines))])
         return response.output
     }
-
-    /// The stream may go this many seconds without a byte: the first frame
-    /// waits on the encoder starting, and a still page sends little after.
-    static let streamIdle: TimeInterval = 15
-
-    /// GET /browsers/:id/stream: the browser's display as raw H.264 (Annex B).
-    func browserStream(_ id: Int, profile: StreamProfile) async throws -> URLSession.AsyncBytes {
-        try await client.bytes("/browsers/\(id)/stream", query: [
-            URLQueryItem(name: "fps", value: String(profile.fps)),
-            URLQueryItem(name: "width", value: String(profile.width)),
-            URLQueryItem(name: "kbps", value: String(profile.kbps)),
-        ], idle: Self.streamIdle)
-    }
 }
 
 /// How a view wants a browser's stream.

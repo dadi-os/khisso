@@ -66,6 +66,9 @@ private struct WebScreen: View {
 
     @State private var typing = false
     @State private var address = ""
+    /// The logins that fit the focused field, while Ankur chooses one.
+    @State private var choosing: [ChaaviItem] = []
+    @State private var fillProblem: String?
     @Environment(\.dismiss) private var dismiss
 
     /// The tab as the tree holds it now, so its pin and favorite follow the menu.
@@ -82,6 +85,54 @@ private struct WebScreen: View {
                 ToolbarItem(placement: .topBarTrailing) { menu }
             }
             .sheet(isPresented: $typing) { addressSheet.presentationDetents([.height(160)]) }
+            .safeAreaInset(edge: .bottom) { fillBar }
+            .confirmationDialog("Fill with", isPresented: Binding { !choosing.isEmpty } set: { if !$0 { choosing = [] } }, titleVisibility: .visible) {
+                ForEach(choosing) { item in
+                    Button([item.name, item.login?.username].compactMap { $0 }.joined(separator: ", ")) { fill(item) }
+                }
+            }
+    }
+
+    /// The fill pill, shown only while a password, username or code field has focus: it asks Face ID, then fills from the
+    /// vault's login for this site (a choice when several fit). It never submits.
+    @ViewBuilder
+    private var fillBar: some View {
+        if let field = page.field {
+            VStack(spacing: Spacing.x1) {
+                if let fillProblem { ProblemLabel(fillProblem) }
+                Button { startFill(field) } label: {
+                    Label(field.kind == .code ? "Fill code" : "Fill with dadi", systemImage: field.kind == .code ? "number" : "key.fill").fontWeight(.semibold)
+                        .padding(.horizontal, Spacing.x3)
+                }
+                .buttonStyle(.glass)
+                .accessibilityIdentifier("web-fill")
+            }
+            .padding(.bottom, Spacing.x2)
+        }
+    }
+
+    private func startFill(_ field: WebField) {
+        Task {
+            do {
+                let fits = try await store.logins(for: field)
+                fillProblem = fits.isEmpty ? "Nothing saved for \(field.host)." : nil
+                if fits.count == 1, let only = fits.first { fill(only) } else { choosing = fits }
+            } catch {
+                fillProblem = error.localizedDescription
+            }
+        }
+    }
+
+    private func fill(_ item: ChaaviItem) {
+        guard let field = page.field else { return }
+        Task {
+            do {
+                try await page.fill(try await store.values(of: item, for: field))
+                fillProblem = nil
+            } catch {
+                fillProblem = "Couldn't fill: \(error.localizedDescription)"
+            }
+        }
     }
 
     @ViewBuilder

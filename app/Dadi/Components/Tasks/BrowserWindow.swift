@@ -3,8 +3,8 @@ import SwiftUI
 /// A browser drawn as a window: a bar with three dots and an address pill showing only the active tab's
 /// address, then the live page. `compact` is the small pin in a thread; the task card uses the larger one.
 struct BrowserWindow: View {
-    /// The id of the browser whose live picture to show.
-    let browserId: Int
+    /// The id of the tab whose live picture to show.
+    let tab: String
     /// The active tab's address, as Nas reports it.
     let address: String?
     var compact = false
@@ -19,7 +19,7 @@ struct BrowserWindow: View {
     var body: some View {
         VStack(spacing: 0) {
             bar
-            BrowserView(browserId: browserId, cornerRadius: 0)
+            BrowserView(tab: tab, cornerRadius: 0)
         }
         .background(.boneRaised, in: .rect(cornerRadius: radius, style: .continuous))
         .clipShape(.rect(cornerRadius: radius, style: .continuous))

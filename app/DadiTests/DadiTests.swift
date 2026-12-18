@@ -382,22 +382,28 @@ struct ChaaviNewItemTests {
 }
 
 @Suite struct NasTaskTests {
-    private func task(_ status: String, resource: String?) throws -> NasTask {
-        let json = #"{"task":"task/browser/3f2a91","kind":"browser","owner":"finance-specialist","purpose":"p","status":"\#(status)","resource":\#(resource.map { "\"\($0)\"" } ?? "null"),"state":"s","last_activity":"2026-11-02T10:00:00Z"}"#
+    private func task(_ status: String, resource: String?, kind: String = "terminal") throws -> NasTask {
+        let hold = kind == "browser" ? #""tab":\#(resource.map { "\"t-\($0)\"" } ?? "null")"# : #""resource":\#(resource.map { "\"\($0)\"" } ?? "null")"#
+        let json = #"{"task":"task/\#(kind)/3f2a91","kind":"\#(kind)","owner":"finance-specialist","purpose":"p","status":"\#(status)",\#(hold),"state":"s","last_activity":"2026-11-02T10:00:00Z"}"#
         return try ServiceJSON.decoder.decode(NasTask.self, from: Data(json.utf8))
     }
 
     @Test func addressesATaskUnderTasks() throws {
-        #expect(try task("paused", resource: "1").route == "browser/3f2a91")
+        #expect(try task("working", resource: "1", kind: "browser").route == "browser/3f2a91")
     }
 
+    /// A terminal is live while awake and holding its pane; a browser run while it works on its tab.
     @Test func isLiveOnlyWhenAwakeAndHoldingAResource() throws {
         #expect(try task("paused", resource: "1").live)
         #expect(try task("asking", resource: "1").live)
         #expect(try !task("asleep", resource: nil).live)
         #expect(try !task("stopped", resource: "1").live)
+        #expect(try task("working", resource: "1", kind: "browser").live)
+        #expect(try !task("finished", resource: "1", kind: "browser").live)
+        #expect(try !task("working", resource: nil, kind: "browser").live)
     }
 
+    /// A terminal can be halted while it is awake; a browser run can be interrupted only while it works.
     @Test func stopsOnlyATaskThatIsStillLive() throws {
         for status in ["working", "paused", "idle", "asking"] {
             #expect(try task(status, resource: "1").stoppable)
@@ -405,5 +411,7 @@ struct ChaaviNewItemTests {
         for status in ["asleep", "stopped"] {
             #expect(try !task(status, resource: nil).stoppable)
         }
+        #expect(try task("working", resource: "1", kind: "browser").stoppable)
+        #expect(try !task("finished", resource: "1", kind: "browser").stoppable)
     }
 }

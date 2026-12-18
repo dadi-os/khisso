@@ -95,8 +95,8 @@ final class SystemStore {
     /// The last `lines` lines of terminal `id`.
     func terminalCapture(_ id: String, lines: Int) async throws -> String { try await nas.terminalCapture(id, lines: lines) }
 
-    /// The live picture of browser `id`.
-    func browserStream(_ id: Int, profile: StreamProfile) async throws -> URLSession.AsyncBytes { try await nas.browserStream(id, profile: profile) }
+    /// Interrupts a browser run: the helper stops after the action it is in.
+    func interrupt(_ task: NasTask) async throws -> NasTask { try await nas.interrupt(route: task.route) }
 
     /// The box's status for the watch.
     func fetchStatus() async throws -> NasStatus { try await nas.status() }

@@ -25,6 +25,8 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
     private(set) var state: WebPageState
     /// How far the page has loaded, 0 to 1.
     private(set) var progress = 0.0
+    /// The field Chaavi can fill that has focus; nil while none does.
+    private(set) var field: WebField?
     /// Why the page did not load, in words; nil while it loads or has loaded.
     private(set) var failure: String?
     /// Hears the state after each change.
@@ -45,12 +47,14 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         self.signIn = signIn
         let scripts = configuration.userContentController
         if let restore = signIn?.restoreScript { scripts.addUserScript(WKUserScript(source: restore, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+        scripts.addUserScript(WKUserScript(source: WebFill.focusScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         scripts.addUserScript(WKUserScript(source: WebSignIn.captureScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: .zero, configuration: configuration)
         view.allowsBackForwardNavigationGestures = true
         state = WebPageState(url: start, title: "", canGoBack: false, canGoForward: false, loading: true)
         super.init()
         scripts.add(WeakScriptHandler(self), name: "dadiStorage")
+        scripts.add(WeakScriptHandler(self), name: "dadiField")
         view.navigationDelegate = self
         observations = [
             view.observe(\.url) { [weak self] view, _ in MainActor.assumeIsolated { self?.update { $0.url = view.url } } },
@@ -74,6 +78,13 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         load(startURL)
     }
 
+    /// Puts `values` into the page's focused field (a login's pair into the password field and the username field before it).
+    /// Nothing is submitted.
+    func fill(_ values: WebFillValues) async throws {
+        let arguments: [String: Any] = ["kind": values.kind.rawValue, "username": values.username ?? NSNull(), "password": values.password ?? NSNull(), "code": values.code ?? NSNull()]
+        _ = try await view.callAsyncJavaScript(WebFill.fillBody, arguments: arguments, in: nil, contentWorld: .page)
+    }
+
     /// What this space holds now: its cookies and the localStorage the pages reported.
     func signInState() async -> WebSignIn {
         let cookies = await view.configuration.websiteDataStore.httpCookieStore.allCookies()
@@ -82,6 +93,11 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
 
     /// A page reported its localStorage; one origin past the cap is left out.
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "dadiField" {
+            let kind = ((message.body as? [String: Any])?["kind"] as? String).flatMap(WebField.Kind.init(rawValue:))
+            field = kind.flatMap { kind in message.frameInfo.securityOrigin.host.isEmpty ? nil : WebField(kind: kind, host: message.frameInfo.securityOrigin.host.lowercased()) }
+            return
+        }
         guard let body = message.body as? [String: Any], let origin = body["origin"] as? String, let items = body["items"] as? [String: String] else { return }
         let size = items.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
         if size <= WebSignIn.originCap { storage[origin] = items }

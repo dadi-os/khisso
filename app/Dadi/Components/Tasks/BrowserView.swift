@@ -108,15 +108,15 @@ private struct DisplayLayerView: UIViewRepresentable {
     func updateUIView(_ host: DisplayLayerHost, context: Context) {}
 }
 
-/// The live display of an agent's browser from Nas, 16:9. It streams while
+/// The live display of an agent's tab from Nas, 16:9. It streams while
 /// on screen and the app is forward, at `profile` for as long as it is shown;
 /// a stream that drops or goes quiet reconnects on a short bounded backoff,
 /// keeping the last frame under a badge, and fails with its last error and a
 /// Retry once those run out.
 struct BrowserView: View {
-    @Environment(SystemStore.self) private var system
-    /// The id of the browser whose live picture to show.
-    let browserId: Int
+    @Environment(WebStore.self) private var web
+    /// The id of the tab whose live picture to show.
+    let tab: String
     /// What the stream costs and shows.
     var profile = StreamProfile.watch
     /// The corner radius of the display, 0 where a bar sits above it.
@@ -143,7 +143,7 @@ struct BrowserView: View {
                 .opacity(phase == .opening ? 0 : 1)
             switch phase {
             case .opening:
-                Text("Browser \(browserId)")
+                Text("Connecting")
                     .font(.caption)
                     .foregroundStyle(.inkFaint)
             case .live:
@@ -159,7 +159,7 @@ struct BrowserView: View {
                     .padding(Spacing.x2)
             case .failed(let error):
                 VStack(spacing: Spacing.x2) {
-                    Text("Browser \(browserId) stream failed: \(error)")
+                    Text(error)
                         .font(.caption)
                         .foregroundStyle(.danger)
                         .multilineTextAlignment(.center)
@@ -174,14 +174,14 @@ struct BrowserView: View {
         .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1))
         .animation(Motion.settle, value: phase)
-        .task(id: StreamKey(browserId: browserId, forward: scenePhase == .active, attempt: attempt)) {
+        .task(id: StreamKey(tab: tab, forward: scenePhase == .active, attempt: attempt)) {
             guard scenePhase == .active else { return }
             await watch()
         }
     }
 
     private struct StreamKey: Hashable {
-        let browserId: Int
+        let tab: String
         let forward: Bool
         let attempt: Int
     }
@@ -194,7 +194,7 @@ struct BrowserView: View {
         while !Task.isCancelled {
             let failure: String
             do {
-                for try await event in Self.events(from: try await system.browserStream(browserId, profile: profile)) {
+                for try await event in Self.events(from: try await web.stream(tab, profile: profile)) {
                     switch event {
                     case .config(let sps, let pps):
                         try renderer.configure(sps: sps, pps: pps)
@@ -208,7 +208,10 @@ struct BrowserView: View {
             } catch is CancellationError {
                 return
             } catch let error as ServiceError where error.status == 404 {
-                phase = .failed("browser \(browserId) is not running")
+                phase = .failed("This tab closed after an hour of no use.")
+                return
+            } catch let error as ServiceError where error.type == "stream_limit" {
+                phase = .failed("Too many viewers on the box.")
                 return
             } catch {
                 failure = error.localizedDescription

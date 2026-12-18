@@ -89,14 +89,28 @@ struct TaskSheet: View {
         }
     }
 
-    /// Pause or Resume beside Stop task, as glass buttons; they stack at accessibility sizes.
+    /// A browser run is interrupted; a terminal gets Pause or Resume beside Stop task, as glass buttons that stack at
+    /// accessibility sizes.
+    @ViewBuilder
     private var actions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Spacing.x2) { pauseButton; stopButton }
-            VStack(spacing: Spacing.x2) { pauseButton; stopButton }
+        if task.kind == "browser" {
+            interruptButton.controlSize(.large).disabled(busy)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.x2) { pauseButton; stopButton }
+                VStack(spacing: Spacing.x2) { pauseButton; stopButton }
+            }
+            .controlSize(.large)
+            .disabled(busy)
         }
-        .controlSize(.large)
-        .disabled(busy)
+    }
+
+    /// Stops the helper after the action it is in; its agent hears it was interrupted.
+    private var interruptButton: some View {
+        Button { change { try await system.interrupt(task) } } label: {
+            Label("Interrupt", systemImage: "hand.raised.fill").fontWeight(.semibold).foregroundStyle(Color.lateInk).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
     }
 
     private var pauseButton: some View {
@@ -126,8 +140,8 @@ struct TaskSheet: View {
     /// when the task has nothing live.
     @ViewBuilder
     private var live: some View {
-        if task.live, task.kind == "browser", let resource = task.resource, let browserId = Int(resource) {
-            BrowserWindow(browserId: browserId, address: task.activeUrl, radius: Radius.control, outlined: false)
+        if task.live, task.kind == "browser", let tab = task.tab {
+            BrowserWindow(tab: tab, address: task.activeUrl, radius: Radius.control, outlined: false)
                 .overlay { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.rule, lineWidth: 0.5) }
         } else if task.live, let resource = task.resource {
             PopoverCard {

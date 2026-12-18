@@ -12,6 +12,8 @@ struct WebPage: View {
     @State private var copies = 0
     /// The pointer open in the browser screen.
     @State private var opened: WebTab?
+    /// The agent's tab watched live.
+    @State private var watching: WebTab?
     /// True while the new tab sheet is up.
     @State private var adding = false
     @State private var typed = ""
@@ -54,6 +56,9 @@ struct WebPage: View {
         .task { await store.load() }
         .navigationDestination(item: $opened) { tab in
             WebBrowser(store: store, tab: tab, space: tab.workspaceId).fieldGround()
+        }
+        .navigationDestination(item: $watching) { tab in
+            WebAgentTab(store: store, tabId: tab.id).fieldGround()
         }
         .sheet(isPresented: $adding) { newTab.presentationDetents([.height(160)]) }
         .sensoryFeedback(.done, trigger: copies)
@@ -132,7 +137,7 @@ struct WebPage: View {
         PopoverCard(flush: true) {
             VStack(spacing: 0) {
                 ForEach(tabs) { tab in
-                    HoldCell(action: tab.place == .local ? { opened = tab } : nil, corner: Radius.control, menu: menu(for: tab)) {
+                    HoldCell(action: { if tab.place == .local { opened = tab } else { watching = tab } }, corner: Radius.control, menu: menu(for: tab)) {
                         WebTabRow(tab: tab) { await store.icon(of: tab) }
                     }
                     if tab.id != tabs.last?.id { Hairline().padding(.horizontal, Spacing.x4) }

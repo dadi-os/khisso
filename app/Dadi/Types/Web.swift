@@ -167,3 +167,32 @@ struct WebTabPatch: Encodable, Sendable {
 struct WebTabPatched: Decodable, Sendable {
     let tab: WebTab
 }
+
+/// One pointer or keyboard event for a tab on the box: pointer positions are fractions of the page (0 to 1).
+struct WebInputEvent: Encodable, Sendable, Equatable {
+    /// `down`, `up`, `wheel`, `key_down`, `key_up` or `text`.
+    let t: String
+    let seq: Int
+    /// The sender's clock in milliseconds.
+    let ts: Double
+    var x: Double?
+    var y: Double?
+    var button: String?
+    var buttons: Int?
+    var clickCount: Int?
+    var deltaY: Double?
+    var key: String?
+    var code: String?
+    var keyCode: Int?
+    var text: String?
+}
+
+/// Body of POST /web/tabs/:id/input.
+struct WebInputRequest: Encodable, Sendable {
+    let events: [WebInputEvent]
+}
+
+/// The answer to POST /web/tabs/:id/input: the highest sequence number applied.
+struct WebInputAck: Decodable, Sendable {
+    let ackSeq: Int
+}

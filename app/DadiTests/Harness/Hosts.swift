@@ -76,9 +76,9 @@ struct TaskSheetHost: View {
     /// Reads the task as the box reports it now: `status` until the box says it is paused.
     private func reload() async {
         let all = (try? await services.nas.tasks()) ?? []
-        guard let base = all.first(where: { $0.kind == kind && $0.resource != nil }) else { return }
+        guard let base = all.first(where: { $0.kind == kind && ($0.resource != nil || $0.tab != nil) }) else { return }
         let reported = base.status == "paused" ? "paused" : status
-        let json = #"{"task":"\#(base.task)","kind":"\#(kind)","owner":"\#(base.owner)","purpose":"\#(base.purpose.replacingOccurrences(of: "\"", with: "'"))","status":"\#(reported)","resource":"\#(base.resource ?? "")","state":"\#(base.state.replacingOccurrences(of: "\"", with: "'"))","last_activity":"2026-11-02T10:00:00Z"}"#
+        let json = #"{"task":"\#(base.task)","kind":"\#(kind)","owner":"\#(base.owner)","purpose":"\#(base.purpose.replacingOccurrences(of: "\"", with: "'"))","status":"\#(reported)","resource":"\#(base.resource ?? "")","tab":"\#(base.tab ?? "")","state":"\#(base.state.replacingOccurrences(of: "\"", with: "'"))","last_activity":"2026-11-02T10:00:00Z"}"#
         task = try? ServiceJSON.decoder.decode(NasTask.self, from: Data(json.utf8))
     }
 }

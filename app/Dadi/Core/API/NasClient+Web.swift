@@ -38,4 +38,27 @@ extension NasClient {
         let query = parts.count == 2 ? (URLComponents(string: "?" + parts[1])?.queryItems ?? []) : []
         return try await client.data(parts[0], query: query)
     }
+
+    /// The stream may go this many seconds without a byte: the first frame waits on the encoder starting, and a still page sends
+    /// little after.
+    static let streamIdle: TimeInterval = 15
+
+    /// GET /web/tabs/:id/stream: the tab's page as raw H.264 (Annex B), for as long as it is read.
+    func tabStream(_ tab: String, profile: StreamProfile) async throws -> URLSession.AsyncBytes {
+        try await client.bytes("/web/tabs/\(tab)/stream", query: [
+            URLQueryItem(name: "fps", value: String(profile.fps)),
+            URLQueryItem(name: "width", value: String(profile.width)),
+            URLQueryItem(name: "kbps", value: String(profile.kbps)),
+        ], idle: Self.streamIdle)
+    }
+
+    /// POST /tasks/browser/:id/interrupt: the helper stops after the action it is in; its agent hears "interrupted by Ankur".
+    func interrupt(route: String) async throws -> NasTask {
+        try await client.post("/tasks/\(route)/interrupt", body: WebNoBody())
+    }
+
+    /// POST /web/tabs/:id/input: pointer and keyboard events into a tab on the box; any of them counts as use of the tab.
+    func sendInput(_ events: [WebInputEvent], to tab: String) async throws {
+        let _: WebInputAck = try await client.post("/web/tabs/\(tab)/input", body: WebInputRequest(events: events))
+    }
 }

@@ -94,8 +94,8 @@ private struct PinCard: View {
 
     @ViewBuilder
     private var preview: some View {
-        if task.kind == "browser", let resource = task.resource, let id = Int(resource) {
-            BrowserWindow(browserId: id, address: task.activeUrl, compact: true, radius: Radius.card)
+        if task.kind == "browser", let tab = task.tab {
+            BrowserWindow(tab: tab, address: task.activeUrl, compact: true, radius: Radius.card)
         } else if let resource = task.resource {
             VStack(spacing: 0) {
                 HStack(spacing: Spacing.x1) {

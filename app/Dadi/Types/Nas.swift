@@ -122,17 +122,25 @@ struct NasTask: Decodable, Sendable, Hashable, Identifiable {
     let lastActivity: Date
     /// The address of the page in front, for a browser task whose browser is awake.
     let activeUrl: String?
+    /// The tab a browser run works on (`t-xxxxxxxx`, the id of `/web/tabs/{id}`); nil for a terminal.
+    let tab: String?
 
     var id: String { task }
 
     /// The path under `/tasks` that addresses this task: `browser/3f2a91` for `task/browser/3f2a91`.
     var route: String { task.replacingOccurrences(of: "task/", with: "", options: .anchored) }
 
-    /// True while it holds a browser or terminal that can be watched.
-    var live: Bool { resource != nil && status != "asleep" && status != "stopped" }
+    /// True while it holds a browser tab or terminal that can be watched: a browser run while it works on its tab, a terminal
+    /// while it holds its pane.
+    var live: Bool {
+        kind == "browser" ? status == "working" && tab != nil : resource != nil && status != "asleep" && status != "stopped"
+    }
 
-    /// True while Hath can still halt it: it is working, paused, idle or asking.
-    var stoppable: Bool { ["working", "paused", "idle", "asking"].contains(status) }
+    /// True while it can still be stopped: a browser run is interrupted while it works; a terminal is halted by Hath while it is
+    /// working, paused, idle or asking.
+    var stoppable: Bool {
+        kind == "browser" ? status == "working" : ["working", "paused", "idle", "asking"].contains(status)
+    }
 }
 
 /// One file, folder or symlink in the dadi home, from GET /fs/stat and GET /fs/list.

@@ -152,6 +152,41 @@ final class WebStore {
         do { try await nas.setTab(tab.id, patch); await load() } catch { writeProblem = "Couldn't change the tab: \(error.localizedDescription)" }
     }
 
+    /// The live picture of a tab on the box.
+    func stream(_ tab: String, profile: StreamProfile) async throws -> URLSession.AsyncBytes { try await nas.tabStream(tab, profile: profile) }
+
+    /// Interrupts the helper working on a tab: it stops after the action it is in. A helper that already finished is not an error.
+    func interrupt(_ driving: WebDriving) async -> String? {
+        do {
+            _ = try await nas.interrupt(route: "browser/\(driving.run)")
+            await load()
+            return nil
+        } catch let error as ServiceError where error.status == 409 {
+            await load()
+            return nil
+        } catch {
+            return "The helper was not interrupted: \(error.localizedDescription)"
+        }
+    }
+
+    /// Sends pointer and keyboard events into a tab on the box.
+    func send(_ events: [WebInputEvent], to tab: String) async throws { try await nas.sendInput(events, to: tab) }
+
+    /// The vault's logins that fit `field` on its page, closest first: for a code, those that hold a one-time code. Face ID first.
+    func logins(for field: WebField) async throws -> [ChaaviItem] {
+        try await vault.unlock()
+        let logins = try await chaavi.items().filter { $0.type == "login" && ($0.login?.hasPassword == true || $0.login?.hasTotp == true) }
+        let fits = AutofillMatch.order(logins, for: [field.host]).matches
+        return field.kind == .code ? fits.filter { $0.login?.hasTotp == true } : fits.filter { $0.login?.hasPassword == true }
+    }
+
+    /// What to put in the page for `item`: its username and password, or its current one-time code.
+    func values(of item: ChaaviItem, for field: WebField) async throws -> WebFillValues {
+        if field.kind == .code { return WebFillValues(kind: .code, code: try await chaavi.totp(of: item.id).code) }
+        let login = try await chaavi.login(of: item.id)
+        return WebFillValues(kind: field.kind, username: login.username, password: login.password)
+    }
+
     /// Forgets the sign-in key, so the next use asks for Face ID again.
     func lockSignIn() { syncKey = nil }
 
