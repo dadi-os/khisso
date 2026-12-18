@@ -97,6 +97,10 @@ enum Scenes {
             Scene(name: "systemStale", view: AnyView(ScenarioHost(scenario: "normal", nas: "flaky") { ShellHost(services: services, page: .system, online: false) }), wait: 6),
             Scene(name: "systemQuiet", view: AnyView(ScenarioHost(scenario: "normal", nas: "quiet") { SystemFocusHost(services: services, to: .drives) }), wait: 7),
             Scene(name: "pressedSystemRows", view: AnyView(ScenarioHost(scenario: "normal") { SystemFocusHost(services: services, to: .devices) }.environment(\.holdCardShown, true)), wait: 7),
+            Scene(name: "browserPage", view: AnyView(ScenarioHost(scenario: "normal") { WebPageHost(services: services) }), wait: 4),
+            Scene(name: "browserPageDark", view: AnyView(ScenarioHost(scenario: "normal") { WebPageHost(services: services) }.preferredColorScheme(.dark)), wait: 4),
+            Scene(name: "browserEmpty", view: AnyView(ScenarioHost(scenario: "normal", nas: "quiet") { WebPageHost(services: services) }), wait: 4),
+            Scene(name: "browserError", view: AnyView(ScenarioHost(scenario: "normal", nas: "dead") { WebPageHost(services: services) }), wait: 4),
             Scene(name: "systemError", view: AnyView(ScenarioHost(scenario: "normal", nas: "dead") { ShellHost(services: services, page: .system) }), wait: 5),
             Scene(name: "taskMenu", view: AnyView(ScenarioHost(scenario: "normal") { TaskSheetHost(services: services, kind: "browser", status: "working") }), wait: 4, steps: [
                 Step(tap: "More", shot: "taskMenuOpen", wait: 1),

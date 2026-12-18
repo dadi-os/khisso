@@ -23,6 +23,18 @@ struct NasClient: Sendable {
         try await client.changes("/events")
     }
 
+    /// GET /web/tree: the browser's workspaces and tabs.
+    func webTree() async throws -> WebTree {
+        try await client.get("/web/tree")
+    }
+
+    /// GET /web/tabs/:id/favicon: the icon Nas holds for a tab, at the path its `favicon_url` names (versioned, so it never changes under one path).
+    func favicon(path: String) async throws -> Data {
+        let parts = path.split(separator: "?", maxSplits: 1).map(String.init)
+        let query = parts.count == 2 ? (URLComponents(string: "?" + parts[1])?.queryItems ?? []) : []
+        return try await client.data(parts[0], query: query)
+    }
+
     /// GET /status.
     func status() async throws -> NasStatus {
         try await client.get("/status")

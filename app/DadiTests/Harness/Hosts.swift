@@ -410,6 +410,20 @@ struct SystemFocusHost: View {
     }
 }
 
+/// The Browser page on its own, in a navigation stack as System pushes it.
+struct WebPageHost: View {
+    let services: Services
+    var online = true
+
+    var body: some View {
+        StoreHost(services: services) { stores in
+            NavigationStack {
+                WebPage(store: stores.web, online: online).fieldGround()
+            }
+        }
+    }
+}
+
 /// Runs its content with the device in another time zone, as after a flight.
 struct ZoneHost<Content: View>: View {
     let zone: String

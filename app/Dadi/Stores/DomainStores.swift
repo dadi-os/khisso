@@ -11,6 +11,7 @@ final class DomainStores {
     let chaavi: ChaaviStore
     let system: SystemStore
     let files: FilesStore
+    let web: WebStore
     /// What Ankur can take back, by a shake: one ledger for the app, which the stores and pages record into.
     let undo: UndoLedger
     /// The asks to schedule a Someday task, kept for the app so a guard outlives the sheet.
@@ -27,6 +28,7 @@ final class DomainStores {
         chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard, identities: CredentialIdentities(chaavi: services.chaavi))
         system = SystemStore(nas: services.nas)
         files = FilesStore(nas: services.nas)
+        web = WebStore(nas: services.nas)
         somedayAsks = SomedayAsks(threads: threads)
         events = EventRouter(hath: services.hath, threads: threads, agents: agents)
     }
@@ -39,6 +41,7 @@ final class DomainStores {
             group.addTask { await self.ghar.follow() }
             group.addTask { await self.chaavi.follow() }
             group.addTask { await self.system.follow() }
+            group.addTask { await self.web.follow() }
         }
     }
 }
@@ -54,6 +57,7 @@ extension View {
             .environment(stores.chaavi)
             .environment(stores.system)
             .environment(stores.files)
+            .environment(stores.web)
             .environment(stores.undo)
             .environment(stores.somedayAsks)
     }

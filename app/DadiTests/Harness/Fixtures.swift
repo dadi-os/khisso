@@ -95,6 +95,7 @@ enum Fixtures {
             return ["path": path, "entries": [["Receipts", "folder", 0], ["lease.pdf", "file", 482_000], ["move-in photos.jpg", "file", 2_300_000]].map { entry in
                 ["name": entry[0], "path": "\(path)/\(entry[0])", "kind": entry[1], "size": entry[2], "modified": ago(60 * 30), "mediaType": ""] as [String: Any]
             }]
+        case ("nas.dadi", "GET", "/web/tree"): return HarnessState.nasMode == "dead" ? nil : webTree
         case ("nas.dadi", "GET", "/status"): return status
         case ("nas.dadi", "GET", "/clients") where HarnessState.nasMode == "quiet": return ["clients": [Any]()]
         case ("nas.dadi", "GET", "/logs") where HarnessState.nasMode == "quiet": return ["entries": [Any]()]

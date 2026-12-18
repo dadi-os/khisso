@@ -26,6 +26,10 @@ struct SystemPage: View {
     let nameOf: (String) -> String
     /// False while dadi is out of reach, when a failed read is the connection's doing, not Nas's.
     let online: Bool
+    /// Opens the Browser page; nil where there is none (a preview).
+    var openBrowser: (() -> Void)?
+    /// What the Browser row says under its name, such as the pinned count; nil says nothing.
+    var browserSummary: String?
 
     /// This device's connection, which the power button turns off; absent in previews.
     @Environment(Connection.self) private var connection: Connection?
@@ -42,6 +46,7 @@ struct SystemPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.x2) {
                     problems
+                    if let openBrowser { browserRow(openBrowser) }
                     if let status = store.status {
                         SystemOverview(status: status, healthy: store.healthy).id(Section.overview)
                         section(.services, summary: Self.modules(status)) {
@@ -138,6 +143,28 @@ struct SystemPage: View {
                 await store.loadErrors()
                 do { try await Task.sleep(for: logRefresh) } catch { return }
             }
+        }
+    }
+
+    /// The Browser row: one tap opens the page of spaces, pinned tabs and favorites.
+    private func browserRow(_ open: @escaping () -> Void) -> some View {
+        PopoverCard(flush: true) {
+            Button(action: open) {
+                HStack(spacing: Spacing.x3) {
+                    Image(systemName: "globe").font(.body.weight(.medium)).foregroundStyle(Color.sageDeep).frame(width: 30)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Browser").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                        if let browserSummary { Text(browserSummary).font(.subtext).foregroundStyle(Color.inkMuted).lineLimit(1) }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+                }
+                .padding(.vertical, Spacing.x3)
+                .padding(.horizontal, Spacing.x4)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("system-browser")
         }
     }
 

@@ -96,8 +96,8 @@ struct ServiceClient: Sendable {
     }
 
     /// GET `path` and return the response body's bytes as they are.
-    func data(_ path: String, timeout: TimeInterval = 30) async throws -> Data {
-        let (data, response) = try await transfer { try await session.data(for: request("GET", path, timeout: timeout)) }
+    func data(_ path: String, query: [URLQueryItem] = [], timeout: TimeInterval = 30) async throws -> Data {
+        let (data, response) = try await transfer { try await session.data(for: request("GET", path, query: query, timeout: timeout)) }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             throw Self.error(status: status, body: data)
