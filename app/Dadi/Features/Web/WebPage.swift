@@ -10,12 +10,18 @@ struct WebPage: View {
     let online: Bool
 
     @State private var copies = 0
+    /// The pointer open in the browser screen.
+    @State private var opened: WebTab?
+    /// True while the new tab sheet is up.
+    @State private var adding = false
+    @State private var typed = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x2) {
                 if let tree = store.tree, let space = store.space {
                     stale
+                    if let problem = store.writeProblem { Text(problem).font(.footnote).foregroundStyle(Color.inkMuted).onTapGesture { store.writeProblem = nil } }
                     content(tree, space)
                 } else if store.problem == nil {
                     SkeletonRows(count: 5, height: 56)
@@ -37,11 +43,37 @@ struct WebPage: View {
         .pinnedLeadingTitle("Browser")
         .toolbar {
             if let tree = store.tree, let space = store.space {
+                if !space.isAgent {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("New tab", systemImage: "plus") { typed = ""; adding = true }.buttonStyle(.glass)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) { spaceMenu(tree, current: space) }
             }
         }
         .task { await store.load() }
+        .navigationDestination(item: $opened) { tab in
+            WebBrowser(store: store, tab: tab, space: tab.workspaceId).fieldGround()
+        }
+        .sheet(isPresented: $adding) { newTab.presentationDetents([.height(160)]) }
         .sensoryFeedback(.done, trigger: copies)
+    }
+
+    /// The new tab sheet: an address or a search, then the page opens in this space.
+    private var newTab: some View {
+        TextField("Search or enter address", text: $typed)
+            .textInputAutocapitalization(.never)
+            .keyboardType(.webSearch)
+            .autocorrectionDisabled()
+            .submitLabel(.go)
+            .padding(Spacing.x3)
+            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: Radius.control, style: .continuous))
+            .padding(Spacing.x5)
+            .onSubmit {
+                guard let space = store.space, let url = WebProfile.destination(for: typed) else { return }
+                adding = false
+                Task { opened = await store.createTab(in: space, address: url) }
+            }
     }
 
     /// The reason a read failed, said plainly: the browser on the box not running is its own state.
@@ -81,7 +113,7 @@ struct WebPage: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Spacing.x4) {
                     ForEach(tabs) { tab in
-                        HoldCell(corner: Radius.control, menu: menu(for: tab)) {
+                        HoldCell(action: { opened = tab }, corner: Radius.control, menu: menu(for: tab)) {
                             VStack(spacing: Spacing.x1) {
                                 WebFavicon(name: tab.heading, size: 52) { await store.icon(of: tab) }
                                 Text(tab.domain ?? tab.heading).font(.caption2).foregroundStyle(Color.inkMuted).lineLimit(1).frame(width: 64)
@@ -100,7 +132,7 @@ struct WebPage: View {
         PopoverCard(flush: true) {
             VStack(spacing: 0) {
                 ForEach(tabs) { tab in
-                    HoldCell(corner: Radius.control, menu: menu(for: tab)) {
+                    HoldCell(action: tab.place == .local ? { opened = tab } : nil, corner: Radius.control, menu: menu(for: tab)) {
                         WebTabRow(tab: tab) { await store.icon(of: tab) }
                     }
                     if tab.id != tabs.last?.id { Hairline().padding(.horizontal, Spacing.x4) }

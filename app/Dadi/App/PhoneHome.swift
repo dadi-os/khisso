@@ -41,7 +41,7 @@ struct PhoneHome: View {
     /// The System section the jump menu asked the page to scroll to.
     @State private var systemFocus: SystemPage.Section?
     /// The pages pushed on System's stack: the Browser.
-    @State private var systemPath: [WebRoute] = []
+    @State private var systemPath = NavigationPath()
     @Environment(WebStore.self) private var web
 
     var body: some View {
@@ -102,7 +102,7 @@ struct PhoneHome: View {
             Tab("System", systemImage: "server.rack", value: HomeView.Tab.system) {
                 NavigationStack(path: $systemPath) {
                     SystemPage(store: system, focus: $systemFocus, nameOf: threads.name(of:), online: online,
-                               openBrowser: { systemPath = [.browser] }, browserSummary: Self.browserSummary(web.tree))
+                               openBrowser: { systemPath.append(WebRoute.browser) }, browserSummary: Self.browserSummary(web.tree))
                         .fieldGround()
                         .toolbar { talkItem }
                         .navigationDestination(for: WebRoute.self) { _ in
@@ -159,7 +159,7 @@ struct PhoneHome: View {
         case .agentsList: show(.dadi)
         case .chaaviEverything:
             withAnimation(Motion.settle) { (chaavi.kind, chaavi.scope) = (.all, nil) }
-        case .systemOverview: (systemFocus, systemPath) = (nil, [])
+        case .systemOverview: (systemFocus, systemPath) = (nil, NavigationPath())
         case .none: break
         }
     }

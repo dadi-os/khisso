@@ -14,6 +14,7 @@ final class WebStore {
     private var icons: [String: Data] = [:]
     private var missingIcons: Set<String> = []
     private var pending: Task<Void, Never>?
+    private var reporting: Task<Void, Never>?
 
     /// The tree as last read; nil until the first read answers.
     private(set) var tree: WebTree?
@@ -23,6 +24,8 @@ final class WebStore {
     private(set) var problemStatus: Int?
     /// When the shown tree was read.
     private(set) var lastRead: Date?
+    /// Why the last write (an open, a page report, a pin, a removal) failed, until the page that shows it clears it.
+    var writeProblem: String?
     /// The workspace the page shows, remembered on this device; nil picks the first of Ankur's spaces.
     private(set) var selectedSpace: String?
 
@@ -93,5 +96,48 @@ final class WebStore {
             if (error as? ServiceError)?.status == 404 { missingIcons.insert(path) }
             return nil
         }
+    }
+
+    /// Tells Nas this device opened `tab`, which restarts its 36 hours.
+    func opened(_ tab: WebTab) async {
+        do { _ = try await nas.opened(tab.id) } catch { writeProblem = "Couldn't record the open: \(error.localizedDescription)" }
+    }
+
+    /// Records what `tab`'s page shows, once the page has been still for a second, so a quick run of redirects is one write.
+    func report(_ tab: WebTab, _ state: WebPageState) {
+        reporting?.cancel()
+        reporting = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            let report = WebLocalReport(url: state.url?.absoluteString, title: state.title.isEmpty ? nil : state.title, canBack: state.canGoBack, canForward: state.canGoForward, loading: false)
+            do { _ = try await nas.reportLocal(tab.id, report) } catch { writeProblem = "Couldn't record the page: \(error.localizedDescription)" }
+        }
+    }
+
+    /// Makes a pointer at `address` in `space` and returns it; nil says why in `writeProblem`.
+    func createTab(in space: WebWorkspace, address: URL) async -> WebTab? {
+        do {
+            let tab = try await nas.createLocalTab(in: space.id, url: address.absoluteString)
+            await load()
+            return tab
+        } catch {
+            writeProblem = "Couldn't make the tab: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    /// Pins or unpins `tab`.
+    func setPinned(_ tab: WebTab, _ pinned: Bool) async { await write(tab, WebTabPatch(pinned: pinned)) }
+
+    /// Favorites or unfavorites `tab`.
+    func setFavorite(_ tab: WebTab, _ favorite: Bool) async { await write(tab, WebTabPatch(favorite: favorite)) }
+
+    /// Removes the pointer.
+    func remove(_ tab: WebTab) async {
+        do { try await nas.removeTab(tab.id); await load() } catch { writeProblem = "Couldn't remove the tab: \(error.localizedDescription)" }
+    }
+
+    private func write(_ tab: WebTab, _ patch: WebTabPatch) async {
+        do { try await nas.setTab(tab.id, patch); await load() } catch { writeProblem = "Couldn't change the tab: \(error.localizedDescription)" }
     }
 }

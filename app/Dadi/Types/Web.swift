@@ -133,3 +133,37 @@ struct WebTree: Decodable, Sendable, Hashable {
         tabs.filter { $0.workspaceId == workspace && !$0.pinned }.sorted { $0.order < $1.order }
     }
 }
+
+/// An empty JSON body, for a POST that carries nothing.
+struct WebNoBody: Encodable, Sendable {}
+
+/// Body of PATCH /web/tabs/:id/local: what the page on this device shows; absent fields stay as they were.
+struct WebLocalReport: Encodable, Sendable, Equatable {
+    var url: String?
+    var title: String?
+    var canBack: Bool?
+    var canForward: Bool?
+    var loading: Bool?
+}
+
+/// Body of POST /web/workspaces/:id/tabs for a pointer.
+struct WebTabCreate: Encodable, Sendable {
+    let where_: String
+    let url: String
+
+    private enum CodingKeys: String, CodingKey {
+        case url
+        case where_ = "where"
+    }
+}
+
+/// Body of PATCH /web/tabs/:id; absent fields stay as they were.
+struct WebTabPatch: Encodable, Sendable {
+    var pinned: Bool?
+    var favorite: Bool?
+}
+
+/// The answer to PATCH /web/tabs/:id: the tab as it stands.
+struct WebTabPatched: Decodable, Sendable {
+    let tab: WebTab
+}

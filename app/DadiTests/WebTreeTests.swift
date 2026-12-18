@@ -43,3 +43,21 @@ import Testing
         #expect(tree.open(in: "w-12625c1c").map(\.id) == ["t-19eb4da6"])
     }
 }
+
+@Suite struct WebProfileTests {
+    /// A space keeps one data store: the same id gives the same identifier, another id another, and it is a version 5 UUID.
+    @Test func identifiesASpaceByItsWorkspaceId() {
+        let a = WebProfile.identifier(for: "w-bc0b1467")
+        #expect(a == WebProfile.identifier(for: "w-bc0b1467"))
+        #expect(a != WebProfile.identifier(for: "w-12625c1c"))
+        #expect(a.uuidString.dropFirst(14).first == "5")
+    }
+
+    /// What the address field means: an address, a bare host as https, else a search.
+    @Test func readsAddressesAndSearches() {
+        #expect(WebProfile.destination(for: "https://piazza.com/class")?.absoluteString == "https://piazza.com/class")
+        #expect(WebProfile.destination(for: "piazza.com/class")?.absoluteString == "https://piazza.com/class")
+        #expect(WebProfile.destination(for: "best pizza near me")?.host() == "www.google.com")
+        #expect(WebProfile.destination(for: "  ") == nil)
+    }
+}
