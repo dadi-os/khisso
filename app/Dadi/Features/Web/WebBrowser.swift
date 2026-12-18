@@ -1,26 +1,72 @@
 import SwiftUI
 
-/// A pointer open in WebKit, in its space's data store. The bar holds the whole chrome: the address pill (host and a lock; a
-/// tap opens the address sheet to type a new one, and a thin line under it shows the load) and the menu (reload or stop, back,
-/// forward, copy, share, pin, favorite, remove). The system back button returns to the list; the edge swipe belongs to the page.
-/// Opening it tells Nas the pointer was lit; each change of the page is recorded once it has been still for a second.
+/// A pointer open in WebKit, in its space's data store. First the space's saved sign-ins are read from Nas (Face ID the first
+/// time), then the page loads with them in place; the screen is `WebScreen`. Opening tells Nas the pointer was lit; each change
+/// of the page is recorded once it has been still for a second; the space's sign-ins are saved when the screen goes, when the app
+/// leaves the foreground and every three minutes.
 struct WebBrowser: View {
     let store: WebStore
     let tab: WebTab
     /// The space's id, which names the data store.
     let space: String
 
-    @State private var page: WebPageController
+    /// The page; nil while the saved sign-ins are read, which is before anything loads.
+    @State private var page: WebPageController?
+    /// What was last saved to Nas, so a page that changed nothing saves nothing.
+    @State private var saved: WebSignIn?
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            if let page {
+                WebScreen(store: store, tab: tab, page: page)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task {
+            let signIn = await store.signIn(for: space)
+            let made = WebPageController(space: space, start: tab.url.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!, signIn: signIn)
+            made.onChange = { store.report(tab, $0) }
+            page = made
+            saved = signIn
+            await made.start()
+            await store.opened(tab)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(180))
+                await save(made)
+            }
+        }
+        .onDisappear {
+            if let page { Task { await save(page) } }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .background else { return }
+            if let page { Task { await save(page) } }
+            store.lockSignIn()
+        }
+    }
+
+    /// Saves this space's sign-ins when they changed since they were last saved.
+    private func save(_ page: WebPageController) async {
+        let now = await page.signInState()
+        guard now != saved else { return }
+        await store.save(now, for: space)
+        saved = now
+    }
+}
+
+/// The browser screen around one page. The bar holds the whole chrome: the address pill (host and a lock; a tap opens the address
+/// sheet, and a thin line under it shows the load) and the menu (reload or stop, back, forward, copy, share, pin, favorite,
+/// remove, and a line when sign-in sync has a problem). The system back button returns to the list; the edge swipe belongs to the page.
+private struct WebScreen: View {
+    let store: WebStore
+    let tab: WebTab
+    let page: WebPageController
+
     @State private var typing = false
     @State private var address = ""
     @Environment(\.dismiss) private var dismiss
-
-    init(store: WebStore, tab: WebTab, space: String) {
-        self.store = store
-        self.tab = tab
-        self.space = space
-        _page = State(initialValue: WebPageController(space: space, start: tab.url.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!))
-    }
 
     /// The tab as the tree holds it now, so its pin and favorite follow the menu.
     private var current: WebTab { store.tree?.tabs.first { $0.id == tab.id } ?? tab }
@@ -36,10 +82,6 @@ struct WebBrowser: View {
                 ToolbarItem(placement: .topBarTrailing) { menu }
             }
             .sheet(isPresented: $typing) { addressSheet.presentationDetents([.height(160)]) }
-            .task {
-                page.onChange = { store.report(tab, $0) }
-                await store.opened(tab)
-            }
     }
 
     @ViewBuilder
@@ -78,6 +120,7 @@ struct WebBrowser: View {
 
     private var menu: some View {
         GlassMenu(title: "Page menu", symbol: "ellipsis") {
+            if let status = store.syncStatus { Button(status, systemImage: "person.badge.key") {}.disabled(true) }
             Button(page.state.loading ? "Stop" : "Reload", systemImage: page.state.loading ? "xmark" : "arrow.clockwise") { page.state.loading ? page.stop() : page.reload() }
             Button("Back", systemImage: "chevron.backward") { page.goBack() }.disabled(!page.state.canGoBack)
             Button("Forward", systemImage: "chevron.forward") { page.goForward() }.disabled(!page.state.canGoForward)
@@ -97,19 +140,17 @@ struct WebBrowser: View {
 
     /// The address sheet: a field that goes on Return; a swipe down closes it.
     private var addressSheet: some View {
-        VStack(spacing: Spacing.x3) {
-            TextField("Search or enter address", text: $address)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.webSearch)
-                .autocorrectionDisabled()
-                .submitLabel(.go)
-                .padding(Spacing.x3)
-                .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: Radius.control, style: .continuous))
-                .onSubmit {
-                    if let url = WebProfile.destination(for: address) { page.load(url) }
-                    typing = false
-                }
-        }
-        .padding(Spacing.x5)
+        TextField("Search or enter address", text: $address)
+            .textInputAutocapitalization(.never)
+            .keyboardType(.webSearch)
+            .autocorrectionDisabled()
+            .submitLabel(.go)
+            .padding(Spacing.x3)
+            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: Radius.control, style: .continuous))
+            .padding(Spacing.x5)
+            .onSubmit {
+                if let url = WebProfile.destination(for: address) { page.load(url) }
+                typing = false
+            }
     }
 }

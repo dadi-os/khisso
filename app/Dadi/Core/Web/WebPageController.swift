@@ -6,8 +6,11 @@ import WebKit
 struct WebPageState: Sendable, Equatable {
     var url: URL?
     var title: String
+    /// Whether the page has a page behind it.
     var canGoBack: Bool
+    /// Whether the page has a page ahead of it.
     var canGoForward: Bool
+    /// Whether a load is in flight.
     var loading: Bool
 }
 
@@ -15,7 +18,7 @@ struct WebPageState: Sendable, Equatable {
 /// and the moves (load, reload, stop, back, forward). `onChange` hears each change to the state Nas records.
 @MainActor
 @Observable
-final class WebPageController: NSObject, WKNavigationDelegate {
+final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     /// The page's view.
     @ObservationIgnored let view: WKWebView
 
@@ -27,16 +30,27 @@ final class WebPageController: NSObject, WKNavigationDelegate {
     /// Hears the state after each change.
     @ObservationIgnored var onChange: ((WebPageState) -> Void)?
 
+    /// The localStorage the pages reported when they were hidden or left, by origin.
+    @ObservationIgnored private(set) var storage: [String: [String: String]] = [:]
+    @ObservationIgnored private let startURL: URL
+    @ObservationIgnored private let signIn: WebSignIn?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
-    /// A page in the data store of workspace `space`, loading `start`.
-    init(space: String, start: URL) {
+    /// A page in the data store of workspace `space`, which `start()` loads at `start` once `signIn` (the space's saved sign-ins,
+    /// when there are any) is in place.
+    init(space: String, start: URL, signIn: WebSignIn? = nil) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: WebProfile.identifier(for: space))
+        startURL = start
+        self.signIn = signIn
+        let scripts = configuration.userContentController
+        if let restore = signIn?.restoreScript { scripts.addUserScript(WKUserScript(source: restore, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+        scripts.addUserScript(WKUserScript(source: WebSignIn.captureScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: .zero, configuration: configuration)
         view.allowsBackForwardNavigationGestures = true
         state = WebPageState(url: start, title: "", canGoBack: false, canGoForward: false, loading: true)
         super.init()
+        scripts.add(WeakScriptHandler(self), name: "dadiStorage")
         view.navigationDelegate = self
         observations = [
             view.observe(\.url) { [weak self] view, _ in MainActor.assumeIsolated { self?.update { $0.url = view.url } } },
@@ -46,7 +60,31 @@ final class WebPageController: NSObject, WKNavigationDelegate {
             view.observe(\.isLoading) { [weak self] view, _ in MainActor.assumeIsolated { self?.update { $0.loading = view.isLoading } } },
             view.observe(\.estimatedProgress) { [weak self] view, _ in MainActor.assumeIsolated { self?.progress = view.estimatedProgress } },
         ]
-        load(start)
+    }
+
+    /// Puts the saved cookies the data store lacks in, then loads the page; the store's own cookies are never overwritten.
+    func start() async {
+        if let signIn, !signIn.cookies.isEmpty {
+            let cookies = view.configuration.websiteDataStore.httpCookieStore
+            let held = Set(await cookies.allCookies().map { "\($0.domain)\t\($0.path)\t\($0.name)" })
+            for saved in signIn.cookies where !held.contains("\(saved.domain)\t\(saved.path)\t\(saved.name)") {
+                if let cookie = saved.httpCookie { await cookies.setCookie(cookie) }
+            }
+        }
+        load(startURL)
+    }
+
+    /// What this space holds now: its cookies and the localStorage the pages reported.
+    func signInState() async -> WebSignIn {
+        let cookies = await view.configuration.websiteDataStore.httpCookieStore.allCookies()
+        return WebSignIn(cookies: cookies.map(WebSavedCookie.init), localStorage: storage)
+    }
+
+    /// A page reported its localStorage; one origin past the cap is left out.
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let origin = body["origin"] as? String, let items = body["items"] as? [String: String] else { return }
+        let size = items.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
+        if size <= WebSignIn.originCap { storage[origin] = items }
     }
 
     private func update(_ change: (inout WebPageState) -> Void) {
@@ -86,16 +124,30 @@ final class WebPageController: NSObject, WKNavigationDelegate {
         return error.localizedDescription
     }
 
+    /// A load that began failed: the page says why.
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         failure = Self.failureWords(error, host: webView.url?.host())
     }
 
+    /// A load failed before the page arrived (no connection, no such host): the page says why.
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         let failed = (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL
         failure = Self.failureWords(error, host: failed?.host() ?? webView.url?.host())
     }
 
+    /// The page began to arrive, so an earlier failure no longer stands.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         failure = nil
+    }
+}
+
+/// Holds a script handler weakly, as WebKit retains the one it is given.
+private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
+    private weak var target: (any WKScriptMessageHandler)?
+
+    init(_ target: any WKScriptMessageHandler) { self.target = target }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(userContentController, didReceive: message)
     }
 }

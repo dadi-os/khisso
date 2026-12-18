@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// The browser's tree as the Browser page shares it: Ankur's spaces with their favorite, pinned and open tabs, and the agents'
@@ -10,6 +11,9 @@ final class WebStore {
     static let coalesce: Duration = .seconds(2)
 
     private let nas: NasClient
+    private let chaavi: ChaaviClient
+    private let vault: VaultLock
+    private var syncKey: SymmetricKey?
     private let defaults: UserDefaults
     private var icons: [String: Data] = [:]
     private var missingIcons: Set<String> = []
@@ -29,9 +33,16 @@ final class WebStore {
     /// The workspace the page shows, remembered on this device; nil picks the first of Ankur's spaces.
     private(set) var selectedSpace: String?
 
-    /// - Parameter nas: the client; `defaults` keeps the chosen space.
-    init(nas: NasClient, defaults: UserDefaults = .standard) {
+    /// Why sign-in sync is not working, in words; nil while it is. Never a blocking alert: pages open signed out.
+    private(set) var syncStatus: String?
+
+    /// - Parameters:
+    ///   - nas: the client; `defaults` keeps the chosen space.
+    ///   - chaavi: where the sign-in key's secret is read, after `vault` confirms Ankur.
+    init(nas: NasClient, chaavi: ChaaviClient, vault: VaultLock, defaults: UserDefaults = .standard) {
         self.nas = nas
+        self.chaavi = chaavi
+        self.vault = vault
         self.defaults = defaults
         selectedSpace = defaults.string(forKey: Self.spaceKey)
     }
@@ -140,4 +151,62 @@ final class WebStore {
     private func write(_ tab: WebTab, _ patch: WebTabPatch) async {
         do { try await nas.setTab(tab.id, patch); await load() } catch { writeProblem = "Couldn't change the tab: \(error.localizedDescription)" }
     }
+
+    /// Forgets the sign-in key, so the next use asks for Face ID again.
+    func lockSignIn() { syncKey = nil }
+
+    /// The key every device derives from the Chaavi login `dadi-browser-sync`, read once Face ID has confirmed Ankur and held
+    /// in memory only. This device never creates the login (two devices creating it at once would make two keys).
+    private func signInKey() async throws -> SymmetricKey {
+        if let syncKey { return syncKey }
+        try await vault.unlock()
+        let items = try await chaavi.items().filter { $0.type == "login" && $0.name == "dadi-browser-sync" }.sorted { $0.id < $1.id }
+        guard let item = items.first else { throw WebSyncError.noKey }
+        let key = WebSignIn.key(secret: try await chaavi.reveal("password", of: item.id))
+        syncKey = key
+        return key
+    }
+
+    /// The saved sign-ins of `space`, nil when there are none or they cannot be read (`syncStatus` says why).
+    func signIn(for space: String) async -> WebSignIn? {
+        do {
+            let key = try await signInKey()
+            guard let blob = try await nas.syncBlob(of: space) else { syncStatus = nil; return nil }
+            let found = try WebSignIn.open(blob.data, with: key, workspace: space)
+            syncStatus = nil
+            return found
+        } catch is CancellationError {
+            return nil
+        } catch {
+            syncStatus = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Saves what this device holds of `space`'s sign-ins over what Nas holds, reading again once when another device wrote first.
+    func save(_ local: WebSignIn, for space: String) async {
+        guard !local.isEmpty else { return }
+        do {
+            let key = try await signInKey()
+            for _ in 0..<2 {
+                let remote = try await nas.syncBlob(of: space)
+                let base = try remote.map { try WebSignIn.open($0.data, with: key, workspace: space) }
+                let sealed = try (base?.merged(with: local) ?? local).sealed(with: key, workspace: space)
+                if try await nas.putSyncBlob(sealed, to: space, replacing: remote?.version) != nil { syncStatus = nil; return }
+            }
+            syncStatus = "Sign-ins changed on another device while saving."
+        } catch is CancellationError {
+            return
+        } catch {
+            syncStatus = error.localizedDescription
+        }
+    }
+}
+
+/// Why the sign-in key cannot be read.
+enum WebSyncError: LocalizedError {
+    /// Chaavi holds no login named `dadi-browser-sync` yet.
+    case noKey
+
+    var errorDescription: String? { "Set up sign-in sync in Thaali first." }
 }
