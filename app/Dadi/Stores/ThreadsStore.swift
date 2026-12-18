@@ -123,6 +123,19 @@ final class ThreadsStore {
         _ = try? await readNewest(agentId: agentId)
     }
 
+    /// Waits for `preloadThread` at most `seconds`, then returns while the read carries on; a thread opens once its messages
+    /// are held or this long has passed, so a slow or unreachable box never leaves a tap looking dead (the thread shows its
+    /// own loading and error states).
+    func preloadThread(agentId: String, upTo seconds: Double) async {
+        let read = Task { await preloadThread(agentId: agentId) }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await read.value }
+            group.addTask { try? await Task.sleep(for: .seconds(seconds)) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
     /// How many of the newest threads keep their messages read ahead, so tapping one pushes at once.
     static let warmThreads = 8
 

@@ -182,10 +182,13 @@ struct PhoneHome: View {
         return (agentId, threads.name(of: agentId), drafts.draft(for: agentId))
     }
 
+    /// How long a tap on an agent waits for its messages before the thread opens and finishes loading itself.
+    static let threadOpenWait = 1.0
+
     /// Opens `next`, in its own tab; a thread whose messages are not held yet is read first, so it never slides in empty.
     private func show(_ next: HomeView.Page) {
         let animation = dadiPage.swapsThread(for: next) ? nil : Motion.settle
-        if case .thread(let agentId) = next, threads.history[agentId] == nil { Task { await threads.preloadThread(agentId: agentId); withAnimation(animation) { (dadiPage, page) = (next, next) } }; return }
+        if case .thread(let agentId) = next, threads.history[agentId] == nil { Task { await threads.preloadThread(agentId: agentId, upTo: Self.threadOpenWait); withAnimation(animation) { (dadiPage, page) = (next, next) } }; return }
         withAnimation(animation) {
             if next.tab == .dadi { dadiPage = next }
             page = next
