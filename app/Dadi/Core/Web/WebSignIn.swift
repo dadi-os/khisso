@@ -29,7 +29,7 @@ struct WebSavedCookie: Codable, Sendable, Hashable {
         path = cookie.path
         secure = cookie.isSecure
         httpOnly = cookie.isHTTPOnly
-        sameSite = cookie.sameSitePolicy.map { $0 == HTTPCookieStringPolicy.strict ? "Strict" : "Lax" }
+        sameSite = cookie.sameSitePolicy.map { $0.rawValue.lowercased() == "strict" ? "Strict" : "Lax" }
         expires = cookie.expiresDate.map { Int($0.timeIntervalSince1970) }
     }
 
