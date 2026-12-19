@@ -3,6 +3,7 @@ import Foundation
 /// One workspace's sealed sign-in blob as Nas stores it: opaque bytes and the version that guards writes.
 struct WebSyncBlob: Sendable, Equatable {
     let data: Data
+    /// The ETag's integer, which only grows.
     let version: Int
 }
 

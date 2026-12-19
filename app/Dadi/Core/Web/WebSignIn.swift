@@ -9,10 +9,13 @@ struct WebSavedCookie: Codable, Sendable, Hashable {
     let value: String
     let domain: String
     let path: String
+    /// Whether the cookie travels only over https.
     let secure: Bool
+    /// Whether page scripts cannot read it.
     let httpOnly: Bool
     /// `Lax`, `Strict` or `None`; nil when the cookie names none.
     let sameSite: String?
+    /// When it ends, in Unix seconds; nil for a session cookie.
     let expires: Int?
 
     private enum CodingKeys: String, CodingKey {

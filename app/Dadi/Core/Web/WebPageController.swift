@@ -91,7 +91,7 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         return WebSignIn(cookies: cookies.map(WebSavedCookie.init), localStorage: storage)
     }
 
-    /// A page reported its localStorage; one origin past the cap is left out.
+    /// A page reported its localStorage (one origin past the cap is left out) or which field has focus.
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "dadiField" {
             let kind = ((message.body as? [String: Any])?["kind"] as? String).flatMap(WebField.Kind.init(rawValue:))
@@ -163,6 +163,7 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 
     init(_ target: any WKScriptMessageHandler) { self.target = target }
 
+    /// Passes the message on to the page controller, if it is still there.
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         target?.userContentController(userContentController, didReceive: message)
     }
