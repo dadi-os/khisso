@@ -7,6 +7,8 @@ struct WebFavicon: View {
     /// The name whose first letter stands in for a missing icon.
     let name: String
     var size: CGFloat = 32
+    /// False draws the tile desaturated and dimmed: a tab whose page is not loaded on this phone.
+    var loaded = true
     /// Reads the icon's bytes; nil when the tab has none.
     let load: () async -> Data?
 
@@ -24,6 +26,9 @@ struct WebFavicon: View {
         }
         .frame(width: size, height: size)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: size * 0.3, style: .continuous))
+        .saturation(loaded ? 1 : 0)
+        .opacity(loaded ? 1 : 0.45)
+        .animation(Motion.settle, value: loaded)
         .task { image = await load().flatMap(UIImage.init(data:)) }
         .accessibilityHidden(true)
     }

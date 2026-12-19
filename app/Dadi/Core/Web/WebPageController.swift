@@ -18,7 +18,7 @@ struct WebPageState: Sendable, Equatable {
 /// and the moves (load, reload, stop, back, forward). `onChange` hears each change to the state Nas records.
 @MainActor
 @Observable
-final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+final class WebPageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     /// The page's view.
     @ObservationIgnored let view: WKWebView
 
@@ -31,6 +31,8 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
     private(set) var failure: String?
     /// Hears the state after each change.
     @ObservationIgnored var onChange: ((WebPageState) -> Void)?
+    /// Hears a link that asks for a new window (target=_blank, or window.open from a tap); the page does not open it itself.
+    @ObservationIgnored var onNewWindow: ((URL) -> Void)?
 
     @ObservationIgnored private let startURL: URL
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
@@ -40,6 +42,7 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: WebProfile.identifier(for: space))
         startURL = start
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         let scripts = configuration.userContentController
         scripts.addUserScript(WKUserScript(source: WebFill.focusScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: .zero, configuration: configuration)
@@ -48,6 +51,7 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         super.init()
         scripts.add(WeakScriptHandler(self), name: "dadiField")
         view.navigationDelegate = self
+        view.uiDelegate = self
         observations = [
             view.observe(\.url) { [weak self] view, _ in MainActor.assumeIsolated { self?.update { $0.url = view.url } } },
             view.observe(\.title) { [weak self] view, _ in MainActor.assumeIsolated { self?.update { $0.title = view.title ?? "" } } },
@@ -82,6 +86,19 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         guard next != state else { return }
         state = next
         onChange?(next)
+    }
+
+    /// A link asked for a new window: a page may open one only from a tap (the view refuses scripted windows without one), and it
+    /// opens as a new tab of the workspace, so the view itself is never made.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") { onNewWindow?(url) }
+        return nil
+    }
+
+    /// Stops the page and lets go of its hooks, before the page is dropped.
+    func unload() {
+        view.stopLoading()
+        onNewWindow = nil
     }
 
     /// Loads `url`.

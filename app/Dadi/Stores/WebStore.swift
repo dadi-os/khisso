@@ -27,8 +27,16 @@ final class WebStore {
     private(set) var lastRead: Date?
     /// Why the last write (an open, a page report, a pin, a removal) failed, until the page that shows it clears it.
     var writeProblem: String?
+    /// How long a deleted tab can be brought back.
+    static let undoWindow: Duration = .seconds(6)
+
     /// The pages lit this run by tab id: a pointer becomes a page only when it is tapped, and stays one until its tab is closed.
     private(set) var pages: [String: WebPageController] = [:]
+    /// The tab just deleted, for the few seconds Undo is offered; nil otherwise.
+    private(set) var deletion: WebDeletion?
+    /// The tab a link opened, which the popover brings to the front and then takes.
+    private(set) var foreground: String?
+    private var forgetDeletion: Task<Void, Never>?
 
     /// - Parameters:
     ///   - nas: the client.
@@ -123,21 +131,65 @@ final class WebStore {
     /// Pins or unpins `tab`.
     func setPinned(_ tab: WebTab, _ pinned: Bool) async { await write(tab, WebTabPatch(pinned: pinned)) }
 
-    /// Closes the tab on Nas and drops its page; false (with `writeProblem` saying why) when Nas refused.
+    /// Closes a loaded tab: its page is unloaded and the tab stays, as a pointer (a pinned one opens again at its pinned address).
+    func close(_ tab: WebTab) {
+        pages[tab.id]?.unload()
+        pages[tab.id] = nil
+    }
+
+    /// Deletes a pointer on Nas and keeps it in `deletion` for six seconds, which `undoDelete` can bring back; false (with
+    /// `writeProblem` saying why) when Nas refused. A tab with a loaded page is closed first, never deleted.
     @discardableResult
-    func close(_ tab: WebTab) async -> Bool {
+    func delete(_ tab: WebTab) async -> Bool {
+        guard pages[tab.id] == nil else { return false }
         do {
             try await nas.removeTab(tab.id)
-            pages[tab.id] = nil
             reporting[tab.id]?.cancel()
             reporting[tab.id] = nil
             await load()
+            let gone = WebDeletion(workspaceId: tab.workspaceId, url: tab.startAddress ?? tab.url ?? "about:blank", title: tab.heading, pinned: tab.pinned)
+            deletion = gone
+            forgetDeletion = Task {
+                try? await Task.sleep(for: Self.undoWindow)
+                if !Task.isCancelled, deletion == gone { deletion = nil }
+            }
             return true
         } catch {
-            writeProblem = "Couldn't close the tab: \(error.localizedDescription)"
+            writeProblem = "Couldn't delete the tab: \(error.localizedDescription)"
             return false
         }
     }
+
+    /// Makes the last deleted tab again in its workspace (pinned again when it was).
+    func undoDelete() async {
+        guard let gone = deletion else { return }
+        forgetDeletion?.cancel()
+        deletion = nil
+        do {
+            let made = try await nas.createLocalTab(in: gone.workspaceId, url: gone.url, title: gone.title)
+            if gone.pinned { try await nas.setTab(made.id, WebTabPatch(pinned: true)) }
+            await load()
+        } catch {
+            writeProblem = "Couldn't bring the tab back: \(error.localizedDescription)"
+        }
+    }
+
+    /// Opens a link a page asked for in a new tab of the same workspace, right after `tab` (first among the unpinned when `tab` is
+    /// pinned), lights it and brings it to the front by naming it in `foreground`.
+    func openLinked(_ url: URL, from tab: WebTab) async {
+        let now = current(tab)
+        do {
+            let made = try await nas.createLocalTab(in: now.workspaceId, url: url.absoluteString, after: now.pinned ? "" : now.id)
+            await load()
+            _ = await light(made)
+            foreground = made.id
+        } catch {
+            writeProblem = "Couldn't open the link: \(error.localizedDescription)"
+        }
+    }
+
+    /// Takes the tab a link opened, once the popover has switched to it.
+    func takeForeground() { foreground = nil }
 
     /// Lights `tab`: makes its page in the workspace's own data store (cookies and local data stay on this phone between runs),
     /// loads it, and tells Nas it was opened. A pinned tab opens at the address it was pinned at when Nas holds one. A page
@@ -146,6 +198,7 @@ final class WebStore {
         if let held = pages[tab.id] { return held }
         let page = WebPageController(space: tab.workspaceId, start: tab.startAddress.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!)
         page.onChange = { [weak self] state in self?.report(tab, state) }
+        page.onNewWindow = { [weak self] url in Task { await self?.openLinked(url, from: tab) } }
         pages[tab.id] = page
         page.start()
         await opened(tab)

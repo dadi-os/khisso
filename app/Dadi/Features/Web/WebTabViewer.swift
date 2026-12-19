@@ -94,6 +94,7 @@ struct WebTabViewer: View {
     private var chrome: some View {
         VStack(spacing: Spacing.x2) {
             fillPill
+            WebTabStrip(store: store, area: area, current: tab.id, show: show)
             HStack(spacing: Spacing.x2) {
                 Button(action: list) {
                     Label("\(store.tabs(in: area).count)", systemImage: "square.on.square").fontWeight(.semibold).foregroundStyle(Color.ink)
@@ -180,15 +181,21 @@ struct WebTabViewer: View {
                 Divider()
             }
             Button(current.pinned ? "Unpin" : "Pin", systemImage: current.pinned ? "pin.slash" : "pin") { Task { await store.setPinned(current, !current.pinned) } }
-            Button("Close tab", systemImage: "xmark", role: .destructive) { close() }
+            let end = WebTabEnd(loaded: page != nil)
+            Button(end.title, systemImage: end.symbol, role: end == .delete ? .destructive : nil) { finish(end) }
         }
     }
 
-    /// Closes the tab and shows the next one of the strip, else the one before, else the list.
-    private func close() {
+    /// Closes the loaded page (the tab stays as a pointer), or deletes the unloaded pointer and shows the next tab of the strip,
+    /// else the one before, else the list.
+    private func finish(_ end: WebTabEnd) {
+        if end == .close {
+            withAnimation(Motion.settle) { store.close(current) }
+            return
+        }
         let successor = store.tree?.successor(closing: tab.id, in: area)
         Task {
-            guard await store.close(current) else { return }
+            guard await store.delete(current) else { return }
             if let successor { show(successor) } else { list() }
         }
     }

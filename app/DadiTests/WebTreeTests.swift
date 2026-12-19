@@ -130,6 +130,36 @@ import Testing
     }
 }
 
+@Suite struct WebTabEndTests {
+    /// A loaded page is closed, an unloaded pointer is deleted, and the words and the order of danger follow.
+    @Test func aLoadedTabClosesAndAnUnloadedOneDeletes() {
+        #expect(WebTabEnd(loaded: true) == .close && WebTabEnd(loaded: false) == .delete)
+        #expect(WebTabEnd.close.title == "Close" && WebTabEnd.delete.title == "Delete")
+        #expect(WebTabEnd.close.symbol != WebTabEnd.delete.symbol)
+    }
+
+    /// A link's new tab asks Nas to place it right after the current tab, or first when the current tab is pinned (`""`); a plain
+    /// new tab sends neither field.
+    @Test func aNewTabBodyCarriesItsPlace() throws {
+        func keys(_ create: WebTabCreate) throws -> [String: Any] {
+            try #require(try JSONSerialization.jsonObject(with: ServiceJSON.verbatimEncoder.encode(create)) as? [String: Any])
+        }
+        let after = try keys(WebTabCreate(where_: "local", url: "https://a.test", after: "t-1"))
+        #expect(after["after"] as? String == "t-1" && after["where"] as? String == "local" && after["title"] == nil)
+        #expect(try keys(WebTabCreate(where_: "local", url: "https://a.test", after: ""))["after"] as? String == "")
+        #expect(try keys(WebTabCreate(where_: "local", url: "https://a.test")).keys.sorted() == ["url", "where"])
+    }
+
+    /// The strip keeps the open tab inside its window and stays as central as the ends allow.
+    @Test func theStripWindowFollowsTheOpenTab() {
+        let ids = (1...10).map { "t\($0)" }
+        #expect(WebTabStrip.visible(ids, around: "t1", limit: 5) == ["t1", "t2", "t3", "t4", "t5"])
+        #expect(WebTabStrip.visible(ids, around: "t5", limit: 5) == ["t3", "t4", "t5", "t6", "t7"])
+        #expect(WebTabStrip.visible(ids, around: "t10", limit: 5) == ["t6", "t7", "t8", "t9", "t10"])
+        #expect(WebTabStrip.visible(["a", "b"], around: "b", limit: 5) == ["a", "b"])
+    }
+}
+
 @Suite struct WebProfileTests {
     /// A space keeps one data store: the same id gives the same identifier, another id another, and it is a version 5 UUID.
     @Test func identifiesASpaceByItsWorkspaceId() {

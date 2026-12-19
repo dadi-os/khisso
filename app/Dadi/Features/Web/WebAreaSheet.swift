@@ -11,6 +11,8 @@ struct WebAreaSheet: View {
     let online: Bool
 
     @State private var viewing: String?
+    /// The tab last viewed, which the list marks.
+    @State private var active: String?
     @State private var detent: PresentationDetent
 
     /// - Parameters:
@@ -18,6 +20,7 @@ struct WebAreaSheet: View {
     init(store: WebStore, area: WebArea, online: Bool, opening: String? = nil) {
         (self.store, self.area, self.online) = (store, area, online)
         _viewing = State(initialValue: opening)
+        _active = State(initialValue: opening)
         _detent = State(initialValue: opening == nil ? .medium : .large)
     }
 
@@ -31,7 +34,7 @@ struct WebAreaSheet: View {
             if let viewed {
                 WebTabViewer(store: store, area: area, tab: viewed, show: { viewing = $0.id }, list: { viewing = nil })
             } else {
-                WebTabList(store: store, area: area, online: online) { tab in
+                WebTabList(store: store, area: area, online: online, active: active) { tab in
                     viewing = tab.id
                     if tab.place == .local { Task { _ = await store.light(tab) } }
                 }
@@ -41,6 +44,19 @@ struct WebAreaSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
         .interactiveDismissDisabled(viewed != nil)
-        .onChange(of: viewed?.id) { _, id in if id != nil { detent = .large } }
+        .onChange(of: viewed?.id) { _, id in
+            guard let id else { return }
+            active = id
+            detent = .large
+        }
+        .onChange(of: store.foreground) { _, id in
+            guard let id else { return }
+            if store.tabs(in: area).contains(where: { $0.id == id }) { viewing = id }
+            store.takeForeground()
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let deletion = store.deletion { WebUndoBar(deletion: deletion) { Task { await store.undoDelete() } } }
+        }
+        .animation(Motion.settle, value: store.deletion)
     }
 }

@@ -10,6 +10,8 @@ struct WebTabList: View {
     let area: WebArea
     /// False while dadi is out of reach, when a failed read is the connection's doing, not Nas's.
     let online: Bool
+    /// The tab last viewed, which its row marks.
+    var active: String?
     /// Opens a tab's page.
     let open: (WebTab) -> Void
 
@@ -86,13 +88,13 @@ struct WebTabList: View {
     private func row(_ tab: WebTab, last: Bool) -> some View {
         VStack(spacing: 0) {
             HoldCell(action: { open(tab) }, corner: Radius.control, menu: menu(for: tab)) {
-                WebTabRow(tab: tab, lit: store.isLit(tab)) { await store.icon(of: tab) }
+                WebTabRow(tab: tab, lit: store.isLit(tab), active: tab.id == active) { await store.icon(of: tab) }
             }
             if !last { Hairline().padding(.horizontal, Spacing.x4) }
         }
     }
 
-    /// The hold menu of a tab: pin and close for Ankur's own, and its address.
+    /// The hold menu of a tab: pin, then Close (a loaded page) or Delete (an unloaded pointer) for Ankur's own, and its address.
     private func menu(for tab: WebTab) -> [[HoldItem]] {
         var sections: [[HoldItem]] = []
         if tab.place == .local {
@@ -102,7 +104,10 @@ struct WebTabList: View {
             sections.append([HoldItem(title: "Copy address", symbol: "link") { UIPasteboard.general.string = address; copies += 1 }])
         }
         if tab.place == .local {
-            sections.append([HoldItem(title: "Close tab", symbol: "xmark", destructive: true) { Task { await store.close(tab) } }])
+            let end = WebTabEnd(loaded: store.isLit(tab))
+            sections.append([HoldItem(title: end.title, symbol: end.symbol, destructive: end == .delete) {
+                if end == .close { withAnimation(Motion.settle) { store.close(tab) } } else { Task { await store.delete(tab) } }
+            }])
         }
         return sections
     }

@@ -47,11 +47,11 @@ struct WebSection: View {
                 }
                 ForEach(tree.spaces) { space in
                     let count = tree.tabs.filter { $0.workspaceId == space.id }.count
-                    row(glyph: Self.glyph(space.icon), name: space.name, line: count == 0 ? "No tabs" : count == 1 ? "1 tab" : "\(count) tabs", muted: false) { area = .workspace(space.id) }
+                    row(glyph: Self.glyph(space.icon), name: space.name, line: count == 0 ? "No tabs" : count == 1 ? "1 tab" : "\(count) tabs", muted: false, stack: tree.strip(of: .workspace(space.id))) { area = .workspace(space.id) }
                     if space.id != tree.spaces.last?.id || !agentTabs.isEmpty { Hairline().padding(.horizontal, Spacing.x4) }
                 }
                 if !agentTabs.isEmpty {
-                    row(glyph: AnyView(Image(systemName: "sparkles")), name: "Agents", line: agentTabs.count == 1 ? "1 live tab" : "\(agentTabs.count) live tabs", muted: true) { area = .agents }
+                    row(glyph: AnyView(Image(systemName: "sparkles")), name: "Agents", line: agentTabs.count == 1 ? "1 live tab" : "\(agentTabs.count) live tabs", muted: true, stack: agentTabs) { area = .agents }
                 }
             }
         }
@@ -59,7 +59,7 @@ struct WebSection: View {
         .animation(Motion.settle, value: tree)
     }
 
-    private func row(glyph: AnyView, name: String, line: String, muted: Bool, open: @escaping () -> Void) -> some View {
+    private func row(glyph: AnyView, name: String, line: String, muted: Bool, stack: [WebTab], open: @escaping () -> Void) -> some View {
         Button(action: open) {
             HStack(spacing: Spacing.x3) {
                 glyph.font(.body.weight(.medium)).foregroundStyle(muted ? Color.inkMuted : Color.sageDeep).frame(width: 30)
@@ -68,6 +68,12 @@ struct WebSection: View {
                     Text(line).font(.subtext).foregroundStyle(Color.inkMuted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                HStack(spacing: -Spacing.x2) {
+                    ForEach(stack.prefix(4)) { tab in
+                        WebFavicon(name: tab.heading, size: 24, loaded: store.isLit(tab) || tab.place == .box) { await store.icon(of: tab) }
+                    }
+                }
+                .accessibilityHidden(true)
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
             }
             .padding(.vertical, Spacing.x3)

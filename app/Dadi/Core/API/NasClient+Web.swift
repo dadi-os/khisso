@@ -17,9 +17,9 @@ extension NasClient {
         try await client.patch("/web/tabs/\(tab)/local", body: report)
     }
 
-    /// POST /web/workspaces/:id/tabs: a new pointer at `url`, nothing opened on the box.
-    func createLocalTab(in workspace: String, url: String) async throws -> WebTab {
-        try await client.post("/web/workspaces/\(workspace)/tabs", body: WebTabCreate(where_: "local", url: url))
+    /// POST /web/workspaces/:id/tabs: a new pointer at `url`, nothing opened on the box; `after` places it after that tab (`""` first).
+    func createLocalTab(in workspace: String, url: String, title: String? = nil, after: String? = nil) async throws -> WebTab {
+        try await client.post("/web/workspaces/\(workspace)/tabs", body: WebTabCreate(where_: "local", url: url, title: title, after: after))
     }
 
     /// PATCH /web/tabs/:id: pins a tab or takes the pin off.

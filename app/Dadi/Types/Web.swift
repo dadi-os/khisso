@@ -181,11 +181,39 @@ struct WebLocalReport: Encodable, Sendable, Equatable {
 struct WebTabCreate: Encodable, Sendable {
     let where_: String
     let url: String
+    /// Seeds the title, for a tab that comes back after an undo.
+    var title: String?
+    /// The tab it lands after in its partition; `""` is first. Nil lands it last.
+    var after: String?
 
     private enum CodingKeys: String, CodingKey {
-        case url
+        case url, title, after
         case where_ = "where"
     }
+}
+
+/// What ends a tab: a page that is loaded on this phone is closed (unloaded, the tab stays as a pointer, a pinned one returning
+/// to its pinned address); a pointer that is not loaded is deleted. Deleting a loaded tab takes a close first.
+enum WebTabEnd: Equatable, Sendable {
+    case close, delete
+
+    /// The end that applies to a tab whose page is `loaded` or not.
+    init(loaded: Bool) { self = loaded ? .close : .delete }
+
+    /// The word on its menu line.
+    var title: String { self == .close ? "Close" : "Delete" }
+
+    /// The SF Symbol on its menu line.
+    var symbol: String { self == .close ? "minus.circle" : "trash" }
+}
+
+/// A tab just deleted, kept for a few seconds so Undo can make it again in its workspace.
+struct WebDeletion: Equatable, Sendable, Identifiable {
+    let id = UUID()
+    let workspaceId: String
+    let url: String
+    let title: String
+    let pinned: Bool
 }
 
 /// Body of PATCH /web/tabs/:id; absent fields stay as they were.
