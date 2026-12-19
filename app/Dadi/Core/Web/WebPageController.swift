@@ -32,28 +32,20 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
     /// Hears the state after each change.
     @ObservationIgnored var onChange: ((WebPageState) -> Void)?
 
-    /// The localStorage the pages reported when they were hidden or left, by origin.
-    @ObservationIgnored private(set) var storage: [String: [String: String]] = [:]
     @ObservationIgnored private let startURL: URL
-    @ObservationIgnored private let signIn: WebSignIn?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
-    /// A page in the data store of workspace `space`, which `start()` loads at `start` once `signIn` (the space's saved sign-ins,
-    /// when there are any) is in place.
-    init(space: String, start: URL, signIn: WebSignIn? = nil) {
+    /// A page in the data store of workspace `space`, which keeps its cookies and local data on this phone; `start()` loads it at `start`.
+    init(space: String, start: URL) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: WebProfile.identifier(for: space))
         startURL = start
-        self.signIn = signIn
         let scripts = configuration.userContentController
-        if let restore = signIn?.restoreScript { scripts.addUserScript(WKUserScript(source: restore, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         scripts.addUserScript(WKUserScript(source: WebFill.focusScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        scripts.addUserScript(WKUserScript(source: WebSignIn.captureScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: .zero, configuration: configuration)
         view.allowsBackForwardNavigationGestures = true
         state = WebPageState(url: start, title: "", canGoBack: false, canGoForward: false, loading: true)
         super.init()
-        scripts.add(WeakScriptHandler(self), name: "dadiStorage")
         scripts.add(WeakScriptHandler(self), name: "dadiField")
         view.navigationDelegate = self
         observations = [
@@ -66,15 +58,8 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         ]
     }
 
-    /// Puts the saved cookies the data store lacks in, then loads the page; the store's own cookies are never overwritten.
-    func start() async {
-        if let signIn, !signIn.cookies.isEmpty {
-            let cookies = view.configuration.websiteDataStore.httpCookieStore
-            let held = Set(await cookies.allCookies().map { "\($0.domain)\t\($0.path)\t\($0.name)" })
-            for saved in signIn.cookies where !held.contains("\(saved.domain)\t\(saved.path)\t\(saved.name)") {
-                if let cookie = saved.httpCookie { await cookies.setCookie(cookie) }
-            }
-        }
+    /// Loads the page.
+    func start() {
         load(startURL)
     }
 
@@ -85,22 +70,10 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         _ = try await view.callAsyncJavaScript(WebFill.fillBody, arguments: arguments, in: nil, contentWorld: .page)
     }
 
-    /// What this space holds now: its cookies and the localStorage the pages reported.
-    func signInState() async -> WebSignIn {
-        let cookies = await view.configuration.websiteDataStore.httpCookieStore.allCookies()
-        return WebSignIn(cookies: cookies.map(WebSavedCookie.init), localStorage: storage)
-    }
-
-    /// A page reported its localStorage (one origin past the cap is left out) or which field has focus.
+    /// A page reported which field has focus.
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        if message.name == "dadiField" {
-            let kind = ((message.body as? [String: Any])?["kind"] as? String).flatMap(WebField.Kind.init(rawValue:))
-            field = kind.flatMap { kind in message.frameInfo.securityOrigin.host.isEmpty ? nil : WebField(kind: kind, host: message.frameInfo.securityOrigin.host.lowercased()) }
-            return
-        }
-        guard let body = message.body as? [String: Any], let origin = body["origin"] as? String, let items = body["items"] as? [String: String] else { return }
-        let size = items.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
-        if size <= WebSignIn.originCap { storage[origin] = items }
+        let kind = ((message.body as? [String: Any])?["kind"] as? String).flatMap(WebField.Kind.init(rawValue:))
+        field = kind.flatMap { kind in message.frameInfo.securityOrigin.host.isEmpty ? nil : WebField(kind: kind, host: message.frameInfo.securityOrigin.host.lowercased()) }
     }
 
     private func update(_ change: (inout WebPageState) -> Void) {

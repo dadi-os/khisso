@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// The browser's tree as System's Browser section and the workspace popover share it: Ankur's workspaces with their pinned and
@@ -13,13 +12,10 @@ final class WebStore {
     private let nas: NasClient
     private let chaavi: ChaaviClient
     private let vault: VaultLock
-    private var syncKey: SymmetricKey?
     private var icons: [String: Data] = [:]
     private var missingIcons: Set<String> = []
     private var pending: Task<Void, Never>?
     private var reporting: [String: Task<Void, Never>] = [:]
-    /// What was last saved to Nas for each lit tab's space, so a page that changed nothing saves nothing.
-    private var saved: [String: WebSignIn] = [:]
 
     /// The tree as last read; nil until the first read answers.
     private(set) var tree: WebTree?
@@ -34,12 +30,9 @@ final class WebStore {
     /// The pages lit this run by tab id: a pointer becomes a page only when it is tapped, and stays one until its tab is closed.
     private(set) var pages: [String: WebPageController] = [:]
 
-    /// Why sign-in sync is not working, in words; nil while it is. Never a blocking alert: pages open signed out.
-    private(set) var syncStatus: String?
-
     /// - Parameters:
     ///   - nas: the client.
-    ///   - chaavi: where the sign-in key's secret is read, after `vault` confirms Ankur.
+    ///   - chaavi: where the logins a page fill uses are read, after `vault` confirms Ankur.
     init(nas: NasClient, chaavi: ChaaviClient, vault: VaultLock) {
         self.nas = nas
         self.chaavi = chaavi
@@ -146,31 +139,17 @@ final class WebStore {
         }
     }
 
-    /// Lights `tab`: reads its space's saved sign-ins (Face ID the first time), makes its page in the space's data store, loads
-    /// it, and tells Nas it was opened. A page already lit is returned as it is, so a tab is one page for the run.
+    /// Lights `tab`: makes its page in the workspace's own data store (cookies and local data stay on this phone between runs),
+    /// loads it, and tells Nas it was opened. A pinned tab opens at the address it was pinned at when Nas holds one. A page
+    /// already lit is returned as it is, so a tab is one page for the run.
     func light(_ tab: WebTab) async -> WebPageController {
         if let held = pages[tab.id] { return held }
-        let signIn = await signIn(for: tab.workspaceId)
-        if let held = pages[tab.id] { return held }
-        let page = WebPageController(space: tab.workspaceId, start: tab.url.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!, signIn: signIn)
+        let page = WebPageController(space: tab.workspaceId, start: tab.startAddress.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!)
         page.onChange = { [weak self] state in self?.report(tab, state) }
         pages[tab.id] = page
-        saved[tab.id] = signIn
-        await page.start()
+        page.start()
         await opened(tab)
         return page
-    }
-
-    /// Saves each lit page's sign-ins that changed since they were last saved; called when the popover goes, when the app
-    /// leaves the foreground and every three minutes while a page shows.
-    func saveSignIns() async {
-        for (id, page) in pages {
-            guard let space = tree?.tabs.first(where: { $0.id == id })?.workspaceId else { continue }
-            let now = await page.signInState()
-            guard now != saved[id] else { continue }
-            await save(now, for: space)
-            saved[id] = now
-        }
     }
 
     private func write(_ tab: WebTab, _ patch: WebTabPatch) async {
@@ -211,62 +190,4 @@ final class WebStore {
         let login = try await chaavi.login(of: item.id)
         return WebFillValues(kind: field.kind, username: login.username, password: login.password)
     }
-
-    /// Forgets the sign-in key, so the next use asks for Face ID again.
-    func lockSignIn() { syncKey = nil }
-
-    /// The key every device derives from the Chaavi login `dadi-browser-sync`, read once Face ID has confirmed Ankur and held
-    /// in memory only. This device never creates the login (two devices creating it at once would make two keys).
-    private func signInKey() async throws -> SymmetricKey {
-        if let syncKey { return syncKey }
-        try await vault.unlock()
-        let items = try await chaavi.items().filter { $0.type == "login" && $0.name == "dadi-browser-sync" }.sorted { $0.id < $1.id }
-        guard let item = items.first else { throw WebSyncError.noKey }
-        let key = WebSignIn.key(secret: try await chaavi.reveal("password", of: item.id))
-        syncKey = key
-        return key
-    }
-
-    /// The saved sign-ins of `space`, nil when there are none or they cannot be read (`syncStatus` says why).
-    func signIn(for space: String) async -> WebSignIn? {
-        do {
-            let key = try await signInKey()
-            guard let blob = try await nas.syncBlob(of: space) else { syncStatus = nil; return nil }
-            let found = try WebSignIn.open(blob.data, with: key, workspace: space)
-            syncStatus = nil
-            return found
-        } catch is CancellationError {
-            return nil
-        } catch {
-            syncStatus = error.localizedDescription
-            return nil
-        }
-    }
-
-    /// Saves what this device holds of `space`'s sign-ins over what Nas holds, reading again once when another device wrote first.
-    func save(_ local: WebSignIn, for space: String) async {
-        guard !local.isEmpty else { return }
-        do {
-            let key = try await signInKey()
-            for _ in 0..<2 {
-                let remote = try await nas.syncBlob(of: space)
-                let base = try remote.map { try WebSignIn.open($0.data, with: key, workspace: space) }
-                let sealed = try (base?.merged(with: local) ?? local).sealed(with: key, workspace: space)
-                if try await nas.putSyncBlob(sealed, to: space, replacing: remote?.version) != nil { syncStatus = nil; return }
-            }
-            syncStatus = "Sign-ins changed on another device while saving."
-        } catch is CancellationError {
-            return
-        } catch {
-            syncStatus = error.localizedDescription
-        }
-    }
-}
-
-/// Why the sign-in key cannot be read.
-enum WebSyncError: LocalizedError {
-    /// Chaavi holds no login named `dadi-browser-sync` yet.
-    case noKey
-
-    var errorDescription: String? { "Set up sign-in sync in Thaali first." }
 }

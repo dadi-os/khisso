@@ -168,7 +168,6 @@ struct WebTabViewer: View {
 
     private var menu: some View {
         GlassMenu(title: "Page menu", symbol: "ellipsis") {
-            if let status = store.syncStatus { Button(status, systemImage: "person.badge.key") {}.disabled(true) }
             if let page {
                 Button(page.state.loading ? "Stop" : "Reload", systemImage: page.state.loading ? "xmark" : "arrow.clockwise") { page.state.loading ? page.stop() : page.reload() }
                 Button("Back", systemImage: "chevron.backward") { page.goBack() }.disabled(!page.state.canGoBack)

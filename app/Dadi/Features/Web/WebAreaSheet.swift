@@ -12,7 +12,6 @@ struct WebAreaSheet: View {
 
     @State private var viewing: String?
     @State private var detent: PresentationDetent
-    @Environment(\.scenePhase) private var scenePhase
 
     /// - Parameters:
     ///   - opening: the tab whose page shows at first, for a scene that starts there; nil starts at the list.
@@ -43,17 +42,5 @@ struct WebAreaSheet: View {
         .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
         .interactiveDismissDisabled(viewed != nil)
         .onChange(of: viewed?.id) { _, id in if id != nil { detent = .large } }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .background else { return }
-            Task { await store.saveSignIns() }
-            store.lockSignIn()
-        }
-        .onDisappear { Task { await store.saveSignIns() } }
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(180))
-                await store.saveSignIns()
-            }
-        }
     }
 }

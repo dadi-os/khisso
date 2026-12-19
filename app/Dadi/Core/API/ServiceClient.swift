@@ -190,19 +190,6 @@ struct ServiceClient: Sendable {
         }
     }
 
-    /// Sends `method` to `path` with `body` as raw bytes and the given headers, and returns the status, the response headers
-    /// and the body whatever the status is, for an exchange whose 304, 404 and 412 answers are outcomes, not failures.
-    func exchange(_ method: String, _ path: String, body: Data? = nil, headers: [String: String] = [:], timeout: TimeInterval = 30) async throws -> (status: Int, headers: [String: String], body: Data) {
-        var req = request(method, path, timeout: timeout)
-        for (name, value) in headers { req.setValue(value, forHTTPHeaderField: name) }
-        req.httpBody = body
-        let (data, response) = try await transfer { try await session.data(for: req) }
-        let http = response as? HTTPURLResponse
-        var fields: [String: String] = [:]
-        for (name, value) in http?.allHeaderFields ?? [:] { fields[String(describing: name).lowercased()] = String(describing: value) }
-        return (http?.statusCode ?? 0, fields, data)
-    }
-
     /// DELETE `path` for a response with no body (204).
     func delete(_ path: String, timeout: TimeInterval = 30) async throws {
         let (data, response) = try await transfer { try await session.data(for: request("DELETE", path, timeout: timeout)) }

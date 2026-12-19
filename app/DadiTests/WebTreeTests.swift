@@ -116,6 +116,20 @@ import Testing
     }
 }
 
+@Suite struct WebStartAddressTests {
+    private static func tab(_ extra: String, pinned: Bool) throws -> WebTab {
+        let json = #"{"id":"t-1","workspace_id":"w-1","order":0,"pinned":\#(pinned),\#(extra)"url":"https://now.test/page","where":"local","state":"frozen","loading":false,"can_back":false,"can_forward":false,"created_by":"user"}"#
+        return try ServiceJSON.decoder.decode(WebTab.self, from: Data(json.utf8))
+    }
+
+    /// A pinned tab opens at its pinned address when Nas holds one; absent, or unpinned, it opens at where it is.
+    @Test func pinnedTabsOpenAtTheirPinnedAddress() throws {
+        #expect(try Self.tab(#""pinned_url":"https://pin.test/","#, pinned: true).startAddress == "https://pin.test/")
+        #expect(try Self.tab("", pinned: true).startAddress == "https://now.test/page")
+        #expect(try Self.tab(#""pinned_url":"https://pin.test/","#, pinned: false).startAddress == "https://now.test/page")
+    }
+}
+
 @Suite struct WebProfileTests {
     /// A space keeps one data store: the same id gives the same identifier, another id another, and it is a version 5 UUID.
     @Test func identifiesASpaceByItsWorkspaceId() {
@@ -131,47 +145,5 @@ import Testing
         #expect(WebProfile.destination(for: "piazza.com/class")?.absoluteString == "https://piazza.com/class")
         #expect(WebProfile.destination(for: "best pizza near me")?.host() == "www.google.com")
         #expect(WebProfile.destination(for: "  ") == nil)
-    }
-}
-
-@Suite struct WebSignInTests {
-    private static let secret = "correct horse"
-    /// Sealed by Python's AES-GCM with the key and associated data below: nonce 00..0b, then ciphertext and tag.
-    private static let blob = "000102030405060708090a0b32a496e125cb990847699277a47b4496fd55bcd3c9bd536c815f786c093af05d454c664b5e1af1fd83ebe5c2378448fd01efacebc23f27a3cb833f246f103ac9a67baa91b1bbf7d56cb0f6c1cfe772d41c7ed3b0627ce927f24fa2c9c5936889c54a243689b7fa7369364d51a73a7ddc3b975355fd48743b83458b02c2aaed94cba85dbc3e68c46a1481e1f4a46646b46a474a32847f8884f9b326a4e2c33daacfbfc01417cc7fa54d0abe1612624d4bc41ca8f0d13ebcf3026be1bc6ee0d7c6f5df1df5ea5961b637beb8f0b630388e02e4ac39107a66e35843844a9e64"
-
-    private static func bytes(_ hex: String) -> Data {
-        Data(stride(from: 0, to: hex.count, by: 2).map { UInt8(hex[hex.index(hex.startIndex, offsetBy: $0)..<hex.index(hex.startIndex, offsetBy: $0 + 2)], radix: 16)! })
-    }
-
-    /// A blob sealed outside this code, in Thaali's format, opens with the key derived from the same secret.
-    @Test func opensABlobSealedInThaalisFormat() throws {
-        let sign = try WebSignIn.open(Self.bytes(Self.blob), with: WebSignIn.key(secret: Self.secret), workspace: "w-bc0b1467")
-        #expect(sign.cookies.first?.name == "sess" && sign.cookies.first?.httpOnly == true && sign.cookies.first?.sameSite == "Lax")
-        #expect(sign.localStorage["https://example.com"]?["kk"] == "vv")
-    }
-
-    /// It opens only for its own workspace and its own key.
-    @Test func refusesAnotherWorkspaceOrKey() {
-        #expect(throws: WebSignInError.wrongKey) { try WebSignIn.open(Self.bytes(Self.blob), with: WebSignIn.key(secret: Self.secret), workspace: "w-other") }
-        #expect(throws: WebSignInError.wrongKey) { try WebSignIn.open(Self.bytes(Self.blob), with: WebSignIn.key(secret: "wrong"), workspace: "w-bc0b1467") }
-    }
-
-    /// What is sealed here opens here, and a fresh nonce makes two seals differ.
-    @Test func roundTrips() throws {
-        let key = WebSignIn.key(secret: Self.secret)
-        let sign = WebSignIn(localStorage: ["https://a.test": ["k": "v"]])
-        let one = try sign.sealed(with: key, workspace: "w-1")
-        #expect(try WebSignIn.open(one, with: key, workspace: "w-1") == sign)
-        #expect(try sign.sealed(with: key, workspace: "w-1") != one)
-    }
-
-    /// This device's cookies replace the blob's for each domain it holds; other domains stay.
-    @Test func mergesPerDomain() {
-        func cookie(_ domain: String, _ value: String) -> WebSavedCookie {
-            WebSavedCookie(HTTPCookie(properties: [.name: "c", .value: value, .domain: domain, .path: "/"])!)
-        }
-        let blob = WebSignIn(cookies: [cookie("a.test", "old"), cookie("b.test", "keep")])
-        let merged = blob.merged(with: WebSignIn(cookies: [cookie("a.test", "new")]))
-        #expect(Set(merged.cookies.map(\.value)) == ["new", "keep"])
     }
 }

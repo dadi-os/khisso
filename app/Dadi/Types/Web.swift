@@ -52,6 +52,8 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     let state: String
     let loading: Bool
     let url: String?
+    /// The address a pinned tab was pinned at; nil until Nas holds one (older Nas, or an unpinned tab).
+    let pinnedUrl: String?
     let domain: String?
     let title: String?
     /// The relative path of the icon Nas holds, `/web/tabs/{id}/favicon?v=...`; nil until it holds one.
@@ -67,7 +69,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     let driving: WebDriving?
 
     private enum CodingKeys: String, CodingKey {
-        case id, order, pinned, state, loading, url, domain, title, driving
+        case id, order, pinned, state, loading, url, pinnedUrl, domain, title, driving
         case workspaceId, faviconUrl, canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt
         case place = "where"
     }
@@ -82,6 +84,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         state = try c.decode(String.self, forKey: .state)
         loading = try c.decode(Bool.self, forKey: .loading)
         url = try c.decodeIfPresent(String.self, forKey: .url)
+        pinnedUrl = try c.decodeIfPresent(String.self, forKey: .pinnedUrl)
         domain = try c.decodeIfPresent(String.self, forKey: .domain)
         title = try c.decodeIfPresent(String.self, forKey: .title)
         faviconUrl = try c.decodeIfPresent(String.self, forKey: .faviconUrl)
@@ -93,6 +96,9 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         expiresAt = try c.decodeInstantIfPresent(forKey: .expiresAt)
         driving = try c.decodeIfPresent(WebDriving.self, forKey: .driving)
     }
+
+    /// Where the page opens when lit: a pinned tab's pinned address when Nas holds one, else its current address.
+    var startAddress: String? { pinned ? (pinnedUrl ?? url) : url }
 
     /// What a row calls it: the title, else the host, else the address.
     var heading: String {
