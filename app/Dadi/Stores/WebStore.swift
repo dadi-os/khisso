@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// The browser's tree as the Browser page shares it: Ankur's spaces with their favorite, pinned and open tabs, and the agents'
+/// The browser's tree as the Browser page shares it: Ankur's spaces with their pinned and open tabs, and the agents'
 /// live workspaces. Nas announces changes on its event stream; each announcement, coalesced to one read every few seconds,
 /// reads the tree again, so a tab another device opened or a helper navigated shows without a refresh.
 @MainActor
@@ -139,9 +139,6 @@ final class WebStore {
 
     /// Pins or unpins `tab`.
     func setPinned(_ tab: WebTab, _ pinned: Bool) async { await write(tab, WebTabPatch(pinned: pinned)) }
-
-    /// Favorites or unfavorites `tab`.
-    func setFavorite(_ tab: WebTab, _ favorite: Bool) async { await write(tab, WebTabPatch(favorite: favorite)) }
 
     /// Removes the pointer.
     func remove(_ tab: WebTab) async {

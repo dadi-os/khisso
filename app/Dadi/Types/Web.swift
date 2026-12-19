@@ -48,7 +48,6 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     let workspaceId: String
     let order: Int
     let pinned: Bool
-    let favorite: Bool
     let place: Place
     let state: String
     let loading: Bool
@@ -68,7 +67,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     let driving: WebDriving?
 
     private enum CodingKeys: String, CodingKey {
-        case id, order, pinned, favorite, state, loading, url, domain, title, driving
+        case id, order, pinned, state, loading, url, domain, title, driving
         case workspaceId, faviconUrl, canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt
         case place = "where"
     }
@@ -79,7 +78,6 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         workspaceId = try c.decode(String.self, forKey: .workspaceId)
         order = try c.decode(Int.self, forKey: .order)
         pinned = try c.decode(Bool.self, forKey: .pinned)
-        favorite = try c.decode(Bool.self, forKey: .favorite)
         place = try c.decode(Place.self, forKey: .place)
         state = try c.decode(String.self, forKey: .state)
         loading = try c.decode(Bool.self, forKey: .loading)
@@ -102,13 +100,11 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     }
 }
 
-/// GET /web/tree: every workspace and tab, with the favorites in display order and the revision a client compares to know
-/// it is behind.
+/// GET /web/tree: every workspace and tab, with the revision a client compares to know it is behind. Nas's `favorites` list and
+/// per-tab `favorite` flag are not decoded (favorites are gone from the product); the decoder ignores them, present or absent.
 struct WebTree: Decodable, Sendable, Hashable {
     let rev: Int
     let workspaces: [WebWorkspace]
-    /// Favorite tab ids in display order across every workspace.
-    let favorites: [String]
     let tabs: [WebTab]
 
     /// Ankur's own spaces, in Nas's order.
@@ -117,20 +113,49 @@ struct WebTree: Decodable, Sendable, Hashable {
     /// The agents' workspaces that hold a tab now.
     var agentSpaces: [WebWorkspace] { workspaces.filter { $0.isAgent && $0.live == true } }
 
-    /// The favorite tabs, in display order.
-    var favoriteTabs: [WebTab] {
-        let byId = Dictionary(tabs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return favorites.compactMap { byId[$0] }
-    }
-
-    /// The tabs of a workspace that are pinned (favorites are among them), in order.
+    /// The tabs of a workspace that are pinned, in order.
     func pinned(in workspace: String) -> [WebTab] {
-        tabs.filter { $0.workspaceId == workspace && $0.pinned && !$0.favorite }.sorted { $0.order < $1.order }
+        tabs.filter { $0.workspaceId == workspace && $0.pinned }.sorted { $0.order < $1.order }
     }
 
-    /// The tabs of a workspace that are neither pinned nor favorite, in order.
-    func open(in workspace: String) -> [WebTab] {
+    /// The tabs of a workspace that are not pinned, in order.
+    func unpinned(in workspace: String) -> [WebTab] {
         tabs.filter { $0.workspaceId == workspace && !$0.pinned }.sorted { $0.order < $1.order }
+    }
+
+    /// The tabs `area` holds in the order its strip is swiped: a workspace's pinned tabs then its unpinned ones; the agents'
+    /// live tabs by their workspace's order.
+    func strip(of area: WebArea) -> [WebTab] {
+        switch area {
+        case .workspace(let id): pinned(in: id) + unpinned(in: id)
+        case .agents: agentSpaces.flatMap { unpinned(in: $0.id) }
+        }
+    }
+
+    /// The tab `step` places from tab `id` in `area`'s strip (1 is the next, -1 the one before); nil at either end, where the
+    /// strip stops rather than wraps.
+    func neighbour(of id: String, step: Int, in area: WebArea) -> WebTab? {
+        let strip = strip(of: area)
+        guard let at = strip.firstIndex(where: { $0.id == id }), strip.indices.contains(at + step) else { return nil }
+        return strip[at + step]
+    }
+
+    /// The tab to show once tab `id` is closed: the next in the strip, else the one before, else nil (the list shows).
+    func successor(closing id: String, in area: WebArea) -> WebTab? {
+        neighbour(of: id, step: 1, in: area) ?? neighbour(of: id, step: -1, in: area)
+    }
+}
+
+/// What the browser popover shows: one of Ankur's workspaces, or the agents' live tabs (system-owned, never pinned or moved).
+enum WebArea: Hashable, Sendable, Identifiable {
+    case workspace(String)
+    case agents
+
+    var id: String {
+        switch self {
+        case .workspace(let id): id
+        case .agents: "agents"
+        }
     }
 }
 
@@ -160,7 +185,6 @@ struct WebTabCreate: Encodable, Sendable {
 /// Body of PATCH /web/tabs/:id; absent fields stay as they were.
 struct WebTabPatch: Encodable, Sendable {
     var pinned: Bool?
-    var favorite: Bool?
 }
 
 /// The answer to PATCH /web/tabs/:id: the tab as it stands.

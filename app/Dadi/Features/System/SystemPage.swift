@@ -146,7 +146,7 @@ struct SystemPage: View {
         }
     }
 
-    /// The Browser row: one tap opens the page of spaces, pinned tabs and favorites.
+    /// The Browser row: one tap opens the page of spaces and pinned tabs.
     private func browserRow(_ open: @escaping () -> Void) -> some View {
         PopoverCard(flush: true) {
             Button(action: open) {

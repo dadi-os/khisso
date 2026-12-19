@@ -35,12 +35,31 @@ import Testing
         #expect(tree.agentSpaces.map(\.name) == ["career-manager"])
     }
 
-    /// Favorites follow Nas's display order and leave the pinned list; an agent's tab is open, never pinned.
+    /// A tab is pinned or not; an agent's tab is never pinned. Nas's `favorite` fields are in the fixture and change nothing.
     @Test func groupsATabsByTheirRole() throws {
         let tree = try decode()
-        #expect(tree.favoriteTabs.map(\.id) == ["t-0959bd61"])
-        #expect(tree.pinned(in: "w-bc0b1467").isEmpty)
-        #expect(tree.open(in: "w-12625c1c").map(\.id) == ["t-19eb4da6"])
+        #expect(tree.pinned(in: "w-bc0b1467").map(\.id) == ["t-0959bd61"])
+        #expect(tree.unpinned(in: "w-12625c1c").map(\.id) == ["t-19eb4da6"])
+    }
+}
+
+@Suite struct WebFavoriteRemovalTests {
+    /// A tree with no `favorite` anywhere decodes as one that has them: the field is neither required nor read.
+    @Test func decodesWithAndWithoutNasFavorites() throws {
+        let tab = #"{"id":"t-1","workspace_id":"w-1","order":0,"pinned":true,EXTRA"where":"local","state":"frozen","loading":false,"can_back":false,"can_forward":false,"created_by":"user"}"#
+        func tree(_ extra: String, _ top: String) -> Data {
+            Data((#"{"rev":1,"workspaces":[{"id":"w-1","name":"P","order":0}],"#+top+#""tabs":["#+tab.replacingOccurrences(of: "EXTRA", with: extra)+"]}").utf8)
+        }
+        let with = try ServiceJSON.decoder.decode(WebTree.self, from: tree(#""favorite":true,"#, #""favorites":["t-1"],"#))
+        let without = try ServiceJSON.decoder.decode(WebTree.self, from: tree("", ""))
+        #expect(with == without)
+        #expect(with.pinned(in: "w-1").map(\.id) == ["t-1"])
+    }
+
+    /// Pinning is the only thing a tab write sends.
+    @Test func aTabWriteCarriesOnlyThePin() throws {
+        let json = try #require(try JSONSerialization.jsonObject(with: ServiceJSON.verbatimEncoder.encode(WebTabPatch(pinned: true))) as? [String: Any])
+        #expect(json.keys.sorted() == ["pinned"])
     }
 }
 

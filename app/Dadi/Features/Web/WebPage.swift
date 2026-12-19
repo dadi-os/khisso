@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The Browser page, pushed from System: Ankur's spaces and their tabs, and the agents' live tabs. A glass menu in the bar
-/// chooses the space (his own first, then the agents' workspaces that hold a tab); the page shows the favorites across every
-/// space as a row of icons, then the space's pinned tabs, then its open ones, each saying when it goes. Loading, an empty
+/// chooses the space (his own first, then the agents' workspaces that hold a tab); the page shows the space's pinned tabs, then its open ones, each saying when it goes. Loading, an empty
 /// space, a failed read and an out-of-date tree each have their own state.
 struct WebPage: View {
     let store: WebStore
@@ -95,41 +94,18 @@ struct WebPage: View {
 
     @ViewBuilder
     private func content(_ tree: WebTree, _ space: WebWorkspace) -> some View {
-        let favorites = tree.favoriteTabs
         let pinned = tree.pinned(in: space.id)
-        let open = tree.open(in: space.id)
-        if favorites.isEmpty && pinned.isEmpty && open.isEmpty {
+        let open = tree.unpinned(in: space.id)
+        if pinned.isEmpty && open.isEmpty {
             ContentUnavailableView {
                 Label(space.isAgent ? "Nothing open" : "No tabs", systemImage: "globe")
             } description: {
-                Text(space.isAgent ? "Its tabs show here while it browses." : "Pin a tab in Thaali, or open one here.")
+                Text(space.isAgent ? "Its tabs show here while it browses." : "Open a tab here.")
             }
             .padding(.top, Spacing.x8)
         }
-        if !favorites.isEmpty { favoriteRow(favorites) }
         ListedSection(title: "Pinned", items: pinned, summary: "\(pinned.count)") { tabs in rows(tabs) }
         ListedSection(title: space.isAgent ? "Tabs" : "Open", items: open, summary: "\(open.count)") { tabs in rows(tabs) }
-    }
-
-    /// Every favorite across the spaces as icons on the field.
-    private func favoriteRow(_ tabs: [WebTab]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "Favorites", count: "\(tabs.count)")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Spacing.x4) {
-                    ForEach(tabs) { tab in
-                        HoldCell(action: { opened = tab }, corner: Radius.control, menu: menu(for: tab)) {
-                            VStack(spacing: Spacing.x1) {
-                                WebFavicon(name: tab.heading, size: 52) { await store.icon(of: tab) }
-                                Text(tab.domain ?? tab.heading).font(.caption2).foregroundStyle(Color.inkMuted).lineLimit(1).frame(width: 64)
-                            }
-                            .padding(Spacing.x1)
-                        }
-                        .accessibilityLabel(tab.heading)
-                    }
-                }
-            }
-        }
     }
 
     /// `tabs` as rows of one flush card with a hairline between each.

@@ -22,7 +22,7 @@ extension NasClient {
         try await client.post("/web/workspaces/\(workspace)/tabs", body: WebTabCreate(where_: "local", url: url))
     }
 
-    /// PATCH /web/tabs/:id: pins or favorites a tab (or takes either off).
+    /// PATCH /web/tabs/:id: pins a tab or takes the pin off.
     func setTab(_ tab: String, _ patch: WebTabPatch) async throws {
         let _: WebTabPatched = try await client.patch("/web/tabs/\(tab)", body: patch)
     }

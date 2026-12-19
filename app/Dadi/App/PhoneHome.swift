@@ -136,7 +136,7 @@ struct PhoneHome: View {
         }
     }
 
-    /// What the System page's Browser row says: how many tabs are pinned or favorite; nil before the tree is read.
+    /// What the System page's Browser row says: how many tabs are pinned; nil before the tree is read.
     private static func browserSummary(_ tree: WebTree?) -> String? {
         guard let tree else { return nil }
         let own = Set(tree.spaces.map(\.id))

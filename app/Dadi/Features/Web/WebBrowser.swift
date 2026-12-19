@@ -57,7 +57,7 @@ struct WebBrowser: View {
 }
 
 /// The browser screen around one page. The bar holds the whole chrome: the address pill (host and a lock; a tap opens the address
-/// sheet, and a thin line under it shows the load) and the menu (reload or stop, back, forward, copy, share, pin, favorite,
+/// sheet, and a thin line under it shows the load) and the menu (reload or stop, back, forward, copy, share, pin,
 /// remove, and a line when sign-in sync has a problem). The system back button returns to the list; the edge swipe belongs to the page.
 private struct WebScreen: View {
     let store: WebStore
@@ -71,7 +71,7 @@ private struct WebScreen: View {
     @State private var fillProblem: String?
     @Environment(\.dismiss) private var dismiss
 
-    /// The tab as the tree holds it now, so its pin and favorite follow the menu.
+    /// The tab as the tree holds it now, so its pin follows the menu.
     private var current: WebTab { store.tree?.tabs.first { $0.id == tab.id } ?? tab }
 
     var body: some View {
@@ -182,7 +182,6 @@ private struct WebScreen: View {
             }
             Divider()
             Button(current.pinned ? "Unpin" : "Pin", systemImage: current.pinned ? "pin.slash" : "pin") { Task { await store.setPinned(current, !current.pinned) } }
-            Button(current.favorite ? "Unfavorite" : "Favorite", systemImage: current.favorite ? "star.slash" : "star") { Task { await store.setFavorite(current, !current.favorite) } }
             Button("Remove tab", systemImage: "trash", role: .destructive) {
                 Task { await store.remove(current); dismiss() }
             }
