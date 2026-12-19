@@ -17,9 +17,11 @@ let shotsDir: String = {
 enum HarnessState {
     /// True once POST /tasks/:kind/:id/pause was answered; every task then reads as paused until resumed.
     nonisolated(unsafe) static var paused = false
+    /// How many times GET /web/tree has been answered since the scene began.
+    nonisolated(unsafe) static var webReads = 0
     /// How many times GET /status has been answered since the scene began.
     nonisolated(unsafe) static var statusReads = 0
-    /// `ok`, `flaky` (the first read answers, the rest time out), `dead` (none answers) or `quiet` (no errors, no devices).
+    /// `ok`, `flaky` (the first read answers, the rest time out), `dead` (none answers), `quiet` (no errors, no devices), `hang` (the browser tree never answers) or `stale` (the first browser tree read answers, the rest time out).
     /// True when `live.txt` says `1`: yaad and hath reads pass through to the real services, writes are refused.
     static var live: Bool { (try? String(contentsOfFile: "\(shotsDir)/../live.txt", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) == "1" }
     /// Hath's agent state for the rest of the scene, over `hath.txt`: a scene flips it to finish the running block mid-scene.
@@ -53,6 +55,16 @@ final class StubProtocol: URLProtocol {
         if host == "nas.dadi", path == "/status", ["flaky", "dead"].contains(HarnessState.nasMode) {
             HarnessState.statusReads += 1
             if HarnessState.nasMode == "dead" || HarnessState.statusReads > 1 {
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 504, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(#"{"error":{"type":"gateway_timeout","message":"the request timed out after 10 s."}}"#.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+        }
+        if host == "nas.dadi", path == "/web/tree" {
+            if HarnessState.nasMode == "hang" { return }
+            HarnessState.webReads += 1
+            if HarnessState.nasMode == "stale", HarnessState.webReads > 1 {
                 client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 504, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: Data(#"{"error":{"type":"gateway_timeout","message":"the request timed out after 10 s."}}"#.utf8))
                 client?.urlProtocolDidFinishLoading(self)

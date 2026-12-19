@@ -63,6 +63,59 @@ import Testing
     }
 }
 
+@Suite struct WebStripTests {
+    private static func tab(_ id: String, _ workspace: String, order: Int, pinned: Bool = false) -> String {
+        #"{"id":"\#(id)","workspace_id":"\#(workspace)","order":\#(order),"pinned":\#(pinned),"where":"local","state":"frozen","loading":false,"can_back":false,"can_forward":false,"created_by":"user"}"#
+    }
+
+    /// Two workspaces: `w-1` with pinned `p1`, `p2` (orders 5, 2) and unpinned `u1`, `u2`; `w-9` an agent's with live tab `a1`.
+    private static func tree() throws -> WebTree {
+        let tabs = [tab("u2", "w-1", order: 9), tab("p1", "w-1", order: 5, pinned: true), tab("u1", "w-1", order: 1), tab("p2", "w-1", order: 2, pinned: true), tab("a1", "w-9", order: 0)]
+        let json = #"{"rev":1,"workspaces":[{"id":"w-1","name":"Personal","order":0},{"id":"w-9","name":"agent","order":9,"owner":{"kind":"agent","agent_id":"x"},"live":true}],"tabs":["# + tabs.joined(separator: ",") + "]}"
+        return try ServiceJSON.decoder.decode(WebTree.self, from: Data(json.utf8))
+    }
+
+    /// The strip is the pinned tabs in order, then the unpinned ones; the agents' strip is their live tabs.
+    @Test func ordersPinnedBeforeUnpinned() throws {
+        let tree = try Self.tree()
+        #expect(tree.strip(of: .workspace("w-1")).map(\.id) == ["p2", "p1", "u1", "u2"])
+        #expect(tree.strip(of: .agents).map(\.id) == ["a1"])
+        #expect(tree.strip(of: .workspace("w-none")).isEmpty)
+    }
+
+    /// A swipe moves one place along the strip and stops at the ends.
+    @Test func neighboursStopAtTheEnds() throws {
+        let tree = try Self.tree()
+        let area = WebArea.workspace("w-1")
+        #expect(tree.neighbour(of: "p1", step: 1, in: area)?.id == "u1")
+        #expect(tree.neighbour(of: "u1", step: -1, in: area)?.id == "p1")
+        #expect(tree.neighbour(of: "p2", step: -1, in: area) == nil)
+        #expect(tree.neighbour(of: "u2", step: 1, in: area) == nil)
+        #expect(tree.neighbour(of: "missing", step: 1, in: area) == nil)
+    }
+
+    /// Closing shows the next tab, else the one before, else nothing (the list).
+    @Test func closingChoosesASuccessor() throws {
+        let tree = try Self.tree()
+        let area = WebArea.workspace("w-1")
+        #expect(tree.successor(closing: "p1", in: area)?.id == "u1")
+        #expect(tree.successor(closing: "u2", in: area)?.id == "u1")
+        #expect(tree.successor(closing: "a1", in: .agents) == nil)
+    }
+}
+
+@Suite struct WebBarSwipeTests {
+    /// Across moves along the strip (left is the next tab), down returns to the list, and short or upward drags do nothing.
+    @Test func readsTheAxisAndDistance() {
+        #expect(WebBarSwipe.read(CGSize(width: -80, height: 10)) == .next)
+        #expect(WebBarSwipe.read(CGSize(width: 80, height: -10)) == .previous)
+        #expect(WebBarSwipe.read(CGSize(width: 5, height: 90)) == .list)
+        #expect(WebBarSwipe.read(CGSize(width: 5, height: -90)) == nil)
+        #expect(WebBarSwipe.read(CGSize(width: -20, height: 10)) == nil)
+        #expect(WebBarSwipe.read(CGSize(width: 60, height: 70)) == .list)
+    }
+}
+
 @Suite struct WebProfileTests {
     /// A space keeps one data store: the same id gives the same identifier, another id another, and it is a version 5 UUID.
     @Test func identifiesASpaceByItsWorkspaceId() {

@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// The browser's tree as the Browser page shares it: Ankur's spaces with their pinned and open tabs, and the agents'
-/// live workspaces. Nas announces changes on its event stream; each announcement, coalesced to one read every few seconds,
+/// The browser's tree as System's Browser section and the workspace popover share it: Ankur's workspaces with their pinned and
+/// unpinned tabs, and the agents' live workspaces, and the pages lit on this phone this run (one WebKit page per tab). Nas announces changes on its event stream; each announcement, coalesced to one read every few seconds,
 /// reads the tree again, so a tab another device opened or a helper navigated shows without a refresh.
 @MainActor
 @Observable
@@ -14,11 +14,12 @@ final class WebStore {
     private let chaavi: ChaaviClient
     private let vault: VaultLock
     private var syncKey: SymmetricKey?
-    private let defaults: UserDefaults
     private var icons: [String: Data] = [:]
     private var missingIcons: Set<String> = []
     private var pending: Task<Void, Never>?
-    private var reporting: Task<Void, Never>?
+    private var reporting: [String: Task<Void, Never>] = [:]
+    /// What was last saved to Nas for each lit tab's space, so a page that changed nothing saves nothing.
+    private var saved: [String: WebSignIn] = [:]
 
     /// The tree as last read; nil until the first read answers.
     private(set) var tree: WebTree?
@@ -30,40 +31,29 @@ final class WebStore {
     private(set) var lastRead: Date?
     /// Why the last write (an open, a page report, a pin, a removal) failed, until the page that shows it clears it.
     var writeProblem: String?
-    /// The workspace the page shows, remembered on this device; nil picks the first of Ankur's spaces.
-    private(set) var selectedSpace: String?
+    /// The pages lit this run by tab id: a pointer becomes a page only when it is tapped, and stays one until its tab is closed.
+    private(set) var pages: [String: WebPageController] = [:]
 
     /// Why sign-in sync is not working, in words; nil while it is. Never a blocking alert: pages open signed out.
     private(set) var syncStatus: String?
 
     /// - Parameters:
-    ///   - nas: the client; `defaults` keeps the chosen space.
+    ///   - nas: the client.
     ///   - chaavi: where the sign-in key's secret is read, after `vault` confirms Ankur.
-    init(nas: NasClient, chaavi: ChaaviClient, vault: VaultLock, defaults: UserDefaults = .standard) {
+    init(nas: NasClient, chaavi: ChaaviClient, vault: VaultLock) {
         self.nas = nas
         self.chaavi = chaavi
         self.vault = vault
-        self.defaults = defaults
-        selectedSpace = defaults.string(forKey: Self.spaceKey)
     }
 
-    private static let spaceKey = "web.space"
+    /// The tabs `area` holds, in the order its strip is swiped; empty before the tree is read.
+    func tabs(in area: WebArea) -> [WebTab] { tree?.strip(of: area) ?? [] }
 
-    /// True once a read has answered.
-    var loaded: Bool { tree != nil }
+    /// `tab` as the tree holds it now (its pin follows the menu), else `tab` itself.
+    func current(_ tab: WebTab) -> WebTab { tree?.tabs.first { $0.id == tab.id } ?? tab }
 
-    /// The workspace the page shows: the chosen one while it is still in the tree, else Ankur's first space.
-    var space: WebWorkspace? {
-        guard let tree else { return nil }
-        let all = tree.spaces + tree.agentSpaces
-        return all.first { $0.id == selectedSpace } ?? tree.spaces.first
-    }
-
-    /// Shows `workspace` and remembers it on this device.
-    func choose(_ workspace: WebWorkspace) {
-        selectedSpace = workspace.id
-        defaults.set(workspace.id, forKey: Self.spaceKey)
-    }
+    /// Whether the pointer has been lit on this phone this run. An agent's tab is a stream, never lit.
+    func isLit(_ tab: WebTab) -> Bool { pages[tab.id] != nil }
 
     /// Reads the tree; a failed read keeps the last one and says why.
     func load() async {
@@ -116,8 +106,8 @@ final class WebStore {
 
     /// Records what `tab`'s page shows, once the page has been still for a second, so a quick run of redirects is one write.
     func report(_ tab: WebTab, _ state: WebPageState) {
-        reporting?.cancel()
-        reporting = Task {
+        reporting[tab.id]?.cancel()
+        reporting[tab.id] = Task {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             let report = WebLocalReport(url: state.url?.absoluteString, title: state.title.isEmpty ? nil : state.title, canBack: state.canGoBack, canForward: state.canGoForward, loading: false)
@@ -140,9 +130,47 @@ final class WebStore {
     /// Pins or unpins `tab`.
     func setPinned(_ tab: WebTab, _ pinned: Bool) async { await write(tab, WebTabPatch(pinned: pinned)) }
 
-    /// Removes the pointer.
-    func remove(_ tab: WebTab) async {
-        do { try await nas.removeTab(tab.id); await load() } catch { writeProblem = "Couldn't remove the tab: \(error.localizedDescription)" }
+    /// Closes the tab on Nas and drops its page; false (with `writeProblem` saying why) when Nas refused.
+    @discardableResult
+    func close(_ tab: WebTab) async -> Bool {
+        do {
+            try await nas.removeTab(tab.id)
+            pages[tab.id] = nil
+            reporting[tab.id]?.cancel()
+            reporting[tab.id] = nil
+            await load()
+            return true
+        } catch {
+            writeProblem = "Couldn't close the tab: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    /// Lights `tab`: reads its space's saved sign-ins (Face ID the first time), makes its page in the space's data store, loads
+    /// it, and tells Nas it was opened. A page already lit is returned as it is, so a tab is one page for the run.
+    func light(_ tab: WebTab) async -> WebPageController {
+        if let held = pages[tab.id] { return held }
+        let signIn = await signIn(for: tab.workspaceId)
+        if let held = pages[tab.id] { return held }
+        let page = WebPageController(space: tab.workspaceId, start: tab.url.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!, signIn: signIn)
+        page.onChange = { [weak self] state in self?.report(tab, state) }
+        pages[tab.id] = page
+        saved[tab.id] = signIn
+        await page.start()
+        await opened(tab)
+        return page
+    }
+
+    /// Saves each lit page's sign-ins that changed since they were last saved; called when the popover goes, when the app
+    /// leaves the foreground and every three minutes while a page shows.
+    func saveSignIns() async {
+        for (id, page) in pages {
+            guard let space = tree?.tabs.first(where: { $0.id == id })?.workspaceId else { continue }
+            let now = await page.signInState()
+            guard now != saved[id] else { continue }
+            await save(now, for: space)
+            saved[id] = now
+        }
     }
 
     private func write(_ tab: WebTab, _ patch: WebTabPatch) async {

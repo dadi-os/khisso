@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// An agent's tab on the box, watched live. While a helper works on it, what it was asked and Interrupt (it stops after the action
+/// An agent's tab on the box, watched live in the workspace popover's viewer. While a helper works on it, what it was asked and Interrupt (it stops after the action
 /// it is in; its agent hears "interrupted by Ankur"). Take over lets Ankur tap, scroll and type into the page, for a captcha or a
 /// code; any input restarts the tab's hour. A tab that has gone says so.
 struct WebAgentTab: View {
@@ -34,8 +34,6 @@ struct WebAgentTab: View {
                 ContentUnavailableView("This tab closed", systemImage: "globe", description: Text("An agent's tab closes an hour after its last use."))
             }
         }
-        .navigationTitle(tab?.domain ?? "Tab")
-        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Interrupt the helper?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Interrupt", role: .destructive) {
                 guard let driving = tab?.driving else { return }

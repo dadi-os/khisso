@@ -40,8 +40,6 @@ struct PhoneHome: View {
     @Environment(SystemStore.self) private var system
     /// The System section the jump menu asked the page to scroll to.
     @State private var systemFocus: SystemPage.Section?
-    /// The pages pushed on System's stack: the Browser.
-    @State private var systemPath = NavigationPath()
     @Environment(WebStore.self) private var web
 
     var body: some View {
@@ -100,14 +98,10 @@ struct PhoneHome: View {
                 }
             }
             Tab("System", systemImage: "server.rack", value: HomeView.Tab.system) {
-                NavigationStack(path: $systemPath) {
-                    SystemPage(store: system, focus: $systemFocus, nameOf: threads.name(of:), online: online,
-                               openBrowser: { systemPath.append(WebRoute.browser) }, browserSummary: Self.browserSummary(web.tree))
+                NavigationStack {
+                    SystemPage(store: system, focus: $systemFocus, nameOf: threads.name(of:), online: online, browser: AnyView(WebSection(store: web, online: online)))
                         .fieldGround()
                         .toolbar { talkItem }
-                        .navigationDestination(for: WebRoute.self) { _ in
-                            WebPage(store: web, online: online).fieldGround()
-                        }
                 }
             }
         }
@@ -136,14 +130,6 @@ struct PhoneHome: View {
         }
     }
 
-    /// What the System page's Browser row says: how many tabs are pinned; nil before the tree is read.
-    private static func browserSummary(_ tree: WebTree?) -> String? {
-        guard let tree else { return nil }
-        let own = Set(tree.spaces.map(\.id))
-        let held = tree.tabs.filter { $0.pinned && own.contains($0.workspaceId) }
-        return held.isEmpty ? "No pinned tabs" : "\(held.count) pinned"
-    }
-
     /// The dock's re-select, the same for every tab: a page in a sub-state goes back to its root; one already at its
     /// root is left to scroll to the top. The Planner goes to today and scrolls to now, which its page does on the re-select.
     private func reselected(_ tab: HomeView.Tab) {
@@ -152,14 +138,14 @@ struct PhoneHome: View {
         let inSubState: Bool
         switch tab {
         case .chaavi: inSubState = chaavi.kind != .all || chaavi.scope != nil
-        case .system: inSubState = systemFocus != nil || !systemPath.isEmpty
+        case .system: inSubState = systemFocus != nil
         case .dadi, .planner, .ghar: inSubState = false
         }
         switch TabReselect.reset(tab: tab, page: page, inSubState: inSubState) {
         case .agentsList: show(.dadi)
         case .chaaviEverything:
             withAnimation(Motion.settle) { (chaavi.kind, chaavi.scope) = (.all, nil) }
-        case .systemOverview: (systemFocus, systemPath) = (nil, NavigationPath())
+        case .systemOverview: systemFocus = nil
         case .none: break
         }
     }
@@ -209,10 +195,4 @@ struct PhoneHome: View {
             page = next
         }
     }
-}
-
-/// A page pushed on System's stack.
-enum WebRoute: Hashable {
-    /// The Browser page.
-    case browser
 }

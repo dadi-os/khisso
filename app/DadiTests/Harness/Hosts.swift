@@ -410,16 +410,34 @@ struct SystemFocusHost: View {
     }
 }
 
-/// The Browser page on its own, in a navigation stack as System pushes it.
-struct WebPageHost: View {
+/// System with its Browser section, as the shell composes it.
+struct WebSectionHost: View {
     let services: Services
     var online = true
 
     var body: some View {
         StoreHost(services: services) { stores in
             NavigationStack {
-                WebPage(store: stores.web, online: online).fieldGround()
+                SystemPage(store: stores.system, focus: .constant(nil), nameOf: { $0 }, online: online, browser: AnyView(WebSection(store: stores.web, online: online)))
+                    .fieldGround()
             }
+        }
+    }
+}
+
+/// A workspace's popover over the field, as a row of System's Browser section pulls it up; `opening` starts on that tab's page.
+struct WebAreaHost: View {
+    let services: Services
+    var area: WebArea = .workspace("w-1")
+    var opening: String?
+    var online = true
+    @State private var presented = true
+
+    var body: some View {
+        StoreHost(services: services) { stores in
+            Color.clear.fieldGround()
+                .task { await stores.web.load() }
+                .sheet(isPresented: $presented) { WebAreaSheet(store: stores.web, area: area, online: online, opening: opening) }
         }
     }
 }
