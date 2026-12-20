@@ -25,7 +25,7 @@ struct Reticle: View {
         }
         .frame(width: 264, height: 264)
         .scaleEffect(accepted ? 1.04 : (breathe ? 1.015 : 0.985))
-        .animation(Motion.pop, value: accepted)
+        .dadiAnimation(Motion.pop, value: accepted)
         .ambient(.linear(duration: 2.2).repeatForever(autoreverses: false), $marching)
         .ambient(Motion.breath, $breathe)
         .accessibilityHidden(true)

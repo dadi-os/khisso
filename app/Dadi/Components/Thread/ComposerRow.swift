@@ -95,9 +95,9 @@ struct ComposerRow: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .animation(reduced ? nil : .spring(response: 0.4, dampingFraction: 0.88), value: plus)
-        .animation(flow, value: showsSend)
-        .animation(reduced ? nil : Motion.snap, value: subject)
+        .dadiAnimation(.spring(response: 0.4, dampingFraction: 0.88), value: plus)
+        .dadiAnimation(flow, value: showsSend)
+        .dadiAnimation(Motion.snap, value: subject)
         .sensoryFeedback(.arrive, trigger: opened)
         .addPickers(files: $files, text: $text, problem: $problem, library: $libraryOpen, documents: $filesOpen, box: $boxOpen, camera: camera)
         .onChange(of: open) { _, now in if !now { closeCamera() } }

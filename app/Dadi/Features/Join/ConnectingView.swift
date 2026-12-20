@@ -105,12 +105,12 @@ struct ConnectingView: View {
                 }
                 .offset(y: Self.wordmarkSize * Self.markInk / 2 + Self.powerGap + Self.powerSize / 2 + (offering ? 0 : Self.powerRise))
                 .opacity(offering ? 1 : 0)
-                .animation(reduced ? nil : offering ? .easeOut(duration: 0.4).delay(0.35) : .easeIn(duration: 0.12), value: offering)
+                .dadiAnimation(offering ? .easeOut(duration: 0.4).delay(0.35) : .easeIn(duration: 0.12), value: offering)
                 .allowsHitTesting(offering)
                 .accessibilityHidden(!offering)
         }
         .offset(y: offering ? -Self.markLift(power: Self.powerSize, gap: Self.powerGap) : 0)
-        .animation(reduced ? nil : Self.glide, value: offering)
+        .dadiAnimation(Self.glide, value: offering)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -125,7 +125,7 @@ struct ConnectingView: View {
                 .accessibilityIdentifier("connecting-forget")
                 .padding(.bottom, Spacing.x6)
                 .opacity(offering ? 1 : 0)
-                .animation(reduced ? nil : offering ? .easeOut(duration: 0.4).delay(0.7) : .easeIn(duration: 0.12), value: offering)
+                .dadiAnimation(offering ? .easeOut(duration: 0.4).delay(0.7) : .easeIn(duration: 0.12), value: offering)
                 .allowsHitTesting(offering)
                 .accessibilityHidden(!offering)
         }

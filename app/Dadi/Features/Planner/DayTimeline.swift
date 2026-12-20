@@ -152,7 +152,7 @@ struct DayTimeline: View {
             }
             .frame(height: metrics.height)
             .opacity(online ? 1 : 0.6)
-            .animation(reduced ? nil : Motion.fast, value: today)
+            .dadiAnimation(Motion.fast, value: today)
         }
         .scrollIndicators(.hidden)
         .scrollPosition($position)
@@ -175,11 +175,11 @@ struct DayTimeline: View {
     /// Under Reduce Motion a day chosen elsewhere (a rail cell, Today, the month, the dock) does not slide in: the day
     /// fades out, changes, and fades back.
     private func crossFade(to shown: Date) {
-        withAnimation(.easeOut(duration: 0.12)) { faded = true }
+        withAnimation(Motion.fast) { faded = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(120))
             paged = shown
-            withAnimation(.easeIn(duration: 0.18)) { faded = false }
+            withAnimation(Motion.fast) { faded = false }
         }
     }
 

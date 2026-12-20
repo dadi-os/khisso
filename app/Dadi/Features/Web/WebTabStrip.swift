@@ -36,7 +36,7 @@ struct WebTabStrip: View {
                     .accessibilityValue(tab.id == current ? "Open" : store.isLoaded(tab) ? "" : "Not loaded")
                 }
             }
-            .animation(Motion.settle, value: current)
+            .dadiAnimation(Motion.settle, value: current)
             .frame(maxWidth: .infinity)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
         }

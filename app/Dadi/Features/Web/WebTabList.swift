@@ -40,7 +40,7 @@ struct WebTabList: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .animation(Motion.settle, value: store.tabs(in: area).map { "\($0.id)\($0.pinned)" })
+        .dadiAnimation(Motion.settle, value: store.tabs(in: area).map { "\($0.id)\($0.pinned)" })
         .refreshable { await store.load() }
         .sensoryFeedback(.done, trigger: copies)
         .onDisappear { store.writeProblem = nil }

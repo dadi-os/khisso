@@ -15,7 +15,7 @@ struct SystemRing: View {
                     .trim(from: 0, to: percent / 100)
                     .stroke(percent > 85 ? Color.danger : percent > 65 ? .clay : .sageDeep, style: StrokeStyle(lineWidth: diameter / 8.2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(Motion.settle, value: percent)
+                    .dadiAnimation(Motion.settle, value: percent)
                 Text("\(Int(percent.rounded()))%")
                     .font(.fitted(diameter / 5, weight: .bold).monospacedDigit())
                     .foregroundStyle(.ink)

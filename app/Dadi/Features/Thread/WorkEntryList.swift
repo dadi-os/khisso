@@ -31,7 +31,7 @@ struct WorkEntryList: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.25), value: entries.count)
+        .dadiAnimation(Motion.fast, value: entries.count)
     }
 
     /// The reminder firing that started the block, drawn above its pill instead.

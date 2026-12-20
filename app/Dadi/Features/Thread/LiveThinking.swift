@@ -31,6 +31,6 @@ struct LiveThinking: View {
                 .accessibilityAddTraits(.updatesFrequently)
             }
         }
-        .animation(reduced ? nil : .easeOut(duration: 0.2), value: thought == nil)
+        .dadiAnimation(Motion.fast, value: thought == nil)
     }
 }

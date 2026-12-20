@@ -87,8 +87,8 @@ struct ThreadFloat: View {
         }
         .padding(.horizontal, Spacing.x4)
         .padding(.bottom, Spacing.x2)
-        .animation(reduced || (kind == nil && lands) ? nil : Motion.settle, value: kind)
-        .animation(.smooth(duration: 0.25), value: showsNewest)
+        .dadiAnimation(kind == nil && lands ? nil : Motion.settle, value: kind)
+        .dadiAnimation(Motion.exit, value: showsNewest)
     }
 
     private func pill(_ kind: StatusPillKind) -> some View {

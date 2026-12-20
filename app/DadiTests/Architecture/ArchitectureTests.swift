@@ -128,6 +128,14 @@ import Testing
         #expect(offenders.isEmpty, "read Reduce Motion through @ReducedMotion, .dadiAnimation or .ambient:\n    \(offenders.joined(separator: "\n    "))")
     }
 
+    /// A value-driven animation goes through `.dadiAnimation`, so Reduce Motion stands it still in the one shared place.
+    @Test func animationsRespectReduceMotion() {
+        let offenders = SourceTree.files.filter { $0.layer != "Design" }.flatMap { file in
+            file.code.enumerated().filter { $0.element.contains(".animation(") && $0.element.contains("value:") && !$0.element.contains("dadiAnimation") }.map { "\(file.path):\($0.offset + 1)" }
+        }
+        #expect(offenders.isEmpty, "use .dadiAnimation(_:value:) so Reduce Motion is respected:\n    \(offenders.joined(separator: "\n    "))")
+    }
+
     /// The whole numbers standing alone in `text`, not part of a name or a decimal.
     private static func numbers(in text: String) -> [Int] {
         let regex = try! NSRegularExpression(pattern: #"(?<![\w.])\d+(?![\w.])"#)

@@ -14,6 +14,7 @@ struct WebAreaSheet: View {
     /// The tab last viewed, which the list marks.
     @State private var active: String?
     @State private var detent: PresentationDetent
+    @ReducedMotion private var reduced
 
     /// - Parameters:
     ///   - opening: the tab whose page shows at first, for a scene that starts there; nil starts at the list.
@@ -30,7 +31,7 @@ struct WebAreaSheet: View {
     /// Shows tab `id`'s page (or the list for nil) and, for a page, takes the sheet to its large detent in the same move, so the
     /// swap of content and the growth of the sheet are one motion. The set of detents never changes, so the sheet is never rebuilt.
     private func show(_ id: String?) {
-        withAnimation(Motion.settle) {
+        withAnimation(reduced ? nil : Motion.settle) {
             viewing = id
             if id != nil { detent = .large }
         }
@@ -64,7 +65,7 @@ struct WebAreaSheet: View {
             ZStack {
                 if let deletion = store.deletion { WebUndoBar(deletion: deletion) { Task { await store.undoDelete() } } }
             }
-            .animation(Motion.settle, value: store.deletion)
+            .dadiAnimation(Motion.settle, value: store.deletion)
         }
     }
 }

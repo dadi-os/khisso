@@ -112,7 +112,7 @@ private struct RailWeek: View {
             }
         }
         .padding(.horizontal, Spacing.x3)
-        .animation(reduced ? nil : Motion.snap, value: model.day)
+        .dadiAnimation(Motion.snap, value: model.day)
     }
 
     private func cell(_ date: Date, mark: DateMark, calendar: Calendar) -> some View {

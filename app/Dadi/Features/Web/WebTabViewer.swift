@@ -37,8 +37,8 @@ struct WebTabViewer: View {
     var body: some View {
         ZStack {
             content
-                .animation(Motion.fast, value: page == nil)
-                .animation(Motion.fast, value: tab.id)
+                .dadiAnimation(Motion.fast, value: page == nil)
+                .dadiAnimation(Motion.fast, value: tab.id)
             if editor.isEditing {
                 Color.black.opacity(0.001).ignoresSafeArea().onTapGesture(perform: stopEditing)
             }
@@ -140,14 +140,14 @@ struct WebTabViewer: View {
                 GeometryReader { box in
                     Rectangle().fill(Color.sageDeep).frame(width: box.size.width * page.progress, height: 2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                        .animation(Motion.fast, value: page.progress)
+                        .dadiAnimation(Motion.fast, value: page.progress)
                 }
                 .transition(.opacity)
             }
         }
         .clipShape(.capsule)
         .allowsHitTesting(false)
-        .animation(Motion.fast, value: page?.state.loading == true)
+        .dadiAnimation(Motion.fast, value: page?.state.loading == true)
     }
 
     private func swipe(_ swipe: WebBarSwipe?) {

@@ -42,7 +42,7 @@ struct HostPin: View {
         }
         .padding(.horizontal, Spacing.x4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(Motion.settle, value: pins)
+        .dadiAnimation(Motion.settle, value: pins)
         .task(id: Reload(changes: system.changes, forward: scenePhase == .active)) { await follow() }
     }
 

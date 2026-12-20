@@ -43,6 +43,6 @@ struct PowerButton: View {
         .sensoryFeedback(.press, trigger: presses)
         .accessibilityLabel(label)
         .accessibilityValue(lit ? "On" : "Off")
-        .animation(reduced ? nil : Motion.settle, value: lit)
+        .dadiAnimation(Motion.settle, value: lit)
     }
 }

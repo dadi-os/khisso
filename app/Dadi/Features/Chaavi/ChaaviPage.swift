@@ -36,7 +36,7 @@ struct ChaaviPage: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .animation(Motion.settle, value: opened?.id)
+        .dadiAnimation(Motion.settle, value: opened?.id)
         .sensoryFeedback(.success, trigger: copies)
         .refreshable { await store.load() }
         .sheet(item: Binding(get: { landscape ? nil : opened }, set: { opened = $0 })) { item in

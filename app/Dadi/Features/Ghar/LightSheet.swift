@@ -191,7 +191,7 @@ private struct GradientSlider: View {
                         .offset(x: 3 + shown * (proxy.size.width - 30))
                 }
                 .contentShape(.capsule)
-                .animation(dragging == nil ? Motion.snap : nil, value: shown)
+                .dadiAnimation(dragging == nil ? Motion.snap : nil, value: shown)
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { drag in dragging = min(1, max(0, (drag.location.x - 15) / (proxy.size.width - 30))) }

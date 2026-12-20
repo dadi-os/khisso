@@ -98,8 +98,8 @@ struct SystemPage: View {
                 .padding(.bottom, Spacing.x8)
                 .frame(maxWidth: 820)
                 .frame(maxWidth: .infinity)
-                .animation(Motion.settle, value: store.status)
-                .animation(Motion.settle, value: errorsFrom)
+                .dadiAnimation(Motion.settle, value: store.status)
+                .dadiAnimation(Motion.settle, value: errorsFrom)
             }
             .onChange(of: focus) {
                 guard let focus else { return }

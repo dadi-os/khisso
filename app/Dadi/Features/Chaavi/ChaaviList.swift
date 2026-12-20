@@ -55,7 +55,7 @@ struct ChaaviList: View {
         // Each row is its HoldCell's height, so the held card is the whole row, not a card inside a taller row.
         .environment(\.defaultMinListRowHeight, 0)
         .overlay { unavailable(shown) }
-        .animation(Motion.settle, value: shown)
+        .dadiAnimation(Motion.settle, value: shown)
     }
 
     private func row(_ item: ChaaviItem) -> some View {

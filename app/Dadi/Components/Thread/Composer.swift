@@ -108,8 +108,8 @@ struct Composer<Tray: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stage.trayHeight = $0 }
         .padding(.bottom, stage.trayHeight > 0 ? Spacing.x2 : 0)
-        .animation(reduced ? nil : Motion.settle, value: files)
-        .animation(reduced ? nil : Motion.snap, value: problem)
+        .dadiAnimation(Motion.settle, value: files)
+        .dadiAnimation(Motion.snap, value: problem)
     }
 }
 
@@ -129,7 +129,7 @@ struct ComposerScrim: View {
             .background(Color.black.opacity(stage.lifted ? 0.18 : 0))
             .allowsHitTesting(stage.lifted)
             .accessibilityHidden(true)
-            .animation(reduced ? nil : Motion.keyboard, value: stage.lifted)
+            .dadiAnimation(Motion.keyboard, value: stage.lifted)
         }
     }
 }

@@ -33,8 +33,8 @@ struct ThreadFoot: View {
                 Color.clear.frame(height: stage.reserve)
             }
         }
-        .animation(reduced ? nil : .smooth(duration: 0.3), value: stage.reserve)
-        .animation(reduced ? nil : Motion.snap, value: searching)
+        .dadiAnimation(Motion.snap, value: stage.reserve)
+        .dadiAnimation(Motion.snap, value: searching)
     }
 
     /// The composer's resting place where no dock is under the thread: as tall as the composer and what waits above it. It

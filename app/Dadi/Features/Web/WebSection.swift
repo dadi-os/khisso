@@ -56,7 +56,7 @@ struct WebSection: View {
             }
         }
         .opacity(store.problem == nil ? 1 : 0.6)
-        .animation(Motion.settle, value: tree.spaces.map { space in "\(space.id)\(tree.tabs.filter { $0.workspaceId == space.id }.count)" } + ["\(agentTabs.count)"])
+        .dadiAnimation(Motion.settle, value: tree.spaces.map { space in "\(space.id)\(tree.tabs.filter { $0.workspaceId == space.id }.count)" } + ["\(agentTabs.count)"])
     }
 
     private func row(glyph: AnyView, name: String, line: String, muted: Bool, stack: [WebTab], open: @escaping () -> Void) -> some View {

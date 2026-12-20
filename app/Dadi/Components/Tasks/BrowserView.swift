@@ -173,7 +173,7 @@ struct BrowserView: View {
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
         .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(Color.sageLine.opacity(0.7), lineWidth: 1))
-        .animation(Motion.settle, value: phase)
+        .dadiAnimation(Motion.settle, value: phase)
         .task(id: StreamKey(tab: tab, forward: scenePhase == .active, attempt: attempt)) {
             guard scenePhase == .active else { return }
             await watch()

@@ -89,7 +89,7 @@ struct CameraPanel: View {
                     .foregroundStyle(.white.opacity(0.18))
                 Viewfinder(session: camera.session)
                     .opacity(camera.state == .running ? 1 : 0)
-                    .animation(.easeOut(duration: 0.22), value: camera.state)
+                    .dadiAnimation(Motion.fast, value: camera.state)
                     .blur(radius: turning ? 26 : 0)
                     .scaleEffect(turning ? 1.06 : 1)
             }
@@ -137,7 +137,7 @@ struct CameraPanel: View {
             Spacer()
         }
         .opacity(pinching ? 1 : 0)
-        .animation(.easeOut(duration: 0.25), value: pinching)
+        .dadiAnimation(Motion.fast, value: pinching)
         .allowsHitTesting(false)
     }
 
@@ -190,9 +190,9 @@ struct CameraPanel: View {
         }
         .padding(.horizontal, Spacing.x5)
         .padding(.bottom, Spacing.x5)
-        .animation(Motion.snap, value: problem)
-        .animation(Motion.snap, value: batch.held.count)
-        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: taking)
+        .dadiAnimation(Motion.snap, value: problem)
+        .dadiAnimation(Motion.snap, value: batch.held.count)
+        .dadiAnimation(.spring(response: 0.25, dampingFraction: 0.7), value: taking)
     }
 
     private func sideButton(_ symbol: String, label: String, lit: Bool = false, action: @escaping () -> Void) -> some View {

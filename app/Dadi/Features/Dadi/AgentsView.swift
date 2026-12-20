@@ -80,7 +80,7 @@ struct AgentsView: View {
         .onChange(of: searching) { _, open in if !open { searchFocused = false } }
         .onChange(of: searchFocused) { _, focused in if !focused && query.isEmpty { searching = false } }
         .pinnedLeadingTitle("Agents")
-        .animation(reduceMotion ? .easeInOut(duration: 0.25) : Motion.reflow, value: "\(entries.map(\.id))\(split.pinned.map(\.id))")
+        .dadiAnimation(Motion.reflow, value: "\(entries.map(\.id))\(split.pinned.map(\.id))")
         .confirmationDialog("Stop \(stopping?.name ?? "")?", isPresented: Binding { stopping != nil } set: { if !$0 { stopping = nil } }, titleVisibility: .visible) {
             Button("Stop", role: .destructive) {
                 if let id = stopping?.id { Task { await agents.stop(agentId: id) } }

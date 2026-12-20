@@ -47,7 +47,7 @@ struct JoinView: View {
                 .matchedGeometryEffect(id: "wordmark", in: wordmark)
                 .allowsHitTesting(false)
         }
-        .animation(.smooth(duration: 0.7), value: stage)
+        .dadiAnimation(Motion.settle, value: stage)
         .sensoryFeedback(.done, trigger: accepted)
         .sensoryFeedback(.pick, trigger: torch)
         .onChange(of: onCamera) { _, camera in if !camera { setTorch(false) } }

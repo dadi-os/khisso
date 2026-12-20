@@ -92,7 +92,7 @@ struct DadiApp: App {
                 shell(holding ? held : connection)
             }
         }
-        .animation(reduced ? nil : Motion.settle, value: connection.state)
+        .dadiAnimation(Motion.settle, value: connection.state)
         .task {
             connection.start()
             await connection.watch()

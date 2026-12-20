@@ -37,7 +37,7 @@ struct WebFavicon: View {
         }
         .frame(width: size, height: size)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: size * 0.3, style: .continuous))
-        .animation(Motion.fast, value: icon == nil)
+        .dadiAnimation(Motion.fast, value: icon == nil)
         .task(id: loaded) {
             guard loaded, image == nil, let data = await load() else { return }
             image = await WebIconCache.decode(data, key: key)

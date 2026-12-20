@@ -62,9 +62,9 @@ struct HomeComposer: View {
         } send: {
             if let thread { thread.draft.send(threads: threads, files: fileStore, to: thread.id) } else { sendToRouter() }
         }
-        .animation(Motion.snap, value: thread?.draft.quote)
-        .animation(Motion.snap, value: thread?.draft.sendError)
-        .animation(Motion.snap, value: router.sendError)
+        .dadiAnimation(Motion.snap, value: thread?.draft.quote)
+        .dadiAnimation(Motion.snap, value: thread?.draft.sendError)
+        .dadiAnimation(Motion.snap, value: router.sendError)
     }
 
     /// What the empty field says: who the words go to, or that Dadi is routing.

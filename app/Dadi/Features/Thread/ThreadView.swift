@@ -86,7 +86,7 @@ struct ThreadView: View {
                 .padding(.top, Spacing.x3)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
-                .animation(Motion.snap, value: matches)
+                .dadiAnimation(Motion.snap, value: matches)
             }
             .defaultScrollAnchor(.bottom)
             .scrollEdgeEffectStyle(.soft, for: .top)
