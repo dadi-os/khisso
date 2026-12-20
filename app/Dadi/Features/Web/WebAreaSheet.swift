@@ -44,7 +44,7 @@ struct WebAreaSheet: View {
             } else {
                 WebTabList(store: store, area: area, online: online, active: active) { tab in
                     show(tab.id)
-                    if tab.place == .local { Task { _ = await store.light(tab) } }
+                    if tab.place == .local && !tab.isBlank { Task { _ = await store.light(tab) } }
                 }
                 .transition(.opacity)
             }

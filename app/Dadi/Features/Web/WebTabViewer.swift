@@ -34,16 +34,23 @@ struct WebTabViewer: View {
     private var page: WebPageController? { store.pages[tab.id] }
     private var current: WebTab { store.current(tab) }
 
+    /// Whether the blank-tab page shows: an own tab with no address, until a page has really started in it.
+    private var blank: Bool {
+        guard tab.place == .local, current.isBlank else { return false }
+        return WebTab.isBlankAddress(page?.state.url?.absoluteString)
+    }
+
     var body: some View {
         ZStack {
             content
                 .dadiAnimation(Motion.fast, value: page == nil)
                 .dadiAnimation(Motion.fast, value: tab.id)
-            if editor.isEditing {
+            if editor.isEditing && !blank {
                 Color.black.opacity(0.001).ignoresSafeArea().onTapGesture(perform: stopEditing)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: tab.id) { if blank, !editor.isEditing { editor.begin(with: "") } }
         .overlay(alignment: .bottom) { foot }
         .confirmationDialog("Fill with", isPresented: Binding { !choosing.isEmpty } set: { if !$0 { choosing = [] } }, titleVisibility: .visible) {
             ForEach(choosing) { item in
@@ -58,10 +65,14 @@ struct WebTabViewer: View {
             WebAgentTab(store: store, tabId: tab.id).id(tab.id)
                 .padding(.top, Spacing.x6)
                 .padding(.bottom, footHeight)
+        } else if blank {
+            WebBlankTab(store: store, content: store.tree?.blankPage(in: tab.workspaceId, excluding: tab.id) ?? WebBlankPage(pinned: [], recent: []), open: go)
+                .padding(.bottom, footHeight)
+                .transition(.opacity)
         } else if let page {
             WebPageView(controller: page, bottomInset: footHeight).id(tab.id)
                 .ignoresSafeArea()
-                .overlay { failure(page) }
+                .overlay { WebPageFailure(page: page, footHeight: footHeight) }
         } else {
             VStack(spacing: Spacing.x3) {
                 WebFavicon(name: tab.heading, size: 52, loaded: false) { await store.icon(of: tab) }
@@ -75,22 +86,6 @@ struct WebTabViewer: View {
             .padding(Spacing.x6)
             .padding(.bottom, footHeight)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func failure(_ page: WebPageController) -> some View {
-        Group {
-            if let words = page.failure {
-                ContentUnavailableView {
-                    Label("This page didn't load", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(words)
-                } actions: {
-                    Button("Reload") { page.reload() }.buttonStyle(.glass)
-                }
-                .padding(.bottom, footHeight)
-                .background(.background)
-            }
         }
     }
 
@@ -128,26 +123,9 @@ struct WebTabViewer: View {
         .background { Color.clear.contentShape(.capsule).onTapGesture(perform: stopEditing) }
         .glassEffect(.regular, in: .capsule)
         .overlay { Capsule().strokeBorder(Color.rule, lineWidth: 0.5) }
-        .overlay { progress }
+        .overlay { WebLoadLine(page: page) }
         .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
         .simultaneousGesture(DragGesture(minimumDistance: WebBarSwipe.reach / 2).onEnded { swipe(WebBarSwipe.read($0.translation)) })
-    }
-
-    /// The load, a thin line along the island's bottom edge, cut to its capsule; it fades in and out and moves smoothly.
-    private var progress: some View {
-        ZStack {
-            if let page, page.state.loading {
-                GeometryReader { box in
-                    Rectangle().fill(Color.sageDeep).frame(width: box.size.width * page.progress, height: 2)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                        .dadiAnimation(Motion.fast, value: page.progress)
-                }
-                .transition(.opacity)
-            }
-        }
-        .clipShape(.capsule)
-        .allowsHitTesting(false)
-        .dadiAnimation(Motion.fast, value: page?.state.loading == true)
     }
 
     private func swipe(_ swipe: WebBarSwipe?) {
@@ -175,13 +153,13 @@ struct WebTabViewer: View {
                 .onAppear { focused = true }
                 .onChange(of: focused) { _, focusedNow in if !focusedNow { editor.cancel() } }
                 .onSubmit {
-                    if let typed = editor.commit(), let url = WebProfile.destination(for: typed) { page?.load(url) }
+                    if let typed = editor.commit(), let url = WebProfile.destination(for: typed) { navigate(to: url) }
                     focused = false
                 }
         } else {
             Button {
                 guard tab.place == .local else { return }
-                editor.begin(with: page?.state.url?.absoluteString ?? tab.url ?? "")
+                editor.begin(with: blank ? "" : page?.state.url?.absoluteString ?? tab.url ?? "")
             } label: {
                 HStack(spacing: Spacing.x1) {
                     if (page?.state.url ?? tab.url.flatMap(URL.init(string:)))?.scheme == "https" { Image(systemName: "lock.fill").font(.caption2) }
@@ -193,10 +171,23 @@ struct WebTabViewer: View {
                 .contentShape(.capsule)
             }
             .buttonStyle(.plain)
-            .disabled(tab.place == .local && page == nil)
+            .disabled(tab.place == .local && page == nil && !blank)
             .accessibilityLabel("Address")
             .accessibilityValue(host)
         }
+    }
+
+    /// Opens `url` in this tab, lighting its page first when the tab has none yet.
+    private func navigate(to url: URL) {
+        Task { await store.light(tab).load(url) }
+    }
+
+    /// A quick link on the blank page: its page opens here, in this tab.
+    private func go(_ link: WebTab) {
+        editor.cancel()
+        focused = false
+        guard let address = link.startAddress, let url = URL(string: address) else { return }
+        navigate(to: url)
     }
 
     /// A tap off the address field: the field closes, nothing typed is kept, the keyboard goes.
@@ -207,7 +198,7 @@ struct WebTabViewer: View {
     }
 
     private var host: String {
-        tab.place == .box ? (tab.domain ?? tab.heading) : (page?.state.url?.host() ?? tab.domain ?? "New tab")
+        tab.place == .box ? (tab.domain ?? tab.heading) : blank ? "a blank tab" : (page?.state.url?.host() ?? tab.domain ?? "New tab")
     }
 
     private var menu: some View {

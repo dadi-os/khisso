@@ -102,8 +102,15 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
 
     /// What a row calls it: the title, else the host, else the address.
     var heading: String {
-        [title, domain, url].lazy.compactMap { $0 }.first { !$0.isEmpty } ?? "New tab"
+        if place == .local && isBlank { return "a blank tab" }
+        return [title, domain, url].lazy.compactMap { $0 }.first { !$0.isEmpty } ?? "New tab"
     }
+
+    /// Whether `address` is no page: absent, empty or about:blank.
+    static func isBlankAddress(_ address: String?) -> Bool { address == nil || address == "" || address == "about:blank" }
+
+    /// Whether this is a blank tab: an own tab that has no page yet, which shows the blank-tab page rather than a site.
+    var isBlank: Bool { Self.isBlankAddress(url) }
 }
 
 /// GET /web/tree: every workspace and tab, with the revision a client compares to know it is behind. Nas's `favorites` list and
@@ -127,6 +134,15 @@ struct WebTree: Decodable, Sendable, Hashable {
     /// The tabs of a workspace that are not pinned, in order.
     func unpinned(in workspace: String) -> [WebTab] {
         tabs.filter { $0.workspaceId == workspace && !$0.pinned }.sorted { $0.order < $1.order }
+    }
+
+    /// What a blank tab in `workspace` offers: the workspace's pinned tabs, then the ones opened most recently, `limit` at most,
+    /// leaving out blank tabs and the tab `excluding` itself. The same content on every platform; each draws it its own way.
+    func blankPage(in workspace: String, excluding tab: String, recent limit: Int = 6) -> WebBlankPage {
+        let pages = tabs.filter { $0.workspaceId == workspace && $0.id != tab && !$0.isBlank }
+        let recent = pages.filter { !$0.pinned }
+            .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
+        return WebBlankPage(pinned: pages.filter(\.pinned).sorted { $0.order < $1.order }, recent: Array(recent.prefix(limit)))
     }
 
     /// The tabs `area` holds in the order its strip is swiped: a workspace's pinned tabs then its unpinned ones; the agents'
@@ -253,4 +269,14 @@ struct WebInputRequest: Encodable, Sendable {
 /// The answer to POST /web/tabs/:id/input: the highest sequence number applied.
 struct WebInputAck: Decodable, Sendable {
     let ackSeq: Int
+}
+
+/// The quick links on a blank tab: the workspace's pinned tabs and its recently opened ones. Both empty is a state of its own,
+/// which asks gently for a pin.
+struct WebBlankPage: Equatable, Sendable {
+    let pinned: [WebTab]
+    let recent: [WebTab]
+
+    /// Whether there is nothing to link to yet.
+    var isEmpty: Bool { pinned.isEmpty && recent.isEmpty }
 }

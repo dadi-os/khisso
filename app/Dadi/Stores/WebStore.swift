@@ -59,7 +59,7 @@ final class WebStore {
     var loadedIds: Set<String> { Set(pages.filter { $0.value.committed }.keys) }
 
     /// Whether `tab`'s page is loaded on this phone (see `loadedIds`). An agent's tab is a stream, never loaded here.
-    func isLoaded(_ tab: WebTab) -> Bool { pages[tab.id]?.committed == true }
+    func isLoaded(_ tab: WebTab) -> Bool { !tab.isBlank && pages[tab.id]?.committed == true }
 
     /// Signposts around the browser's list build and page open, for Instruments (subsystem Khisso, category Web).
     static let signposter = OSSignposter(subsystem: "Khisso", category: "Web")

@@ -18,6 +18,8 @@ extension Fixtures {
             tab("t-3", "w-1", "Calendar", "calendar.google.com", pinned: true, order: 2),
             tab("t-4", "w-1", "Hacker News", "news.ycombinator.com", order: 3, expires: 14),
             tab("t-5", "w-1", "Swift documentation for WKWebsiteDataStore", "developer.apple.com", order: 4, expires: 31),
+            tab("t-7", "w-2", "", "", extra: ["url": "about:blank"]),
+            tab("t-8", "w-1", "", "", order: 5, extra: ["url": "about:blank"]),
             tab("t-6", "w-9", "Search results - Gmail", "mail.google.com", extra: ["where": "box", "state": "live", "created_by": "agent:career-manager", "expires_at": Date.now.addingTimeInterval(2400).formatted(iso),
                 "driving": ["task": "task/browser/5f74b0ee", "since": ago(3), "instruction": "Stay on the Gmail inbox list and finish the 5:00 PM pass"]]),
         ]

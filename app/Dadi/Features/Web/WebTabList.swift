@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// A workspace's tabs as the popover lists them: its glyph and name, a glass New tab button (the address field opens inline),
+/// A workspace's tabs as the popover lists them: its glyph and name, a glass New tab button (it opens a blank tab),
 /// the pinned tabs, a short divider, then the unpinned ones, each row a hold cell offering Pin or Unpin, Copy address and Close
 /// tab. The agents' list groups the live tabs by agent and offers only Copy address. Loading, empty, failed and out-of-date
 /// each have their own words.
@@ -15,10 +15,7 @@ struct WebTabList: View {
     /// Opens a tab's page.
     let open: (WebTab) -> Void
 
-    @State private var adding = false
-    @State private var typed = ""
     @State private var copies = 0
-    @FocusState private var focused: Bool
 
     private var workspace: WebWorkspace? {
         guard case .workspace(let id) = area else { return nil }
@@ -115,35 +112,21 @@ struct WebTabList: View {
         return sections
     }
 
-    /// The New tab button, which turns into an address field in place; Return opens the page, lit, in this workspace.
+    /// The New tab button: a blank tab opens in this workspace, with its address field ready.
     @ViewBuilder
     private var newTab: some View {
-        if adding {
-            TextField("Search or enter address", text: $typed)
-                .focused($focused)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.webSearch)
-                .autocorrectionDisabled()
-                .submitLabel(.go)
-                .padding(Spacing.x3)
-                .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: Radius.control, style: .continuous))
-                .onSubmit(create)
-                .task { focused = true }
-        } else {
-            Button { typed = ""; adding = true } label: {
-                Label("New tab", systemImage: "plus").fontWeight(.semibold).foregroundStyle(Color.ink).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glass)
-            .controlSize(.large)
-            .accessibilityIdentifier("web-new-tab")
+        Button(action: create) {
+            Label("New tab", systemImage: "plus").fontWeight(.semibold).foregroundStyle(Color.ink).frame(maxWidth: .infinity)
         }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .accessibilityIdentifier("web-new-tab")
     }
 
     private func create() {
-        guard let workspace, let url = WebProfile.destination(for: typed) else { return }
-        adding = false
+        guard let workspace, let blank = URL(string: "about:blank") else { return }
         Task {
-            guard let tab = await store.createTab(in: workspace, address: url) else { return }
+            guard let tab = await store.createTab(in: workspace, address: blank) else { return }
             open(tab)
         }
     }

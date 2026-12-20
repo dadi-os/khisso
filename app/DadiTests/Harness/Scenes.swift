@@ -112,6 +112,9 @@ enum Scenes {
             Scene(name: "browserAgents", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, area: .agents) }), wait: 4),
             Scene(name: "browserTabStrip", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, opening: "t-3") }), wait: 4),
             Scene(name: "browserTabStripDark", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, opening: "t-3") }.preferredColorScheme(.dark)), wait: 4),
+            Scene(name: "browserBlank", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, opening: "t-8") }), wait: 4),
+            Scene(name: "browserBlankDark", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, opening: "t-8") }.preferredColorScheme(.dark)), wait: 4),
+            Scene(name: "browserBlankEmpty", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, area: .workspace("w-2"), opening: "t-7") }), wait: 4),
             Scene(name: "browserAgentTab", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, area: .agents, opening: "t-6") }), wait: 5),
             Scene(name: "browserShell", view: AnyView(ScenarioHost(scenario: "normal") { ShellHost(services: services, page: .system) }.environment(Connection(showing: .connected))), wait: 6, steps: [
                 Step(tap: "Personal", shot: "browserShellPopover", wait: 2.5),

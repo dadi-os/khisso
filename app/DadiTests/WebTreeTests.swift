@@ -239,3 +239,54 @@ import Testing
         #expect(first.tabs == again.tabs)
     }
 }
+
+/// The blank tab: what counts as one, what it is called, and the quick links it offers.
+@Suite struct WebBlankTests {
+    private static func tab(_ id: String, _ workspace: String, url: String?, pinned: Bool = false, order: Int = 0, opened: String? = nil) -> String {
+        let address = url.map { "\"url\":\"\($0)\"," } ?? ""
+        let last = opened.map { "\"last_opened_at\":\"\($0)\"," } ?? ""
+        return #"{"id":"\#(id)","workspace_id":"\#(workspace)","order":\#(order),"pinned":\#(pinned),"where":"local","state":"frozen","loading":false,\#(address)\#(last)"title":"\#(id)","snapshot_version":0,"can_back":false,"can_forward":false,"created_by":"user","created_at":"2026-12-18T05:16:19Z"}"#
+    }
+
+    private static func tree(_ tabs: [String]) throws -> WebTree {
+        let json = #"{"rev":1,"workspaces":[{"id":"w","name":"Personal","order":0,"created_at":"2026-12-18T05:16:11Z"}],"tabs":[\#(tabs.joined(separator: ","))]}"#
+        return try ServiceJSON.decoder.decode(WebTree.self, from: Data(json.utf8))
+    }
+
+    @Test func noAddressAndAboutBlankAreBlank() {
+        #expect(WebTab.isBlankAddress(nil))
+        #expect(WebTab.isBlankAddress(""))
+        #expect(WebTab.isBlankAddress("about:blank"))
+        #expect(!WebTab.isBlankAddress("https://example.com/"))
+    }
+
+    @Test func aBlankTabIsCalledABlankTabAndIsNeverLoaded() throws {
+        let blank = try #require(try Self.tree([Self.tab("b", "w", url: "about:blank")]).tabs.first)
+        #expect(blank.isBlank)
+        #expect(blank.heading == "a blank tab")
+        let store = DomainStores(services: Services(transport: Transport(session: URLSession(configuration: .ephemeral)))).web
+        #expect(!store.isLoaded(blank))
+    }
+
+    @Test func theLinksArePinnedInOrderThenTheMostRecentlyOpened() throws {
+        let tree = try Self.tree([
+            Self.tab("p2", "w", url: "https://b.example/", pinned: true, order: 1),
+            Self.tab("p1", "w", url: "https://a.example/", pinned: true, order: 0),
+            Self.tab("old", "w", url: "https://c.example/", order: 2, opened: "2026-12-10T10:00:00Z"),
+            Self.tab("new", "w", url: "https://d.example/", order: 3, opened: "2026-12-19T10:00:00Z"),
+            Self.tab("never", "w", url: "https://e.example/", order: 4),
+            Self.tab("blank", "w", url: "about:blank", order: 5),
+            Self.tab("self", "w", url: "https://f.example/", order: 6, opened: "2026-12-20T10:00:00Z"),
+        ])
+        let page = tree.blankPage(in: "w", excluding: "self")
+        #expect(page.pinned.map(\.id) == ["p1", "p2"])
+        #expect(page.recent.map(\.id) == ["new", "old", "never"])
+        #expect(tree.blankPage(in: "w", excluding: "self", recent: 1).recent.map(\.id) == ["new"])
+    }
+
+    @Test func aWorkspaceWithNothingToLinkToIsAnEmptyPage() throws {
+        let tree = try Self.tree([Self.tab("blank", "w", url: "about:blank")])
+        #expect(tree.blankPage(in: "w", excluding: "blank").isEmpty)
+        #expect(tree.blankPage(in: "other", excluding: "blank").isEmpty)
+    }
+}
