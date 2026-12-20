@@ -104,6 +104,7 @@ struct GharPage: View {
                     if let problem = store.problem { ProblemLabel(problem, font: .callout) }
                 }
                 .padding(.bottom, store.error != nil || store.problem != nil ? Spacing.x3 : 0)
+                .reveals(on: "\(store.error ?? "")\(store.problem ?? "")")
                 switch layout {
                 case .open(let pebble):
                     VStack(alignment: .leading, spacing: GharHouse.Measure.gap) {

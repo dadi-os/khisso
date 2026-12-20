@@ -73,6 +73,7 @@ struct AgentsView: View {
             .padding(.bottom, Spacing.x6)
         }
         .overlay { unavailable(split) }
+        .reveals(on: "\(error ?? "")\(problems)")
         .refreshable { await reload() }
         .searchable(text: $query, isPresented: $searching, prompt: "Search agents")
         .searchFocused($searchFocused)

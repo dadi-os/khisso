@@ -23,6 +23,7 @@ struct WebSection: View {
                 SkeletonRows(count: 2, height: 56)
             }
         }
+        .reveals(on: store.tree == nil ? (store.problem == nil ? 0 : 1) : 2)
         .task { await store.load() }
         .sheet(item: $area) { area in WebAreaSheet(store: store, area: area, online: online) }
         .accessibilityIdentifier("system-browser")

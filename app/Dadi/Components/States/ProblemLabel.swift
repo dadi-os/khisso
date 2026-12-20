@@ -16,5 +16,6 @@ struct ProblemLabel: View {
         Label(text, systemImage: "exclamationmark.triangle")
             .font(font)
             .foregroundStyle(color)
+            .transition(.reveal)
     }
 }
