@@ -61,10 +61,10 @@ final class WebStore {
     /// Whether `tab`'s page is loaded on this phone (see `loadedIds`). An agent's tab is a stream, never loaded here.
     func isLoaded(_ tab: WebTab) -> Bool { pages[tab.id]?.committed == true }
 
-    /// Reads the tree; a failed read keeps the last one and says why.
     /// Signposts around the browser's list build and page open, for Instruments (subsystem Khisso, category Web).
     static let signposter = OSSignposter(subsystem: "Khisso", category: "Web")
 
+    /// Reads the tree; a failed read keeps the last one and says why.
     func load() async {
         let span = Self.signposter.beginInterval("web tree")
         defer { Self.signposter.endInterval("web tree", span) }
