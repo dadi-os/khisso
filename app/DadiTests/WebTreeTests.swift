@@ -260,7 +260,7 @@ import Testing
         #expect(!WebTab.isBlankAddress("https://example.com/"))
     }
 
-    @Test func aBlankTabIsCalledABlankTabAndIsNeverLoaded() throws {
+    @MainActor @Test func aBlankTabIsCalledABlankTabAndIsNeverLoaded() throws {
         let blank = try #require(try Self.tree([Self.tab("b", "w", url: "about:blank")]).tabs.first)
         #expect(blank.isBlank)
         #expect(blank.heading == "a blank tab")
