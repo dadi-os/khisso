@@ -43,7 +43,6 @@ struct WebAreaSheet: View {
         .presentationDetents(detents, selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
-        .interactiveDismissDisabled(viewed != nil)
         .onChange(of: viewed?.id) { _, id in
             guard let id else { return }
             active = id

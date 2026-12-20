@@ -31,6 +31,11 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
     private(set) var failure: String?
     /// Hears the state after each change.
     @ObservationIgnored var onChange: ((WebPageState) -> Void)?
+    /// Whether the page has actually committed in this web view: false until the first commit, and again once the web content
+    /// process ends or the page is unloaded. The only truth behind a tab reading as loaded.
+    private(set) var committed = false
+    /// Hears that iOS ended the web content process, which leaves the view blank.
+    @ObservationIgnored var onTerminate: (() -> Void)?
     /// Hears a link that asks for a new window (target=_blank, or window.open from a tap); the page does not open it itself.
     @ObservationIgnored var onNewWindow: ((URL) -> Void)?
 
@@ -98,7 +103,21 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
     /// Stops the page and lets go of its hooks, before the page is dropped.
     func unload() {
         view.stopLoading()
+        view.navigationDelegate = nil
+        view.uiDelegate = nil
+        observations.removeAll()
+        view.configuration.userContentController.removeAllScriptMessageHandlers()
+        view.configuration.userContentController.removeAllUserScripts()
         onNewWindow = nil
+        onChange = nil
+        onTerminate = nil
+        committed = false
+    }
+
+    /// iOS ended the web content process: the view is blank, so the page is no longer loaded.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        committed = false
+        onTerminate?()
     }
 
     /// Loads `url`.
@@ -144,6 +163,7 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
     /// The page began to arrive, so an earlier failure no longer stands.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         failure = nil
+        committed = true
     }
 }
 

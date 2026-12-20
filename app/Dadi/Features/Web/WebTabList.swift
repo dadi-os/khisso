@@ -88,7 +88,7 @@ struct WebTabList: View {
     private func row(_ tab: WebTab, last: Bool) -> some View {
         VStack(spacing: 0) {
             HoldCell(action: { open(tab) }, corner: Radius.control, menu: menu(for: tab)) {
-                WebTabRow(tab: tab, lit: store.isLit(tab), active: tab.id == active) { await store.icon(of: tab) }
+                WebTabRow(tab: tab, lit: store.isLoaded(tab), active: tab.id == active) { await store.icon(of: tab) }
             }
             if !last { Hairline().padding(.horizontal, Spacing.x4) }
         }
@@ -104,7 +104,7 @@ struct WebTabList: View {
             sections.append([HoldItem(title: "Copy address", symbol: "link") { UIPasteboard.general.string = address; copies += 1 }])
         }
         if tab.place == .local {
-            let end = WebTabEnd(loaded: store.isLit(tab))
+            let end = WebTabEnd(loaded: store.isLoaded(tab))
             sections.append([HoldItem(title: end.title, symbol: end.symbol, destructive: end == .delete) {
                 if end == .close { withAnimation(Motion.settle) { store.close(tab) } } else { Task { await store.delete(tab) } }
             }])

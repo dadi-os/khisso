@@ -53,8 +53,12 @@ final class WebStore {
     /// `tab` as the tree holds it now (its pin follows the menu), else `tab` itself.
     func current(_ tab: WebTab) -> WebTab { tree?.tabs.first { $0.id == tab.id } ?? tab }
 
-    /// Whether the pointer has been lit on this phone this run. An agent's tab is a stream, never lit.
-    func isLit(_ tab: WebTab) -> Bool { pages[tab.id] != nil }
+    /// The ids of the tabs whose page is loaded on this phone: a live web view in memory whose page has committed. Nothing from Nas
+    /// says so, and nothing survives a relaunch, an eviction by iOS or a close.
+    var loadedIds: Set<String> { Set(pages.filter { $0.value.committed }.keys) }
+
+    /// Whether `tab`'s page is loaded on this phone (see `loadedIds`). An agent's tab is a stream, never loaded here.
+    func isLoaded(_ tab: WebTab) -> Bool { pages[tab.id]?.committed == true }
 
     /// Reads the tree; a failed read keeps the last one and says why.
     func load() async {
@@ -132,18 +136,21 @@ final class WebStore {
     func setPinned(_ tab: WebTab, _ pinned: Bool) async { await write(tab, WebTabPatch(pinned: pinned)) }
 
     /// Closes a loaded tab: its page is unloaded and the tab stays, as a pointer (a pinned one opens again at its pinned address).
-    func close(_ tab: WebTab) {
-        pages[tab.id]?.unload()
-        pages[tab.id] = nil
+    func close(_ tab: WebTab) { drop(tab.id) }
+
+    /// Lets go of the live web view of tab `id`, so the page is unloaded and its memory is released.
+    private func drop(_ id: String) {
+        pages[id]?.unload()
+        pages[id] = nil
     }
 
     /// Deletes a pointer on Nas and keeps it in `deletion` for six seconds, which `undoDelete` can bring back; false (with
-    /// `writeProblem` saying why) when Nas refused. A tab with a loaded page is closed first, never deleted.
+    /// `writeProblem` saying why) when Nas refused. Its web view, if one never committed, is let go.
     @discardableResult
     func delete(_ tab: WebTab) async -> Bool {
-        guard pages[tab.id] == nil else { return false }
         do {
             try await nas.removeTab(tab.id)
+            drop(tab.id)
             reporting[tab.id]?.cancel()
             reporting[tab.id] = nil
             await load()
@@ -198,6 +205,7 @@ final class WebStore {
         if let held = pages[tab.id] { return held }
         let page = WebPageController(space: tab.workspaceId, start: tab.startAddress.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!)
         page.onChange = { [weak self] state in self?.report(tab, state) }
+        page.onTerminate = { [weak self] in self?.drop(tab.id) }
         page.onNewWindow = { [weak self] url in Task { await self?.openLinked(url, from: tab) } }
         pages[tab.id] = page
         page.start()

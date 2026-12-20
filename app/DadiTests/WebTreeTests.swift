@@ -105,14 +105,14 @@ import Testing
 }
 
 @Suite struct WebBarSwipeTests {
-    /// Across moves along the strip (left is the next tab), down returns to the list, and short or upward drags do nothing.
+    /// Across moves along the strip (left is the next tab), down dismisses the popover, and short or upward drags do nothing.
     @Test func readsTheAxisAndDistance() {
         #expect(WebBarSwipe.read(CGSize(width: -80, height: 10)) == .next)
         #expect(WebBarSwipe.read(CGSize(width: 80, height: -10)) == .previous)
-        #expect(WebBarSwipe.read(CGSize(width: 5, height: 90)) == .list)
+        #expect(WebBarSwipe.read(CGSize(width: 5, height: 90)) == .dismiss)
         #expect(WebBarSwipe.read(CGSize(width: 5, height: -90)) == nil)
         #expect(WebBarSwipe.read(CGSize(width: -20, height: 10)) == nil)
-        #expect(WebBarSwipe.read(CGSize(width: 60, height: 70)) == .list)
+        #expect(WebBarSwipe.read(CGSize(width: 60, height: 70)) == .dismiss)
     }
 }
 
@@ -157,6 +157,58 @@ import Testing
         #expect(WebTabStrip.visible(ids, around: "t5", limit: 5) == ["t3", "t4", "t5", "t6", "t7"])
         #expect(WebTabStrip.visible(ids, around: "t10", limit: 5) == ["t6", "t7", "t8", "t9", "t10"])
         #expect(WebTabStrip.visible(["a", "b"], around: "b", limit: 5) == ["a", "b"])
+    }
+}
+
+@MainActor
+@Suite struct WebLoadedTests {
+    /// What loaded means: nothing Nas says. A tab Nas calls live and last opened a minute ago is unloaded on a phone that
+    /// has made no web view for it, which is every phone just launched.
+    @Test func aFreshLaunchShowsEveryTabUnloaded() throws {
+        let store = DomainStores(services: Services(transport: Transport(session: URLSession(configuration: .ephemeral)))).web
+        let json = #"{"id":"t-1","workspace_id":"w-1","order":0,"pinned":true,"where":"local","state":"live","loading":false,"url":"https://a.test/","can_back":false,"can_forward":false,"created_by":"user","last_opened_at":"2026-12-19T10:00:00Z","last_used_at":"2026-12-19T10:00:00Z"}"#
+        let tab = try ServiceJSON.decoder.decode(WebTab.self, from: Data(json.utf8))
+        #expect(store.loadedIds.isEmpty && store.pages.isEmpty)
+        #expect(!store.isLoaded(tab))
+    }
+
+    /// A web view that exists but has not committed a page is not loaded, and an unloaded one stays that way.
+    @Test func aPageIsLoadedOnlyOnceItCommits() {
+        let page = WebPageController(space: "w-1", start: URL(string: "https://a.test/")!)
+        #expect(!page.committed)
+        page.unload()
+        #expect(!page.committed)
+    }
+}
+
+@Suite struct WebAddressEditorTests {
+    /// A tap on the pill opens the editor on the page's address; Return commits what was typed and closes it.
+    @Test func returnCommitsWhatWasTyped() {
+        var editor = WebAddressEditor()
+        editor.begin(with: "https://a.test/")
+        #expect(editor.isEditing && editor.text == "https://a.test/")
+        editor.text = "  piazza.com  "
+        #expect(editor.commit() == "piazza.com")
+        #expect(!editor.isEditing && editor.text.isEmpty)
+    }
+
+    /// A tap elsewhere, typed or not, commits nothing and closes the editor, so the pill shows the host again.
+    @Test func aTapOffCommitsNothing() {
+        var editor = WebAddressEditor()
+        editor.begin(with: "https://a.test/")
+        editor.cancel()
+        #expect(!editor.isEditing && editor.text.isEmpty)
+        editor.begin(with: "https://a.test/")
+        editor.text = "typed but not sent"
+        editor.cancel()
+        #expect(!editor.isEditing && editor.commit() == nil)
+    }
+
+    /// Return on a blank field closes it and navigates nowhere.
+    @Test func returnOnBlankNavigatesNowhere() {
+        var editor = WebAddressEditor()
+        editor.begin(with: " ")
+        #expect(editor.commit() == nil && !editor.isEditing)
     }
 }
 
