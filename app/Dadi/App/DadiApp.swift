@@ -47,7 +47,7 @@ struct DadiApp: App {
                 ConnectingView(connection: connection, wordmark: wordmark)
                     .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .connecting)) }
                     .transition(reduced ? .opacity : .asymmetric(insertion: .opacity.animation(Self.veil.delay(0.35)),
-                                                                 removal: .opacity.combined(with: .scale(scale: 1.06)).animation(Self.veil)))
+                                                                 removal: AnyTransition(Drift(scale: 1.06)).animation(Self.veil)))
             } else if let services = connection.services {
                 HomeView(services: services, online: presentation == .none)
                     .onAppear { AppOrientation.allow(OrientationPolicy.mask(for: .home)) }

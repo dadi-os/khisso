@@ -49,7 +49,7 @@ struct HomeComposer: View {
                     QuoteCard(message: quote, author: quote.fromUser ? "You" : thread.name) {
                         withAnimation(Motion.snap) { thread.draft.quote = nil }
                     }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .transition(.drift(edge: .bottom))
                 }
             } else if let message = router.sendError {
                 ProblemLabel("Not sent: \(message.trimmingCharacters(in: CharacterSet(charactersIn: ". "))). Send again to retry.").transition(.opacity)

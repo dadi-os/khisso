@@ -204,7 +204,7 @@ struct JoinView: View {
                         .padding(.vertical, Spacing.x3)
                         .glassEffect(.regular.tint(.danger.opacity(0.55)), in: .rect(cornerRadius: Radius.card))
                         .frame(maxWidth: 340)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.drift(edge: .bottom))
                 } else {
                     Text("On your box, run dadi devices add NAME --qr for this iPhone and point the camera at its code.")
                         .font(.footnote)
@@ -258,7 +258,7 @@ struct JoinView: View {
                 .textInputAutocapitalization(.never)
             if let problem {
                 ProblemLabel(problem, font: .callout)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    .transition(.drift(scale: 0.96))
             }
             Button {
                 accept(code)
@@ -291,8 +291,8 @@ struct JoinView: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 32))
         .padding(Spacing.x6)
         .transition(.asymmetric(
-            insertion: .opacity.combined(with: .scale(scale: 0.94)).animation(.smooth(duration: 0.55).delay(0.15)),
-            removal: .opacity.combined(with: .scale(scale: 0.94)).combined(with: .offset(y: 24)).animation(.smooth(duration: 0.4))
+            insertion: AnyTransition(Drift(scale: 0.94)).animation(.smooth(duration: 0.55).delay(0.15)),
+            removal: AnyTransition(Drift(scale: 0.94, offset: 24)).animation(.smooth(duration: 0.4))
         ))
     }
 }

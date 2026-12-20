@@ -33,7 +33,7 @@ struct ChaaviPage: View {
             if landscape, let item = opened {
                 Divider()
                 detail(item).frame(width: 360)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(.drift(edge: .trailing))
             }
         }
         .dadiAnimation(Motion.settle, value: opened?.id)

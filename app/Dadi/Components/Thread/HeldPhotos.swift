@@ -31,6 +31,6 @@ struct HeldPhotos: View {
         .tint(.sageDeep)
         .accessibilityLabel("Add \(photos.count) photos")
     }
-    .transition(.opacity.combined(with: .offset(y: 6)))
+    .transition(.drift(offset: 6))
     }
 }

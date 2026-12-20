@@ -266,7 +266,7 @@ struct WebTabViewer: View {
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("web-fill")
             }
-            .transition(.opacity.combined(with: .move(edge: .bottom)))
+            .transition(.drift(edge: .bottom))
         }
     }
 

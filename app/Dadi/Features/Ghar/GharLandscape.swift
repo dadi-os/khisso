@@ -60,6 +60,6 @@ struct GharLandscape: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close the light")
             }
-            .transition(.move(edge: .trailing).combined(with: .opacity))
+            .transition(.drift(edge: .trailing))
     }
 }

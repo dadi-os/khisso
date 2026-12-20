@@ -164,7 +164,7 @@ struct CameraPanel: View {
                     .padding(.horizontal, Spacing.x3)
                     .padding(.vertical, Spacing.x1)
                     .background(.black.opacity(0.5), in: .capsule)
-                    .transition(.opacity.combined(with: .offset(y: 6)))
+                    .transition(.drift(offset: 6))
             }
             if !batch.held.isEmpty { HeldPhotos(photos: batch.held, finish: finish) }
             HStack {

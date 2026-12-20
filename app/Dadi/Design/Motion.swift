@@ -86,3 +86,44 @@ extension View {
         modifier(Ambient(animation: animation, flag: flag, active: active))
     }
 }
+
+/// A transition that fades and, unless Reduce Motion is on, also drifts: in from an `edge` by its own size, scaled from `scale`
+/// about `anchor`, and shifted by `offset`. Under Reduce Motion it is the fade alone, so no movement transition is written raw.
+struct Drift: Transition {
+    var edge: Edge?
+    var scale: CGFloat = 1
+    var anchor: UnitPoint = .center
+    var offset: CGFloat = 0
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        DriftBody(content: content, away: !phase.isIdentity, drift: self)
+    }
+}
+
+private struct DriftBody<Content: View>: View {
+    let content: Content
+    let away: Bool
+    let drift: Drift
+    @ReducedMotion private var reduced
+
+    var body: some View {
+        let moves = away && !reduced
+        content
+            .opacity(away ? 0 : 1)
+            .scaleEffect(moves ? drift.scale : 1, anchor: drift.anchor)
+            .offset(y: moves ? drift.offset : 0)
+            .visualEffect { view, proxy in
+                let edge = moves ? drift.edge : nil
+                let x = edge == .trailing ? proxy.size.width : edge == .leading ? -proxy.size.width : 0
+                let y = edge == .bottom ? proxy.size.height : edge == .top ? -proxy.size.height : 0
+                return view.offset(x: x, y: y)
+            }
+    }
+}
+
+extension Transition where Self == Drift {
+    /// Fade plus drift, which is the fade alone under Reduce Motion.
+    static func drift(edge: Edge? = nil, scale: CGFloat = 1, anchor: UnitPoint = .center, offset: CGFloat = 0) -> Drift {
+        Drift(edge: edge, scale: scale, anchor: anchor, offset: offset)
+    }
+}

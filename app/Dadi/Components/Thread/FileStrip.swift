@@ -14,7 +14,7 @@ struct FileStrip: View {
                     ForEach(files) { file in
                         tile(file)
                             .overlay(alignment: .topTrailing) { remove(file) }
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            .transition(.drift(scale: 0.6))
                     }
                 }
                 .padding(.top, Spacing.x2)

@@ -102,7 +102,7 @@ struct Composer<Tray: View>: View {
             }
             if !files.isEmpty {
                 FileStrip(files: $files)
-                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
+                    .transition(.drift(scale: 0.9, anchor: .bottomLeading))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

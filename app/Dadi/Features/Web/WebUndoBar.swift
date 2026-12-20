@@ -18,7 +18,7 @@ struct WebUndoBar: View {
         .glassEffect(.regular, in: .capsule)
         .padding(.horizontal, Spacing.x4)
         .padding(.bottom, Spacing.x2)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(.drift(edge: .bottom))
         .accessibilityIdentifier("web-undo")
     }
 }

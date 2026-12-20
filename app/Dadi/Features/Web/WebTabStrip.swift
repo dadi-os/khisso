@@ -38,7 +38,7 @@ struct WebTabStrip: View {
             }
             .dadiAnimation(Motion.settle, value: current)
             .frame(maxWidth: .infinity)
-            .transition(.opacity.combined(with: .move(edge: .bottom)))
+            .transition(.drift(edge: .bottom))
         }
     }
 }

@@ -79,7 +79,7 @@ struct ThreadFloat: View {
                     }
                     pill(kind)
                 }
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
+                .transition(.asymmetric(insertion: AnyTransition(Drift(offset: 6)), removal: .opacity))
             }
             if showsNewest && !open {
                 newest.transition(.scale.combined(with: .opacity))

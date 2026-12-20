@@ -33,7 +33,7 @@ struct NowGrid: View {
                     }
                     .frame(maxWidth: .infinity)
                         .matchedGeometryEffect(id: moves ? tile.id : "tile \(tile.id)", in: pins, properties: .position)
-                        .transition(moves ? .scale(scale: 0.5).combined(with: .opacity) : .opacity)
+                        .transition(.drift(scale: 0.5))
                         .accessibilityIdentifier("agent-tile")
                 }
         }
