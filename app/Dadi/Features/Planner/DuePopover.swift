@@ -93,7 +93,7 @@ struct DuePopover: View {
                     Expandable(isOpen: $doneOpen, look: .row) {
                         Text("Done").font(.subheadline.weight(.semibold))
                     } trailing: {
-                        Text("\(groups.done.count)")
+                        Text("\(groups.done.count)").contentTransition(.numericText())
                     } content: {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(groups.done) { task in row(task, day: day).padding(.horizontal, -Spacing.x4) }

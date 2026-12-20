@@ -56,7 +56,7 @@ private struct DadiAnimation<Value: Equatable>: ViewModifier {
     @ReducedMotion private var reduced
 
     func body(content: Content) -> some View {
-        content.animation(reduced ? nil : animation, value: value)
+        content.animation(reduced && animation != nil ? Motion.fast : animation, value: value)
     }
 }
 
@@ -76,7 +76,7 @@ private struct Ambient: ViewModifier {
 }
 
 extension View {
-    /// `.animation(_:value:)` that stands still under Reduce Motion.
+    /// `.animation(_:value:)` that crossfades quickly under Reduce Motion: no movement, but changes still arrive as a transition.
     func dadiAnimation<Value: Equatable>(_ animation: Animation? = Motion.settle, value: Value) -> some View {
         modifier(DadiAnimation(animation: animation, value: value))
     }

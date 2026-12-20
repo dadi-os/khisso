@@ -110,8 +110,10 @@ struct SystemPage: View {
         .overlay {
             if let problem = store.problem, store.status == nil {
                 ErrorCard(service: "nas", status: store.problemStatus, message: problem) { Task { await store.load() } }
+                    .transition(.opacity)
             }
         }
+        .dadiAnimation(Motion.settle, value: store.status == nil && store.problem != nil)
         .refreshable { await store.load() }
         .onChange(of: shownErrors.isEmpty) { _, none in if none && errorsFrom != nil { errorsFrom = nil } }
         .sensoryFeedback(.done, trigger: copies)

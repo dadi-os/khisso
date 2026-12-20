@@ -66,7 +66,7 @@ struct WebSection: View {
                 glyph.font(.body.weight(.medium)).foregroundStyle(muted ? Color.inkMuted : Color.sageDeep).frame(width: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(muted ? Color.inkMuted : Color.ink)
-                    Text(line).font(.subtext).foregroundStyle(Color.inkMuted).lineLimit(1).contentTransition(.numericText())
+                    Text(line).contentTransition(.numericText()).font(.subtext).foregroundStyle(Color.inkMuted).lineLimit(1).contentTransition(.numericText())
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: -Spacing.x2) {

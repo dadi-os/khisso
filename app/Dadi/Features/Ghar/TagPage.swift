@@ -37,7 +37,7 @@ struct TagPage: View {
                 split {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.x2) {
                         Text(devices.allSatisfy(\.isLight) ? "Lights" : "Devices").font(.title3.weight(.bold))
-                        if !devices.isEmpty { Text("\(devices.count)").font(.subheadline).foregroundStyle(.secondary) }
+                        if !devices.isEmpty { Text("\(devices.count)").contentTransition(.numericText()).font(.subheadline).foregroundStyle(.secondary) }
                     }
                     if !dynamicType.isAccessibilitySize { Spacer(minLength: 0) }
                     if untagged {

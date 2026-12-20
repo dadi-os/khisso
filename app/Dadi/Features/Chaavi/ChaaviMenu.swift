@@ -29,7 +29,7 @@ struct ChaaviMenu: View {
                 ForEach([ChaaviStore.Kind.all, .favorites] + store.typesHeld.map(ChaaviStore.Kind.type), id: \.self) { kind in
                     Toggle(isOn: Binding { store.kind == kind && (kind != .all || store.scope == nil) } set: { _ in choose(kind, nil) }) {
                         Label(kind.title, systemImage: Self.symbol(kind))
-                        Text("\(store.count(kind))")
+                        Text("\(store.count(kind))").contentTransition(.numericText())
                     }
                 }
             }
@@ -55,13 +55,13 @@ private struct FolderMenuItems: View {
             if below.isEmpty {
                 Button { open(folder.path) } label: {
                     Label(folder.name, systemImage: "folder")
-                    Text("\(folder.count)")
+                    Text("\(folder.count)").contentTransition(.numericText())
                 }
             } else {
                 Menu {
                     Button { open(folder.path) } label: {
                         Label("All in \(folder.name)", systemImage: "folder")
-                        Text("\(folder.count)")
+                        Text("\(folder.count)").contentTransition(.numericText())
                     }
                     FolderMenuItems(store: store, folders: below, open: open)
                 } label: {

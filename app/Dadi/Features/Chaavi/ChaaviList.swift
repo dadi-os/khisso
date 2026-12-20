@@ -54,7 +54,7 @@ struct ChaaviList: View {
         .environment(\.defaultMinListHeaderHeight, 0)
         // Each row is its HoldCell's height, so the held card is the whole row, not a card inside a taller row.
         .environment(\.defaultMinListRowHeight, 0)
-        .overlay { unavailable(shown) }
+        .overlay { unavailable(shown).transition(.opacity) }
         .dadiAnimation(Motion.settle, value: shown)
     }
 
