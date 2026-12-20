@@ -141,7 +141,7 @@ import Testing
         let offenders = SourceTree.files.filter { $0.layer != "Design" }.flatMap { file in
             file.code.enumerated().filter { line in
                 line.element.contains("transition") || line.element.contains("insertion:") || line.element.contains("removal:")
-            }.filter { line in [".move(edge", ".scale(scale", ".offset(", ".push(", ".slide"].contains { line.element.contains($0) } }.map { "\(file.path):\($0.offset + 1)" }
+            }.filter { line in [".move(edge", ".scale(scale", ".scale.", ".scale)", ".offset(", ".push(", ".slide"].contains { line.element.contains($0) } }.map { "\(file.path):\($0.offset + 1)" }
         }
         #expect(offenders.isEmpty, "use .transition(.drift(...)) so Reduce Motion drops the movement:\n    \(offenders.joined(separator: "\n    "))")
     }

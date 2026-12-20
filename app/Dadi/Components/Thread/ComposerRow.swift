@@ -131,7 +131,7 @@ struct ComposerRow: View {
     /// words' own span, since the field keeps the height it had when a wider row re-wraps its words onto fewer lines.
     private var words: some View {
         HStack(spacing: Spacing.x2) {
-            if mark { DadiMark(active: working).transition(.scale.combined(with: .opacity)) }
+            if mark { DadiMark(active: working).transition(.drift(scale: 0.5)) }
             TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(enabled ? Color.inkMuted : Color.inkFaint), axis: .vertical)
                 .focused(focused)
                 .lineLimit(1...6)

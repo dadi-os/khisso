@@ -82,7 +82,7 @@ struct ThreadFloat: View {
                 .transition(.asymmetric(insertion: AnyTransition(Drift(offset: 6)), removal: .opacity))
             }
             if showsNewest && !open {
-                newest.transition(.scale.combined(with: .opacity))
+                newest.transition(.drift(scale: 0.5))
             }
         }
         .padding(.horizontal, Spacing.x4)
