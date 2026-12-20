@@ -40,6 +40,7 @@ struct WebTabList: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .animation(Motion.settle, value: store.tabs(in: area).map { "\($0.id)\($0.pinned)" })
         .refreshable { await store.load() }
         .sensoryFeedback(.done, trigger: copies)
         .onDisappear { store.writeProblem = nil }
@@ -88,7 +89,7 @@ struct WebTabList: View {
     private func row(_ tab: WebTab, last: Bool) -> some View {
         VStack(spacing: 0) {
             HoldCell(action: { open(tab) }, corner: Radius.control, menu: menu(for: tab)) {
-                WebTabRow(tab: tab, lit: store.isLoaded(tab), active: tab.id == active) { await store.icon(of: tab) }
+                WebTabRow(tab: tab, lit: store.isLoaded(tab), active: tab.id == active) { await store.icon(of: tab) }.equatable()
             }
             if !last { Hairline().padding(.horizontal, Spacing.x4) }
         }
@@ -106,7 +107,7 @@ struct WebTabList: View {
         if tab.place == .local {
             let end = WebTabEnd(loaded: store.isLoaded(tab))
             sections.append([HoldItem(title: end.title, symbol: end.symbol, destructive: end == .delete) {
-                if end == .close { withAnimation(Motion.settle) { store.close(tab) } } else { Task { await store.delete(tab) } }
+                if end == .close { store.close(tab) } else { Task { await store.delete(tab) } }
             }])
         }
         return sections

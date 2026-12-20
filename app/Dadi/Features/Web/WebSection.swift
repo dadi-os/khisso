@@ -56,7 +56,7 @@ struct WebSection: View {
             }
         }
         .opacity(store.problem == nil ? 1 : 0.6)
-        .animation(Motion.settle, value: tree)
+        .animation(Motion.settle, value: tree.spaces.map { "\($0.id)\(tree.tabs.filter { tab in tab.workspaceId == $0.id }.count)" } + ["\(agentTabs.count)"])
     }
 
     private func row(glyph: AnyView, name: String, line: String, muted: Bool, stack: [WebTab], open: @escaping () -> Void) -> some View {
@@ -65,7 +65,7 @@ struct WebSection: View {
                 glyph.font(.body.weight(.medium)).foregroundStyle(muted ? Color.inkMuted : Color.sageDeep).frame(width: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(muted ? Color.inkMuted : Color.ink)
-                    Text(line).font(.subtext).foregroundStyle(Color.inkMuted).lineLimit(1)
+                    Text(line).font(.subtext).foregroundStyle(Color.inkMuted).lineLimit(1).contentTransition(.numericText())
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: -Spacing.x2) {

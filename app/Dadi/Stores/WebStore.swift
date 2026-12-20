@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The browser's tree as System's Browser section and the workspace popover share it: Ankur's workspaces with their pinned and
 /// unpinned tabs, and the agents' live workspaces, and the pages lit on this phone this run (one WebKit page per tab). Nas announces changes on its event stream; each announcement, coalesced to one read every few seconds,
@@ -61,7 +62,12 @@ final class WebStore {
     func isLoaded(_ tab: WebTab) -> Bool { pages[tab.id]?.committed == true }
 
     /// Reads the tree; a failed read keeps the last one and says why.
+    /// Signposts around the browser's list build and page open, for Instruments (subsystem Khisso, category Web).
+    static let signposter = OSSignposter(subsystem: "Khisso", category: "Web")
+
     func load() async {
+        let span = Self.signposter.beginInterval("web tree")
+        defer { Self.signposter.endInterval("web tree", span) }
         do {
             tree = try await nas.webTree()
             problem = nil

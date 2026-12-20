@@ -229,3 +229,13 @@ import Testing
         #expect(WebProfile.destination(for: "  ") == nil)
     }
 }
+
+/// Rows keep their identity, and the order the list draws, across a tree update that changes another tab.
+@Suite struct WebRowIdentityTests {
+    @Test func theStripKeepsIdsAcrossAnUpdate() throws {
+        let first = try ServiceJSON.decoder.decode(WebTree.self, from: Data(WebTreeTests.tree.utf8))
+        let again = try ServiceJSON.decoder.decode(WebTree.self, from: Data(WebTreeTests.tree.replacingOccurrences(of: "\"rev\":600", with: "\"rev\":601").utf8))
+        #expect(first.strip(of: .agents).map(\.id) == again.strip(of: .agents).map(\.id))
+        #expect(first.tabs == again.tabs)
+    }
+}

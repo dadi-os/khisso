@@ -4,13 +4,17 @@ import SwiftUI
 /// this phone shows the site's icon and an ink title; an unloaded pointer shows only the letter tile and a muted title (one
 /// signal, no dot); the tab being viewed is washed in sage. A helper's tab says what the helper is
 /// doing and wears the working mark while it does.
-struct WebTabRow: View {
+struct WebTabRow: View, Equatable {
     let tab: WebTab
     /// Whether the page is loaded on this phone this run; false is an unloaded pointer.
     var lit = false
     /// Whether this is the tab last viewed in the popover.
     var active = false
     let icon: () async -> Data?
+
+    /// Rows are equal when what they draw is: the tab, whether it is loaded and whether it is the open one (the icon reader is not
+    /// compared), so a tick of the tree that changes other tabs leaves this row alone.
+    static func == (a: WebTabRow, b: WebTabRow) -> Bool { a.tab == b.tab && a.lit == b.lit && a.active == b.active }
 
     var body: some View {
         HStack(spacing: Spacing.x3) {
@@ -30,6 +34,7 @@ struct WebTabRow: View {
         .padding(.horizontal, Spacing.x4)
         .background(active ? Color.sage.opacity(0.14) : .clear)
         .animation(Motion.settle, value: lit)
+        .animation(Motion.fast, value: active)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityValue([tab.place == .local && !lit ? "Not loaded" : "", active ? "Open" : ""].filter { !$0.isEmpty }.joined(separator: ", "))

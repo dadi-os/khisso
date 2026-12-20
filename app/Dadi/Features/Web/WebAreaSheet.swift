@@ -27,35 +27,44 @@ struct WebAreaSheet: View {
     /// The tab on show, while it is still in the tree.
     private var viewed: WebTab? { viewing.flatMap { id in store.tabs(in: area).first { $0.id == id } } }
 
-    private var detents: Set<PresentationDetent> { viewed == nil ? [.medium, .large] : [.large] }
+    /// Shows tab `id`'s page (or the list for nil) and, for a page, takes the sheet to its large detent in the same move, so the
+    /// swap of content and the growth of the sheet are one motion. The set of detents never changes, so the sheet is never rebuilt.
+    private func show(_ id: String?) {
+        withAnimation(Motion.settle) {
+            viewing = id
+            if id != nil { detent = .large }
+        }
+    }
 
     var body: some View {
         Group {
             if let viewed {
-                WebTabViewer(store: store, area: area, tab: viewed, show: { viewing = $0.id }, list: { viewing = nil })
+                WebTabViewer(store: store, area: area, tab: viewed, show: { show($0.id) }, list: { show(nil) }).transition(.opacity)
             } else {
                 WebTabList(store: store, area: area, online: online, active: active) { tab in
-                    viewing = tab.id
+                    show(tab.id)
                     if tab.place == .local { Task { _ = await store.light(tab) } }
                 }
+                .transition(.opacity)
             }
         }
-        .presentationDetents(detents, selection: $detent)
+        .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationBackground { FieldBloom().environment(\.holdsStill, true) }
         .onChange(of: viewed?.id) { _, id in
             guard let id else { return }
             active = id
-            detent = .large
         }
         .onChange(of: store.foreground) { _, id in
             guard let id else { return }
-            if store.tabs(in: area).contains(where: { $0.id == id }) { viewing = id }
+            if store.tabs(in: area).contains(where: { $0.id == id }) { show(id) }
             store.takeForeground()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let deletion = store.deletion { WebUndoBar(deletion: deletion) { Task { await store.undoDelete() } } }
+            ZStack {
+                if let deletion = store.deletion { WebUndoBar(deletion: deletion) { Task { await store.undoDelete() } } }
+            }
+            .animation(Motion.settle, value: store.deletion)
         }
-        .animation(Motion.settle, value: store.deletion)
     }
 }

@@ -12,7 +12,9 @@ struct WebPageView: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {
         let scroll = controller.view.scrollView
         guard scroll.contentInset.bottom != bottomInset else { return }
-        scroll.contentInset.bottom = bottomInset
-        scroll.verticalScrollIndicatorInsets.bottom = bottomInset
+        UIView.animate(withDuration: 0.25) {
+            scroll.contentInset.bottom = bottomInset
+            scroll.verticalScrollIndicatorInsets.bottom = bottomInset
+        }
     }
 }

@@ -37,6 +37,8 @@ struct WebTabViewer: View {
     var body: some View {
         ZStack {
             content
+                .animation(Motion.fast, value: page == nil)
+                .animation(Motion.fast, value: tab.id)
             if editor.isEditing {
                 Color.black.opacity(0.001).ignoresSafeArea().onTapGesture(perform: stopEditing)
             }
@@ -131,17 +133,21 @@ struct WebTabViewer: View {
         .simultaneousGesture(DragGesture(minimumDistance: WebBarSwipe.reach / 2).onEnded { swipe(WebBarSwipe.read($0.translation)) })
     }
 
-    /// The load, a thin line along the island's bottom edge, cut to its capsule.
-    @ViewBuilder
+    /// The load, a thin line along the island's bottom edge, cut to its capsule; it fades in and out and moves smoothly.
     private var progress: some View {
-        if let page, page.state.loading {
-            GeometryReader { box in
-                Rectangle().fill(Color.sageDeep).frame(width: box.size.width * page.progress, height: 2)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        ZStack {
+            if let page, page.state.loading {
+                GeometryReader { box in
+                    Rectangle().fill(Color.sageDeep).frame(width: box.size.width * page.progress, height: 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .animation(Motion.fast, value: page.progress)
+                }
+                .transition(.opacity)
             }
-            .clipShape(.capsule)
-            .allowsHitTesting(false)
         }
+        .clipShape(.capsule)
+        .allowsHitTesting(false)
+        .animation(Motion.fast, value: page?.state.loading == true)
     }
 
     private func swipe(_ swipe: WebBarSwipe?) {
@@ -234,7 +240,7 @@ struct WebTabViewer: View {
     /// else the one before, else the list.
     private func finish(_ end: WebTabEnd) {
         if end == .close {
-            withAnimation(Motion.settle) { store.close(current) }
+            store.close(current)
             return
         }
         let successor = store.tree?.successor(closing: tab.id, in: area)
@@ -260,6 +266,7 @@ struct WebTabViewer: View {
                 .buttonStyle(.glass)
                 .accessibilityIdentifier("web-fill")
             }
+            .transition(.opacity.combined(with: .move(edge: .bottom)))
         }
     }
 

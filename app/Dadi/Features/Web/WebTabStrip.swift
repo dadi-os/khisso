@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The tabs of the workspace as a short row of icons above the viewer's bar, around the tab on show: a loaded page in full
-/// colour, an unloaded pointer desaturated and dimmed, the open tab ringed in sage. A tap shows that tab (an unloaded one
+/// colour, an unloaded pointer only its letter tile, the open tab ringed in sage. A tap shows that tab (an unloaded one
 /// shows its Load page button, it does not load). Hidden while the workspace has only one tab.
 struct WebTabStrip: View {
     let store: WebStore
@@ -38,6 +38,7 @@ struct WebTabStrip: View {
             }
             .animation(Motion.settle, value: current)
             .frame(maxWidth: .infinity)
+            .transition(.opacity.combined(with: .move(edge: .bottom)))
         }
     }
 }
