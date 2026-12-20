@@ -14,7 +14,7 @@ struct WebTabRow: View, Equatable {
 
     /// Rows are equal when what they draw is: the tab, whether it is loaded and whether it is the open one (the icon reader is not
     /// compared), so a tick of the tree that changes other tabs leaves this row alone.
-    static func == (a: WebTabRow, b: WebTabRow) -> Bool { a.tab == b.tab && a.lit == b.lit && a.active == b.active }
+    nonisolated static func == (a: WebTabRow, b: WebTabRow) -> Bool { a.tab == b.tab && a.lit == b.lit && a.active == b.active }
 
     var body: some View {
         HStack(spacing: Spacing.x3) {
