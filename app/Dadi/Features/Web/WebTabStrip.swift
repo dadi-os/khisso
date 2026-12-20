@@ -28,7 +28,7 @@ struct WebTabStrip: View {
             HStack(spacing: Spacing.x2) {
                 ForEach(tabs.filter { shown.contains($0.id) }) { tab in
                     Button { show(tab) } label: {
-                        WebFavicon(name: tab.heading, size: 28, loaded: store.isLoaded(tab) || tab.place == .box) { await store.icon(of: tab) }
+                        WebFavicon(name: tab.heading, size: 28, loaded: store.isLoaded(tab) || tab.place == .box, key: tab.faviconUrl) { await store.icon(of: tab) }
                             .overlay { if tab.id == current { RoundedRectangle(cornerRadius: 28 * 0.3, style: .continuous).strokeBorder(Color.sageDeep, lineWidth: 2) } }
                     }
                     .buttonStyle(.plain)

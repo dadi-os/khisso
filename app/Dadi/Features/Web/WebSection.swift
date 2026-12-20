@@ -70,7 +70,7 @@ struct WebSection: View {
                 Spacer(minLength: 0)
                 HStack(spacing: -Spacing.x2) {
                     ForEach(stack.prefix(4)) { tab in
-                        WebFavicon(name: tab.heading, size: 24, loaded: store.isLoaded(tab) || tab.place == .box) { await store.icon(of: tab) }
+                        WebFavicon(name: tab.heading, size: 24, loaded: store.isLoaded(tab) || tab.place == .box, key: tab.faviconUrl) { await store.icon(of: tab) }
                     }
                 }
                 .accessibilityHidden(true)

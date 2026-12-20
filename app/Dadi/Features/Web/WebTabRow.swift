@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One tab in the workspace popover's list: its icon, its title, the host below it, and when an unpinned tab goes. A page loaded on
-/// this phone has a full-colour icon and ink title; an unloaded pointer has a desaturated, dimmed icon and a muted title (one
+/// this phone shows the site's icon and an ink title; an unloaded pointer shows only the letter tile and a muted title (one
 /// signal, no dot); the tab being viewed is washed in sage. A helper's tab says what the helper is
 /// doing and wears the working mark while it does.
 struct WebTabRow: View {
@@ -14,7 +14,7 @@ struct WebTabRow: View {
 
     var body: some View {
         HStack(spacing: Spacing.x3) {
-            WebFavicon(name: tab.heading, loaded: lit || tab.place == .box, load: icon)
+            WebFavicon(name: tab.heading, loaded: lit || tab.place == .box, key: tab.faviconUrl, load: icon)
                 .overlay(alignment: .bottomTrailing) {
                     if tab.driving != nil { WorkingMark(waiting: false, scale: 0.6).offset(x: Spacing.x1, y: Spacing.x1) }
                 }
