@@ -84,19 +84,19 @@ final class SystemStore {
     func fetchTasks() async throws -> [NasTask] { try await nas.tasks() }
 
     /// Pauses a helper task.
-    func pause(_ task: NasTask) async throws -> NasTask { try await nas.pause(task) }
+    func pause(_ task: NasTask) async throws -> NasTask { try await LocalNotice.watching("task.pause", "Couldn’t pause the helper") { try await nas.pause(task) } }
 
     /// Resumes a paused helper task, with a note for it when given.
-    func resume(_ task: NasTask, note: String?) async throws -> NasTask { try await nas.resume(task, note: note) }
+    func resume(_ task: NasTask, note: String?) async throws -> NasTask { try await LocalNotice.watching("task.resume", "Couldn’t resume the helper") { try await nas.resume(task, note: note) } }
 
     /// Stops a helper task.
-    func stop(_ task: NasTask) async throws -> NasTask { try await nas.stop(task) }
+    func stop(_ task: NasTask) async throws -> NasTask { try await LocalNotice.watching("task.stop", "Couldn’t stop the helper") { try await nas.stop(task) } }
 
     /// The last `lines` lines of terminal `id`.
     func terminalCapture(_ id: String, lines: Int) async throws -> String { try await nas.terminalCapture(id, lines: lines) }
 
     /// Interrupts a browser run: the helper stops after the action it is in.
-    func interrupt(_ task: NasTask) async throws -> NasTask { try await nas.interrupt(route: task.route) }
+    func interrupt(_ task: NasTask) async throws -> NasTask { try await LocalNotice.watching("task.interrupt", "Couldn’t interrupt the helper") { try await nas.interrupt(route: task.route) } }
 
     /// The box's status for the watch.
     func fetchStatus() async throws -> NasStatus { try await nas.status() }

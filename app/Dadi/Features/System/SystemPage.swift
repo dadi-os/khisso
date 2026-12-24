@@ -221,6 +221,7 @@ struct SystemPage: View {
     /// Puts `value` on this device's clipboard.
     private func copy(_ value: String) {
         UIPasteboard.general.string = value
+        Health.shared.say("Copied")
         copies += 1
     }
 }

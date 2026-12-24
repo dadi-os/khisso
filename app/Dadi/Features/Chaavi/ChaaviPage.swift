@@ -124,5 +124,6 @@ struct ChaaviPage: View {
     private func copy(_ value: String) {
         clip(value)
         copies += 1
+        Health.shared.say("Copied")
     }
 }

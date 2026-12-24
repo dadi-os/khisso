@@ -6,7 +6,7 @@ import SwiftUI
 /// agent's `message` and `work_changed` events; View more at the top reads the page before, keeping what is on screen in
 /// place. The dock stays under the thread with the one composer resting in it (Composer, mounted by Home); the thread's foot
 /// keeps room for it while it is on the keyboard, with the scroll-to-newest button beside the pill above. Agent text runs the full width as rendered markdown and scrolls up under
-/// the navigation bar, which holds the system's back button, the agent's orb and name (tap for its sheet) and search. Ankur's
+/// the navigation bar, which holds the system's back button, the agent's name (tap for its sheet) and search. Ankur's
 /// words are soft sage bubbles. Holding a message lifts it with Copy, Reply with quote, Share and, for the agent's, its
 /// activity. The agent's live browser and terminal are pinned above the thread.
 struct ThreadView: View {
@@ -177,13 +177,15 @@ struct ThreadView: View {
         WorkBody.Earlier(loading: threads.readingOlder.contains(agentId), error: threads.olderErrors[agentId]) { Task { await older() } }
     }
 
-    /// The bar: the routing mark while Dadi routes, the search button, and the agent's orb and name, which opens its sheet.
+    /// The bar: the routing mark while Dadi routes, the search button, and the agent's name, which opens its sheet.
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
         if threads.routing {
             ToolbarItem(placement: .topBarTrailing) { DadiMark(size: 26, active: true) }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
+        ToolbarItem(placement: .topBarTrailing) { HealthLights() }
+            .sharedBackgroundVisibility(.hidden)
         DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
         ToolbarItem(placement: .principal) {
             ThreadHeader(agentId: agentId, open: { details(agentId) })

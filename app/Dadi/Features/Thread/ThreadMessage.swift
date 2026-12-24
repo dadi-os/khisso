@@ -27,8 +27,8 @@ struct ThreadMessage: View {
         let content = message.content
         return [
             [
-                HoldItem(title: "Copy", symbol: "doc.on.doc") { UIPasteboard.general.string = plainText(content) },
-                HoldItem(title: "Copy as Markdown", symbol: "doc.on.doc.fill") { UIPasteboard.general.string = content },
+                HoldItem(title: "Copy", symbol: "doc.on.doc") { UIPasteboard.general.string = plainText(content); Health.shared.say("Copied") },
+                HoldItem(title: "Copy as Markdown", symbol: "doc.on.doc.fill") { UIPasteboard.general.string = content; Health.shared.say("Copied") },
             ],
             [HoldItem(title: "Reply", symbol: "arrowshape.turn.up.left", perform: reply), .share([content])],
             message.fromUser ? [] : [HoldItem(title: "Show activity", symbol: "clock.arrow.circlepath", perform: details)],

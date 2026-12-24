@@ -69,8 +69,10 @@ final class ThreadsStore {
             threads = try await hath.threads()
             loaded = true
             error = nil
+            Health.shared.clear("threads")
         } catch {
             self.error = error.localizedDescription
+            if loaded { Health.shared.set(.init(key: "threads", symbol: "bubble.left.and.exclamationmark.bubble.right", label: "Chats not refreshing", detail: error.localizedDescription)) }
         }
     }
 
@@ -154,7 +156,7 @@ final class ThreadsStore {
     func markRead(agentId: String, through seq: Int) async {
         guard let thread = threads.first(where: { $0.agentId == agentId }), thread.readSeq.map({ $0 < seq }) ?? true else { return }
         do {
-            let mark = try await hath.markRead(agentId, through: seq)
+            let mark = try await LocalNotice.watching("read.\(agentId)", "Couldn’t mark \(name(of: agentId)) read") { try await hath.markRead(agentId, through: seq) }
             setRead(agentId, readSeq: mark.readSeq, unread: mark.unread)
             sideProblem = nil
             await NotificationClear.remove(agentId: agentId, through: seq)
@@ -180,12 +182,19 @@ final class ThreadsStore {
 
     /// Sends `content` to `agentId`.
     func send(_ content: String, to agentId: String) async throws -> PostMessageResponse {
-        try await hath.send(content, to: agentId)
+        try await LocalNotice.watching("send.\(agentId)", "Not sent to \(name(of: agentId))") { try await hath.send(content, to: agentId) }
     }
 
     /// Hands `content` to the router, which chooses whom it goes to.
     func route(_ content: String) async throws -> PostRouterResponse {
-        try await hath.route(content)
+        try await LocalNotice.watching("send.dadi", "Not sent", unless: Self.hathTells) { try await hath.route(content) }
+    }
+
+    /// Whether Hath took the words and then failed to route them, which it notifies itself (`route_failed`). A box that was
+    /// never reached, and a refusal before routing began, are this phone's to tell.
+    nonisolated static func hathTells(_ error: Error) -> Bool {
+        guard let error = error as? ServiceError else { return false }
+        return !["router_busy", "invalid_request", "unexpected_response"].contains(error.type)
     }
 
     /// Reads what the stream may have missed while it was down.

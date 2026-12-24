@@ -86,6 +86,20 @@ struct PushPayloadTests {
         #expect(PushPayload(userInfo: clear) == .clear(agentId: "finance", readSeq: 40))
     }
 
+    @Test func anotherNotificationNamesItsIdAndKind() {
+        let alert: [AnyHashable: Any] = ["notification_id": "plan:p1:1796645370", "kind": "plan_soon"]
+        #expect(PushPayload(userInfo: alert) == .notice(id: "plan:p1:1796645370", kind: .planSoon, agentId: nil))
+        #expect(PushPayload(userInfo: ["notification_id": "x", "kind": "something_new"]) == nil)
+    }
+
+    @Test func inFrontOnlyWhatTheScreenAlreadySaysIsHeldBack() {
+        #expect(NotificationDelegate.presentation(of: .message(agentId: "finance", seq: 1)).isEmpty)
+        #expect(NotificationDelegate.presentation(of: .notice(id: "route:t", kind: .routeFailed, agentId: nil)).isEmpty)
+        #expect(NotificationDelegate.presentation(of: .notice(id: "plan:p:1", kind: .planSoon, agentId: nil)) == [.banner, .list])
+        #expect(NotificationDelegate.presentation(of: nil) == [.banner, .list])
+        #expect(LocalNotice.request(key: "rsvp", title: "Couldn’t save", body: "x").identifier == "failure.rsvp")
+    }
+
     @Test func somethingElseIsNothing() {
         #expect(PushPayload(userInfo: ["aps": ["alert": "x"]]) == nil)
         #expect(PushPayload(userInfo: ["agent_id": "finance"]) == nil)
@@ -176,7 +190,7 @@ extension Recorded {
     @Test func aTapOpensThatAgentsThread() async {
         let push = push()
         await push.handle(.init(identifier: "n", payload: .message(agentId: "finance", seq: 7), action: UNNotificationDefaultActionIdentifier, text: nil))
-        #expect(push.opening == "finance")
+        #expect(push.opening == .thread("finance"))
     }
 
     @Test func aReplyPostsTheTextToTheAgentAsTheComposerDoes() async throws {
@@ -186,6 +200,14 @@ extension Recorded {
         let body = try #require(try JSONSerialization.jsonObject(with: Data(Recording.seen[0].body.utf8)) as? [String: String])
         #expect(body == ["to_agent_id": "finance", "content": "On it"])
         #expect(push.opening == nil)
+    }
+
+    @Test func aTapOnAPlanOpensThePlannerAndOnAnAgentsErrorItsThread() async {
+        let push = push()
+        await push.handle(.init(identifier: "n", payload: .notice(id: "plan:p:1", kind: .planSoon, agentId: nil), action: UNNotificationDefaultActionIdentifier, text: nil))
+        #expect(push.opening == .planner)
+        await push.handle(.init(identifier: "n", payload: .notice(id: "error:finance:t", kind: .agentError, agentId: "finance"), action: UNNotificationDefaultActionIdentifier, text: nil))
+        #expect(push.opening == .thread("finance"))
     }
 
     @Test func aNotificationWithoutAPayloadDoesNothing() async {

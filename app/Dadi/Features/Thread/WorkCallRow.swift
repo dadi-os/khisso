@@ -56,8 +56,8 @@ struct WorkCallRow: View {
     private var menu: [[HoldItem]] {
         let input = WorkFormat.pretty(call.input)
         let result = call.result.map { loadedText ?? $0.content }
-        return [[HoldItem(title: "Copy input", symbol: "doc.on.doc") { UIPasteboard.general.string = input }]
-            + (result.map { text in [HoldItem(title: "Copy result", symbol: "doc.on.doc") { UIPasteboard.general.string = text }] } ?? [])]
+        return [[HoldItem(title: "Copy input", symbol: "doc.on.doc") { UIPasteboard.general.string = input; Health.shared.say("Copied") }]
+            + (result.map { text in [HoldItem(title: "Copy result", symbol: "doc.on.doc") { UIPasteboard.general.string = text; Health.shared.say("Copied") }] } ?? [])]
     }
 
     private var name: some View {

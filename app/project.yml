@@ -89,9 +89,9 @@ targets:
       - Dadi/Types/AgentState.swift
       - Dadi/Types/Presence.swift
       - Dadi/Types/DayStanding.swift
-      - Dadi/Components/Agent/AgentTile.swift
-      - Dadi/Components/Agent/AgentIconCatalogue.swift
       - Dadi/Components/Agent/ProcessingMark.swift
+      - Dadi/Components/Agent/NameStatus.swift
+      - Dadi/Components/Agent/UnreadBubble.swift
       - Dadi/Components/Agent/Agent.swift
       - Dadi/Components/Markdown/LinkFormat.swift
       - Dadi/Components/Files/BoxLink.swift
@@ -193,6 +193,7 @@ targets:
       - Dadi/Core/API/ServiceClient.swift
       - Dadi/Core/API/Transport.swift
       - Dadi/Stores/VaultLock.swift
+      - Dadi/Types/QuietFailure.swift
       - Dadi/Design/Font+Dadi.swift
       - Dadi/Design/Spacing.swift
       - path: Dadi/Assets.xcassets
@@ -239,6 +240,7 @@ targets:
       - Dadi/Core/API/ServiceClient.swift
       - Dadi/Core/API/Transport.swift
       - Dadi/Core/API/ReconnectingStream.swift
+      - Dadi/Core/Health.swift
       - Dadi/Types/Nas.swift
       - Dadi/Types/Date+Instant.swift
       - Dadi/Components/Files/BoxLink.swift

@@ -15,6 +15,9 @@ struct ReconnectingStream<Element: Sendable>: Sendable {
     /// The longest wait between reopenings.
     static var longestDelay: Duration { .seconds(30) }
 
+    /// The wait from which a stream that keeps dropping lights a warning, as on Thaali; a single drop is not one.
+    static var lightAfter: Duration { .seconds(15) }
+
     /// The wait after a delay of `delay` did not bring the stream back.
     static func next(after delay: Duration) -> Duration { min(delay * 2, longestDelay) }
 
@@ -33,6 +36,7 @@ struct ReconnectingStream<Element: Sendable>: Sendable {
             do {
                 let elements = try await open()
                 try await connected()
+                Health.shared.clear(Health.streams + name)
                 delay = Self.firstDelay
                 for try await element in elements { await received(element) }
             } catch is CancellationError {
@@ -41,6 +45,9 @@ struct ReconnectingStream<Element: Sendable>: Sendable {
                 let reason = "\(name) live updates stopped: \(error.localizedDescription)"
                 Self.log.warning("\(reason, privacy: .public); reopening in \(delay.components.seconds) s")
                 dropped(reason)
+                if delay >= Self.lightAfter {
+                    Health.shared.set(.init(key: Health.streams + name, symbol: "bolt.horizontal", label: "\(name) not live", detail: "\(reason). Trying again."))
+                }
             }
             do { try await Task.sleep(for: delay) } catch { return }
             delay = Self.next(after: delay)

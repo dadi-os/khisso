@@ -54,10 +54,15 @@ struct PhoneHome: View {
                 }
             }
             .sensoryFeedback(.pick, trigger: page.tab)
+            .onChange(of: online, initial: true) { Health.shared.online = online }
             .onChange(of: push.opening, initial: true) {
-                guard let agentId = push.opening else { return }
+                guard let destination = push.opening else { return }
                 push.opening = nil
-                show(.thread(agentId))
+                switch destination {
+                case .thread(let agentId): show(.thread(agentId))
+                case .planner: show(HomeView.Tab.planner.home)
+                case .agents: show(HomeView.Tab.dadi.home)
+                }
             }
             .onChange(of: page, initial: true) {
                 if page.tab == .dadi { dadiPage = page }

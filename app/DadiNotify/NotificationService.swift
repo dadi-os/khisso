@@ -2,9 +2,9 @@ import Foundation
 import UserNotifications
 import os
 
-/// Rewrites the placeholder of a dadi alert push into the message. The push carries only the agent and the message's seq, so
-/// no words pass through Apple; this reads the message from Hath over the device VPN and sets the agent's name as the title and
-/// the message's preview as the body. When it cannot, the placeholder stands and the reason is logged under a stable code.
+/// Rewrites the placeholder of a dadi alert push into its words. The push carries only ids, so no words pass through Apple;
+/// this reads the message or notification from Hath over the device VPN and sets its title and body (for a
+/// message, the agent's name and the message's preview). When it cannot, the placeholder stands and the reason is logged under a stable code.
 final class NotificationService: UNNotificationServiceExtension, @unchecked Sendable {
     private static let log = Logger(subsystem: "com.dadi.khisso.notify", category: "notify")
 
@@ -24,22 +24,31 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
 
     override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         let content = (request.content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
-        guard case .message(let agentId, let seq)? = PushPayload(userInfo: request.content.userInfo) else {
+        let read: @Sendable (NotificationFetch) async throws -> NotificationFetch.Content
+        let about: String
+        switch PushPayload(userInfo: request.content.userInfo) {
+        case .message(let agentId, let seq):
+            content.threadIdentifier = agentId
+            content.categoryIdentifier = PushCategory.message
+            read = { try await $0.content(agentId: agentId, seq: seq) }
+            about = "agent=\(agentId) seq=\(seq)"
+        case .notice(let id, _, _):
+            read = { try await $0.content(notificationId: id) }
+            about = "notification=\(id)"
+        case .clear, nil:
             Self.log.error("code=notify_payload_unreadable")
             return contentHandler(content)
         }
-        content.threadIdentifier = agentId
-        content.categoryIdentifier = PushCategory.message
         let pending = Pending(content: content, deliver: contentHandler)
         state.withLock { $0 = pending }
         task = Task {
             let fetch = NotificationFetch(session: URLSession(configuration: .ephemeral))
             do {
-                let message = try await fetch.content(agentId: agentId, seq: seq)
-                pending.content.title = message.title
-                pending.content.body = message.body
+                let found = try await read(fetch)
+                pending.content.title = found.title
+                pending.content.body = found.body
             } catch {
-                Self.log.error("code=\((error as? NotificationFetch.Failure)?.code ?? "notify_failed", privacy: .public) agent=\(agentId, privacy: .public) seq=\(seq)")
+                Self.log.error("code=\((error as? NotificationFetch.Failure)?.code ?? "notify_failed", privacy: .public) \(about, privacy: .public)")
             }
             finish()
         }

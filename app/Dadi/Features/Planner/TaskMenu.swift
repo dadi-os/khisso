@@ -34,7 +34,7 @@ enum TaskMenu {
             kept ? [HoldItem(title: "Message agent", symbol: "bubble.left") { actions.messageOwner(task.owner) }] : [],
             [
                 HoldItem(title: "Details", symbol: "info.circle") { open(false) },
-                HoldItem(title: "Copy title", symbol: "doc.on.doc") { UIPasteboard.general.string = task.title },
+                HoldItem(title: "Copy title", symbol: "doc.on.doc") { UIPasteboard.general.string = task.title; Health.shared.say("Copied") },
             ],
         ]
     }

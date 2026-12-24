@@ -47,6 +47,16 @@ struct NotificationFetch: Sendable {
         return Content(title: await name ?? agentId, body: body)
     }
 
+    /// A notification that is not a message, as Hath holds it: its own title and words.
+    func content(notificationId: String) async throws -> Content {
+        struct Answer: Decodable {
+            let title: String
+            let text: String
+        }
+        let answer: Answer = try await get("/notifications/\(notificationId)")
+        return Content(title: answer.title, body: answer.text)
+    }
+
     private func text(of seq: Int, agentId: String) async throws -> String {
         struct Answer: Decodable {
             struct Message: Decodable {

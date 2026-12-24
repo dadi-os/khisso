@@ -68,6 +68,7 @@ struct HomeView: View {
     var body: some View {
         PhoneHome(online: online, page: $page)
             .domainStores(stores)
+            .environment(\.tabPopover) { AnyView(WebAreaSheet(store: $0, area: $1.area, online: online, opening: $1.id)) }
             .task { await stores.threads.load() }
             .task(id: stream) { await stores.follow() }
             .onChange(of: scenePhase) { _, phase in

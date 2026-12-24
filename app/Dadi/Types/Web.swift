@@ -258,7 +258,7 @@ enum WebTabEnd: Equatable, Sendable {
     var symbol: String { self == .close ? "minus.circle" : "trash" }
 }
 
-/// A tab just deleted, kept for a few seconds so Undo can make it again in its workspace.
+/// A tab just deleted, kept so a shake can make it again in its workspace.
 struct WebDeletion: Equatable, Sendable, Identifiable {
     let id = UUID()
     let tabId: String
@@ -335,10 +335,6 @@ struct WebBlankPage: Equatable, Sendable {
 struct WebNotice: Equatable, Identifiable, Sendable {
     /// What its button does.
     enum Action: Equatable, Sendable {
-        /// Makes a deleted tab again.
-        case undoDelete(WebDeletion)
-        /// Puts a pinned tab's bookmark back to what it was (`nil`: the page it was on).
-        case undoPin(tab: String, was: String?)
         /// Sends again what gave up.
         case retry
     }
@@ -348,5 +344,5 @@ struct WebNotice: Equatable, Identifiable, Sendable {
     let action: Action?
 
     /// The button's word.
-    var actionTitle: String? { action == nil ? nil : action == .retry ? "Retry" : "Undo" }
+    var actionTitle: String? { action == nil ? nil : "Retry" }
 }

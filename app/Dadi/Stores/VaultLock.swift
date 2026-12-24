@@ -31,12 +31,13 @@ final class VaultLock {
 
     /// Why the vault would not open, each said its own way: the device cannot confirm anyone, the face or passcode did not
     /// match, or Ankur cancelled.
-    struct Refused: LocalizedError, Equatable {
+    struct Refused: LocalizedError, Equatable, QuietFailure {
         /// Which of the three it was.
         enum Reason { case unavailable, failed, cancelled }
         let reason: Reason
         let message: String
         var errorDescription: String? { message }
+        var isQuiet: Bool { reason == .cancelled }
     }
 
     /// Asks again next time.

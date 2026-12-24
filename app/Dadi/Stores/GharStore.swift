@@ -17,7 +17,11 @@ final class GharStore {
     private(set) var error: String?
     /// What the last failed change came to ("Desk lamp is unreachable"), said on the page and the light's sheet until a
     /// change next goes through.
-    private(set) var problem: String?
+    private(set) var problem: String? {
+        didSet {
+            if let problem { LocalNotice.post(key: "ghar", title: "Ghar didn’t do that", body: problem) } else if oldValue != nil { LocalNotice.clear(key: "ghar") }
+        }
+    }
     /// Commands in flight per device. A read keeps the page's version of these
     /// devices so a light does not flicker back while Ghar is still switching it.
     private var inFlight: [String: Int] = [:]

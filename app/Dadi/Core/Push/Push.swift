@@ -5,7 +5,7 @@ import UserNotifications
 import os
 
 /// This phone's push: whether it may notify, its APNs token and whether Hath has it, and what a notification asked the app to
-/// do. Hath decides what notifies (an agent's message to Ankur); the phone only receives it. The app's node client is used
+/// do. Hath decides what notifies; the phone receives it, and says its own failures as notices (`LocalNotice`). The app's node client is used
 /// while the app has one; otherwise requests go straight to Hath over the device VPN (`HathClient.baseURL`), which is also how
 /// the notification extension reaches it.
 @MainActor
@@ -32,9 +32,24 @@ final class Push {
         case removalFailed(String)
     }
 
-    private(set) var status: Status = .idle
-    /// The agent whose thread a tapped notification asked to open; Home opens it and clears this.
-    var opening: String?
+    private(set) var status: Status = .idle {
+        didSet {
+            if status == .denied {
+                Health.shared.set(.init(key: "notifications", symbol: "bell.slash", label: "Notifications off", detail: "Turn notifications on for dadi in Settings to hear from your agents."))
+            } else {
+                Health.shared.clear("notifications")
+            }
+        }
+    }
+    /// Where a tapped notification asked to go.
+    enum Destination: Equatable {
+        case thread(String)
+        case planner
+        case agents
+    }
+
+    /// Where the last tapped notification asked to go; Home goes there and clears this.
+    var opening: Destination?
 
     private static let log = Logger(subsystem: "com.dadi.khisso", category: "push")
     private static let confirmedKey = "push.confirmedToken"
@@ -84,8 +99,20 @@ final class Push {
         UIApplication.shared.registerForRemoteNotifications()
     }
 
-    /// The app came forward: gives Hath the token when it does not have it yet.
+    /// The app came forward: notices notifications turned on or off in Settings since, and gives Hath the token when it does
+    /// not have it yet.
     func foreground() async {
+        if started, let hath {
+            let allowed = await center.notificationSettings().authorizationStatus != .denied
+            if allowed == (status == .denied) {
+                if allowed {
+                    started = false
+                    await connected(hath: hath)
+                } else {
+                    status = .denied
+                }
+            }
+        }
         await sync()
     }
 
@@ -109,6 +136,7 @@ final class Push {
         started = false
         UIApplication.shared.unregisterForRemoteNotifications()
         center.removeAllDeliveredNotifications()
+        Health.shared.reset()
         guard let token = token ?? confirmedToken else { return status = .idle }
         do {
             try await direct.removePushDevice(token: token)
@@ -138,11 +166,17 @@ final class Push {
 
     /// A tap or a Reply on a delivered notification.
     func handle(_ response: NotificationResponse) async {
-        guard case .message(let agentId, _)? = response.payload else { return }
-        if response.action == PushCategory.reply, let text = response.text {
-            await reply(text, to: agentId, answering: response.identifier)
-        } else if response.action == UNNotificationDefaultActionIdentifier {
-            opening = agentId
+        let tapped = response.action == UNNotificationDefaultActionIdentifier
+        switch response.payload {
+        case .message(let agentId, _):
+            if response.action == PushCategory.reply, let text = response.text {
+                await reply(text, to: agentId, answering: response.identifier)
+            } else if tapped {
+                opening = .thread(agentId)
+            }
+        case .notice(_, .planSoon, _) where tapped: opening = .planner
+        case .notice(_, _, let agentId) where tapped: opening = agentId.map(Destination.thread) ?? .agents
+        case .notice, .clear, nil: return
         }
     }
 

@@ -21,6 +21,8 @@ extension View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarLeading) { HealthLights() }
+                    .sharedBackgroundVisibility(.hidden)
             }
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .scrollEdgeEffectStyle(.soft, for: .top)

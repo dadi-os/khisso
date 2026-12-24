@@ -121,9 +121,13 @@ enum Scenes {
                   steps: [Step(tap: "New workspace", shot: "browserNamingDarkOpen"), Step(tap: "", typing: "Chemistry", shot: "browserNamingDarkTyped")]),
             Scene(name: "browserNamingStill", view: AnyView(ScenarioHost(scenario: "normal") { WebSectionHost(services: services) }.environment(\.holdsStill, true)), wait: 5,
                   steps: [Step(tap: "New workspace", shot: "browserNamingStillOpen")]),
-            Scene(name: "browserNotice", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, notice: WebNotice(message: "Pinned tab updated to piazza.com/class/abc", action: .undoPin(tab: "t-2", was: nil))) }), wait: 5),
+            Scene(name: "browserNotice", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, notice: WebNotice(message: "Pinned tab updated to piazza.com/class/abc", action: nil)) }), wait: 5),
             Scene(name: "browserNoticeDark", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, notice: WebNotice(message: "Deleted Hacker News", action: nil)) }.preferredColorScheme(.dark)), wait: 5),
             Scene(name: "browserNoticeStill", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, notice: WebNotice(message: "Reconnecting. Your changes are kept.", action: nil)) }.environment(\.holdsStill, true)), wait: 5),
+            Scene(name: "healthLight", view: AnyView(HealthLitHost { ShellHost(services: services, page: .system).environment(Connection(showing: .connected)) }), wait: 6),
+            Scene(name: "healthSheet", view: AnyView(HealthLitHost { Color.clear.sheet(isPresented: .constant(true)) { HealthSheet() } }), wait: 5),
+            Scene(name: "healthThread", view: AnyView(HealthLitHost { ShellHost(services: services, page: .thread("cse-431-specialist")).environment(Connection(showing: .connected)) }), wait: 7),
+            Scene(name: "browserNoticeRetry", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, notice: WebNotice(message: "Couldn't delete the tab", action: .retry)) }), wait: 5),
             Scene(name: "browserIcons", view: AnyView(WebIconsHost()), wait: 2),
             Scene(name: "browserIconsDark", view: AnyView(WebIconsHost().preferredColorScheme(.dark)), wait: 2),
             Scene(name: "browserAgentTab", view: AnyView(ScenarioHost(scenario: "normal") { WebAreaHost(services: services, area: .agents, opening: "t-6") }), wait: 5),
@@ -164,8 +168,6 @@ enum Scenes {
             Scene(name: "activityPillsXL", view: AnyView(ActivityPillsHost(size: .xxxLarge)), wait: 2),
             Scene(name: "activityPillsNarrow", view: AnyView(ActivityPillsHost(width: 260)), wait: 2),
             Scene(name: "activityPillsDark", view: AnyView(ActivityPillsHost().preferredColorScheme(.dark)), wait: 2),
-            Scene(name: "agentTiles", view: AnyView(AgentTilesHost()), wait: 1),
-            Scene(name: "agentTilesDark", view: AnyView(AgentTilesHost().preferredColorScheme(.dark)), wait: 1),
             Scene(name: "breadcrumbs", view: AnyView(BreadcrumbsHost()), wait: 2),
             Scene(name: "chaaviScoped", view: AnyView(ChaaviScopedHost(services: services)), wait: 4),
             Scene(name: "agentPopover", view: AnyView(StoreHost(services: services) { stores in
@@ -204,5 +206,21 @@ enum Scenes {
                 ContentUnavailableView("No devices yet", systemImage: "lightbulb", description: Text("Add devices from the Ghar page on your Mac or the box."))
             }.padding(20).frame(maxHeight: .infinity, alignment: .top).padding(.top, 80).background(Color.bone))),
         ] + agents(services) + landscape(services) + planner(services) + ghar(services) + chaavi(services)
+    }
+}
+
+/// `content` with two warnings lit for as long as it shows.
+private struct HealthLitHost<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .task {
+                // After the scene before this one has gone, so its reset does not put these out.
+                try? await Task.sleep(for: .seconds(1))
+                Health.shared.set(.init(key: "stream:Hath", symbol: "bolt.horizontal", label: "Hath not live", detail: "The connection timed out. Trying again."))
+                Health.shared.set(.init(key: "notifications", symbol: "bell.slash", label: "Notifications off", detail: "Turn them on in Settings to hear from your agents."))
+            }
+            .onDisappear { Health.shared.reset() }
     }
 }

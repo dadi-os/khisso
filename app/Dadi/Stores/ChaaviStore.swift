@@ -109,13 +109,13 @@ final class ChaaviStore {
 
     /// Saves a new item and reads the vault again.
     func create(_ item: ChaaviNewItem) async throws {
-        _ = try await chaavi.create(item)
+        _ = try await LocalNotice.watching("chaavi.create", "Couldn’t save the item") { try await chaavi.create(item) }
         await load()
     }
 
     /// Stars or unstars `item` and reads the vault again.
     func setFavorite(_ favorite: Bool, _ item: ChaaviItem) async throws {
-        _ = try await chaavi.setFavorite(favorite, of: item.id)
+        _ = try await LocalNotice.watching("chaavi.star.\(item.id)", "Couldn’t \(favorite ? "favorite" : "unfavorite") \(item.name)") { try await chaavi.setFavorite(favorite, of: item.id) }
         await load()
     }
 
@@ -138,7 +138,7 @@ final class ChaaviStore {
 
     /// Deletes `item` and reads the vault again.
     func delete(_ item: ChaaviItem) async throws {
-        try await chaavi.delete(item.id)
+        try await LocalNotice.watching("chaavi.delete.\(item.id)", "Couldn’t delete \(item.name)") { try await chaavi.delete(item.id) }
         await load()
     }
 
@@ -174,15 +174,17 @@ final class ChaaviStore {
     /// The value of `field` of `item` for the clipboard: a secret asks for Face ID first (once in five minutes), a plain field
     /// does not.
     func value(of field: ChaaviCopyField, in item: ChaaviItem) async throws -> String {
-        switch field.source {
-        case .text(let value):
-            return value
-        case .reveal(let name):
-            try await vault.unlock()
-            return try await chaavi.reveal(name, of: item.id)
-        case .code:
-            try await vault.unlock()
-            return try await chaavi.totp(of: item.id).code
+        try await LocalNotice.watching("chaavi.value.\(item.id)", "Couldn’t read \(item.name)") {
+            switch field.source {
+            case .text(let value):
+                return value
+            case .reveal(let name):
+                try await vault.unlock()
+                return try await chaavi.reveal(name, of: item.id)
+            case .code:
+                try await vault.unlock()
+                return try await chaavi.totp(of: item.id).code
+            }
         }
     }
 

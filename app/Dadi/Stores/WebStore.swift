@@ -14,11 +14,16 @@ final class WebStore {
 
     let nas: NasClient
     private let chaavi: ChaaviClient
+    /// Where a change to a tab or workspace is recorded for a shake to take back; nil records nothing.
+    let undo: UndoLedger?
     private let vault: VaultLock
     private var icons: [String: Data] = [:]
     private var missingIcons: Set<String> = []
     private var pending: Task<Void, Never>?
     var reporting: [String: Task<Void, Never>] = [:]
+
+    private static let waitingLight = "web.waiting"
+    private static let outboxNotice = "web.outbox"
 
     /// The tree as the box last said it, before the phone's own waiting changes are laid on it.
     private var served: WebTree?
@@ -37,7 +42,7 @@ final class WebStore {
 
     /// The pages lit this run by tab id: a pointer becomes a page only when it is tapped, and stays one until its tab is closed.
     var pages: [String: WebPageController] = [:]
-    /// What the popover's foot says now (a deletion to undo, a pin updated); nil otherwise. Changes waiting on the box say so in
+    /// What the popover's foot says now (a pin updated); nil otherwise. Changes waiting on the box say so in
     /// `foot`.
     var notice: WebNotice?
     /// The tab a link opened, which the popover brings to the front and then takes.
@@ -59,18 +64,29 @@ final class WebStore {
     ///   - nas: the client.
     ///   - chaavi: where the logins a page fill uses are read, after `vault` confirms Ankur.
     ///   - outbox: where changes waiting for the box are kept across runs; nil keeps them in memory.
-    init(nas: NasClient, chaavi: ChaaviClient, vault: VaultLock, outbox file: URL? = nil) {
+    ///   - undo: the app's undo ledger.
+    init(nas: NasClient, chaavi: ChaaviClient, vault: VaultLock, outbox file: URL? = nil, undo: UndoLedger? = nil) {
         self.nas = nas
         self.chaavi = chaavi
         self.vault = vault
+        self.undo = undo
         outbox = WebOutbox(file: file) { [unowned self] in try await deliver($0) }
         outbox.onChange = { [unowned self] in refresh() }
-        outbox.onRetrying = { [unowned self] in reconnecting = true }
+        outbox.onRetrying = { [unowned self] in
+            reconnecting = true
+            Health.shared.set(.init(key: Self.waitingLight, symbol: "tray.and.arrow.up", label: "Browser changes waiting", detail: "The box is out of reach. Your changes are kept and will be sent."))
+        }
         outbox.onSettled = { [unowned self] in
             reconnecting = false
+            Health.shared.clear(Self.waitingLight)
+            if outbox.failedLabel == nil { LocalNotice.clear(key: Self.outboxNotice) }
             Task { await load() }
         }
-        outbox.onFailed = { [unowned self] _, _ in reconnecting = false }
+        outbox.onFailed = { [unowned self] label, error in
+            reconnecting = false
+            Health.shared.clear(Self.waitingLight)
+            LocalNotice.post(key: Self.outboxNotice, title: "Couldn’t \(label)", body: error.localizedDescription)
+        }
         outbox.resume()
     }
 
@@ -169,7 +185,7 @@ final class WebStore {
     /// Interrupts the helper working on a tab: it stops after the action it is in. A helper that already finished is not an error.
     func interrupt(_ driving: WebDriving) async -> String? {
         do {
-            _ = try await nas.interrupt(route: "browser/\(driving.run)")
+            _ = try await LocalNotice.watching("web.interrupt", "Couldn’t interrupt the helper", unless: { ($0 as? ServiceError)?.status == 409 }) { try await nas.interrupt(route: "browser/\(driving.run)") }
             await load()
             return nil
         } catch let error as ServiceError where error.status == 409 {
@@ -185,8 +201,10 @@ final class WebStore {
 
     /// The vault's logins that fit `field` on its page, closest first: for a code, those that hold a one-time code. Face ID first.
     func logins(for field: WebField) async throws -> [ChaaviItem] {
-        try await vault.unlock()
-        let logins = try await chaavi.items().filter { $0.type == "login" && ($0.login?.hasPassword == true || $0.login?.hasTotp == true) }
+        let logins = try await LocalNotice.watching("web.fill", "Couldn’t read your logins") {
+            try await vault.unlock()
+            return try await chaavi.items().filter { $0.type == "login" && ($0.login?.hasPassword == true || $0.login?.hasTotp == true) }
+        }
         let fits = AutofillMatch.order(logins, for: [field.host]).matches
         return field.kind == .code ? fits.filter { $0.login?.hasTotp == true } : fits.filter { $0.login?.hasPassword == true }
     }

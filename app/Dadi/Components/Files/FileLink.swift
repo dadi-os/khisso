@@ -8,7 +8,14 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// Draws the browser's popover at the tab a `tab://` link named. The app's shell provides it, since the popover is the
+    /// browser's own view.
+    @Entry var tabPopover: (@MainActor (WebStore, TabTarget) -> AnyView)? = nil
+}
+
 private struct BoxLinks: ViewModifier {
+    @Environment(\.tabPopover) private var tabPopover
     @State private var opened: BoxLink?
     @State private var tab: TabTarget?
     @Environment(WebStore.self) private var web: WebStore?
@@ -27,7 +34,7 @@ private struct BoxLinks: ViewModifier {
             })
             .sheet(item: $opened) { FileViewer(link: $0) }
             .sheet(item: $tab) { target in
-                if let web { WebAreaSheet(store: web, area: target.area, online: true, opening: target.id) }
+                if let web, let tabPopover { tabPopover(web, target) }
             }
     }
 }
@@ -68,8 +75,8 @@ struct BoxLinkCopies: View {
     /// The copies as hold menu lines.
     static func items(_ link: BoxLink) -> [HoldItem] {
         [
-            HoldItem(title: "Copy link", symbol: "link") { UIPasteboard.general.string = link.href },
-            HoldItem(title: "Copy path", symbol: "doc.on.doc") { UIPasteboard.general.string = link.path },
+            HoldItem(title: "Copy link", symbol: "link") { UIPasteboard.general.string = link.href; Health.shared.say("Copied") },
+            HoldItem(title: "Copy path", symbol: "doc.on.doc") { UIPasteboard.general.string = link.path; Health.shared.say("Copied") },
         ]
     }
 

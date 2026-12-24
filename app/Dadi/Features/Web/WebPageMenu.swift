@@ -24,7 +24,7 @@ struct WebPageMenu: View {
                 Divider()
             }
             if let url = page?.state.url ?? tab.url.flatMap(URL.init(string:)) {
-                Button("Copy address", systemImage: "link") { UIPasteboard.general.string = url.absoluteString }
+                Button("Copy address", systemImage: "link") { UIPasteboard.general.string = url.absoluteString; Health.shared.say("Copied") }
                 ShareLink(item: url)
                 Divider()
             }

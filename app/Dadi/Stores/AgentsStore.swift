@@ -45,9 +45,6 @@ final class AgentsStore {
     /// What Hath says `agentId` is doing; at rest for an agent not listed.
     func presence(of agentId: String) -> Presence { agents[agentId]?.presence ?? .quiet }
 
-    /// The icon `agentId` chose; the catalogue's unknown mark for an agent not listed yet.
-    func icon(of agentId: String) -> String { agents[agentId]?.icon ?? "" }
-
     /// Reads the roster, replacing what each agent is doing with what Hath reports.
     func loadRoster() async throws {
         let listed = try await hath.agents()
@@ -84,11 +81,26 @@ final class AgentsStore {
         } catch {
             stopNotice = StopNotice(agentId: agentId, result: nil, error: error.localizedDescription)
         }
+        tellStop(agentId)
         await refresh()
     }
 
+    /// Posts a Stop that failed or left helpers running as a failure notice, and takes it back once one goes through.
+    private func tellStop(_ agentId: String) {
+        let key = "stop.\(agentId)"
+        if let error = stopNotice?.error {
+            LocalNotice.post(key: key, title: "Couldn’t stop \(agentId)", body: error)
+        } else if let failed = stopNotice?.result?.haltFailed, !failed.isEmpty {
+            LocalNotice.post(key: key, title: "Stopped \(agentId), but not every helper", body: failed.map { "\($0.task): \($0.error)" }.joined(separator: "\n"))
+        } else {
+            LocalNotice.clear(key: key)
+        }
+    }
+
     /// Halts the session `taskId` of `agentId`.
-    func haltSession(agentId: String, taskId: String) async throws { try await hath.haltSession(agentId: agentId, taskId: taskId) }
+    func haltSession(agentId: String, taskId: String) async throws {
+        try await LocalNotice.watching("halt.\(taskId)", "Couldn’t stop the helper") { try await hath.haltSession(agentId: agentId, taskId: taskId) }
+    }
 
     /// A page of `agentId`'s thread, the newest when `before` is nil.
     func thread(agentId: String, limit: Int, before: String? = nil) async throws -> ThreadPage {

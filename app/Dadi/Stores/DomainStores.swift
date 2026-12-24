@@ -30,7 +30,7 @@ final class DomainStores {
         chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard, identities: CredentialIdentities(chaavi: services.chaavi))
         system = SystemStore(nas: services.nas)
         files = FilesStore(nas: services.nas)
-        web = WebStore(nas: services.nas, chaavi: services.chaavi, vault: chaavi.vault, outbox: webOutbox)
+        web = WebStore(nas: services.nas, chaavi: services.chaavi, vault: chaavi.vault, outbox: webOutbox, undo: undo)
         somedayAsks = SomedayAsks(threads: threads)
         events = EventRouter(hath: services.hath, threads: threads, agents: agents)
     }

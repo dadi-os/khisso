@@ -81,7 +81,7 @@ private struct PinCard: View {
     var body: some View {
         HoldCell(action: { acting = true }, menu: [
             [HoldItem(title: task.kind == "browser" ? "Open browser" : "Open terminal", symbol: "rectangle.portrait.and.arrow.forward") { acting = true }],
-            task.activeUrl.map { address in [HoldItem(title: "Copy address", symbol: "link") { UIPasteboard.general.string = address }] } ?? [],
+            task.activeUrl.map { address in [HoldItem(title: "Copy address", symbol: "link") { UIPasteboard.general.string = address; Health.shared.say("Copied") }] } ?? [],
         ]) {
             preview
                 .aspectRatio(16 / 9, contentMode: .fit)

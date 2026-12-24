@@ -106,7 +106,7 @@ struct WebTabList: View {
             sections.append(pin)
         }
         if let address = tab.url {
-            sections.append([HoldItem(title: "Copy address", symbol: "link") { UIPasteboard.general.string = address; copies += 1 }])
+            sections.append([HoldItem(title: "Copy address", symbol: "link") { UIPasteboard.general.string = address; copies += 1; Health.shared.say("Copied") }])
         }
         if tab.place == .local {
             let end = WebTabEnd(loaded: store.isLoaded(tab))

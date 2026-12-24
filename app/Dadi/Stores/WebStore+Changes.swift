@@ -3,6 +3,7 @@ import Foundation
 /// The phone's own changes to the browser: each shows at once and reaches Nas through the outbox, in order, so the screen never
 /// waits on the box and a change survives the box being out of reach or the app ending. Renaming and deleting a workspace are the
 /// exceptions: they wait for the box, since deleting erases a profile and the box says why when it refuses.
+@MainActor
 extension WebStore {
     /// Sends one change of the outbox; what the box answers is written into the tree it last said, so the screen does not flicker
     /// back before the next read.
@@ -45,8 +46,6 @@ extension WebStore {
         notice = nil
         forgetNotice?.cancel()
         switch action {
-        case .undoDelete(let gone): undoDelete(gone)
-        case .undoPin(let id, let was): outbox.enqueue(.patch(id: id, WebTabPatch(pinnedUrl: was ?? tree?.tabs.first { $0.id == id }?.url)))
         case .retry: outbox.retry()
         }
     }
@@ -72,10 +71,17 @@ extension WebStore {
         return tree?.tabs.first { $0.id == id }
     }
 
-    /// Pins or unpins `tab`; a pinned page that is loaded is pinned at the address it is on.
+    /// Pins or unpins `tab`; a pinned page that is loaded is pinned at the address it is on. A shake takes it back.
     func setPinned(_ tab: WebTab, _ pinned: Bool) {
+        let before = current(tab)
         let live = pinned ? pages[tab.id]?.state.url?.absoluteString : nil
-        outbox.enqueue(.patch(id: tab.id, WebTabPatch(pinned: pinned, pinnedUrl: live.flatMap { Self.pinnable($0) ? $0 : nil })))
+        let patch = WebTabPatch(pinned: pinned, pinnedUrl: live.flatMap { Self.pinnable($0) ? $0 : nil })
+        outbox.enqueue(.patch(id: tab.id, patch))
+        undo?.record(key: "web-pin-\(tab.id)", name: pinned ? "Pin Tab" : "Unpin Tab") { [weak self] in
+            self?.outbox.enqueue(.patch(id: tab.id, WebTabPatch(pinned: before.pinned, pinnedUrl: before.pinned ? before.pinAddress : nil)))
+        } redo: { [weak self] in
+            self?.outbox.enqueue(.patch(id: tab.id, patch))
+        }
     }
 
     /// Whether `address` can be a pin: a page, not a blank one.
@@ -87,23 +93,41 @@ extension WebStore {
     /// Whether a pinned tab is somewhere other than its pin: it can be returned to it, or the pin can be updated to where it is.
     func isAway(_ tab: WebTab) -> Bool { current(tab).isAway(at: address(of: tab)) }
 
-    /// Takes a pinned tab back to its pin: a loaded page goes there, an unloaded pointer is set back to it.
+    /// Takes a pinned tab back to its pin: a loaded page goes there, an unloaded pointer is set back to it. A shake takes it
+    /// back to where it was.
     func returnToPin(_ tab: WebTab) {
         let now = current(tab)
-        guard let pin = now.pinAddress, isAway(now) else { return }
-        if let page = pages[tab.id], let url = URL(string: pin) {
-            page.load(url)
-        } else {
-            outbox.enqueue(.local(id: tab.id, WebLocalReport(url: pin)))
+        guard let pin = now.pinAddress, isAway(now), let left = address(of: now) else { return }
+        go(tab.id, to: pin)
+        undo?.record(key: "web-return-\(tab.id)", name: "Return to Pin") { [weak self] in
+            self?.go(tab.id, to: left)
+        } redo: { [weak self] in
+            self?.go(tab.id, to: pin)
         }
     }
 
-    /// Makes the page a pinned tab is on its pin, and says so with Undo.
+    /// Sends tab `id` to `address`: its page there when it is loaded, else its pointer.
+    private func go(_ id: String, to address: String) {
+        if let page = pages[id], let url = URL(string: address) {
+            page.load(url)
+        } else {
+            outbox.enqueue(.local(id: id, WebLocalReport(url: address)))
+        }
+    }
+
+    /// Makes the page a pinned tab is on its pin, and says so. A shake takes it back.
     func updatePin(_ tab: WebTab) {
         let now = current(tab)
         guard isAway(now), let address = address(of: now), Self.pinnable(address) else { return }
+        let was = now.pinAddress
         outbox.enqueue(.patch(id: tab.id, WebTabPatch(pinnedUrl: address)))
-        say("Pinned tab updated to \(Self.words(address))", action: .undoPin(tab: tab.id, was: now.pinnedUrl))
+        say("Pinned tab updated to \(Self.words(address))")
+        undo?.record(key: "web-pinned-address-\(tab.id)", name: "Update Pinned Tab") { [weak self] in
+            guard let was else { return }
+            self?.outbox.enqueue(.patch(id: tab.id, WebTabPatch(pinnedUrl: was)))
+        } redo: { [weak self] in
+            self?.outbox.enqueue(.patch(id: tab.id, WebTabPatch(pinnedUrl: address)))
+        }
     }
 
     /// An address as a short phrase: the host and path, no scheme, no `www.` and no trailing slash.
@@ -114,10 +138,25 @@ extension WebStore {
     }
 
     /// Closes a loaded tab: its page is unloaded and the tab stays, as a pointer. A pinned one is set back to its pin, since Nas
-    /// has no close for a pointer and would otherwise keep the page it wandered to.
+    /// has no close for a pointer and would otherwise keep the page it wandered to. A shake lights the page again.
     func close(_ tab: WebTab) {
         let now = current(tab)
-        if let pin = now.pinAddress, isAway(now) { outbox.enqueue(.local(id: tab.id, WebLocalReport(url: pin))) }
+        let loaded = pages[tab.id] != nil
+        let left = address(of: now)
+        unload(now)
+        guard loaded else { return }
+        undo?.record(key: "web-close-\(tab.id)", name: "Close Tab") { [weak self] in
+            guard let self else { return }
+            if let left, now.pinAddress != nil, now.isAway(at: left) { outbox.enqueue(.local(id: tab.id, WebLocalReport(url: left))) }
+            Task { _ = await self.light(self.current(now)) }
+        } redo: { [weak self] in
+            guard let self else { return }
+            unload(current(now))
+        }
+    }
+
+    private func unload(_ tab: WebTab) {
+        if let pin = tab.pinAddress, isAway(tab) { outbox.enqueue(.local(id: tab.id, WebLocalReport(url: pin))) }
         drop(tab.id)
     }
 
@@ -127,9 +166,22 @@ extension WebStore {
         pages[id] = nil
     }
 
-    /// Deletes a pointer: it leaves at once, the delete reaches Nas through the outbox, and the foot offers Undo for six seconds.
+    /// Deletes a pointer: it leaves at once and the delete reaches Nas through the outbox. A shake brings it back.
     func delete(_ tab: WebTab) {
-        guard let tree else { return }
+        guard let gone = remove(tab) else { return }
+        /// The id the tab has now, which changes when an undo has to make it again.
+        var held = gone.tabId
+        undo?.record(key: "web-delete-\(tab.id)", name: "Delete Tab") { [weak self] in
+            held = self?.restore(gone) ?? held
+        } redo: { [weak self] in
+            guard let self, let made = tree?.tabs.first(where: { $0.id == held }) else { return }
+            _ = remove(made)
+        }
+    }
+
+    /// Takes `tab` out, answering what it takes to make it again; nil before the tree is read.
+    private func remove(_ tab: WebTab) -> WebDeletion? {
+        guard let tree else { return nil }
         let siblings = tree.tabs.filter { $0.workspaceId == tab.workspaceId && $0.pinned == tab.pinned }.sorted { $0.order < $1.order }
         let at = siblings.firstIndex { $0.id == tab.id } ?? 0
         let gone = WebDeletion(tabId: tab.id, workspaceId: tab.workspaceId, url: tab.startAddress ?? tab.url ?? "about:blank", title: tab.heading, pinned: tab.pinned, after: at > 0 ? siblings[at - 1].id : "")
@@ -137,15 +189,17 @@ extension WebStore {
         reporting[tab.id]?.cancel()
         reporting[tab.id] = nil
         outbox.enqueue(.delete(id: tab.id))
-        say("Deleted \(gone.title)", action: .undoDelete(gone))
+        return gone
     }
 
-    /// Brings a deleted tab back: a delete still waiting is taken back, else the tab is made again where it was (pinned again when
-    /// it was).
-    private func undoDelete(_ gone: WebDeletion) {
-        if outbox.cancelDelete(gone.tabId) { return }
+    /// Brings a deleted tab back and answers its id: a delete still waiting is taken back, else the tab is made again where it
+    /// was (pinned again when it was).
+    private func restore(_ gone: WebDeletion) -> String {
+        if outbox.cancelDelete(gone.tabId) { return gone.tabId }
         let after = gone.after.flatMap { prior in prior.isEmpty || tree?.tabs.contains(where: { $0.id == prior }) == true ? prior : nil }
-        outbox.enqueue(.create(id: WebTab.mintId(), workspace: gone.workspaceId, url: gone.url, title: gone.title, after: after, pinned: gone.pinned))
+        let id = WebTab.mintId()
+        outbox.enqueue(.create(id: id, workspace: gone.workspaceId, url: gone.url, title: gone.title, after: after, pinned: gone.pinned))
+        return id
     }
 
     /// Opens a link a page asked for in a new tab of the same workspace, right after `tab` (first among the unpinned when `tab` is
@@ -195,12 +249,25 @@ extension WebStore {
     /// Drops a workspace create that gave up.
     func discard(_ workspace: WebWorkspace) { outbox.discard(workspace: workspace.id) }
 
-    /// Renames a workspace; the box answers first, since it can refuse. False (with `writeProblem`) when it did.
+    /// Renames a workspace; the box answers first, since it can refuse. False (with `writeProblem`) when it did. A shake
+    /// takes it back.
     func rename(_ workspace: WebWorkspace, to name: String) async -> Bool {
         let named = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !named.isEmpty, named != workspace.name else { return true }
+        let before = workspace.name
+        guard await write(workspace.id, name: named) else { return false }
+        undo?.record(key: "web-workspace-\(workspace.id)", name: "Rename Workspace") { [weak self] in
+            Task { _ = await self?.write(workspace.id, name: before) }
+        } redo: { [weak self] in
+            Task { _ = await self?.write(workspace.id, name: named) }
+        }
+        return true
+    }
+
+    /// Writes a workspace's name to the box, saying why when it refuses.
+    private func write(_ id: String, name: String) async -> Bool {
         do {
-            try await nas.renameWorkspace(workspace.id, to: named)
+            try await LocalNotice.watching("web.workspace.\(id)", "Couldn’t rename the workspace") { try await nas.renameWorkspace(id, to: name) }
             await load()
             return true
         } catch {
@@ -212,7 +279,7 @@ extension WebStore {
     /// Deletes a workspace with its tabs, and what it kept on this phone; the box answers first, since it can refuse.
     func delete(_ workspace: WebWorkspace) async {
         do {
-            try await nas.removeWorkspace(workspace.id)
+            try await LocalNotice.watching("web.workspace.\(workspace.id)", "Couldn’t delete the workspace") { try await nas.removeWorkspace(workspace.id) }
             await load()
         } catch {
             writeProblem = "Couldn't delete the workspace: \(error.localizedDescription)"

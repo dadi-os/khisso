@@ -49,6 +49,7 @@ struct StoreHost<Content: View>: View {
     var body: some View {
         content(stores)
             .domainStores(stores)
+            .environment(\.tabPopover) { AnyView(WebAreaSheet(store: $0, area: $1.area, online: true, opening: $1.id)) }
             .environment(Push())
             .task { if follow { await stores.follow() } }
     }
