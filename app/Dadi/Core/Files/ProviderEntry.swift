@@ -8,7 +8,7 @@ struct ProviderEntry: Codable, Hashable, Sendable {
         case file, folder
     }
 
-    /// Absolute on the box, as in a `box://` link; the item's identity.
+    /// Absolute on the box, as in a `file://` link; the item's identity.
     let path: String
     let kind: Kind
     let size: Int64
@@ -16,10 +16,10 @@ struct ProviderEntry: Codable, Hashable, Sendable {
     let modified: Int64
 
     /// The last segment of `path`; the home itself is named dadi.
-    var name: String { path == BoxLink.home ? "dadi" : BoxLink.baseName(path) }
+    var name: String { path == FileLink.home ? "dadi" : FileLink.baseName(path) }
 
     /// The box home, the root every domain starts from.
-    static let home = ProviderEntry(path: BoxLink.home, kind: .folder, size: 0, modified: 0)
+    static let home = ProviderEntry(path: FileLink.home, kind: .folder, size: 0, modified: 0)
 
     init(path: String, kind: Kind, size: Int64, modified: Int64) {
         self.path = path

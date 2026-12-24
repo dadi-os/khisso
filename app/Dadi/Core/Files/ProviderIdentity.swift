@@ -7,22 +7,22 @@ import Foundation
 enum ProviderIdentity {
     /// The identifier of the entry at `path`.
     static func identifier(for path: String) -> NSFileProviderItemIdentifier {
-        path == BoxLink.home ? .rootContainer : NSFileProviderItemIdentifier(rawValue: path)
+        path == FileLink.home ? .rootContainer : NSFileProviderItemIdentifier(rawValue: path)
     }
 
     /// The box path `identifier` stands for; nil for the working set, the trash container and anything outside the home.
     static func path(of identifier: NSFileProviderItemIdentifier) -> String? {
-        if identifier == .rootContainer { return BoxLink.home }
+        if identifier == .rootContainer { return FileLink.home }
         let raw = identifier.rawValue
-        guard raw.hasPrefix(BoxLink.home + "/"), !raw.hasSuffix("/"), !raw.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else { return nil }
+        guard raw.hasPrefix(FileLink.home + "/"), !raw.hasSuffix("/"), !raw.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else { return nil }
         return raw
     }
 
     /// The folder `path` is in; the home is its own parent.
     static func parent(of path: String) -> String {
-        guard path != BoxLink.home, let slash = path.lastIndex(of: "/") else { return BoxLink.home }
+        guard path != FileLink.home, let slash = path.lastIndex(of: "/") else { return FileLink.home }
         let parent = String(path[..<slash])
-        return parent.hasPrefix(BoxLink.home) ? parent : BoxLink.home
+        return parent.hasPrefix(FileLink.home) ? parent : FileLink.home
     }
 
     /// The path of `name` in `folder`; nil when `name` is not one plain file name.

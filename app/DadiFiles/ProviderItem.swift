@@ -21,8 +21,8 @@ final class ProviderItem: NSObject, NSFileProviderItem, @unchecked Sendable {
     }
 
     var capabilities: NSFileProviderItemCapabilities {
-        if entry.path == BoxLink.home { return [.allowsReading, .allowsContentEnumerating] }
-        let fixed = ProviderIdentity.parent(of: entry.path) == BoxLink.home
+        if entry.path == FileLink.home { return [.allowsReading, .allowsContentEnumerating] }
+        let fixed = ProviderIdentity.parent(of: entry.path) == FileLink.home
         let changes: NSFileProviderItemCapabilities = fixed ? [] : [.allowsRenaming, .allowsReparenting, .allowsDeleting]
         switch entry.kind {
         case .folder: return changes.union([.allowsReading, .allowsContentEnumerating, .allowsAddingSubItems])
@@ -32,7 +32,7 @@ final class ProviderItem: NSObject, NSFileProviderItem, @unchecked Sendable {
 
     var documentSize: NSNumber? { entry.kind == .file ? NSNumber(value: entry.size) : nil }
 
-    var contentModificationDate: Date? { entry.path == BoxLink.home ? nil : Date(timeIntervalSince1970: Double(entry.modified) / 1000) }
+    var contentModificationDate: Date? { entry.path == FileLink.home ? nil : Date(timeIntervalSince1970: Double(entry.modified) / 1000) }
 
     var itemVersion: NSFileProviderItemVersion {
         NSFileProviderItemVersion(contentVersion: ProviderIdentity.contentVersion(of: entry), metadataVersion: ProviderIdentity.metadataVersion(of: entry))

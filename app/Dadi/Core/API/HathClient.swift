@@ -122,12 +122,12 @@ struct HathClient: Sendable {
         return response.routing
     }
 
-    /// POST /router: hand words to the router, which sends them on as Ankur. Files go as `box://` links in `content`.
+    /// POST /router: hand words to the router, which sends them on as Ankur. Files go as `file://` links in `content`.
     func route(_ content: String) async throws -> PostRouterResponse {
         try await client.post("/router", body: RouterRequest(content: content), timeout: Self.routerTimeout)
     }
 
-    /// POST /messages: send a message to an agent as Ankur. Files go as `box://` links in `content`.
+    /// POST /messages: send a message to an agent as Ankur. Files go as `file://` links in `content`.
     func send(_ content: String, to agentId: String) async throws -> PostMessageResponse {
         try await client.post("/messages", body: MessageRequest(toAgentId: agentId, content: content))
     }

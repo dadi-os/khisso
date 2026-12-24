@@ -94,7 +94,7 @@ targets:
       - Dadi/Components/Agent/UnreadBubble.swift
       - Dadi/Components/Agent/Agent.swift
       - Dadi/Components/Markdown/LinkFormat.swift
-      - Dadi/Components/Files/BoxLink.swift
+      - Dadi/Components/Files/FileLink.swift
       - Dadi/Components/Markdown/UnicodeMath.swift
       - Dadi/Components/Markdown/MathDelimiters.swift
       - Dadi/Types/Hath.swift
@@ -243,7 +243,7 @@ targets:
       - Dadi/Core/Health.swift
       - Dadi/Types/Nas.swift
       - Dadi/Types/Date+Instant.swift
-      - Dadi/Components/Files/BoxLink.swift
+      - Dadi/Components/Files/FileLink.swift
     settings:
       base:
         PRODUCT_NAME: DadiFiles

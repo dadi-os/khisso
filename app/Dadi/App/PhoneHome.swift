@@ -70,6 +70,10 @@ struct PhoneHome: View {
             .overlay { HomeComposer(stage: stage, router: router, thread: openThread, routing: threads.routing, online: online, sendToRouter: sendToRouter) }
             .sensoryFeedback(.done, trigger: router.handedOff)
             .environment(stage)
+            .environment(\.openAgent) { id in
+                agentSheet = nil
+                show(.thread(id))
+            }
     }
 
     /// The five pages in the system tab bar.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A message split by the reply encoding thaali and khisso share: `box://` link lines, then the quoted message as
+/// A message split by the reply encoding thaali and khisso share: `file://` link lines, then the quoted message as
 /// `> ` lines, one blank line, then the reply. `QuoteCard.blockquote` writes it.
 struct ReplyQuote: Equatable {
     /// The link lines ahead of the quote, joined by newlines; empty when there are none or the message has no quote.
@@ -10,7 +10,7 @@ struct ReplyQuote: Equatable {
     /// What follows the quote, or the whole message when it has none.
     let reply: String
 
-    private static var linkLine: Regex<Substring> { /^!?\[(?:\\.|[^\]\\])*\]\(box:\/\/[^)\s]*\)$/ }
+    private static var linkLine: Regex<Substring> { /^!?\[(?:\\.|[^\]\\])*\]\(file:\/\/[^)\s]*\)$/ }
 
     /// Splits `content`. The quote is the run of `>` lines straight after the link lines and any blank lines, and must
     /// end at a blank line or the end of the text; a blockquote inside the reply is left alone.

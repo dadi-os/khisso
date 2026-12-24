@@ -6,7 +6,7 @@ import Testing
 /// The Files provider's logic: identity and versions from paths, paging, the comparison that finds changes, the working set
 /// and its anchors, and how Nas failures reach the system. The extension itself needs the system and is checked on a device.
 @Suite struct FilesProviderTests {
-    private let home = BoxLink.home
+    private let home = FileLink.home
 
     private func file(_ path: String, size: Int64 = 10, modified: Int64 = 1_000) -> ProviderEntry {
         ProviderEntry(path: path, kind: .file, size: size, modified: modified)

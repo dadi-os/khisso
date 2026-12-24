@@ -38,7 +38,7 @@ private struct AddPickers: ViewModifier {
                 }
             }
             .sheet(isPresented: $box) {
-                FileViewer(link: BoxLink(path: BoxLink.home, folder: true)) { links in text = BoxLink.prepending(links, to: text) }
+                FileViewer(link: FileLink(path: FileLink.home, folder: true)) { links in text = FileLink.prepending(links, to: text) }
             }
             .task { await camera.prepare() }
     }

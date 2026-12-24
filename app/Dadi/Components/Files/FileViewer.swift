@@ -7,22 +7,22 @@ import SwiftUI
 /// Inbox (the home when there is none yet), each row has a selection circle, a file row selects rather than opens, and
 /// Insert hands back what was picked, in the order it was picked.
 struct FileViewer: View {
-    let link: BoxLink
+    let link: FileLink
     /// Pick mode: called with the picked files and folders when Insert is pressed.
-    var pick: (([BoxLink]) -> Void)?
+    var pick: (([FileLink]) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(FilesStore.self) private var files
-    @State private var path: [BoxLink] = []
-    @State private var picked: [BoxLink] = []
+    @State private var path: [FileLink] = []
+    @State private var picked: [FileLink] = []
     /// Where pick mode starts, once Nas has said whether this month's Inbox exists.
-    @State private var start: BoxLink?
+    @State private var start: FileLink?
 
     /// This month's Inbox when it exists, otherwise the home: where a person last put a file is where he looks first.
-    static func pickStart(files: FilesStore) async -> BoxLink {
-        let inbox = BoxLink.inboxFolder(.now)
-        guard (try? await files.stat(inbox)) != nil else { return BoxLink(path: BoxLink.home, folder: true) }
-        return BoxLink(path: inbox, folder: true)
+    static func pickStart(files: FilesStore) async -> FileLink {
+        let inbox = FileLink.inboxFolder(.now)
+        guard (try? await files.stat(inbox)) != nil else { return FileLink(path: FileLink.home, folder: true) }
+        return FileLink(path: inbox, folder: true)
     }
 
     var body: some View {
@@ -36,7 +36,7 @@ struct FileViewer: View {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(.bone)
                 }
             }
-            .navigationDestination(for: BoxLink.self) { next in screen(next) }
+            .navigationDestination(for: FileLink.self) { next in screen(next) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
@@ -50,7 +50,7 @@ struct FileViewer: View {
         }
     }
 
-    private func screen(_ shown: BoxLink) -> some View {
+    private func screen(_ shown: FileLink) -> some View {
         FileScreen(link: shown, picked: pick == nil ? nil : $picked, open: { path.append($0) })
             .toolbar {
                 if let pick {
@@ -68,11 +68,11 @@ struct FileViewer: View {
 }
 
 private struct FileScreen: View {
-    let link: BoxLink
+    let link: FileLink
     /// Pick mode's selection; nil when the viewer is only showing.
-    let picked: Binding<[BoxLink]>?
+    let picked: Binding<[FileLink]>?
     /// Shows another file or folder of the box on top of this one.
-    let open: (BoxLink) -> Void
+    let open: (FileLink) -> Void
 
     @Environment(FilesStore.self) private var files
 
@@ -132,7 +132,7 @@ private struct FileScreen: View {
                         ShareLink(item: url)
                     }
                     Menu {
-                        BoxLinkCopies(link: link)
+                        FileLinkCopies(link: link)
                     } label: {
                         Label("More", systemImage: "ellipsis")
                     }
@@ -144,7 +144,7 @@ private struct FileScreen: View {
 
     /// The folders from the box home down to this one; each opens its own listing.
     private var steps: [BreadcrumbStep] {
-        let trail = BoxLink.trail(of: link.path)
+        let trail = FileLink.trail(of: link.path)
         return trail.enumerated().map { index, folder in
             let first = index == 0
             return BreadcrumbStep(id: folder.path, label: first ? "Home" : folder.name, icon: first ? "house" : "folder", action: { open(folder) })
@@ -153,8 +153,8 @@ private struct FileScreen: View {
 
     @ViewBuilder
     private func row(_ entry: NasFileEntry) -> some View {
-        let target = BoxLink(path: entry.path, folder: entry.kind == .folder)
-        let menu = entry.kind == .symlink ? [] : [[HoldItem(title: "Open", symbol: "arrow.up.forward.app") { open(target) }], BoxLinkCopies.items(target)]
+        let target = FileLink(path: entry.path, folder: entry.kind == .folder)
+        let menu = entry.kind == .symlink ? [] : [[HoldItem(title: "Open", symbol: "arrow.up.forward.app") { open(target) }], FileLinkCopies.items(target)]
         HoldCell(corner: Radius.control, menu: menu) {
         HStack(spacing: Spacing.x3) {
             if let picked, entry.kind != .symlink {
@@ -195,7 +195,7 @@ private struct FileScreen: View {
         .listRowInsets(EdgeInsets())
     }
 
-    private func toggle(_ target: BoxLink, in picked: Binding<[BoxLink]>) {
+    private func toggle(_ target: FileLink, in picked: Binding<[FileLink]>) {
         if let index = picked.wrappedValue.firstIndex(of: target) {
             picked.wrappedValue.remove(at: index)
         } else {

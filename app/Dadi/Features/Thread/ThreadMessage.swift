@@ -39,7 +39,7 @@ struct ThreadMessage: View {
     var body: some View {
         if message.fromUser {
             let parts = ReplyQuote(message.content)
-            let opening = BoxLink.leading(in: parts.body)
+            let opening = FileLink.leading(in: parts.body)
             VStack(alignment: .trailing, spacing: Spacing.x1) {
                 if !opening.links.isEmpty || parts.quote != nil || !opening.rest.isEmpty {
                     HoldCell(corner: Radius.panel, hugs: true, menu: actions) {
@@ -47,7 +47,7 @@ struct ThreadMessage: View {
                         if !opening.links.isEmpty {
                             VStack(alignment: .leading, spacing: Spacing.x1) {
                                 ForEach(Array(opening.links.enumerated()), id: \.offset) { _, link in
-                                    FileLink(link: link, ink: .sageText) { Text(link.name).font(.body) }
+                                    FileLinkView(link: link, ink: .sageText) { Text(link.name).font(.body) }
                                 }
                             }
                         }

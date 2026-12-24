@@ -111,7 +111,7 @@ struct PushPayloadTests {
 struct MessagePreviewTests {
     @Test func marksAreDroppedAndLinksAndCodeReducedToTheirText() {
         #expect(MessagePreview.of("**Rent** is *due* on [Friday](https://x.example/a) and `code`") == "Rent is due on Friday and code")
-        #expect(MessagePreview.of("![a chart](box://Inbox/c.png) here") == "a chart here")
+        #expect(MessagePreview.of("![a chart](file://Inbox/c.png) here") == "a chart here")
     }
 
     @Test func blockMarksGoAndWhitespaceCollapses() {

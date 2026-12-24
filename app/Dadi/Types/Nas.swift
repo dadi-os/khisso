@@ -151,7 +151,7 @@ struct NasFileEntry: Decodable, Sendable, Hashable, Identifiable {
     }
 
     let name: String
-    /// Absolute on the box, as in a `box://` link.
+    /// Absolute on the box, as in a `file://` link.
     let path: String
     let kind: Kind
     let size: Int64

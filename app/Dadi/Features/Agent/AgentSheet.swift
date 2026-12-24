@@ -88,7 +88,7 @@ struct AgentSheet: View {
             AgentSheet(agentId: next.id, depth: depth + 1, selectAgent: { stacked = Stacked(id: $0) }, openThread: openThread)
                 .id(next.id)
         }
-        .boxLinks()
+        .fileLinks()
     }
 
     private func content(_ agent: AgentRecord, names: [String: String]) -> some View {

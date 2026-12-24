@@ -127,7 +127,7 @@ struct ThreadView: View {
             if now { searchFocused = true } else { (query, matches, found) = ("", [], nil); searchFocused = false }
         }
         .modifier(ComposingClosesSearch(draft: draft, searching: $searching))
-        .boxLinks()
+        .fileLinks()
         .sensoryFeedback(.touch, trigger: draft.sent)
         .sensoryFeedback(.arrive, trigger: quoted)
         .sensoryFeedback(.arrive, trigger: received)

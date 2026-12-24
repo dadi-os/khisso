@@ -13,7 +13,7 @@ enum UploadState: Equatable {
 }
 
 /// A photo or file waiting in the composer to go with the next message. It sits in a temporary copy until it is uploaded
-/// to the month's Inbox; the message then carries its `box://` link.
+/// to the month's Inbox; the message then carries its `file://` link.
 struct DraftFile: Identifiable, Equatable {
     /// Most files one message stages.
     static let limit = 8

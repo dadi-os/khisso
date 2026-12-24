@@ -80,7 +80,7 @@ enum LinkFormat {
                 let words = group(1) ?? ""
                 if let url = parseHTTP(destination) {
                     out += "[\(label(words, url: url))](\(destination))"
-                } else if BoxLink(href: destination) != nil || destination.hasPrefix("tab://") {
+                } else if FileLink(href: destination) != nil || destination.hasPrefix("tab://") || destination.hasPrefix("agent://") {
                     out += source.substring(with: match.range)
                 } else {
                     out += words

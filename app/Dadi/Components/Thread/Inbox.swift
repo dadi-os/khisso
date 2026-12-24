@@ -8,7 +8,7 @@ struct UploadFailed: LocalizedError, Equatable {
     var errorDescription: String? { failed == 1 ? "1 file did not upload" : "\(failed) files did not upload" }
 }
 
-/// How a message carries files: they upload to the month's Inbox on the box, and the message holds one `box://` link
+/// How a message carries files: they upload to the month's Inbox on the box, and the message holds one `file://` link
 /// per file ahead of what was typed.
 enum Inbox {
     /// Uploads every file not yet on the box to this month's Inbox, one after another, reporting each file's state as it
@@ -18,7 +18,7 @@ enum Inbox {
     /// - Throws: `UploadFailed` when any upload failed.
     @MainActor
     static func upload(_ files: [DraftFile], now: Date, put: (String, DraftFile) async throws -> NasUploaded, report: (UUID, UploadState) -> Void) async throws -> [String] {
-        let folder = BoxLink.inboxFolder(now)
+        let folder = FileLink.inboxFolder(now)
         var paths: [String] = []
         var failed = 0
         for file in files {
@@ -42,7 +42,7 @@ enum Inbox {
 
     /// A message's text: a link per uploaded file on its own line, then what was typed (just the links when nothing was).
     static func message(paths: [String], typed: String) -> String {
-        let links = paths.map { BoxLink(path: $0, folder: false).markdown }
+        let links = paths.map { FileLink(path: $0, folder: false).markdown }
         return (links + [typed.trimmingCharacters(in: .whitespacesAndNewlines)]).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }

@@ -4,7 +4,7 @@ import Testing
 
 /// The reply encoding thaali and khisso share: links, a `> ` quote, one blank line, the reply.
 struct ReplyQuoteTests {
-    private let link = "[a.png](box://Inbox/2026-11/a.png)"
+    private let link = "[a.png](file://Inbox/2026-11/a.png)"
 
     @Test func roundTripsWhatTheComposerWrites() {
         let written = QuoteCard.blockquote(plainText("**Bold** line one\nline two")) + "my reply\nsecond line"

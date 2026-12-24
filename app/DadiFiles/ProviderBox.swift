@@ -54,7 +54,7 @@ final class ProviderBox: Sendable {
 
     /// The entry at `path`; a missing one, or a symlink, is `noSuchItem`.
     func entry(at path: String) async throws -> ProviderEntry {
-        if path == BoxLink.home { return .home }
+        if path == FileLink.home { return .home }
         guard let entry = try await existing(path) else { throw NSFileProviderError(.noSuchItem) }
         return entry
     }
@@ -83,7 +83,7 @@ final class ProviderBox: Sendable {
     /// Makes a file or folder `name` in the folder `parent`. A taken name is `filenameCollision`, unless the system says the
     /// item may already be there and it is the same.
     func create(name: String, in parent: String, folder: Bool, contents: URL?, mayAlreadyExist: Bool) async throws -> ProviderEntry {
-        guard parent != BoxLink.home, let path = ProviderIdentity.child(name, in: parent) else { throw NSFileProviderError(.cannotSynchronize) }
+        guard parent != FileLink.home, let path = ProviderIdentity.child(name, in: parent) else { throw NSFileProviderError(.cannotSynchronize) }
         let size = try contents.map { try Int64($0.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) } ?? 0
         if let taken = try await existing(path) {
             guard mayAlreadyExist, taken.kind == (folder ? .folder : .file), folder || taken.size == size else { throw NSFileProviderError(.filenameCollision) }
@@ -116,7 +116,7 @@ final class ProviderBox: Sendable {
         let current = try await entry(at: path)
         let target = ProviderIdentity.child(name, in: parent)
         let moving = target != nil && target != path
-        guard !moving || (ProviderIdentity.parent(of: path) != BoxLink.home && parent != BoxLink.home && !ProviderIdentity.isInside(parent, folder: path)) else { throw NSFileProviderError(.cannotSynchronize) }
+        guard !moving || (ProviderIdentity.parent(of: path) != FileLink.home && parent != FileLink.home && !ProviderIdentity.isInside(parent, folder: path)) else { throw NSFileProviderError(.cannotSynchronize) }
         if let contents {
             guard current.kind == .file, base.map({ ProviderIdentity.contentIsCurrent($0, entry: current) }) ?? true else { throw NSFileProviderError(.cannotSynchronize) }
             let size = try Int64(contents.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
@@ -136,7 +136,7 @@ final class ProviderBox: Sendable {
     /// Moves the item at `path` into the box's trash, as the app's files do; nothing is deleted for good. An item already gone
     /// is the outcome asked for. A file changed since `base` is kept, `cannotSynchronize`.
     func delete(_ path: String, base: Data?) async throws {
-        guard ProviderIdentity.parent(of: path) != BoxLink.home else { throw NSFileProviderError(.cannotSynchronize) }
+        guard ProviderIdentity.parent(of: path) != FileLink.home else { throw NSFileProviderError(.cannotSynchronize) }
         guard let current = try await existing(path) else {
             Self.log.notice("code=files_delete_already_gone")
             return

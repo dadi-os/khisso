@@ -1,12 +1,12 @@
 import Foundation
 
-/// A link to a file or folder on the box, as messages carry them: `box://` followed by the absolute path, each segment
+/// A link to a file or folder on the box, as messages carry them: `file://` followed by the absolute path, each segment
 /// percent-encoded and a trailing slash on a folder, the same as thaali writes and reads.
-struct BoxLink: Hashable, Identifiable {
+struct FileLink: Hashable, Identifiable {
     /// The dadi home: the root of the box's files and of every link.
     static let home = "/var/home/dadi"
 
-    static let scheme = "box://"
+    static let scheme = "file://"
 
     /// Absolute, with no trailing slash except for the root.
     let path: String
@@ -18,7 +18,7 @@ struct BoxLink: Hashable, Identifiable {
     /// The last segment of `path`.
     var name: String { Self.baseName(path) }
 
-    /// The link target: `box://` and the encoded path.
+    /// The link target: `file://` and the encoded path.
     var href: String {
         let encoded = path.split(separator: "/", omittingEmptySubsequences: false).map { Self.encode(String($0)) }.joined(separator: "/")
         return Self.scheme + encoded + (folder && !encoded.hasSuffix("/") ? "/" : "")
@@ -34,7 +34,7 @@ struct BoxLink: Hashable, Identifiable {
         self.folder = folder
     }
 
-    /// Reads a link target as `href` writes it; nil for anything that is not an absolute `box://` path or that climbs with `.` or `..`.
+    /// Reads a link target as `href` writes it; nil for anything that is not an absolute `file://` path or that climbs with `.` or `..`.
     init?(href: String) {
         guard href.hasPrefix(Self.scheme + "/"), let decoded = String(href.dropFirst(Self.scheme.count)).removingPercentEncoding else { return nil }
         let segments = decoded.split(separator: "/", omittingEmptySubsequences: false).enumerated().filter { $0.offset == 0 || !$0.element.isEmpty }.map(\.element)
@@ -45,20 +45,20 @@ struct BoxLink: Hashable, Identifiable {
 
     /// `text` with a line per link ahead of it, the way a message opens with its files, so the links draw as the
     /// message's link lines.
-    static func prepending(_ links: [BoxLink], to text: String) -> String {
+    static func prepending(_ links: [FileLink], to text: String) -> String {
         guard !links.isEmpty else { return text }
         let block = links.map(\.markdown).joined(separator: "\n")
         return text.isEmpty ? block + "\n" : block + "\n" + text
     }
 
     /// The folders from the box home (or the root, for a path outside it) down to `path` itself, outermost first.
-    static func trail(of path: String) -> [BoxLink] {
+    static func trail(of path: String) -> [FileLink] {
         let inHome = path == home || path.hasPrefix(home + "/")
         var at = inHome ? home : ""
         let rest = path.dropFirst(at.count).split(separator: "/").map(String.init)
-        return [BoxLink(path: at.isEmpty ? "/" : at, folder: true)] + rest.map { name in
+        return [FileLink(path: at.isEmpty ? "/" : at, folder: true)] + rest.map { name in
             at += "/" + name
-            return BoxLink(path: at, folder: true)
+            return FileLink(path: at, folder: true)
         }
     }
 
@@ -80,18 +80,18 @@ struct BoxLink: Hashable, Identifiable {
         return home + "/Inbox/" + String(format: "%04d-%02d", parts.year!, parts.month!)
     }
 
-    private static let line = try! NSRegularExpression(pattern: #"^\[(?:\\.|[^\]\\])*\]\((box:///[^)\s]*)\)$"#)
+    private static let line = try! NSRegularExpression(pattern: #"^\[(?:\\.|[^\]\\])*\]\((file:///[^)\s]*)\)$"#)
 
     /// The links a message opens with, one Markdown link to a file per line as the composer writes them, and the rest of
     /// the message after them.
-    static func leading(in content: String) -> (links: [BoxLink], rest: String) {
-        var links: [BoxLink] = []
+    static func leading(in content: String) -> (links: [FileLink], rest: String) {
+        var links: [FileLink] = []
         var lines = content.split(separator: "\n", omittingEmptySubsequences: false)[...]
         while let first = lines.first {
             let text = String(first)
             guard let match = line.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
                   let target = Range(match.range(at: 1), in: text),
-                  let link = BoxLink(href: String(text[target]))
+                  let link = FileLink(href: String(text[target]))
             else { break }
             links.append(link)
             lines = lines.dropFirst()

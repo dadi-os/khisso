@@ -31,8 +31,8 @@ import UIKit
         #expect(stop?.state == .off)
     }
 
-    @Test func boxLinksOfferTheSameCopiesHeldAndInTheirMoreMenu() {
-        let link = BoxLink(path: "/home/ankur/Documents/plan.pdf", folder: false)
-        #expect(BoxLinkCopies.items(link).map(\.title) == ["Copy link", "Copy path"])
+    @Test func fileLinksOfferTheSameCopiesHeldAndInTheirMoreMenu() {
+        let link = FileLink(path: "/home/ankur/Documents/plan.pdf", folder: false)
+        #expect(FileLinkCopies.items(link).map(\.title) == ["Copy link", "Copy path"])
     }
 }

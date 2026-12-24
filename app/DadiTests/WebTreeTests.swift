@@ -293,9 +293,18 @@ import Testing
 
 /// `tab://` links in messages: the id they carry and the popover area that holds the tab.
 @Suite struct TabLinkTests {
+    @Test func readsAnAgentLinkAndNothingElse() {
+        #expect(AgentLink(href: "agent://career-manager")?.id == "career-manager")
+        for href in ["agent://", "agent:///x", "agent://a/b", "tab://t-1", "https://x.com"] { #expect(AgentLink(href: href) == nil) }
+    }
+
+    @Test func keepsAnAgentLinkWhenWordingMarkdownLinks() {
+        #expect(LinkFormat.normalize("ask [career](agent://career-manager)").contains("(agent://career-manager)"))
+    }
+
     @Test func readsTheTabIdAndNothingElse() {
         #expect(TabLink(href: "tab://t-19eb4da6")?.id == "t-19eb4da6")
-        for href in ["tab://", "tab:///x", "tab://a/b", "box:///a", "https://x.com"] { #expect(TabLink(href: href) == nil) }
+        for href in ["tab://", "tab:///x", "tab://a/b", "file:///a", "https://x.com"] { #expect(TabLink(href: href) == nil) }
     }
 
     @Test func findsTheAreaOfAnAgentsTabAndNilForAGoneOrLocalOne() throws {
@@ -303,6 +312,26 @@ import Testing
         #expect(TabLink.area(of: "t-19eb4da6", in: tree) == .agents)
         #expect(TabLink.area(of: "t-0959bd61", in: tree) == nil)
         #expect(TabLink.area(of: "t-gone", in: tree) == nil)
+    }
+
+    /// Nas's schema 4 tree: tab kinds, folders, a gone terminal. The tree still decodes, and only browser tabs are the phone's.
+    @Test func readsTabKindsAndKeepsOnlyBrowserTabsInStrips() throws {
+        func tab(_ id: String, _ extra: String) -> String {
+            #"{"id":"\#(id)","workspace_id":"w-1","order":0,"pinned":false,"where":"box","state":"live","loading":false,"can_back":false,"can_forward":false,"created_by":"user",\#(extra)}"#
+        }
+        let tabs = [tab("t-web", #""url":"https://a.example","domain":"a.example""#), tab("t-file", #""kind":"file","folder_id":"f-1","path":"file:///var/home/dadi/a.md","title":"a.md","view_state":{"mode":"edit"}"#),
+                    tab("t-term", #""kind":"terminal","title":"build","terminal":{"alive":true,"busy":false}"#), tab("t-ended", #""kind":"terminal","title":"old""#).replacingOccurrences(of: #""state":"live""#, with: #""state":"gone""#),
+                    tab("t-new", #""kind":"notebook""#)]
+        let json = #"{"rev":1,"workspaces":[{"id":"w-1","name":"P","order":0}],"folders":[{"id":"f-1","workspace_id":"w-1","name":"F","order":0}],"tabs":["# + tabs.joined(separator: ",") + "]}"
+        let tree = try ServiceJSON.decoder.decode(WebTree.self, from: Data(json.utf8))
+        #expect(tree.tabs.map(\.kind) == ["web", "file", "terminal", "terminal", "notebook"])
+        #expect(tree.unpinned(in: "w-1").map(\.id) == ["t-web"])
+        #expect(TabLink.standing(of: "t-web", in: tree) == .browser)
+        #expect(TabLink.standing(of: "t-file", in: tree) == .desktop(kind: "file", title: "a.md"))
+        #expect(TabLink.standing(of: "t-term", in: tree) == .desktop(kind: "terminal", title: "build"))
+        #expect(TabLink.standing(of: "t-ended", in: tree) == .closed)
+        #expect(TabLink.standing(of: "t-nope", in: tree) == .closed)
+        #expect(TabLink.area(of: "t-file", in: tree) == nil)
     }
 
     /// An older build keeps the same sentence, minus the link, which is how a `tab://` target degrades there.

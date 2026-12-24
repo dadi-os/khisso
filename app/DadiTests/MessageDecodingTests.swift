@@ -3,7 +3,7 @@ import Testing
 @testable import Khisso
 
 struct MessageDecodingTests {
-    /// The shape GET /agents/:id/messages answers with: a message's files are `box://` links in its text.
+    /// The shape GET /agents/:id/messages answers with: a message's files are `file://` links in its text.
     @Test func decodesAMessage() throws {
         let json = """
         {"messages":[{"id":"6d5b2030","seq":26272,"from_agent_id":"finance-specialist","to_agent_id":null,"content":"Venmo: kept.","kind":"message","created_at":"2026-11-17T19:14:55.568Z"}]}
