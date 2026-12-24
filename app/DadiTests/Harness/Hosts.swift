@@ -431,12 +431,17 @@ struct WebAreaHost: View {
     var area: WebArea = .workspace("w-1")
     var opening: String?
     var online = true
+    /// A line said at the popover's foot, as after a deletion or a pin update; nil says nothing.
+    var notice: WebNotice?
     @State private var presented = true
 
     var body: some View {
         StoreHost(services: services) { stores in
             Color.clear.fieldGround()
-                .task { await stores.web.load() }
+                .task {
+                    await stores.web.load()
+                    if let notice { stores.web.say(notice.message, action: notice.action) }
+                }
                 .sheet(isPresented: $presented) { WebAreaSheet(store: stores.web, area: area, online: online, opening: opening) }
         }
     }

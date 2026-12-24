@@ -63,9 +63,9 @@ struct WebAreaSheet: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ZStack {
-                if let deletion = store.deletion { WebUndoBar(deletion: deletion) { Task { await store.undoDelete() } } }
+                if let foot = store.foot { WebNoticeBar(notice: foot) { if let action = foot.action { store.act(action) } } }
             }
-            .dadiAnimation(Motion.settle, value: store.deletion)
+            .dadiAnimation(Motion.settle, value: store.foot)
         }
     }
 }

@@ -39,6 +39,8 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
     /// Hears a link that asks for a new window (target=_blank, or window.open from a tap); the page does not open it itself.
     @ObservationIgnored var onNewWindow: ((URL) -> Void)?
 
+    /// The workspace whose data store the page lives in.
+    @ObservationIgnored let space: String
     @ObservationIgnored private let startURL: URL
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
@@ -46,6 +48,7 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
     init(space: String, start: URL) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: WebProfile.identifier(for: space))
+        self.space = space
         startURL = start
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         let scripts = configuration.userContentController

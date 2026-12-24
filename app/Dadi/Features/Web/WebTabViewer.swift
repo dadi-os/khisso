@@ -10,7 +10,8 @@ import UIKit
 /// Gestures: a swipe down from the grabber, or from the top edge of the page while its scroll is at the top, is the system
 /// sheet's and dismisses the popover; it never competes with the page's own scrolling, which wins anywhere else. A swipe down
 /// on the island dismisses it too; a swipe left or right on the island moves along the tabs; the system edge swipes stay the
-/// page's back and forward. A tap off the address field, on the page or the island, closes the field without navigating.
+/// page's back and forward. Moving to another tab swaps the page at once: the one left is never shown fading under the one
+/// arriving. A tap off the address field, on the page or the island, closes the field without navigating.
 struct WebTabViewer: View {
     let store: WebStore
     let area: WebArea
@@ -44,7 +45,7 @@ struct WebTabViewer: View {
         ZStack {
             content
                 .dadiAnimation(Motion.fast, value: page == nil)
-                .dadiAnimation(Motion.fast, value: tab.id)
+                .transaction(value: tab.id) { $0.animation = nil }
             if editor.isEditing && !blank {
                 Color.black.opacity(0.001).ignoresSafeArea().onTapGesture(perform: stopEditing)
             }
@@ -202,29 +203,7 @@ struct WebTabViewer: View {
     }
 
     private var menu: some View {
-        Menu {
-            if let page {
-                Button(page.state.loading ? "Stop" : "Reload", systemImage: page.state.loading ? "xmark" : "arrow.clockwise") { page.state.loading ? page.stop() : page.reload() }
-                Button("Back", systemImage: "chevron.backward") { page.goBack() }.disabled(!page.state.canGoBack)
-                Button("Forward", systemImage: "chevron.forward") { page.goForward() }.disabled(!page.state.canGoForward)
-                Divider()
-            }
-            if let url = page?.state.url ?? tab.url.flatMap(URL.init(string:)) {
-                Button("Copy address", systemImage: "link") { UIPasteboard.general.string = url.absoluteString }
-                ShareLink(item: url)
-                Divider()
-            }
-            Button(current.pinned ? "Unpin" : "Pin", systemImage: current.pinned ? "pin.slash" : "pin") { Task { await store.setPinned(current, !current.pinned) } }
-            let end = WebTabEnd(loaded: store.isLoaded(current))
-            Button(end.title, systemImage: end.symbol, role: end == .delete ? .destructive : nil) { finish(end) }
-        } label: {
-            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Color.ink)
-                .frame(width: Self.islandHeight - Spacing.x2, height: Self.islandHeight - Spacing.x2)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Page menu")
-        .accessibilityIdentifier("Page menu")
+        WebPageMenu(store: store, tab: current, finish: finish, size: Self.islandHeight - Spacing.x2)
     }
 
     /// Closes the loaded page (the tab stays as a pointer), or deletes the unloaded pointer and shows the next tab of the strip,
@@ -235,10 +214,8 @@ struct WebTabViewer: View {
             return
         }
         let successor = store.tree?.successor(closing: tab.id, in: area)
-        Task {
-            guard await store.delete(current) else { return }
-            if let successor { show(successor) } else { list() }
-        }
+        store.delete(current)
+        if let successor { show(successor) } else { list() }
     }
 
     // MARK: Fill

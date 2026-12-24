@@ -1,0 +1,28 @@
+import SwiftUI
+
+/// The calm line at the foot of the popover after something happened: a small glass capsule saying it in place (a tab deleted, a
+/// pinned tab updated, changes kept while the box is out of reach, a change that gave up), with its one button when there is one.
+/// It is the outcome said where it happened, not a toast; it is gone by itself, except while changes are still waiting.
+struct WebNoticeBar: View {
+    let notice: WebNotice
+    /// Does what its button says.
+    let act: () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.x3) {
+            Text(notice.message).font(.subheadline).foregroundStyle(Color.ink).lineLimit(2)
+            Spacer(minLength: Spacing.x2)
+            if let title = notice.actionTitle {
+                Button(title, action: act).font(.subheadline.weight(.semibold)).foregroundStyle(Color.sageDeep)
+            }
+        }
+        .padding(.horizontal, Spacing.x4)
+        .frame(minHeight: 44)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, Spacing.x4)
+        .padding(.bottom, Spacing.x2)
+        .transition(.drift(edge: .bottom))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("web-notice")
+    }
+}

@@ -18,8 +18,10 @@ final class DomainStores {
     let somedayAsks: SomedayAsks
     private let events: EventRouter
 
-    /// - Parameter undo: the app's undo ledger; a test passes one over its own undo manager.
-    init(services: Services, undo: UndoLedger = UndoLedger()) {
+    /// - Parameters:
+    ///   - undo: the app's undo ledger; a test passes one over its own undo manager.
+    ///   - webOutbox: where the browser's waiting changes are kept between runs; nil keeps them in memory (tests, the harness).
+    init(services: Services, undo: UndoLedger = UndoLedger(), webOutbox: URL? = nil) {
         self.undo = undo
         threads = ThreadsStore(hath: services.hath, seeded: true)
         agents = AgentsStore(hath: services.hath, seeded: true)
@@ -28,7 +30,7 @@ final class DomainStores {
         chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard, identities: CredentialIdentities(chaavi: services.chaavi))
         system = SystemStore(nas: services.nas)
         files = FilesStore(nas: services.nas)
-        web = WebStore(nas: services.nas, chaavi: services.chaavi, vault: chaavi.vault)
+        web = WebStore(nas: services.nas, chaavi: services.chaavi, vault: chaavi.vault, outbox: webOutbox)
         somedayAsks = SomedayAsks(threads: threads)
         events = EventRouter(hath: services.hath, threads: threads, agents: agents)
     }

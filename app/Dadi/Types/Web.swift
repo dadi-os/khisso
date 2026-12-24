@@ -7,21 +7,29 @@ struct WebOwner: Decodable, Sendable, Hashable {
 }
 
 /// One workspace of Nas's browser tree (a space): a profile that holds tabs. A user workspace is Ankur's; an agent workspace
-/// is system-owned and listed only while `live`.
+/// is system-owned and listed only while `live`. A workspace has an id, a name and a place, nothing to look at: it is drawn as
+/// the letter tile of its name (Nas's old icon and colour are not read).
 struct WebWorkspace: Decodable, Sendable, Hashable, Identifiable {
     let id: String
     let name: String
     let order: Int
-    /// An emoji or a symbol name; nil when unset.
-    let icon: String?
-    /// One of red, orange, yellow, green, teal, blue, purple, pink, gray; nil when unset.
-    let color: String?
     let owner: WebOwner?
     /// Present on agent workspaces only: whether the workspace holds at least one tab.
     let live: Bool?
 
     /// Whether an agent owns it.
     var isAgent: Bool { owner != nil }
+
+    /// Whether the box has not answered for this workspace yet: it is shown under a temporary id until its create is sent.
+    var isPending: Bool { id.hasPrefix(Self.pendingPrefix) }
+
+    /// What a temporary workspace id starts with.
+    static let pendingPrefix = "pending-"
+
+    /// The workspace shown the moment it is named, before the box has made it: last among Ankur's, under a temporary id.
+    static func pending(name: String, order: Int) -> WebWorkspace {
+        WebWorkspace(id: pendingPrefix + WebTab.hex(4), name: name, order: order, owner: nil, live: nil)
+    }
 }
 
 /// What a helper working on a tab is doing, from `Tab.driving`.
@@ -46,24 +54,24 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
 
     let id: String
     let workspaceId: String
-    let order: Int
-    let pinned: Bool
+    var order: Int
+    var pinned: Bool
     let place: Place
     let state: String
     let loading: Bool
-    let url: String?
+    var url: String?
     /// The address a pinned tab was pinned at; nil until Nas holds one (older Nas, or an unpinned tab).
-    let pinnedUrl: String?
-    let domain: String?
-    let title: String?
+    var pinnedUrl: String?
+    var domain: String?
+    var title: String?
     /// The relative path of the icon Nas holds, `/web/tabs/{id}/favicon?v=...`; nil until it holds one.
     let faviconUrl: String?
-    let canBack: Bool
-    let canForward: Bool
+    var canBack: Bool
+    var canForward: Bool
     /// `user`, or `agent:<id>`.
     let createdBy: String
     let lastUsedAt: Date?
-    let lastOpenedAt: Date?
+    var lastOpenedAt: Date?
     /// When an unpinned tab goes: 36 h after it was last opened, an agent's tab an hour after its last use.
     let expiresAt: Date?
     let driving: WebDriving?
@@ -95,6 +103,28 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         lastOpenedAt = try c.decodeInstantIfPresent(forKey: .lastOpenedAt)
         expiresAt = try c.decodeInstantIfPresent(forKey: .expiresAt)
         driving = try c.decodeIfPresent(WebDriving.self, forKey: .driving)
+    }
+
+    /// A tab id of the shape Nas takes from a device: `t-` and eight lowercase hex digits.
+    static func mintId() -> String { "t-" + hex(4) }
+
+    /// `bytes` random bytes as lowercase hex.
+    static func hex(_ bytes: Int) -> String { (0..<bytes).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max)) }.joined() }
+
+    /// A pointer the phone has made and shows before Nas has it: nothing loaded, under the id the phone minted.
+    init(minted id: String, workspace: String, order: Int, url: String, title: String?, pinned: Bool) {
+        (self.id, workspaceId, self.order, self.pinned, place, state, loading) = (id, workspace, order, pinned, .local, "frozen", false)
+        (self.url, pinnedUrl, domain, self.title, faviconUrl) = (url, pinned ? url : nil, URL(string: url)?.host(), title, nil)
+        (canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt, driving) = (false, false, "user", .now, nil, nil, nil)
+    }
+
+    /// The address a pinned tab goes back to: its pin when Nas holds one, else the page it is on; nil for an unpinned tab.
+    var pinAddress: String? { pinned ? (pinnedUrl.flatMap { $0.isEmpty ? nil : $0 } ?? url) : nil }
+
+    /// Whether a pinned tab shows `address` (the page it is on now) somewhere other than its pin.
+    func isAway(at address: String?) -> Bool {
+        guard let pin = pinAddress, let address, !address.isEmpty, !Self.isBlankAddress(address) else { return false }
+        return pinnedUrl?.isEmpty == false && address != pin
     }
 
     /// Where the page opens when lit: a pinned tab's pinned address when Nas holds one, else its current address.
@@ -185,7 +215,7 @@ enum WebArea: Hashable, Sendable, Identifiable {
 struct WebNoBody: Encodable, Sendable {}
 
 /// Body of PATCH /web/tabs/:id/local: what the page on this device shows; absent fields stay as they were.
-struct WebLocalReport: Encodable, Sendable, Equatable {
+struct WebLocalReport: Codable, Sendable, Equatable {
     var url: String?
     var title: String?
     var canBack: Bool?
@@ -195,15 +225,20 @@ struct WebLocalReport: Encodable, Sendable, Equatable {
 
 /// Body of POST /web/workspaces/:id/tabs for a pointer.
 struct WebTabCreate: Encodable, Sendable {
+    /// The id the phone minted: Nas makes the tab under it (201), answers 200 for the same id again, and 409 `tab_id_conflict` for
+    /// another workspace's. Nil lets Nas mint one.
+    var id: String?
     let where_: String
     let url: String
+    /// Makes the tab pinned, its pin the address.
+    var pinned: Bool?
     /// Seeds the title, for a tab that comes back after an undo.
     var title: String?
     /// The tab it lands after in its partition; `""` is first. Nil lands it last.
     var after: String?
 
     private enum CodingKeys: String, CodingKey {
-        case url, title, after
+        case id, url, title, after, pinned
         case where_ = "where"
     }
 }
@@ -226,15 +261,30 @@ enum WebTabEnd: Equatable, Sendable {
 /// A tab just deleted, kept for a few seconds so Undo can make it again in its workspace.
 struct WebDeletion: Equatable, Sendable, Identifiable {
     let id = UUID()
+    let tabId: String
     let workspaceId: String
     let url: String
     let title: String
     let pinned: Bool
+    /// The tab it followed in its partition (`""` when it was first), so it comes back to its place.
+    let after: String?
 }
 
 /// Body of PATCH /web/tabs/:id; absent fields stay as they were.
-struct WebTabPatch: Encodable, Sendable {
+struct WebTabPatch: Codable, Sendable, Equatable {
     var pinned: Bool?
+    /// The bookmark of a pinned tab; changes nothing else and loads nothing.
+    var pinnedUrl: String?
+}
+
+/// Body of POST /web/workspaces and PATCH /web/workspaces/:id: a name.
+struct WebWorkspaceName: Encodable, Sendable {
+    let name: String
+}
+
+/// The answer to POST /web/workspaces.
+struct WebWorkspaceMade: Decodable, Sendable {
+    let workspace: WebWorkspace
 }
 
 /// The answer to PATCH /web/tabs/:id: the tab as it stands.
@@ -279,4 +329,24 @@ struct WebBlankPage: Equatable, Sendable {
 
     /// Whether there is nothing to link to yet.
     var isEmpty: Bool { pinned.isEmpty && recent.isEmpty }
+}
+
+/// A calm line at the foot of the browser popover: an outcome said in place, with the one thing that can be done about it.
+struct WebNotice: Equatable, Identifiable, Sendable {
+    /// What its button does.
+    enum Action: Equatable, Sendable {
+        /// Makes a deleted tab again.
+        case undoDelete(WebDeletion)
+        /// Puts a pinned tab's bookmark back to what it was (`nil`: the page it was on).
+        case undoPin(tab: String, was: String?)
+        /// Sends again what gave up.
+        case retry
+    }
+
+    let id = UUID()
+    let message: String
+    let action: Action?
+
+    /// The button's word.
+    var actionTitle: String? { action == nil ? nil : action == .retry ? "Retry" : "Undo" }
 }

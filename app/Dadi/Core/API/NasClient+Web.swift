@@ -18,11 +18,29 @@ extension NasClient {
     }
 
     /// POST /web/workspaces/:id/tabs: a new pointer at `url`, nothing opened on the box; `after` places it after that tab (`""` first).
-    func createLocalTab(in workspace: String, url: String, title: String? = nil, after: String? = nil) async throws -> WebTab {
-        try await client.post("/web/workspaces/\(workspace)/tabs", body: WebTabCreate(where_: "local", url: url, title: title, after: after))
+    /// Under a client-made `id` the same call again is the same tab (200), and an id of another workspace's tab is 409
+    /// `tab_id_conflict`.
+    func createLocalTab(in workspace: String, id: String? = nil, url: String, title: String? = nil, after: String? = nil, pinned: Bool = false) async throws -> WebTab {
+        try await client.post("/web/workspaces/\(workspace)/tabs", body: WebTabCreate(id: id, where_: "local", url: url, pinned: pinned ? true : nil, title: title, after: after))
     }
 
-    /// PATCH /web/tabs/:id: pins a tab or takes the pin off.
+    /// POST /web/workspaces: a new workspace of Ankur's.
+    func createWorkspace(name: String) async throws -> WebWorkspace {
+        let made: WebWorkspaceMade = try await client.post("/web/workspaces", body: WebWorkspaceName(name: name))
+        return made.workspace
+    }
+
+    /// PATCH /web/workspaces/:id: renames it.
+    func renameWorkspace(_ id: String, to name: String) async throws {
+        let _: WebWorkspace = try await client.patch("/web/workspaces/\(id)", body: WebWorkspaceName(name: name))
+    }
+
+    /// DELETE /web/workspaces/:id: removes it with its tabs.
+    func removeWorkspace(_ id: String) async throws {
+        try await client.delete("/web/workspaces/\(id)")
+    }
+
+    /// PATCH /web/tabs/:id: pins a tab or takes the pin off, or changes a pinned tab's bookmark.
     func setTab(_ tab: String, _ patch: WebTabPatch) async throws {
         let _: WebTabPatched = try await client.patch("/web/tabs/\(tab)", body: patch)
     }

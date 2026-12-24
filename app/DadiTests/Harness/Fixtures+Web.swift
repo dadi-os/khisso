@@ -9,12 +9,12 @@ extension Fixtures {
             if let expires { tab["expires_at"] = Date.now.addingTimeInterval(expires * 3600).formatted(iso) }
             return tab.merging(extra) { _, new in new }
         }
-        let own: [[String: Any]] = [["id": "w-1", "name": "Personal", "order": 0, "created_at": ago(900)], ["id": "w-2", "name": "School", "order": 1, "created_at": ago(900)]]
+        let own: [[String: Any]] = [["id": "w-1", "name": "Personal", "order": 0, "created_at": ago(900)], ["id": "w-2", "name": "School", "order": 1, "created_at": ago(900), "icon": "flask", "color": "teal"]]
         let agent: [String: Any] = ["id": "w-9", "name": "career-manager", "owner": ["kind": "agent", "agent_id": "career-manager"], "live": true, "order": 105, "created_at": ago(900)]
         if HarnessState.nasMode == "quiet" { return ["rev": 1, "workspaces": own, "tabs": [Any]()] }
         let tabs: [[String: Any]] = [
             tab("t-1", "w-1", "Gmail", "mail.google.com", pinned: true),
-            tab("t-2", "w-1", "Piazza", "piazza.com", pinned: true, order: 1),
+            tab("t-2", "w-1", "Piazza", "piazza.com", pinned: true, order: 1, extra: ["url": "https://piazza.com/class/abc", "pinned_url": "https://piazza.com/"]),
             tab("t-3", "w-1", "Calendar", "calendar.google.com", pinned: true, order: 2),
             tab("t-4", "w-1", "Hacker News", "news.ycombinator.com", order: 3, expires: 14),
             tab("t-5", "w-1", "Swift documentation for WKWebsiteDataStore", "developer.apple.com", order: 4, expires: 31),

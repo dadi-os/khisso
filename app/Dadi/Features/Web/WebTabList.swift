@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// A workspace's tabs as the popover lists them: its glyph and name, a glass New tab button (it opens a blank tab),
-/// the pinned tabs, a short divider, then the unpinned ones, each row a hold cell offering Pin or Unpin, Copy address and Close
-/// tab. The agents' list groups the live tabs by agent and offers only Copy address. Loading, empty, failed and out-of-date
+/// the pinned tabs, a short divider, then the unpinned ones, each row a hold cell offering Pin or Unpin (and, for a pinned tab that
+/// wandered, Return to pin and Update pinned tab), Copy address, then Close or Delete. The agents' list groups the live tabs by agent and offers only Copy address. Loading, empty, failed and out-of-date
 /// each have their own words.
 struct WebTabList: View {
     let store: WebStore
@@ -25,7 +25,7 @@ struct WebTabList: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x3) {
-                PopoverHeader(symbol: workspace == nil ? "sparkles" : "globe", title: workspace?.name ?? "Agents")
+                PopoverHeader(symbol: "sparkles", title: workspace?.name ?? "Agents", letter: workspace.map { WebFavicon.letter(of: $0.name) })
                 if workspace != nil { newTab }
                 if let problem = store.writeProblem { ProblemLabel(problem) }
                 content
@@ -98,7 +98,12 @@ struct WebTabList: View {
     private func menu(for tab: WebTab) -> [[HoldItem]] {
         var sections: [[HoldItem]] = []
         if tab.place == .local {
-            sections.append([HoldItem(title: tab.pinned ? "Unpin" : "Pin", symbol: tab.pinned ? "pin.slash" : "pin") { Task { await store.setPinned(tab, !tab.pinned) } }])
+            var pin = [HoldItem(title: tab.pinned ? "Unpin" : "Pin", symbol: tab.pinned ? "pin.slash" : "pin") { store.setPinned(tab, !tab.pinned) }]
+            if tab.pinned && store.isAway(tab) {
+                pin.append(HoldItem(title: "Return to pin", symbol: "arrow.uturn.backward") { store.returnToPin(tab) })
+                pin.append(HoldItem(title: "Update pinned tab", symbol: "pin.circle") { store.updatePin(tab) })
+            }
+            sections.append(pin)
         }
         if let address = tab.url {
             sections.append([HoldItem(title: "Copy address", symbol: "link") { UIPasteboard.general.string = address; copies += 1 }])
@@ -106,7 +111,7 @@ struct WebTabList: View {
         if tab.place == .local {
             let end = WebTabEnd(loaded: store.isLoaded(tab))
             sections.append([HoldItem(title: end.title, symbol: end.symbol, destructive: end == .delete) {
-                if end == .close { store.close(tab) } else { Task { await store.delete(tab) } }
+                if end == .close { store.close(tab) } else { store.delete(tab) }
             }])
         }
         return sections
@@ -124,10 +129,7 @@ struct WebTabList: View {
     }
 
     private func create() {
-        guard let workspace, let blank = URL(string: "about:blank") else { return }
-        Task {
-            guard let tab = await store.createTab(in: workspace, address: blank) else { return }
-            open(tab)
-        }
+        guard let workspace, let blank = URL(string: "about:blank"), let tab = store.createTab(in: workspace, address: blank) else { return }
+        open(tab)
     }
 }

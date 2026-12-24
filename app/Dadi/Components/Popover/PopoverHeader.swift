@@ -8,6 +8,8 @@ struct PopoverHeader: View {
     /// The SF Symbol in the tile.
     let symbol: String
     let title: String
+    /// A letter drawn in the tile instead of the symbol (a workspace is its name's first letter).
+    var letter: String?
     /// Keeps the title to one line, cut at the end.
     var oneLine = false
     /// What the thing is for, in full under the title.
@@ -27,10 +29,15 @@ struct PopoverHeader: View {
         }
     }
 
+    @ViewBuilder
+    private var glyph: some View {
+        if let letter { Text(letter.uppercased()) } else { Image(systemName: symbol) }
+    }
+
     private var line: some View {
         HStack(spacing: Spacing.x3) {
             let shape = RoundedRectangle(cornerRadius: AgentTile.corner(44), style: .continuous)
-            Image(systemName: symbol)
+            glyph
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.ink.opacity(0.82))
                 .frame(width: 44, height: 44)

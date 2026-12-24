@@ -62,7 +62,7 @@ struct HomeView: View {
 
     init(services: Services, online: Bool) {
         self.online = online
-        _stores = State(initialValue: DomainStores(services: services))
+        _stores = State(initialValue: DomainStores(services: services, webOutbox: WebStore.outboxFile))
     }
 
     var body: some View {
