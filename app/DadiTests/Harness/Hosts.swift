@@ -782,3 +782,26 @@ struct RestoreHost: View {
         }
     }
 }
+
+/// Tab icons as the browser draws them: a full-colour mark, a near-black mark on a clear ground (which gets a light tile in dark
+/// mode), and a tab with no icon (the letter tile). Each icon is a picture drawn here and handed to the favicon as Nas would.
+struct WebIconsHost: View {
+    private static func icon(_ color: UIColor, filled: Bool) -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).pngData { context in
+            if filled { UIColor.systemOrange.setFill(); context.fill(CGRect(x: 0, y: 0, width: 64, height: 64)) }
+            color.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 14, y: 14, width: 36, height: 36))
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: Spacing.x6) {
+            WebFavicon(name: "Colour", size: 52, key: "icons-colour") { Self.icon(.systemTeal, filled: false) }
+            WebFavicon(name: "GitHub", size: 52, key: "icons-dark") { Self.icon(UIColor(white: 0.05, alpha: 1), filled: false) }
+            WebFavicon(name: "Filled", size: 52, key: "icons-filled") { Self.icon(UIColor(white: 0.05, alpha: 1), filled: true) }
+            WebFavicon(name: "Unloaded", size: 52, loaded: false) { nil }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fieldGround()
+    }
+}
