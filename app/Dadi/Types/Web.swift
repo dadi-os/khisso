@@ -54,6 +54,9 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
 
     let id: String
     let workspaceId: String
+    /// `web`, `file`, `terminal` or `session`; Nas omits it on a web tab, and a kind this app does not know is held as sent.
+    /// Only a web tab is drawn here; the others are desktop's.
+    let kind: String
     var order: Int
     var pinned: Bool
     let place: Place
@@ -77,7 +80,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     let driving: WebDriving?
 
     private enum CodingKeys: String, CodingKey {
-        case id, order, pinned, state, loading, url, pinnedUrl, domain, title, driving
+        case id, kind, order, pinned, state, loading, url, pinnedUrl, domain, title, driving
         case workspaceId, faviconUrl, canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt
         case place = "where"
     }
@@ -86,6 +89,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         workspaceId = try c.decode(String.self, forKey: .workspaceId)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "web"
         order = try c.decode(Int.self, forKey: .order)
         pinned = try c.decode(Bool.self, forKey: .pinned)
         place = try c.decode(Place.self, forKey: .place)
@@ -113,7 +117,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
 
     /// A pointer the phone has made and shows before Nas has it: nothing loaded, under the id the phone minted.
     init(minted id: String, workspace: String, order: Int, url: String, title: String?, pinned: Bool) {
-        (self.id, workspaceId, self.order, self.pinned, place, state, loading) = (id, workspace, order, pinned, .local, "frozen", false)
+        (self.id, workspaceId, kind, self.order, self.pinned, place, state, loading) = (id, workspace, "web", order, pinned, .local, "frozen", false)
         (self.url, pinnedUrl, domain, self.title, faviconUrl) = (url, pinned ? url : nil, URL(string: url)?.host(), title, nil)
         (canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt, driving) = (false, false, "user", .now, nil, nil, nil)
     }
@@ -141,6 +145,9 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
 
     /// Whether this is a blank tab: an own tab that has no page yet, which shows the blank-tab page rather than a site.
     var isBlank: Bool { Self.isBlankAddress(url) }
+
+    /// Whether this is a browser tab, the only kind drawn on the phone.
+    var isWeb: Bool { kind == "web" }
 }
 
 /// GET /web/tree: every workspace and tab, with the revision a client compares to know it is behind. Nas's `favorites` list and
@@ -158,18 +165,18 @@ struct WebTree: Decodable, Sendable, Hashable {
 
     /// The tabs of a workspace that are pinned, in order.
     func pinned(in workspace: String) -> [WebTab] {
-        tabs.filter { $0.workspaceId == workspace && $0.pinned }.sorted { $0.order < $1.order }
+        tabs.filter { $0.isWeb && $0.workspaceId == workspace && $0.pinned }.sorted { $0.order < $1.order }
     }
 
     /// The tabs of a workspace that are not pinned, in order.
     func unpinned(in workspace: String) -> [WebTab] {
-        tabs.filter { $0.workspaceId == workspace && !$0.pinned }.sorted { $0.order < $1.order }
+        tabs.filter { $0.isWeb && $0.workspaceId == workspace && !$0.pinned }.sorted { $0.order < $1.order }
     }
 
     /// What a blank tab in `workspace` offers: the workspace's pinned tabs, then the ones opened most recently, `limit` at most,
     /// leaving out blank tabs and the tab `excluding` itself. The same content on every platform; each draws it its own way.
     func blankPage(in workspace: String, excluding tab: String, recent limit: Int = 6) -> WebBlankPage {
-        let pages = tabs.filter { $0.workspaceId == workspace && $0.id != tab && !$0.isBlank }
+        let pages = tabs.filter { $0.isWeb && $0.workspaceId == workspace && $0.id != tab && !$0.isBlank }
         let recent = pages.filter { !$0.pinned }
             .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
         return WebBlankPage(pinned: pages.filter(\.pinned).sorted { $0.order < $1.order }, recent: Array(recent.prefix(limit)))

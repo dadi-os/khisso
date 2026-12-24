@@ -71,7 +71,7 @@ struct WebSection: View {
                     Text("No workspaces yet.").font(.subheadline).foregroundStyle(Color.inkMuted).padding(Spacing.x4)
                 }
                 ForEach(tree.spaces) { space in
-                    let count = tree.tabs.filter { $0.workspaceId == space.id }.count
+                    let count = tree.tabs.filter { $0.isWeb && $0.workspaceId == space.id }.count
                     if naming == .rename(space.id) {
                         WebNameRow(text: $name, submit: { finishNaming() }, cancel: { stopNaming() })
                     } else {
@@ -92,7 +92,7 @@ struct WebSection: View {
             }
         }
         .opacity(store.problem == nil ? 1 : 0.6)
-        .dadiAnimation(Motion.settle, value: tree.spaces.map { space in "\(space.id)\(tree.tabs.filter { $0.workspaceId == space.id }.count)" } + ["\(agentTabs.count)", "\(naming == nil)"])
+        .dadiAnimation(Motion.settle, value: tree.spaces.map { space in "\(space.id)\(tree.tabs.filter { $0.isWeb && $0.workspaceId == space.id }.count)" } + ["\(agentTabs.count)", "\(naming == nil)"])
     }
 
     private func line(_ space: WebWorkspace, count: Int) -> String {

@@ -1,149 +1,101 @@
-import MarkdownView
-import SwiftUI
+import Foundation
 
-extension View {
-    /// Makes the `box://` links below open in a `FileViewer` sheet, and the `tab://` links in the browser's popover at that tab.
-    func boxLinks() -> some View {
-        modifier(BoxLinks())
-    }
-}
+/// A link to a file or folder on the box, as messages carry them: `box://` followed by the absolute path, each segment
+/// percent-encoded and a trailing slash on a folder, the same as thaali writes and reads.
+struct BoxLink: Hashable, Identifiable {
+    /// The dadi home: the root of the box's files and of every link.
+    static let home = "/var/home/dadi"
 
-extension EnvironmentValues {
-    /// Draws the browser's popover at the tab a `tab://` link named. The app's shell provides it, since the popover is the
-    /// browser's own view.
-    @Entry var tabPopover: (@MainActor (WebStore, TabTarget) -> AnyView)? = nil
-}
+    static let scheme = "box://"
 
-private struct BoxLinks: ViewModifier {
-    @Environment(\.tabPopover) private var tabPopover
-    @State private var opened: BoxLink?
-    @State private var tab: TabTarget?
-    @Environment(WebStore.self) private var web: WebStore?
+    /// Absolute, with no trailing slash except for the root.
+    let path: String
+    /// True when the link points at a folder.
+    let folder: Bool
 
-    func body(content: Content) -> some View {
-        content
-            .environment(\.openURL, OpenURLAction { url in
-                if let link = TabLink(href: url.absoluteString) {
-                    guard let web, let tree = web.tree, let area = TabLink.area(of: link.id, in: tree) else { return .handled }
-                    tab = TabTarget(id: link.id, area: area)
-                    return .handled
-                }
-                guard let link = BoxLink(href: url.absoluteString) else { return .systemAction }
-                opened = link
-                return .handled
-            })
-            .sheet(item: $opened) { FileViewer(link: $0) }
-            .sheet(item: $tab) { target in
-                if let web, let tabPopover { tabPopover(web, target) }
-            }
-    }
-}
+    var id: String { path }
 
-/// Whether a linked file is still on the box, asked of Nas once a minute per path.
-@MainActor
-enum BoxFiles {
-    private static var checks: [String: (at: Date, gone: Bool)] = [:]
-    private static let fresh: TimeInterval = 60
+    /// The last segment of `path`.
+    var name: String { Self.baseName(path) }
 
-    /// Whether `error` from Nas's stat says the path no longer exists.
-    nonisolated static func isGone(_ error: Error) -> Bool {
-        (error as? ServiceError)?.status == 404
+    /// The link target: `box://` and the encoded path.
+    var href: String {
+        let encoded = path.split(separator: "/", omittingEmptySubsequences: false).map { Self.encode(String($0)) }.joined(separator: "/")
+        return Self.scheme + encoded + (folder && !encoded.hasSuffix("/") ? "/" : "")
     }
 
-    /// True only when Nas answers that `path` is gone. Any other failure leaves the link as it is: the file may still be
-    /// there, and the viewer shows the failure when it is opened.
-    static func gone(_ path: String, files: FilesStore) async -> Bool {
-        if let check = checks[path], Date.now.timeIntervalSince(check.at) < fresh { return check.gone }
-        do {
-            _ = try await files.stat(path)
-            checks[path] = (.now, false)
-            return false
-        } catch where isGone(error) {
-            checks[path] = (.now, true)
-            return true
-        } catch {
-            return false
-        }
-    }
-}
-
-/// The copy actions every box link offers wherever it is held or its More menu opens: its `box://` link and its path on
-/// the box.
-struct BoxLinkCopies: View {
-    let link: BoxLink
-
-    /// The copies as hold menu lines.
-    static func items(_ link: BoxLink) -> [HoldItem] {
-        [
-            HoldItem(title: "Copy link", symbol: "link") { UIPasteboard.general.string = link.href; Health.shared.say("Copied") },
-            HoldItem(title: "Copy path", symbol: "doc.on.doc") { UIPasteboard.general.string = link.path; Health.shared.say("Copied") },
-        ]
+    /// The Markdown a message carries: the name as the text, brackets escaped, and `href` as the target.
+    var markdown: String {
+        "[\(name.replacing("\\", with: "\\\\").replacing("[", with: "\\[").replacing("]", with: "\\]"))](\(href))"
     }
 
-    var body: some View {
-        ForEach(Self.items(link)) { item in
-            Button(item.title, systemImage: item.symbol ?? "doc.on.doc") { item.perform?() }
-        }
+    init(path: String, folder: Bool) {
+        self.path = path
+        self.folder = folder
     }
-}
 
-/// A `box://` link in a message, drawn as thaali draws it and as a web link reads: the file's type icon before its name, in
-/// the link's ink, with no chip. A press opens it in the file viewer; holding offers Open and the copies. When Nas says the
-/// file is gone, the name is struck through and followed by "File removed".
-struct FileLink<Words: View>: View {
-    let link: BoxLink
-    /// The link's colour: dadi's link ink in an agent's text, the bubble's sage in Ankur's.
-    var ink: Color = .linkInk
-    @ViewBuilder let label: Words
+    /// Reads a link target as `href` writes it; nil for anything that is not an absolute `box://` path or that climbs with `.` or `..`.
+    init?(href: String) {
+        guard href.hasPrefix(Self.scheme + "/"), let decoded = String(href.dropFirst(Self.scheme.count)).removingPercentEncoding else { return nil }
+        let segments = decoded.split(separator: "/", omittingEmptySubsequences: false).enumerated().filter { $0.offset == 0 || !$0.element.isEmpty }.map(\.element)
+        guard !segments.contains(where: { $0 == ".." || $0 == "." }) else { return nil }
+        let joined = segments.joined(separator: "/")
+        self.init(path: joined.isEmpty ? "/" : joined, folder: decoded.hasSuffix("/"))
+    }
 
-    @Environment(\.openURL) private var openURL
-    @Environment(FilesStore.self) private var files: FilesStore?
-    @State private var gone = false
+    /// `text` with a line per link ahead of it, the way a message opens with its files, so the links draw as the
+    /// message's link lines.
+    static func prepending(_ links: [BoxLink], to text: String) -> String {
+        guard !links.isEmpty else { return text }
+        let block = links.map(\.markdown).joined(separator: "\n")
+        return text.isEmpty ? block + "\n" : block + "\n" + text
+    }
 
-    var body: some View {
-        HoldCell(action: open, corner: Radius.chip, hugs: true, menu: [[HoldItem(title: "Open", symbol: "arrow.up.forward.app", perform: open)], BoxLinkCopies.items(link)]) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.x1) {
-                Image(systemName: FileSymbol.of(path: link.path, folder: link.folder)).font(.footnote).imageScale(.medium)
-                label.strikethrough(gone).opacity(gone ? 0.7 : 1).lineLimit(2).truncationMode(.middle)
-                if gone {
-                    Text("File removed").font(.caption).foregroundStyle(.inkMuted)
-                }
-            }
-            .foregroundStyle(ink)
-            .contentShape(.rect)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(gone ? "\(link.name), removed" : link.name)
-            .accessibilityHint(link.folder ? "Opens the folder" : "Opens the file")
-            .accessibilityAddTraits(.isLink)
-        }
-        .task(id: link.path) {
-            guard let files else { return }
-            gone = await BoxFiles.gone(link.path, files: files)
+    /// The folders from the box home (or the root, for a path outside it) down to `path` itself, outermost first.
+    static func trail(of path: String) -> [BoxLink] {
+        let inHome = path == home || path.hasPrefix(home + "/")
+        var at = inHome ? home : ""
+        let rest = path.dropFirst(at.count).split(separator: "/").map(String.init)
+        return [BoxLink(path: at.isEmpty ? "/" : at, folder: true)] + rest.map { name in
+            at += "/" + name
+            return BoxLink(path: at, folder: true)
         }
     }
 
-    private func open() {
-        guard let url = URL(string: link.href) else { return }
-        openURL(url)
+    /// The last segment of an absolute path.
+    static func baseName(_ path: String) -> String {
+        path.split(separator: "/").last.map(String.init) ?? path
     }
-}
 
-/// Draws a Markdown link to the box as a `FileLink`.
-struct BoxLinkRenderer: MarkdownLinkRenderer {
-    func makeBody(configuration: MarkdownLinkRendererConfiguration) -> some View {
-        BoxLinkView(configuration: configuration)
+    /// What `encodeURIComponent` leaves alone, without the parentheses, which would end a Markdown link early.
+    private static let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'")
+
+    private static func encode(_ segment: String) -> String {
+        segment.addingPercentEncoding(withAllowedCharacters: unreserved) ?? segment
     }
-}
 
-/// A box link in an agent's Markdown; a target that is not a box path is its text.
-private struct BoxLinkView: View {
-    let configuration: MarkdownLinkRendererConfiguration
+    /// The folder uploads land in for the month `now` falls in, in `calendar`'s time: `<home>/Inbox/<yyyy-mm>`.
+    static func inboxFolder(_ now: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.year, .month], from: now)
+        return home + "/Inbox/" + String(format: "%04d-%02d", parts.year!, parts.month!)
+    }
 
-    var body: some View {
-        if let link = BoxLink(href: configuration.url.absoluteString) {
-            FileLink(link: link) { configuration.label }
-        } else {
-            configuration.label
+    private static let line = try! NSRegularExpression(pattern: #"^\[(?:\\.|[^\]\\])*\]\((box:///[^)\s]*)\)$"#)
+
+    /// The links a message opens with, one Markdown link to a file per line as the composer writes them, and the rest of
+    /// the message after them.
+    static func leading(in content: String) -> (links: [BoxLink], rest: String) {
+        var links: [BoxLink] = []
+        var lines = content.split(separator: "\n", omittingEmptySubsequences: false)[...]
+        while let first = lines.first {
+            let text = String(first)
+            guard let match = line.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  let target = Range(match.range(at: 1), in: text),
+                  let link = BoxLink(href: String(text[target]))
+            else { break }
+            links.append(link)
+            lines = lines.dropFirst()
         }
+        return (links, lines.joined(separator: "\n"))
     }
 }
