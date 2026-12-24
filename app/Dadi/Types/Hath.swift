@@ -236,8 +236,6 @@ struct AgentRecord: Decodable, Sendable, Hashable, Identifiable {
 
     let id: String
     let name: String
-    /// The agent's own choice from Hath's icon catalogue (`GET /icons`), a key such as `graduation-cap`; always set.
-    let icon: String
     let systemPrompt: String
     /// Nil for a top-level agent.
     let parentAgentId: String?

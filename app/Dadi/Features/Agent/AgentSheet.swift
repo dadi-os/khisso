@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (orb and name), a small card of
+/// What opens from an agent's name above its thread, as Thaali's agent popover: the header (the name), a small card of
 /// static facts, then cards for its helper tasks, reminders and charter. What it did lives in the thread, as its work blocks; Stop
 /// is a hold on the agent where agents are listed, never here. One scroll view over a plain stack on the app's own field,
 /// with no bar and no Done: the grabber, a swipe down, a tap outside at the medium detent or the VoiceOver escape closes it.
@@ -95,7 +95,7 @@ struct AgentSheet: View {
         let nameOf = { (id: String) in names[id] ?? id }
         let owned = tasks ?? system.tasks.filter { $0.owner == agentId }
         return VStack(alignment: .leading, spacing: Spacing.x3) {
-            AgentHero(name: agent.name, icon: agent.icon)
+            AgentHero(name: agent.name)
             TimelineView(.everyMinute) { context in
                 let facts = AgentFacts.facts(agent, parent: agent.parentAgentId.map { (id: $0, name: nameOf($0)) }, lastActive: lastActive, now: context.date)
                 PopoverCard {

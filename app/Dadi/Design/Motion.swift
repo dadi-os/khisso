@@ -14,7 +14,7 @@ enum Motion {
     static let pop = Animation.bouncy(duration: 0.5, extraBounce: 0.12)
     /// The ambient breath, 2.4 s each way.
     static let breath = Animation.easeInOut(duration: 2.4).repeatForever(autoreverses: true)
-    /// The Now grid reflowing: tiles entering, leaving and gliding to their new places.
+    /// The pinned agents reflowing: rows entering, leaving and gliding to their new places.
     static let reflow = Animation.spring(response: 0.6, dampingFraction: 0.8)
     /// A check drawing in (thaali's 0.32 s).
     static let draw = Animation.easeOut(duration: 0.32)

@@ -35,7 +35,7 @@ struct MessageDecodingTests {
     }
 
     /// An agent from GET /agents (trimmed, 2026-12-18): a helper task with a status Khisso does not read (`asleep`) and the
-    /// fields it ignores (`description`, `running`).
+    /// fields it ignores (`description`, `icon`, `running`).
     @Test func decodesAnAgentWithATask() throws {
         let json = #"{"agents":[{"id":"ibio-150-specialist","name":"ibio-150-specialist","system_prompt":"x","description":"Owns: IBIO 150.","icon":"leaf","parent_agent_id":"education-specialist","active":true,"created_at":"2026-09-30T01:52:01.486Z","updated_at":"2026-12-17T23:09:57.663Z","running":{"working":false,"waiting_on":null},"sessions":{"tasks":[{"id":"task/terminal/fe65433c","kind":"terminal","status":"asleep","purpose":"Read-only","current":"","last_activity":"2026-12-18T12:40:31.044576272Z"}]},"presence":{"state":"idle","activity":null,"waiting_on":[],"since":null}}]}"#
         let agents = try HathClient.agents(from: Data(json.utf8))

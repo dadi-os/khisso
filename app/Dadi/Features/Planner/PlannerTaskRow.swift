@@ -11,8 +11,6 @@ struct PlannerTaskRow: View {
     var meta: String?
     /// The quiet line reads in the late ink.
     var urgent = false
-    /// The icon of the agent that keeps it, drawn before the quiet line.
-    var keeper: String?
     /// The ask waiting on the task's agent, which replaces the quiet line.
     var asked: String?
     /// Ticked: the title is struck through.
@@ -39,15 +37,12 @@ struct PlannerTaskRow: View {
                             .lineLimit(3)
                             .multilineTextAlignment(.leading)
                         if let line = asked ?? meta, !line.isEmpty, !done {
-                            HStack(spacing: Spacing.x1) {
-                                if asked == nil, let keeper { AgentTile(icon: keeper, size: 16) }
-                                Text(line)
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(asked != nil ? Color.sageText : urgent ? .lateInk : .inkMuted)
-                                    .fontWeight(asked == nil ? .regular : .medium)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                            }
+                            Text(line)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(asked != nil ? Color.sageText : urgent ? .lateInk : .inkMuted)
+                                .fontWeight(asked == nil ? .regular : .medium)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
                         }
                     }
                     .padding(.vertical, Spacing.x2)

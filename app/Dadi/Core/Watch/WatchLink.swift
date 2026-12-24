@@ -32,8 +32,6 @@ struct WatchSnapshot: Codable, Sendable, Equatable {
         let lastMessage: String
         let lastAt: Date
         let fromUser: Bool
-        /// The agent's catalogue icon key.
-        let icon: String
         let state: AgentState
         /// What Hath says the agent is doing ("Reading piazza.com"); nil at rest.
         let activity: String?

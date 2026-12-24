@@ -1,34 +1,11 @@
 import Foundation
 import Testing
-import UIKit
 @testable import Khisso
 
-/// Hath's agent icons and presence: the icon table covers the catalogue, presence and its events decode as Hath sends
-/// them, and the agents store follows them without deriving a state of its own.
+/// Hath's agent presence: presence and its events decode as Hath sends them, and the agents store follows them without
+/// deriving a state of its own.
 @MainActor
 struct PresenceTests {
-    /// The checked-in copy of `GET /icons` (catalogue version 1), in catalogue order. A new key lands here and in
-    /// `AgentIconCatalogue.map` before Hath serves it.
-    static let catalogue = [
-        "briefcase", "building", "handshake", "chart", "target", "trophy", "megaphone", "graduation-cap", "book", "notebook", "flask",
-        "calculator", "globe", "music", "palette", "leaf", "dollar", "wallet", "credit-card", "bank", "heart", "heart-pulse", "pill", "dumbbell",
-        "stethoscope", "brain", "bed", "fork-knife", "house", "lightbulb", "key", "lock", "shield", "wrench", "gear", "cart", "gift", "calendar",
-        "clock", "envelope", "chat", "phone", "camera", "film", "gamepad", "plane", "car", "map", "suitcase", "compass", "code", "terminal",
-        "server", "database", "rocket", "bug", "puzzle", "cloud", "sparkles", "person", "people", "star", "flag", "folder", "document",
-        "magnifier", "checklist", "inbox", "paw", "sun", "flame", "bolt", "scale",
-    ]
-
-    @Test func everyCatalogueKeyHasASymbolThatExists() {
-        #expect(Self.catalogue.count == 73 && Set(Self.catalogue).count == 73)
-        let unmapped = Self.catalogue.filter { AgentIconCatalogue.map[$0] == nil }
-        #expect(unmapped.isEmpty, "map these icon keys to an SF Symbol in AgentIconCatalogue: \(unmapped)")
-        let stray = Set(AgentIconCatalogue.map.keys).subtracting(Self.catalogue)
-        #expect(stray.isEmpty, "keys mapped but not in the catalogue: \(stray.sorted())")
-        let missing = AgentIconCatalogue.map.filter { UIImage(systemName: $0.value) == nil }.map(\.key)
-        #expect(missing.isEmpty, "these keys name an SF Symbol iOS does not have: \(missing.sorted())")
-        #expect(UIImage(systemName: AgentIconCatalogue.unknown) != nil && AgentIconCatalogue.symbol("no-such-key") == AgentIconCatalogue.unknown)
-    }
-
     @Test func decodesAWaitingPresence() throws {
         let json = #"""
         {"state":"waiting","activity":"Waiting on a browser helper (piazza.com) and finance-specialist",
@@ -73,7 +50,6 @@ struct PresenceTests {
 
     @Test func presenceEventsMoveTheRoster() async throws {
         let agents = try await store()
-        #expect(agents.icon(of: "cse-431-specialist") == "graduation-cap")
         #expect(agents.presence(of: "efficiency-specialist").state == .waiting)
         await agents.apply(.agentPresence(agentId: "efficiency-specialist", presence: Self.presence(.working, "Thinking")))
         #expect(agents.presence(of: "efficiency-specialist").state == .working)

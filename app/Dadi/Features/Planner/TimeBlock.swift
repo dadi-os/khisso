@@ -4,7 +4,7 @@ import SwiftUI
 /// title (the accent while it is on, faint once it has ended); a video glyph when it has a call to join; the time range
 /// trailing on the title's line; a check once attended and a dashed ring on a past plan whose attendance nobody has
 /// answered. Under the title it writes as many lines as its height holds, in Thaali's order: where it stands while it is on
-/// or next ("Now · 12 min left"), where it is, the agent that keeps it (its mark and name), where it stands otherwise
+/// or next ("Now · 12 min left"), where it is, the agent that keeps it (its name), where it stands otherwise
 /// ("Ended 2h ago · Attended"), its own local time when that differs, and how long it is. Its colour is Ankur's two answers
 /// (`PlanCardLook`): bright while nobody has answered, quiet grey once he is going, hatched grey when he is not, sage once
 /// attended, light red when he was not there. The plan that is on carries the accent rim and a 2 pt line along its foot
@@ -24,8 +24,6 @@ struct TimeBlock: View {
         let text: String
         /// An SF Symbol before the words.
         var symbol: String?
-        /// The agent whose mark stands before the words.
-        var agent: String?
         /// Written in the accent: the plan is on or next.
         var live = false
     }
@@ -35,7 +33,6 @@ struct TimeBlock: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
-    @Environment(AgentsStore.self) private var agents
 
     var body: some View {
         let look = PlanCardLook(plan, state: state)
@@ -71,7 +68,6 @@ struct TimeBlock: View {
                 .frame(minHeight: narrow ? nil : line)
                 ForEach(lines) { item in
                     HStack(spacing: Spacing.x1) {
-                        if let agent = item.agent { AgentTile(icon: agents.icon(of: agent), size: 12) }
                         if let symbol = item.symbol { Image(systemName: symbol).font(.caption2) }
                         Text(item.text).font(.caption).lineLimit(1)
                     }
@@ -114,7 +110,7 @@ struct TimeBlock: View {
         if let place = plan.place, plan.street != nil || place.room != nil || meetingLink(plan) == nil {
             lines.append(Line(id: "place", text: place.room.map { "\(place.title) · room \($0)" } ?? place.title, symbol: "mappin"))
         }
-        if let agent = actions.agent(for: plan.owner) { lines.append(Line(id: "agent", text: actions.name(of: agent), agent: agent)) }
+        if let agent = actions.agent(for: plan.owner) { lines.append(Line(id: "agent", text: actions.name(of: agent))) }
         if !live { lines += standing }
         if let there = PlanZone.plannedClock(plan) { lines.append(Line(id: "there", text: there)) }
         if let end = plan.endAt { lines.append(Line(id: "length", text: "\(Phrase.duration(end.timeIntervalSince(plan.startAt))) long")) }

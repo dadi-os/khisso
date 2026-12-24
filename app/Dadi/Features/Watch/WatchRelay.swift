@@ -113,7 +113,6 @@ final class WatchRelay: NSObject {
                     lastMessage: String(thread.lastMessage.prefix(WatchLink.messageLimit)),
                     lastAt: thread.lastAt,
                     fromUser: thread.fromUser,
-                    icon: roster[thread.agentId]?.icon ?? "",
                     state: roster[thread.agentId]?.presence.state ?? .idle,
                     activity: roster[thread.agentId]?.presence.activity,
                     unread: thread.unread

@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// Agents, as one list with the unread pinned above it: an agent with replies Ankur has not read leaves its row and flies up
-/// into the grid of glass tiles, and flies back into its place in the list once they are read. Nothing else pins: working and
+/// into the pinned rows (its name and a bubble with the unread count), and flies back into its place in the list once they are read. Nothing else pins: working and
 /// waiting agents stay in the list with the idle ones, in the same order, each saying what it is doing on its row. The grid
 /// is only there while something is unread (no placeholder), and the list under it has no header. Under Reduce Motion the
 /// move is a cross-fade.
-/// The page is one plain scroll (not a List: a List cell gives all its content one context menu, so tiles could not each be
-/// held). A tile or a row opens the agent's thread: beside the list where there is room, pushed where there is not (a thread
-/// not read ahead is read before it opens); tiles and rows are HoldCells: a hold lifts that cell on its card with its menu (Open
+/// The page is one plain scroll (not a List: a List cell gives all its content one context menu, so rows could not each be
+/// held). A pinned row or a list row opens the agent's thread: beside the list where there is room, pushed where there is not (a thread
+/// not read ahead is read before it opens); pinned rows and list rows are HoldCells: a hold lifts that cell on its card with its menu (Open
 /// Thread, Agent Details, Mark as Read, Stop), which replaced the List-only swipe. The title shares the bar with the search button (no filter); Talk to Dadi is the
 /// tab bar's accessory, not this page.
 struct AgentsView: View {
@@ -32,7 +32,7 @@ struct AgentsView: View {
     static let edge = Spacing.x5
     /// How far the list's rows sit inside that edge on both sides.
     static let rowInset = Spacing.x2
-    /// The one gap between blocks: the bar's row to the pinned tiles, and the tiles to the list's first row.
+    /// The one gap between blocks: the bar's row to the pinned rows, and the pinned rows to the list's first row.
     static let sectionGap = Spacing.x4
 
     @State private var query = ""
@@ -43,7 +43,7 @@ struct AgentsView: View {
     /// The agent whose Stop is being asked about.
     @State private var stopping: AgentEntry?
     @Environment(AgentsStore.self) private var agents
-    /// Where a pinned agent's tile and its row are matched, so moving between the grid and the list is one flight.
+    /// Where an agent's pinned row and its list row are matched, so moving between the two is one flight.
     @Namespace private var pins
     @ReducedMotion private var reduceMotion
     /// Regular beside a split view's detail, where the list keeps the open thread selected; compact rows push.
@@ -60,12 +60,13 @@ struct AgentsView: View {
                 }
                 ForEach(problems, id: \.self) { ProblemLabel($0).padding(.bottom, Spacing.x3) }
                 if !split.pinned.isEmpty {
-                    NowGrid(tiles: split.pinned, selected: widthClass == .regular ? selection : nil, pins: pins, moves: !reduceMotion, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })
-                        .padding(.bottom, split.list.isEmpty ? 0 : Self.sectionGap)
-                        .transition(.opacity)
+                    ForEach(split.pinned) { entry in
+                        cell(entry) { PinnedRow(entry: entry) }
+                    }
+                    Color.clear.frame(height: split.list.isEmpty ? 0 : Self.sectionGap)
                 }
                 ForEach(Array(split.list.enumerated()), id: \.element.id) { index, entry in
-                    row(entry, last: index == split.list.count - 1)
+                    cell(entry, hairline: index < split.list.count - 1) { AgentRow(entry: entry) }
                 }
             }
             .padding(.horizontal, Self.edge)
@@ -119,18 +120,19 @@ struct AgentsView: View {
         }
     }
 
-    /// One listed agent as a HoldCell: a tap opens its thread, a hold lifts the row on its card with its menu; a hairline under it as Thaali's rail rows.
-    private func row(_ entry: AgentEntry, last: Bool) -> some View {
+    /// One agent as a HoldCell: a tap opens its thread, a hold lifts the row on its card with its menu; an optional hairline under
+    /// it, as Thaali's rail rows. The pinned and the listed row share it, matched by agent so a pin flies between them.
+    private func cell<Row: View>(_ entry: AgentEntry, hairline: Bool = false, @ViewBuilder row: () -> Row) -> some View {
         HoldCell(action: { selection = entry.id }, menu: AgentHoldMenu.sections(entry, open: { selection = $0 }, details: details, markRead: markRead, stop: { stopping = $0 })) {
-            AgentRow(entry: entry)
+            row()
                 .padding(.vertical, Spacing.x3)
                 .padding(.horizontal, Self.rowInset)
                 .background(selection == entry.id && widthClass == .regular ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: Radius.card, style: .continuous))
         }
-            .overlay(alignment: .bottom) {
-                if !last { Hairline().padding(.leading, Self.rowInset + 40 + Spacing.x4).padding(.trailing, Self.rowInset) }
-            }
-            .matchedGeometryEffect(id: reduceMotion ? "row \(entry.id)" : entry.id, in: pins, properties: .position)
-            .transition(.opacity)
+        .overlay(alignment: .bottom) {
+            if hairline { Hairline().padding(.horizontal, Self.rowInset) }
+        }
+        .matchedGeometryEffect(id: reduceMotion ? "row \(entry.id)" : entry.id, in: pins, properties: .position)
+        .transition(.opacity)
     }
 }

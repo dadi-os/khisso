@@ -26,7 +26,7 @@ import Testing
     }
 
     private func entry(_ id: String, _ state: AgentState = .idle, thread: ThreadSummary? = nil) -> AgentEntry {
-        AgentEntry(id: id, name: id, icon: "clock", presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thread: thread)
+        AgentEntry(id: id, name: id, presence: Presence(state: state, activity: nil, waitingOn: [], since: nil), thread: thread)
     }
 
     @Test func onlyUnreadPinsAndEveryoneElseIsOneListNewestFirst() throws {

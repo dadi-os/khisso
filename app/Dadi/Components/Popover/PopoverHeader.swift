@@ -36,7 +36,7 @@ struct PopoverHeader: View {
 
     private var line: some View {
         HStack(spacing: Spacing.x3) {
-            let shape = RoundedRectangle(cornerRadius: AgentTile.corner(44), style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: 44 * 0.36, style: .continuous)
             glyph
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.ink.opacity(0.82))

@@ -10,7 +10,6 @@ import SwiftUI
 struct SomedaySheet: View {
     @Environment(PlannerStore.self) private var planner
     @Environment(SomedayAsks.self) private var asks
-    @Environment(AgentsStore.self) private var agentRoster
     @Environment(\.openURL) private var openURL
     let actions: PlannerActions
     /// False while dadi is out of reach: what is shown is the last answer.
@@ -166,7 +165,7 @@ struct SomedaySheet: View {
             actions.pickingDay = picking ? task.id : nil
             detail = .task(task)
         }
-        return PlannerTaskRow(title: task.title, meta: meta, keeper: PlanOwner.keptBy(task.owner).map { agentRoster.icon(of: $0) }, asked: asks.pending(for: task.id, at: now)?.text, done: done, menu: menu) {
+        return PlannerTaskRow(title: task.title, meta: meta, asked: asks.pending(for: task.id, at: now)?.text, done: done, menu: menu) {
             tick(task)
         } open: {
             detail = .task(task)
@@ -176,7 +175,7 @@ struct SomedaySheet: View {
     private func planRow(_ plan: Plan) -> some View {
         let when = "\(plan.startAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(Phrase.clock(plan.startAt))"
         let menu = PlanMenu.sections(plan, actions: actions, openURL: openURL) { detail = .plan($0) }
-        return PlannerTaskRow(title: plan.title, meta: [when, keeper(plan.owner)].compactMap { $0 }.joined(separator: " · "), keeper: PlanOwner.keptBy(plan.owner).map { agentRoster.icon(of: $0) }, menu: menu) {
+        return PlannerTaskRow(title: plan.title, meta: [when, keeper(plan.owner)].compactMap { $0 }.joined(separator: " · "), menu: menu) {
             detail = .plan(plan)
         }
     }

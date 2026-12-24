@@ -28,11 +28,10 @@ enum ChaaviTypeIcon {
 }
 
 /// ChaaviTypeTile shows an item's type: its symbol in a fixed square frame half the tile's side, centred, so every symbol keeps the
-/// same inset at every size, on a continuous rounded square (36 percent corners, the shape of an agent's tile).
+/// same inset at every size, on a continuous rounded square (36 percent corners).
 ///
-/// It is a flat sage-tinted tile, not AgentTile's glass orb: the orb is the app's avatar for an agent, who can act, and a
-/// vault page repeats the tile on every row, where a refracting glass layer per row costs scrolling and would make a
-/// password look like a person. The tint and hairline come from the same sage as the orb.
+/// It is a flat sage-tinted tile, not glass: a vault page repeats the tile on every row, where a refracting glass layer per
+/// row would cost scrolling.
 struct ChaaviTypeTile: View {
     /// The item's type (`ChaaviItem.type`).
     let type: String
@@ -47,7 +46,7 @@ struct ChaaviTypeTile: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: AgentTile.corner(size), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: size * 0.36, style: .continuous)
         let dark = scheme == .dark
         shape
             .fill(Color.sage.opacity(dark ? 0.22 : 0.20))

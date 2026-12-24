@@ -32,33 +32,46 @@ private struct Row: View {
     let thread: WatchSnapshot.Thread
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            AgentTile(icon: thread.icon, size: 26)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(thread.name).font(.footnote.weight(thread.unread > 0 ? .bold : .semibold)).lineLimit(2)
-                    if thread.unread > 0 {
-                        Spacer(minLength: 2)
-                        Text("\(thread.unread)")
-                            .font(.caption2.weight(.bold).monospacedDigit())
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 5)
-                            .background(.sage, in: .capsule)
-                    }
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+                NameStatus(state: thread.state, font: .footnote.weight(.semibold), markScale: 0.6) {
+                    Text(thread.name).font(.footnote.weight(.semibold)).lineLimit(2)
                 }
-                if thread.state != .idle {
-                    Text(thread.activity ?? thread.state.label)
-                        .font(.caption2)
-                        .foregroundStyle(thread.state == .working ? Color.sage : .tide)
-                        .lineLimit(2)
-                } else {
-                    Text((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                if thread.unread > 0 {
+                    Spacer(minLength: 2)
+                    UnreadBubble(count: thread.unread)
                 }
             }
+            if thread.state != .idle {
+                Text(thread.activity ?? thread.state.label)
+                    .font(.caption2)
+                    .foregroundStyle(thread.state == .working ? Color.sage : .tide)
+                    .lineLimit(2)
+            } else {
+                Text((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(thread.name)
+        .accessibilityValue(spoken)
+    }
+
+    /// What VoiceOver says after the name: the state and what it is doing, the unread count, else the last message.
+    private var spoken: String {
+        var parts: [String] = []
+        if thread.state != .idle {
+            parts.append(thread.state.words)
+            if let activity = thread.activity, activity != thread.state.label { parts.append(activity) }
+        }
+        if thread.unread > 0 {
+            parts.append(thread.unread == 1 ? "1 unread reply" : "\(thread.unread) unread replies")
+        } else if thread.state == .idle {
+            parts.append((thread.fromUser ? "You: " : "") + Agent.preview(thread.lastMessage))
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

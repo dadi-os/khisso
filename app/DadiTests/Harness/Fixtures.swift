@@ -144,13 +144,13 @@ enum Fixtures {
             main = presence("waiting", activity: "Waiting on efficiency-specialist and a browser helper (cse.msu.edu)", waitingOn: [["kind": "agent", "agent_id": "efficiency-specialist"], browserTarget], since: 6)
         default: break
         }
-        func record(_ id: String, _ icon: String, _ presence: [String: Any]) -> [String: Any] {
-            ["id": id, "name": id, "icon": icon, "system_prompt": "You keep CSE 431: lectures, quizzes, homework and their dates.\n\n## Rules\n- Answer from the course page first.", "parent_agent_id": NSNull(), "active": true,
+        func record(_ id: String, _ presence: [String: Any]) -> [String: Any] {
+            ["id": id, "name": id, "system_prompt": "You keep CSE 431: lectures, quizzes, homework and their dates.\n\n## Rules\n- Answer from the course page first.", "parent_agent_id": NSNull(), "active": true,
              "presence": presence, "sessions": ["tasks": [["id": "task/browser/4"]]], "created_at": ago(60 * 24 * 19), "updated_at": ago(3)]
         }
-        return [record("cse-431-specialist", "graduation-cap", main),
-                record("networking-specialist", "handshake", presence("working", activity: "Searching the web for \u{201C}MSU career fair\u{201D}", since: 1)),
-                record("efficiency-specialist", "clock",
+        return [record("cse-431-specialist", main),
+                record("networking-specialist", presence("working", activity: "Searching the web for \u{201C}MSU career fair\u{201D}", since: 1)),
+                record("efficiency-specialist",
                        presence("waiting", activity: "Waiting on a browser helper (cse.msu.edu)", waitingOn: [browserTarget], since: 5))]
     }
 

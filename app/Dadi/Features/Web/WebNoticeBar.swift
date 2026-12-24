@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The calm line at the foot of the popover after something happened: a small glass capsule saying it in place (a tab deleted, a
-/// pinned tab updated, changes kept while the box is out of reach, a change that gave up), with its one button when there is one.
+/// The calm line at the foot of the popover after something happened: a small glass capsule saying it in place (a
+/// pinned tab updated, changes kept while the box is out of reach, a change that gave up), with Retry when it gave up. Taking
+/// something back is a shake, not a button here.
 /// It is the outcome said where it happened, not a toast; it is gone by itself, except while changes are still waiting.
 struct WebNoticeBar: View {
     let notice: WebNotice

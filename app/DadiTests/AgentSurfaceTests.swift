@@ -5,7 +5,7 @@ import Testing
 /// The agent record, reminders and the events that move an agent's state.
 struct AgentSurfaceTests {
     private static let agentJSON = #"""
-    {"id":"a","name":"a","icon":"graduation-cap","system_prompt":"","parent_agent_id":null,"active":true,
+    {"id":"a","name":"a","system_prompt":"","parent_agent_id":null,"active":true,
      "presence":{"state":"working","activity":null,"waiting_on":[],"since":"2026-11-16T14:00:02.114Z"},
      "sessions":{"tasks":[]},"created_at":"2026-10-01T00:00:00.000Z","updated_at":"2026-11-16T08:00:00.000Z"}
     """#
@@ -39,16 +39,37 @@ struct AgentSurfaceTests {
         #expect(ThreadFloat.word(.working) == "working" && ThreadFloat.word(.waiting) == "waiting")
     }
 
-    @Test func tilesSayWhatPresenceSays() throws {
-        func entry(_ presence: Presence) -> AgentEntry {
-            AgentEntry(id: "a", name: "a", icon: "clock", presence: presence, thread: nil)
+    private func entry(_ presence: Presence, unread: Int = 0) throws -> AgentEntry {
+        let body = #"{"agent_id":"a","agent_name":"a","last_message":"hi there","last_at":"2026-11-09T14:00:00-05:00","from_user":false,"unread":\#(unread),"read_seq":null}"#
+        let thread = try ServiceJSON.decoder.decode(ThreadSummary.self, from: Data(body.utf8))
+        return AgentEntry(id: "a", name: "a", presence: presence, thread: thread)
+    }
+
+    @Test func rowsSayWhatPresenceSays() throws {
+        #expect(try entry(Self.presence(.working, activity: "Reading piazza.com")).doing == "Reading piazza.com")
+        #expect(try entry(Self.presence(.working)).doing == "Working")
+        #expect(try entry(Self.presence(.waiting)).doing == "Waiting" && entry(.quiet).doing == nil)
+        #expect(try entry(Self.presence(.working)).isBusy && !entry(Self.presence(.working)).isPinned, "working pins nothing")
+        #expect(try !entry(.quiet).isBusy && !entry(Self.presence(.working)).isPinned)
+    }
+
+    @Test func onlyUnreadPinsWhateverTheState() throws {
+        for state in [AgentState.idle, .working, .waiting] {
+            #expect(try entry(Self.presence(state), unread: 1).isPinned)
+            #expect(try !entry(Self.presence(state), unread: 0).isPinned)
         }
-        #expect(entry(Self.presence(.working, activity: "Reading piazza.com")).line == "Reading piazza.com")
-        #expect(entry(Self.presence(.working)).line == "Working")
-        #expect(entry(Self.presence(.waiting, activity: "Waiting on a browser helper (piazza.com)")).line == "Waiting on a browser helper (piazza.com)")
-        #expect(entry(Self.presence(.waiting)).doing == "Waiting" && entry(.quiet).doing == nil)
-        #expect(entry(Self.presence(.working)).isBusy && !entry(Self.presence(.working)).isPinned, "working pins nothing")
-        #expect(entry(.quiet).line.isEmpty, "an idle agent with nothing unread has no line of its own")
+    }
+
+    @Test func voiceOverHearsStateAndUnreadCount() throws {
+        #expect(try entry(Self.presence(.working, activity: "Reading piazza.com"), unread: 3).spoken == "Working, Reading piazza.com, 3 unread replies")
+        #expect(try entry(Self.presence(.waiting), unread: 1).spoken == "Waiting, 1 unread reply")
+        #expect(try entry(.quiet, unread: 2).spoken == "2 unread replies")
+        #expect(try entry(Self.presence(.working)).spoken == "Working")
+        #expect(try entry(.quiet).spoken.hasSuffix("hi there"), "at rest with nothing unread it reads when and what it last wrote")
+    }
+
+    @Test func theUnreadBubbleCountsToNinetyNineThenPlus() {
+        #expect([1, 9, 10, 99, 100, 250].map(UnreadBubble.label) == ["1", "9", "10", "99", "99+", "99+"])
     }
 
     @Test func wordsAReminderAndHowItRepeats() throws {

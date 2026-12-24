@@ -6,7 +6,7 @@ import UIKit
 /// again. It registers them with the window's undo manager, so a shake offers "Undo Check Off" (and Redo after) by the
 /// system's own alert, and a text field keeps its own undo while it is edited. `revert` takes the last record under a key back
 /// now. Only actions with a truthful inverse are recorded: nothing sent to an
-/// agent, deleted or stopped. The inverse runs through the same store path as the action, so its failure shows where the
+/// agent or stopped, and no delete but a browser tab's, which can be made again. The inverse runs through the same store path as the action, so its failure shows where the
 /// action's would.
 @MainActor
 @Observable

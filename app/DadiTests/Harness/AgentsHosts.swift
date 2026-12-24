@@ -46,6 +46,8 @@ extension Scenes {
             page("agentsTier1", roster: "1"), page("agentsTier2", roster: "2"), page("agentsTier4", roster: "4"),
             page("agentsTier6", roster: "6", steps: frames), page("agentsTier9", roster: "9"), page("agentsTier12", roster: "12"),
             page("agentsQuiet", roster: "quiet"),
+            page("agentsStates", roster: "15", wait: 6), page("agentsStatesDark", roster: "15", dark: true, wait: 6),
+            page("agentsStatesType", roster: "15", type: .accessibility2, wait: 6), page("agentsStatesStill", roster: "15", still: true, wait: 6),
             page("agentsStill", roster: "6", still: true, steps: frames.map { Step(tap: "", shot: $0.shot.replacingOccurrences(of: "agentsMotion", with: "agentsStill"), wait: $0.wait) }),
             page("agentsTier6Dark", roster: "6", dark: true), page("agentsTier12Dark", roster: "12", dark: true), page("agentsQuietDark", roster: "quiet", dark: true),
             page("agentsTier6Type", roster: "6", type: .accessibility2), page("agentsTier6TypeDark", roster: "6", dark: true, type: .accessibility2),
