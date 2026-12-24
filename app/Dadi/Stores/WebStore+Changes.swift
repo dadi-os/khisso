@@ -137,27 +137,20 @@ extension WebStore {
         return (host.hasPrefix("www.") ? String(host.dropFirst(4)) : host) + path
     }
 
-    /// Closes a loaded tab: its page is unloaded and the tab stays, as a pointer. A pinned one is set back to its pin, since Nas
-    /// has no close for a pointer and would otherwise keep the page it wandered to. A shake lights the page again.
+    /// Closes a loaded tab: its page is unloaded on this phone and the tab stays, as a pointer. Nothing is sent: a pinned tab is not
+    /// set back to its pin and the shared address and history are left as they are; Return to pin is the only way back. A shake
+    /// lights the page again.
     func close(_ tab: WebTab) {
         let now = current(tab)
         let loaded = pages[tab.id] != nil
-        let left = address(of: now)
-        unload(now)
+        drop(tab.id)
         guard loaded else { return }
         undo?.record(key: "web-close-\(tab.id)", name: "Close Tab") { [weak self] in
             guard let self else { return }
-            if let left, now.pinAddress != nil, now.isAway(at: left) { outbox.enqueue(.local(id: tab.id, WebLocalReport(url: left))) }
             Task { _ = await self.light(self.current(now)) }
         } redo: { [weak self] in
-            guard let self else { return }
-            unload(current(now))
+            self?.drop(tab.id)
         }
-    }
-
-    private func unload(_ tab: WebTab) {
-        if let pin = tab.pinAddress, isAway(tab) { outbox.enqueue(.local(id: tab.id, WebLocalReport(url: pin))) }
-        drop(tab.id)
     }
 
     /// Lets go of the live web view of tab `id`, so the page is unloaded and its memory is released.
