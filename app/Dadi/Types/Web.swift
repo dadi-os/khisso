@@ -8,7 +8,7 @@ struct WebOwner: Decodable, Sendable, Hashable {
 
 /// One workspace of Nas's browser tree (a space): a profile that holds tabs. A user workspace is Ankur's; an agent workspace
 /// is system-owned and listed only while `live`. A workspace has an id, a name and a place, nothing to look at: it is drawn as
-/// the letter tile of its name (Nas's old icon and colour are not read).
+/// the letter tile of its name.
 struct WebWorkspace: Decodable, Sendable, Hashable, Identifiable {
     let id: String
     let name: String
