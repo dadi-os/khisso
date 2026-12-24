@@ -2,7 +2,7 @@ import MarkdownView
 import SwiftUI
 
 extension View {
-    /// Makes the `box://` links below open in a `FileViewer` sheet.
+    /// Makes the `box://` links below open in a `FileViewer` sheet, and the `tab://` links in the browser's popover at that tab.
     func boxLinks() -> some View {
         modifier(BoxLinks())
     }
@@ -10,15 +10,25 @@ extension View {
 
 private struct BoxLinks: ViewModifier {
     @State private var opened: BoxLink?
+    @State private var tab: TabTarget?
+    @Environment(WebStore.self) private var web: WebStore?
 
     func body(content: Content) -> some View {
         content
             .environment(\.openURL, OpenURLAction { url in
+                if let link = TabLink(href: url.absoluteString) {
+                    guard let web, let tree = web.tree, let area = TabLink.area(of: link.id, in: tree) else { return .handled }
+                    tab = TabTarget(id: link.id, area: area)
+                    return .handled
+                }
                 guard let link = BoxLink(href: url.absoluteString) else { return .systemAction }
                 opened = link
                 return .handled
             })
             .sheet(item: $opened) { FileViewer(link: $0) }
+            .sheet(item: $tab) { target in
+                if let web { WebAreaSheet(store: web, area: target.area, online: true, opening: target.id) }
+            }
     }
 }
 

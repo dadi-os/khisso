@@ -33,6 +33,7 @@ struct AgentMarkdown: View {
             .markdownFontGroup(AgentMarkdownFonts(compact: compact))
             .chatLinks()
             .markdownElementRenderer(.link(BoxLinkRenderer(), urlScheme: "box"))
+            .markdownElementRenderer(.link(TabLinkRenderer(), urlScheme: "tab"))
             .tint(.sageDeep, for: .inlineCodeBlock)
             .tint(.sageDeep, for: .blockQuote)
             .markdownBlockQuoteStyle(SageQuoteStyle())

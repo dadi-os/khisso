@@ -290,3 +290,23 @@ import Testing
         #expect(tree.blankPage(in: "other", excluding: "blank").isEmpty)
     }
 }
+
+/// `tab://` links in messages: the id they carry and the popover area that holds the tab.
+@Suite struct TabLinkTests {
+    @Test func readsTheTabIdAndNothingElse() {
+        #expect(TabLink(href: "tab://t-19eb4da6")?.id == "t-19eb4da6")
+        for href in ["tab://", "tab:///x", "tab://a/b", "box:///a", "https://x.com"] { #expect(TabLink(href: href) == nil) }
+    }
+
+    @Test func findsTheAreaOfAnAgentsTabAndNilForAGoneOrLocalOne() throws {
+        let tree = try ServiceJSON.decoder.decode(WebTree.self, from: Data(WebTreeTests.tree.utf8))
+        #expect(TabLink.area(of: "t-19eb4da6", in: tree) == .agents)
+        #expect(TabLink.area(of: "t-0959bd61", in: tree) == nil)
+        #expect(TabLink.area(of: "t-gone", in: tree) == nil)
+    }
+
+    /// An older build keeps the same sentence, minus the link, which is how a `tab://` target degrades there.
+    @Test func linkFormatKeepsATabLink() {
+        #expect(LinkFormat.normalize("see [Verify](tab://t-1)").contains("(tab://t-1)"))
+    }
+}
