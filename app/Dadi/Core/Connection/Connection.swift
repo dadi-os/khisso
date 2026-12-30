@@ -28,7 +28,7 @@ final class Connection {
         case connecting(detail: String?)
         /// An attempt did not reach dadi within `attemptLimit`; down until power or the mark asks again.
         case failed
-        /// Ankur powered dadi off on this device; down, across launches, until he powers it on.
+        /// The owner powered dadi off on this device; down, across launches, until he powers it on.
         case off
 
         /// The state after `event`; an event a state does not answer leaves it as it is.
@@ -64,7 +64,7 @@ final class Connection {
         case timedOut
         /// The tunnel or Hath stopped answering, with the last error.
         case lost(detail: String?)
-        /// Ankur powered dadi off; the app checks the tunnel again and rests off.
+        /// The owner powered dadi off; the app checks the tunnel again and rests off.
         case poweredOff
         /// A setup code was saved.
         case joined
@@ -136,7 +136,7 @@ final class Connection {
         self.state = state
     }
 
-    /// Whether Ankur powered dadi off on this device.
+    /// Whether the owner powered dadi off on this device.
     static var poweredOff: Bool {
         get { UserDefaults.standard.bool(forKey: poweredOffKey) }
         set { UserDefaults.standard.set(newValue, forKey: poweredOffKey) }

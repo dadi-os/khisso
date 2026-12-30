@@ -6,7 +6,7 @@ enum Weekday: String, Decodable, Sendable, Hashable, CaseIterable {
 }
 
 /// A message an agent set for itself later, one-shot or repeating, as GET /agents/:id/reminders lists it (hath/docs/reminders-api.md). The
-/// agent sets and changes it (`set_reminder`); Ankur can only cancel it (DELETE /reminders/:id).
+/// agent sets and changes it (`set_reminder`); the owner can only cancel it (DELETE /reminders/:id).
 struct Reminder: Decodable, Sendable, Hashable, Identifiable {
     /// How a reminder repeats: at set local times (several share one note), on some weekdays or every day, or every so many
     /// minutes, optionally for a number of runs and until a time.

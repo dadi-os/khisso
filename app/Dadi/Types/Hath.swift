@@ -13,9 +13,9 @@ struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     let agentName: String
     let lastMessage: String
     let lastAt: Date
-    /// True when Ankur sent the last message.
+    /// True when the owner sent the last message.
     let fromUser: Bool
-    /// The agent's messages to Ankur he has not read, on any device.
+    /// The agent's messages to the owner he has not read, on any device.
     var unread: Int
     /// The last message he has read here; nil until he reads the thread.
     var readSeq: Int?
@@ -35,7 +35,7 @@ struct ThreadReadRequest: Encodable, Sendable {
     let seq: Int
 }
 
-/// What a message is: `reminder` a reminder firing (the agent to itself), `utterance` Ankur's words to the router, and
+/// What a message is: `reminder` a reminder firing (the agent to itself), `utterance` the owner's words to the router, and
 /// Hath's reports to an agent: `helperResult` a helper's answer, `toolResult` a tool's late result, `watch` a wait that
 /// timed out, `failure` where its work stopped (its content is the reason).
 enum MessageKind: String, Decodable, Sendable, Hashable {
@@ -60,9 +60,9 @@ enum MessageKind: String, Decodable, Sendable, Hashable {
 struct DurableMessage: Decodable, Sendable, Hashable, Identifiable {
     /// Hath's ordering of messages; also identifies a message across history and events.
     let seq: Int
-    /// Nil when Ankur sent it.
+    /// Nil when the owner sent it.
     let fromAgentId: String?
-    /// Nil when it was sent to Ankur.
+    /// Nil when it was sent to the owner.
     let toAgentId: String?
     let content: String
     /// Hath's reports and reminder firings are not part of the thread; a message is `message` or absent.
@@ -73,7 +73,7 @@ struct DurableMessage: Decodable, Sendable, Hashable, Identifiable {
 
     var id: Int { seq }
     var fromUser: Bool { fromAgentId == nil }
-    /// Whether it is between Ankur and an agent (exactly one party is nil), as Hath's thread and read marks count it.
+    /// Whether it is between the owner and an agent (exactly one party is nil), as Hath's thread and read marks count it.
     /// The event stream also carries agent-to-agent messages, whose seq Hath refuses as a read mark.
     var inHumanThread: Bool { (fromAgentId == nil) != (toAgentId == nil) }
     /// Whether a thread shows it: a message, never Hath's note, a reminder firing or an utterance to the router.
@@ -98,7 +98,7 @@ extension DurableMessage {
     }
 }
 
-/// One message the router sent to an agent as Ankur.
+/// One message the router sent to an agent as the owner.
 struct RoutedMessage: Decodable, Sendable, Hashable {
     let toAgentId: String
     let content: String
@@ -161,7 +161,7 @@ enum HathEvent: Decodable, Sendable, Equatable {
     case routerStarted
     case routerFinished
     case routerFailed(message: String)
-    /// Ankur read an agent's thread through `readSeq`, on this device or another.
+    /// The owner read an agent's thread through `readSeq`, on this device or another.
     case threadRead(agentId: String, readSeq: Int, unread: Int)
     /// Hath recomputed what an agent is doing; sent only when it changed, at most once a second per agent.
     case agentPresence(agentId: String, presence: Presence)

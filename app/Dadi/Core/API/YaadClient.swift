@@ -1,7 +1,7 @@
 import Foundation
 
 /// Yaad, dadi's memory: the planner's plans and tasks, and the three things this
-/// app writes to it: a task ticked, whether Ankur is going to a plan, and whether he attended it.
+/// app writes to it: a task ticked, whether the owner is going to a plan, and whether he attended it.
 struct YaadClient: Sendable {
     /// Yaad's address on dadi, served by Caddy on the box.
     static let baseURL = URL(string: "http://yaad.dadi")!
@@ -60,12 +60,12 @@ struct YaadClient: Sendable {
         try await client.put("/planner/tasks/done", body: TaskDoneRequest(taskId: task, done: done))
     }
 
-    /// PUT /planner/plans/attended: records whether Ankur was at the plan; nil clears it.
+    /// PUT /planner/plans/attended: records whether the owner was at the plan; nil clears it.
     func setAttended(_ attended: Bool?, plan: String) async throws -> AttendedResponse {
         try await client.put("/planner/plans/attended", body: AttendedRequest(planId: plan, attended: attended))
     }
 
-    /// PUT /planner/plans/rsvp: records whether Ankur is going to the plan; nil clears it. Yaad refuses yes and no once
+    /// PUT /planner/plans/rsvp: records whether the owner is going to the plan; nil clears it. Yaad refuses yes and no once
     /// the plan has ended (409 `plan_ended`).
     func setRsvp(_ rsvp: Rsvp?, plan: String) async throws -> RsvpResponse {
         try await client.put("/planner/plans/rsvp", body: RsvpRequest(planId: plan, rsvp: rsvp))

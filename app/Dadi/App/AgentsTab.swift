@@ -73,6 +73,9 @@ struct AgentsTab: View {
             Task { await threads.markAllRead(agentId: agentId) }
         })
         .task(id: threads.threads.prefix(ThreadsStore.warmThreads).map(\.agentId)) { await threads.warmHistories() }
+        .task(id: threads.history.count) {
+            for (agentId, history) in threads.history { await MessageCache.shared.prepare(ThreadRow.texts(history.items, agentId: agentId)) }
+        }
         .toolbar {
             if wide {
                 ToolbarItem(placement: .topBarLeading) { talkButton }

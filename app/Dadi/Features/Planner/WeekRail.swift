@@ -163,7 +163,7 @@ private struct RailSlab: View {
     }
 }
 
-/// The marks under a day's number, on the rail and in Go to date: a sage dot for plans Ankur keeps, and a second for tasks
+/// The marks under a day's number, on the rail and in Go to date: a sage dot for plans the owner keeps, and a second for tasks
 /// closing that day, in the late tone when one is past due. The row keeps its height when the day has neither.
 struct DayDots: View {
     let mark: DateMark

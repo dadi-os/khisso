@@ -6,7 +6,7 @@ struct WebOwner: Decodable, Sendable, Hashable {
     let agentId: String?
 }
 
-/// One workspace of Nas's browser tree (a space): a profile that holds tabs. A user workspace is Ankur's; an agent workspace
+/// One workspace of Nas's browser tree (a space): a profile that holds tabs. A user workspace is the owner's; an agent workspace
 /// is system-owned and listed only while `live`. A workspace has an id, a name and a place, nothing to look at: it is drawn as
 /// the letter tile of its name.
 struct WebWorkspace: Decodable, Sendable, Hashable, Identifiable {
@@ -26,26 +26,51 @@ struct WebWorkspace: Decodable, Sendable, Hashable, Identifiable {
     /// What a temporary workspace id starts with.
     static let pendingPrefix = "pending-"
 
-    /// The workspace shown the moment it is named, before the box has made it: last among Ankur's, under a temporary id.
+    /// The workspace shown the moment it is named, before the box has made it: last among the owner's, under a temporary id.
     static func pending(name: String, order: Int) -> WebWorkspace {
         WebWorkspace(id: pendingPrefix + WebTab.hex(4), name: name, order: order, owner: nil, live: nil)
     }
 }
 
+/// One folder of a workspace: a named group of tabs. A folder is always pinned: it stands among the workspace's pinned tabs,
+/// in one order with them, and every tab in it is pinned. Only the owner's workspaces hold folders.
+struct WebFolder: Decodable, Sendable, Hashable, Identifiable {
+    let id: String
+    let workspaceId: String
+    let name: String
+    /// Its place among the workspace's pinned root tabs and folders, which share one order.
+    var order: Int
+}
+
 /// What a helper working on a tab is doing, from `Tab.driving`.
 struct WebDriving: Decodable, Sendable, Hashable {
-    /// The run's address, `task/browser/<run id>`.
+    /// The task's address, `task/browser/<id>` or `task/terminal/<id>`.
     let task: String
     let since: Date
     /// The steer the helper was given, cut to 500 characters.
     let instruction: String
 
-    /// The run id, the part of `task` after `task/browser/`, which the interrupt route addresses.
-    var run: String { task.replacingOccurrences(of: "task/browser/", with: "", options: .anchored) }
+    /// The task as Nas's task routes address it, `browser/<id>` or `terminal/<id>`.
+    var route: String { task.replacingOccurrences(of: "task/", with: "", options: .anchored) }
 }
 
-/// One tab of Nas's browser tree. A `local` tab is a pointer the phone or the Mac opens in its own engine; a `box` tab is a
-/// page running on the box (an agent's).
+/// A terminal tab's shell as Nas last saw it; absent until Nas has looked once since it started.
+struct WebTerminal: Decodable, Sendable, Hashable {
+    /// Whether the shell still runs.
+    let alive: Bool
+    /// Whether a command occupies the shell.
+    let busy: Bool
+    /// The shell's current directory.
+    let cwd: String?
+    /// The command that occupies the shell while `busy`; an older box does not send it.
+    let command: String?
+    /// On a helper's shell only: `working`, `idle` or `asking`.
+    let helper: String?
+}
+
+/// One tab of a workspace: a web page, a file or a terminal. A `local` web tab is a pointer the phone or the Mac opens in its
+/// own engine; a `box` web tab is a page running on the box (an agent's). File and terminal tabs are the box's: a file tab
+/// points at a path, a terminal tab at a shell.
 struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     /// Where the page runs.
     enum Place: String, Decodable, Sendable, Hashable {
@@ -54,9 +79,10 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
 
     let id: String
     let workspaceId: String
-    /// `web`, `file`, `terminal` or `session`; Nas omits it on a web tab, and a kind this app does not know is held as sent.
-    /// Only a web tab is drawn here; the others are desktop's.
+    /// `web`, `file` or `terminal`; a kind this app does not know is held as sent and not drawn.
     let kind: String
+    /// The folder it is in; nil at the top of its workspace. A tab in a folder is always pinned.
+    var folderId: String?
     var order: Int
     var pinned: Bool
     let place: Place
@@ -78,10 +104,19 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     /// When an unpinned tab goes: 36 h after it was last opened, an agent's tab an hour after its last use.
     let expiresAt: Date?
     let driving: WebDriving?
+    /// A file tab's file or folder, as a `file:///` link or an absolute path.
+    let path: String?
+    /// Where a pinned file tab returns to.
+    let pinnedPath: String?
+    /// Where a pinned terminal tab's shell returns to.
+    let pinnedCwd: String?
+    /// A terminal tab's session, which Nas's terminal routes address.
+    let terminalId: String?
+    let terminal: WebTerminal?
 
     private enum CodingKeys: String, CodingKey {
-        case id, kind, order, pinned, state, loading, url, pinnedUrl, domain, title, driving
-        case workspaceId, faviconUrl, canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt
+        case id, kind, order, pinned, state, loading, url, pinnedUrl, domain, title, driving, path, pinnedPath, pinnedCwd, terminal
+        case workspaceId, folderId, faviconUrl, canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt, terminalId
         case place = "where"
     }
 
@@ -90,6 +125,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         id = try c.decode(String.self, forKey: .id)
         workspaceId = try c.decode(String.self, forKey: .workspaceId)
         kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "web"
+        folderId = try c.decodeIfPresent(String.self, forKey: .folderId)
         order = try c.decode(Int.self, forKey: .order)
         pinned = try c.decode(Bool.self, forKey: .pinned)
         place = try c.decode(Place.self, forKey: .place)
@@ -107,6 +143,11 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         lastOpenedAt = try c.decodeInstantIfPresent(forKey: .lastOpenedAt)
         expiresAt = try c.decodeInstantIfPresent(forKey: .expiresAt)
         driving = try c.decodeIfPresent(WebDriving.self, forKey: .driving)
+        path = try c.decodeIfPresent(String.self, forKey: .path)
+        pinnedPath = try c.decodeIfPresent(String.self, forKey: .pinnedPath)
+        pinnedCwd = try c.decodeIfPresent(String.self, forKey: .pinnedCwd)
+        terminalId = try c.decodeIfPresent(String.self, forKey: .terminalId)
+        terminal = try c.decodeIfPresent(WebTerminal.self, forKey: .terminal)
     }
 
     /// A tab id of the shape Nas takes from a device: `t-` and eight lowercase hex digits.
@@ -115,11 +156,13 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     /// `bytes` random bytes as lowercase hex.
     static func hex(_ bytes: Int) -> String { (0..<bytes).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max)) }.joined() }
 
-    /// A pointer the phone has made and shows before Nas has it: nothing loaded, under the id the phone minted.
-    init(minted id: String, workspace: String, order: Int, url: String, title: String?, pinned: Bool) {
-        (self.id, workspaceId, kind, self.order, self.pinned, place, state, loading) = (id, workspace, "web", order, pinned, .local, "frozen", false)
+    /// A pointer the phone has made and shows before Nas has it: nothing loaded, under the id the phone minted, in `folder`
+    /// when it names one.
+    init(minted id: String, workspace: String, folder: String? = nil, order: Int, url: String, title: String?, pinned: Bool) {
+        (self.id, workspaceId, kind, folderId, self.order, self.pinned, place, state, loading) = (id, workspace, "web", folder, order, pinned, .local, "frozen", false)
         (self.url, pinnedUrl, domain, self.title, faviconUrl) = (url, pinned ? url : nil, URL(string: url)?.host(), title, nil)
         (canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt, driving) = (false, false, "user", .now, nil, nil, nil)
+        (path, pinnedPath, pinnedCwd, terminalId, terminal) = (nil, nil, nil, nil, nil)
     }
 
     /// The address a pinned tab goes back to: its pin when Nas holds one, else the page it is on; nil for an unpinned tab.
@@ -134,10 +177,61 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     /// Where the page opens when lit: a pinned tab's pinned address when Nas holds one, else its current address.
     var startAddress: String? { pinned ? (pinnedUrl ?? url) : url }
 
-    /// What a row calls it: the title, else the host, else the address.
-    var heading: String {
-        if place == .local && isBlank { return "a blank tab" }
-        return [title, domain, url].lazy.compactMap { $0 }.first { !$0.isEmpty } ?? "New tab"
+    /// The owner's home on the box, which a terminal there shows as `~`.
+    static let home = "/var/home/ankur"
+
+    /// What the tab is called, by what it shows and never by a name given to it: a page by its site without `www` ("Blank
+    /// page" when it has none), a file tab by the file or folder it is at, a terminal by the command that runs in it, else
+    /// by the last folder of where its shell is.
+    var name: String {
+        switch kind {
+        case "file": return Self.plainPath(path).map { ($0 as NSString).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 } ?? "Files"
+        case "terminal":
+            if let terminal, terminal.busy, let command = terminal.command, !command.isEmpty { return command }
+            guard let cwd = terminal?.cwd, !cwd.isEmpty else { return "Terminal" }
+            return cwd == Self.home ? "~" : cwd == "/" ? "/" : (cwd as NSString).lastPathComponent
+        case "new": return "New tab"
+        default:
+            guard let host = url.flatMap({ URL(string: $0)?.host() }) ?? domain, !host.isEmpty else { return "Blank page" }
+            return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+    }
+
+    /// What stands under the name: a page's own title, the folder a file tab's place is in, where a terminal's shell is.
+    var detail: String? {
+        switch kind {
+        case "file": return Self.plainPath(path).map { Self.tilde(($0 as NSString).deletingLastPathComponent) }
+        case "terminal":
+            if isGone { return "Ended" }
+            guard let cwd = terminal?.cwd, cwd != Self.home, cwd != "/" else { return nil }
+            // Under a command, where it runs; under a folder's name, the folder that one is in.
+            return Self.tilde(terminal?.busy == true && terminal?.command?.isEmpty == false ? cwd : (cwd as NSString).deletingLastPathComponent)
+        case "new": return nil
+        default: return title.flatMap { $0.isEmpty || $0 == name ? nil : $0 }
+        }
+    }
+
+    /// The words of a link to the tab that carries none of its own: a page's title, else the tab's name.
+    var linkWords: String { isWeb ? title.flatMap { $0.isEmpty ? nil : $0 } ?? name : name }
+
+    /// A file tab's `path` or bookmark as a plain absolute path: Nas gives and takes either a `file://` link or a path.
+    static func plainPath(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        guard value.hasPrefix("file://") else { return value }
+        return String(value.dropFirst(7)).removingPercentEncoding
+    }
+
+    /// `path` as a shell writes it: `~` for the owner's home.
+    static func tilde(_ path: String) -> String {
+        path == home ? "~" : path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+    }
+
+    /// Whether a pinned file or terminal tab has left the place it was pinned at.
+    var hasLeftPin: Bool {
+        guard pinned else { return false }
+        if isFile, let pin = Self.plainPath(pinnedPath), let now = Self.plainPath(path) { return pin != now }
+        if isTerminal, let pin = pinnedCwd, let now = terminal?.cwd { return pin != now }
+        return false
     }
 
     /// Whether `address` is no page: absent, empty or about:blank.
@@ -146,31 +240,89 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     /// Whether this is a blank tab: an own tab that has no page yet, which shows the blank-tab page rather than a site.
     var isBlank: Bool { Self.isBlankAddress(url) }
 
-    /// Whether this is a browser tab, the only kind drawn on the phone.
     var isWeb: Bool { kind == "web" }
+    var isFile: Bool { kind == "file" }
+    var isTerminal: Bool { kind == "terminal" }
+    /// A tab that shows nothing yet, waiting to become a page, a file or a terminal.
+    var isNew: Bool { kind == "new" }
+
+    /// Whether the phone draws this tab: a kind it knows. Nas may add kinds; a client leaves those out.
+    var isShown: Bool { isWeb || isFile || isTerminal || isNew }
+
+    /// Whether a terminal tab's shell has ended.
+    var isGone: Bool { state == "gone" }
 }
 
-/// GET /web/tree: every workspace and tab, with the revision a client compares to know it is behind. Nas's `favorites` list and
-/// per-tab `favorite` flag are not decoded (favorites are gone from the product); the decoder ignores them, present or absent.
+/// One row at the top of a workspace's pinned tabs: a tab, or a folder with the tabs in it.
+enum WebEntry: Hashable, Identifiable, Sendable {
+    case tab(WebTab)
+    case folder(WebFolder, [WebTab])
+
+    var id: String {
+        switch self {
+        case .tab(let tab): tab.id
+        case .folder(let folder, _): folder.id
+        }
+    }
+
+    /// Its place in the one order pinned root tabs and folders share.
+    var order: Int {
+        switch self {
+        case .tab(let tab): tab.order
+        case .folder(let folder, _): folder.order
+        }
+    }
+
+    /// The tabs it stands for, in order.
+    var tabs: [WebTab] {
+        switch self {
+        case .tab(let tab): [tab]
+        case .folder(_, let tabs): tabs
+        }
+    }
+}
+
+/// GET /web/tree?v=4: every workspace, folder and tab, with the revision a client compares to know it is behind. Nas's
+/// `favorites` list and per-tab `favorite` flag are not decoded (favorites are gone from the product).
+///
+/// A workspace has two tiers. The pinned tier is its pinned root tabs and its folders in one order (`pinnedEntries`); a
+/// folder's tabs are all pinned and ordered among themselves. The temporary tier is the unpinned root tabs (`temporary`).
 struct WebTree: Decodable, Sendable, Hashable {
     let rev: Int
     let workspaces: [WebWorkspace]
+    let folders: [WebFolder]
     let tabs: [WebTab]
 
-    /// Ankur's own spaces, in Nas's order.
+    /// The owner's own spaces, in Nas's order.
     var spaces: [WebWorkspace] { workspaces.filter { !$0.isAgent } }
 
     /// The agents' workspaces that hold a tab now.
     var agentSpaces: [WebWorkspace] { workspaces.filter { $0.isAgent && $0.live == true } }
 
-    /// The tabs of a workspace that are pinned, in order.
-    func pinned(in workspace: String) -> [WebTab] {
-        tabs.filter { $0.isWeb && $0.workspaceId == workspace && $0.pinned }.sorted { $0.order < $1.order }
+    /// The tabs of folder `id`, in order.
+    func tabs(inFolder id: String) -> [WebTab] {
+        tabs.filter { $0.isShown && $0.folderId == id }.sorted { $0.order < $1.order }
     }
 
-    /// The tabs of a workspace that are not pinned, in order.
-    func unpinned(in workspace: String) -> [WebTab] {
-        tabs.filter { $0.isWeb && $0.workspaceId == workspace && !$0.pinned }.sorted { $0.order < $1.order }
+    /// The pinned tier of a workspace: its pinned root tabs and its folders, merged by their one order.
+    func pinnedEntries(in workspace: String) -> [WebEntry] {
+        let roots = tabs.filter { $0.isShown && $0.workspaceId == workspace && $0.folderId == nil && $0.pinned }.map(WebEntry.tab)
+        let groups = folders.filter { $0.workspaceId == workspace }.map { WebEntry.folder($0, tabs(inFolder: $0.id)) }
+        return (roots + groups).sorted { $0.order < $1.order }
+    }
+
+    /// The temporary tier of a workspace: its unpinned root tabs, in order.
+    func temporary(in workspace: String) -> [WebTab] {
+        tabs.filter { $0.isShown && $0.workspaceId == workspace && $0.folderId == nil && !$0.pinned }.sorted { $0.order < $1.order }
+    }
+
+    /// Every tab `area` shows, of every kind, in the order it lists them: a workspace's pinned tier (a folder's tabs where
+    /// the folder stands) then its temporary tabs; the agents' tabs by their workspace's order.
+    func shown(in area: WebArea) -> [WebTab] {
+        switch area {
+        case .workspace(let id): pinnedEntries(in: id).flatMap(\.tabs) + temporary(in: id)
+        case .agents: agentSpaces.flatMap { temporary(in: $0.id) }
+        }
     }
 
     /// What a blank tab in `workspace` offers: the workspace's pinned tabs, then the ones opened most recently, `limit` at most,
@@ -179,17 +331,13 @@ struct WebTree: Decodable, Sendable, Hashable {
         let pages = tabs.filter { $0.isWeb && $0.workspaceId == workspace && $0.id != tab && !$0.isBlank }
         let recent = pages.filter { !$0.pinned }
             .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
-        return WebBlankPage(pinned: pages.filter(\.pinned).sorted { $0.order < $1.order }, recent: Array(recent.prefix(limit)))
+        let pinned = pinnedEntries(in: workspace).flatMap(\.tabs).filter { tab in pages.contains { $0.id == tab.id } }
+        return WebBlankPage(pinned: pinned, recent: Array(recent.prefix(limit)))
     }
 
-    /// The tabs `area` holds in the order its strip is swiped: a workspace's pinned tabs then its unpinned ones; the agents'
-    /// live tabs by their workspace's order.
-    func strip(of area: WebArea) -> [WebTab] {
-        switch area {
-        case .workspace(let id): pinned(in: id) + unpinned(in: id)
-        case .agents: agentSpaces.flatMap { unpinned(in: $0.id) }
-        }
-    }
+    /// The pages `area` holds in the order its strip is swiped: the web tabs of `shown(in:)` and the tabs that show nothing
+    /// yet. Files and terminals open in their own viewers and are not pages of the strip.
+    func strip(of area: WebArea) -> [WebTab] { shown(in: area).filter { $0.isWeb || $0.isNew } }
 
     /// The tab `step` places from tab `id` in `area`'s strip (1 is the next, -1 the one before); nil at either end, where the
     /// strip stops rather than wraps.
@@ -205,7 +353,7 @@ struct WebTree: Decodable, Sendable, Hashable {
     }
 }
 
-/// What the browser popover shows: one of Ankur's workspaces, or the agents' live tabs (system-owned, never pinned or moved).
+/// What the workspace popover shows: one of the owner's workspaces, or the agents' live tabs (system-owned, never pinned or moved).
 enum WebArea: Hashable, Sendable, Identifiable {
     case workspace(String)
     case agents
@@ -239,13 +387,15 @@ struct WebTabCreate: Encodable, Sendable {
     let url: String
     /// Makes the tab pinned, its pin the address.
     var pinned: Bool?
+    /// The folder it is made in, where Nas makes it pinned.
+    var folderId: String?
     /// Seeds the title, for a tab that comes back after an undo.
     var title: String?
     /// The tab it lands after in its partition; `""` is first. Nil lands it last.
     var after: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, url, title, after, pinned
+        case id, url, title, after, pinned, folderId
         case where_ = "where"
     }
 }
@@ -273,7 +423,9 @@ struct WebDeletion: Equatable, Sendable, Identifiable {
     let url: String
     let title: String
     let pinned: Bool
-    /// The tab it followed in its partition (`""` when it was first), so it comes back to its place.
+    /// The folder it was in.
+    let folder: String?
+    /// The tab or folder it followed among its siblings (`""` when it was first), so it comes back to its place.
     let after: String?
 }
 
@@ -282,6 +434,59 @@ struct WebTabPatch: Codable, Sendable, Equatable {
     var pinned: Bool?
     /// The bookmark of a pinned tab; changes nothing else and loads nothing.
     var pinnedUrl: String?
+    /// The bookmark of a pinned file tab, and of a pinned terminal tab.
+    var pinnedPath: String?
+    var pinnedCwd: String?
+    /// The folder the tab moves into; `""` is the top of its workspace.
+    var folderId: String?
+    /// The workspace a page moves to.
+    var workspaceId: String?
+    /// Where a file tab is now; sent with `device`, it changes no revision.
+    var path: String?
+    /// The device that writes `path`.
+    var device: String?
+    /// Sent alone and true: a pinned file or terminal tab returns to its pin.
+    var home: Bool?
+    /// The sibling it lands after in the list it is in or moves to; `""` is first.
+    var after: String?
+}
+
+/// Body of POST /web/workspaces/:id/tabs for a tab the box owns: a file tab at `path`, a terminal whose shell starts in
+/// `cwd` (the home when nil), or a tab that shows nothing yet.
+struct WebBoxTabCreate: Encodable, Sendable {
+    /// `file`, `terminal` or `new`.
+    let kind: String
+    var path: String?
+    var cwd: String?
+    var pinned: Bool?
+    var folderId: String?
+    /// The tab it lands after; `""` is first, nil last.
+    var after: String?
+}
+
+/// Body of POST /web/tabs/:id/become: what a tab that shows nothing yet turns into.
+struct WebBecome: Encodable, Sendable {
+    /// `web`, `file` or `terminal`.
+    let kind: String
+    var url: String?
+    /// `local` for a page on this device.
+    var where_: String?
+    var path: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, url, path
+        case where_ = "where"
+    }
+}
+
+/// Body of POST /web/workspaces/:id/folders and PATCH /web/folders/:id: a name.
+struct WebFolderName: Encodable, Sendable {
+    let name: String
+}
+
+/// Body of PATCH /web/folders/:id that moves the folder: the pinned tab or folder it lands after, `""` for first.
+struct WebFolderPlace: Encodable, Sendable {
+    let after: String
 }
 
 /// Body of POST /web/workspaces and PATCH /web/workspaces/:id: a name.

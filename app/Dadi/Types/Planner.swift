@@ -1,6 +1,6 @@
 import Foundation
 
-/// Ankur's answer to a plan, as Yaad holds it; nil until he has answered.
+/// The owner's answer to a plan, as Yaad holds it; nil until he has answered.
 enum Rsvp: String, Codable, Sendable, Hashable {
     case yes, no
 }
@@ -38,7 +38,7 @@ struct Plan: Decodable, Sendable, Hashable, Identifiable {
     let endAt: Date?
     let allDay: Bool
     let timeZone: String?
-    /// Whether Ankur was there; nil until he says.
+    /// Whether the owner was there; nil until he says.
     let attended: Bool?
     let place: PlanPlace?
     let hub: Hub?
@@ -48,12 +48,12 @@ struct Plan: Decodable, Sendable, Hashable, Identifiable {
 
     var declined: Bool { rsvp == .no }
 
-    /// This plan with Ankur's attendance answer set or cleared.
+    /// This plan with the owner's attendance answer set or cleared.
     func answered(attended: Bool?) -> Plan {
         Plan(id: id, title: title, body: body, rsvp: rsvp, startAt: startAt, endAt: endAt, allDay: allDay, timeZone: timeZone, attended: attended, place: place, hub: hub, owner: owner, notes: notes)
     }
 
-    /// This plan with whether Ankur is going set or cleared.
+    /// This plan with whether the owner is going set or cleared.
     func answered(rsvp: Rsvp?) -> Plan {
         Plan(id: id, title: title, body: body, rsvp: rsvp, startAt: startAt, endAt: endAt, allDay: allDay, timeZone: timeZone, attended: attended, place: place, hub: hub, owner: owner, notes: notes)
     }
@@ -110,7 +110,7 @@ struct TasksQuery: Encodable, Sendable {
     static let someday = TasksQuery(on: nil, someday: true)
 }
 
-/// Body of PUT /planner/tasks/done: Ankur ticks a task or takes the tick back.
+/// Body of PUT /planner/tasks/done: the owner ticks a task or takes the tick back.
 struct TaskDoneRequest: Encodable, Sendable {
     let taskId: String
     let done: Bool
@@ -122,7 +122,7 @@ struct TaskDoneResponse: Decodable, Sendable {
     let done: Bool
 }
 
-/// Body of PUT /planner/plans/attended: whether Ankur was at a plan, or null to clear it.
+/// Body of PUT /planner/plans/attended: whether the owner was at a plan, or null to clear it.
 struct AttendedRequest: Encodable, Sendable {
     let planId: String
     let attended: Bool?
@@ -144,7 +144,7 @@ struct AttendedResponse: Decodable, Sendable {
     let attended: Bool?
 }
 
-/// Body of PUT /planner/plans/rsvp: whether Ankur is going to a plan, or null to clear it.
+/// Body of PUT /planner/plans/rsvp: whether the owner is going to a plan, or null to clear it.
 struct RsvpRequest: Encodable, Sendable {
     let planId: String
     let rsvp: Rsvp?

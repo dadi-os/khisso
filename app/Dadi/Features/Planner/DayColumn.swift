@@ -68,7 +68,7 @@ struct DayColumn: View {
 }
 
 /// Needle is the current time across today's page: a 2 pt accent line. It is the one thing on the timeline VoiceOver hears
-/// about now and next ("Now, 1:05 PM. Study block until 2:05 PM. Next, CSE 335 lab at 2:30 PM").
+/// about now and next ("Now, 1:05 PM. Study block until 2:05 PM. Next, CS 104 lab at 2:30 PM").
 struct Needle: View {
     /// What VoiceOver says for it.
     let words: String

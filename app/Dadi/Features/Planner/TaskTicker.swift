@@ -8,7 +8,7 @@ final class TaskTicker {
     /// Saves a task's done flag.
     typealias Write = @Sendable (_ id: String, _ done: Bool) async throws -> Void
 
-    /// One tick: what Ankur set, whether Yaad has saved it, and whether the row has left for its new group.
+    /// One tick: what the owner set, whether Yaad has saved it, and whether the row has left for its new group.
     struct Mark: Equatable {
         var done: Bool
         var confirmed = false
@@ -33,7 +33,7 @@ final class TaskTicker {
         self.write = write
     }
 
-    /// `tasks` with Ankur's ticks over them.
+    /// `tasks` with the owner's ticks over them.
     func shown(_ tasks: [PlanTask]) -> [PlanTask] {
         tasks.map { task in marks[task.id].map { task.marked(done: $0.done) } ?? task }
     }
@@ -43,7 +43,7 @@ final class TaskTicker {
         tasks.map { task in marks[task.id].map { task.marked(done: $0.placed ? $0.done : !$0.done) } ?? task }
     }
 
-    /// Whether `task` reads done, with Ankur's unsaved tick over it.
+    /// Whether `task` reads done, with the owner's unsaved tick over it.
     func isDone(_ task: PlanTask) -> Bool {
         marks[task.id]?.done ?? task.done
     }

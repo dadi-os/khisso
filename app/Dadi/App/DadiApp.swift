@@ -32,7 +32,14 @@ struct DadiApp: App {
         let relay = WatchRelay(connection: connection)
         relay.activate()
         _relay = State(initialValue: relay)
-        UITabBarItem.appearance().badgeColor = UIColor(Color.sageDeep)
+        let item = UITabBarItemAppearance()
+        for state in [item.normal, item.selected] { state.badgeBackgroundColor = UIColor(Color.sageDeep) }
+        let bar = UITabBarAppearance()
+        (bar.stackedLayoutAppearance, bar.inlineLayoutAppearance, bar.compactInlineLayoutAppearance) = (item, item, item)
+        (UITabBar.appearance().standardAppearance, UITabBar.appearance().scrollEdgeAppearance) = (bar, bar)
+        #if DEBUG && targetEnvironment(simulator)
+        LandingLog.startIfAsked()
+        #endif
     }
 
     /// Home as the connection allows: the full-screen connecting view until the first connection, then Home, which stays on screen

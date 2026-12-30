@@ -9,8 +9,8 @@ extension WebStore {
     /// back before the next read.
     func deliver(_ change: WebChange) async throws {
         switch change {
-        case .create(let id, let workspace, let url, let title, let after, let pinned):
-            let made = try await nas.createLocalTab(in: workspace, id: id, url: url, title: title, after: after, pinned: pinned)
+        case .create(let id, let workspace, let url, let title, let after, let pinned, let folder):
+            let made = try await nas.createLocalTab(in: workspace, id: id, url: url, title: title, after: after, pinned: pinned, folder: folder)
             serve(servedTree?.with(tab: made))
         case .newWorkspace(let id, let name):
             let made = try await nas.createWorkspace(name: name)
@@ -19,8 +19,8 @@ extension WebStore {
             try await nas.removeTab(id)
             serve(servedTree?.applying([change]))
         case .patch(let id, let patch):
-            try await nas.setTab(id, patch)
-            serve(servedTree?.applying([change]))
+            let answered = try await nas.setTab(id, patch)
+            serve(servedTree?.applying([change]).with(tab: answered))
         case .local(let id, let report):
             _ = try await nas.reportLocal(id, report)
             serve(servedTree?.applying([change]))
@@ -71,8 +71,13 @@ extension WebStore {
         return tree?.tabs.first { $0.id == id }
     }
 
-    /// Pins or unpins `tab`; a pinned page that is loaded is pinned at the address it is on. A shake takes it back.
+    /// Pins or unpins `tab`; a pinned page that is loaded is pinned at the address it is on. A shake takes it back. A file
+    /// or terminal tab is the box's, so its pin waits for the box (``pin(_:_:)``).
     func setPinned(_ tab: WebTab, _ pinned: Bool) {
+        guard tab.isWeb else {
+            Task { await pin(tab, pinned) }
+            return
+        }
         let before = current(tab)
         let live = pinned ? pages[tab.id]?.state.url?.absoluteString : nil
         let patch = WebTabPatch(pinned: pinned, pinnedUrl: live.flatMap { Self.pinnable($0) ? $0 : nil })
@@ -159,8 +164,13 @@ extension WebStore {
         pages[id] = nil
     }
 
-    /// Deletes a pointer: it leaves at once and the delete reaches Nas through the outbox. A shake brings it back.
+    /// Deletes a pointer: it leaves at once and the delete reaches Nas through the outbox. A shake brings it back. A tab
+    /// the box owns waits for the box (``deleteBoxTab(_:)``).
     func delete(_ tab: WebTab) {
+        guard tab.isWeb else {
+            Task { await deleteBoxTab(tab) }
+            return
+        }
         guard let gone = remove(tab) else { return }
         /// The id the tab has now, which changes when an undo has to make it again.
         var held = gone.tabId
@@ -172,26 +182,32 @@ extension WebStore {
         }
     }
 
-    /// Takes `tab` out, answering what it takes to make it again; nil before the tree is read.
-    private func remove(_ tab: WebTab) -> WebDeletion? {
-        guard let tree else { return nil }
-        let siblings = tree.tabs.filter { $0.workspaceId == tab.workspaceId && $0.pinned == tab.pinned }.sorted { $0.order < $1.order }
-        let at = siblings.firstIndex { $0.id == tab.id } ?? 0
-        let gone = WebDeletion(tabId: tab.id, workspaceId: tab.workspaceId, url: tab.startAddress ?? tab.url ?? "about:blank", title: tab.heading, pinned: tab.pinned, after: at > 0 ? siblings[at - 1].id : "")
+    /// Takes `tab` out for good: its page is let go and the delete goes through the outbox.
+    func discard(_ tab: WebTab) {
         drop(tab.id)
         reporting[tab.id]?.cancel()
         reporting[tab.id] = nil
         outbox.enqueue(.delete(id: tab.id))
+    }
+
+    /// Takes `tab` out, answering what it takes to make it again; nil before the tree is read.
+    private func remove(_ tab: WebTab) -> WebDeletion? {
+        guard let tree else { return nil }
+        let siblings = tree.tabs.filter { $0.workspaceId == tab.workspaceId && $0.folderId == tab.folderId && $0.pinned == tab.pinned }.sorted { $0.order < $1.order }
+        let at = siblings.firstIndex { $0.id == tab.id } ?? 0
+        let gone = WebDeletion(tabId: tab.id, workspaceId: tab.workspaceId, url: tab.startAddress ?? tab.url ?? "about:blank", title: tab.title ?? "", pinned: tab.pinned, folder: tab.folderId, after: at > 0 ? siblings[at - 1].id : "")
+        discard(tab)
         return gone
     }
 
     /// Brings a deleted tab back and answers its id: a delete still waiting is taken back, else the tab is made again where it
-    /// was (pinned again when it was).
+    /// was (pinned again when it was, and in the folder it was in while that folder is still there).
     private func restore(_ gone: WebDeletion) -> String {
         if outbox.cancelDelete(gone.tabId) { return gone.tabId }
         let after = gone.after.flatMap { prior in prior.isEmpty || tree?.tabs.contains(where: { $0.id == prior }) == true ? prior : nil }
         let id = WebTab.mintId()
-        outbox.enqueue(.create(id: id, workspace: gone.workspaceId, url: gone.url, title: gone.title, after: after, pinned: gone.pinned))
+        let folder = gone.folder.flatMap { held in tree?.folders.contains { $0.id == held } == true ? held : nil }
+        outbox.enqueue(.create(id: id, workspace: gone.workspaceId, url: gone.url, title: gone.title, after: gone.folder == folder ? after : nil, pinned: gone.pinned, folder: folder))
         return id
     }
 

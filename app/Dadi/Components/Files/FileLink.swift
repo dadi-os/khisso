@@ -3,8 +3,8 @@ import Foundation
 /// A link to a file or folder on the box, as messages carry them: `file://` followed by the absolute path, each segment
 /// percent-encoded and a trailing slash on a folder, the same as thaali writes and reads.
 struct FileLink: Hashable, Identifiable {
-    /// The dadi home: the root of the box's files and of every link.
-    static let home = "/var/home/dadi"
+    /// The owner's home on the box (`/var/home/ankur`, Nas's `DADI_OWNER_HOME`): the root of the box's files and of every link.
+    static let home = "/var/home/ankur"
 
     static let scheme = "file://"
 
@@ -12,6 +12,8 @@ struct FileLink: Hashable, Identifiable {
     let path: String
     /// True when the link points at a folder.
     let folder: Bool
+    /// The lines of the file the link points at (`#L40` or `#L40-L52`, as thaali writes them); nil for the whole file.
+    var lines: ClosedRange<Int>?
 
     var id: String { path }
 
@@ -21,7 +23,8 @@ struct FileLink: Hashable, Identifiable {
     /// The link target: `file://` and the encoded path.
     var href: String {
         let encoded = path.split(separator: "/", omittingEmptySubsequences: false).map { Self.encode(String($0)) }.joined(separator: "/")
-        return Self.scheme + encoded + (folder && !encoded.hasSuffix("/") ? "/" : "")
+        let anchor = lines.map { $0.lowerBound == $0.upperBound ? "#L\($0.lowerBound)" : "#L\($0.lowerBound)-L\($0.upperBound)" } ?? ""
+        return Self.scheme + encoded + (folder && !encoded.hasSuffix("/") ? "/" : "") + anchor
     }
 
     /// The Markdown a message carries: the name as the text, brackets escaped, and `href` as the target.
@@ -36,11 +39,20 @@ struct FileLink: Hashable, Identifiable {
 
     /// Reads a link target as `href` writes it; nil for anything that is not an absolute `file://` path or that climbs with `.` or `..`.
     init?(href: String) {
-        guard href.hasPrefix(Self.scheme + "/"), let decoded = String(href.dropFirst(Self.scheme.count)).removingPercentEncoding else { return nil }
+        let parts = href.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+        guard href.hasPrefix(Self.scheme + "/"), let decoded = String(parts[0].dropFirst(Self.scheme.count)).removingPercentEncoding else { return nil }
         let segments = decoded.split(separator: "/", omittingEmptySubsequences: false).enumerated().filter { $0.offset == 0 || !$0.element.isEmpty }.map(\.element)
         guard !segments.contains(where: { $0 == ".." || $0 == "." }) else { return nil }
         let joined = segments.joined(separator: "/")
         self.init(path: joined.isEmpty ? "/" : joined, folder: decoded.hasSuffix("/"))
+        if parts.count > 1, !folder { lines = Self.lines(String(parts[1])) }
+    }
+
+    /// The lines an anchor names: `L40` is line 40, `L40-L52` lines 40 to 52; nil for anything else.
+    static func lines(_ anchor: String) -> ClosedRange<Int>? {
+        let ends = anchor.split(separator: "-").map { $0.hasPrefix("L") ? Int($0.dropFirst()) : nil }
+        guard (1...2).contains(ends.count), let from = ends[0], from > 0, let to = ends.last ?? from, to >= from else { return nil }
+        return from...to
     }
 
     /// `text` with a line per link ahead of it, the way a message opens with its files, so the links draw as the

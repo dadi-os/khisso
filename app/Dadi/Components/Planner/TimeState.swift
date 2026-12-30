@@ -52,7 +52,7 @@ enum PlanTime {
         }
     }
 
-    /// The status with what Ankur said after it ended: "Ended 8h ago · Attended".
+    /// The status with what the owner said after it ended: "Ended 8h ago · Attended".
     static func situation(_ plan: Plan, now: Date, state: TimeState, calendar: Calendar = .current) -> String {
         [status(plan, now: now, state: state, calendar: calendar), state == .past ? plan.attendedLabel : nil].compactMap { $0 }.joined(separator: " · ")
     }

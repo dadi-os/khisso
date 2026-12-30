@@ -71,11 +71,17 @@ final class StubProtocol: URLProtocol {
                 return
             }
         }
+        // A path under a folder named `unreachable` is the box not answering.
+        if host == "nas.dadi", url.absoluteString.contains("unreachable") {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
         if host == "chaavi.dadi", Fixtures.vaultMode == "hang", path == "/v1/items" { return }
         if host == "ghar.dadi", Fixtures.gharMode == "hang", path == "/devices" { return }
         if host == "yaad.dadi", Fixtures.plannerMode == "hang", path.hasPrefix("/planner") { return }
         let body: Any? = streaming ? nil : Fixtures.response(host: host, method: request.httpMethod ?? "GET", path: path, body: request.httpMethod == "GET" ? queryItems(url) : bodyData())
-        let status = body == nil && !streaming ? 404 : 200
+        let refusal = body as? StubRefusal
+        let status = refusal?.status ?? (body == nil && !streaming ? 404 : 200)
         let sent = request.httpMethod == "GET" ? "" : " \(String(decoding: (try? JSONSerialization.data(withJSONObject: bodyData())) ?? Data(), as: UTF8.self))"
         let line = "\(request.httpMethod ?? "") \(host)\(path)\(sent) -> \(status)\n"
         if let handle = FileHandle(forWritingAtPath: "\(shotsDir)/requests.log") { handle.seekToEndOfFile(); handle.write(Data(line.utf8)); handle.closeFile() }
@@ -85,7 +91,8 @@ final class StubProtocol: URLProtocol {
             client?.urlProtocol(self, didLoad: Data(": ok\n\n".utf8))
             return
         }
-        let data = body.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data(#"{"error":{"type":"not_found","message":"no fixture"}}"#.utf8)
+        let refused = refusal.map { Data(#"{"error":{"type":"\#($0.type)","message":"\#($0.message)"}}"#.utf8) }
+        let data = refused ?? body as? Data ?? body.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data(#"{"error":{"type":"not_found","message":"no fixture"}}"#.utf8)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
     }

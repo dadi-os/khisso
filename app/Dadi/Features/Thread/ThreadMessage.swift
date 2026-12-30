@@ -1,135 +1,105 @@
 import SwiftUI
 
-/// One message in a thread: Ankur's words in a soft sage bubble, opening with the box links and the quote they carry, with
-/// its time under it; or the agent's text running the full width as markdown, opened by its time (on a fading line, midway
-/// from the agent message before it: ThreadSpacing). No names: it is a 1:1 chat. Holding either lifts it in place on its
-/// card with its actions (a HoldCell).
-struct ThreadMessage: View {
-    let message: DurableMessage
-    /// How an agent message opens (its time, alone or on the separator line); nil for Ankur's bubbles.
-    var opening: ThreadSpacing.Opening?
-    /// The thread search's words while it is open, empty otherwise; matches are washed in the text.
+/// One message in a thread, drawn from its row: the owner's words in a soft sage bubble, opening with the box links and the
+/// quote they carry, with its time under it; or the agent's text running the full width, opened by its time (on a fading
+/// line after another agent message: ``ThreadSpacing``). Both draw their words with ``MessageText``. No names: it is a
+/// 1:1 chat. Holding a message lifts it with Copy, Copy as Markdown, Reply, Share and, for the agent's, Show activity.
+/// While the thread is searched the words looked for are washed in sage, more strongly in the current match.
+struct ThreadMessage: View, Equatable {
+    let row: ThreadRow.Message
+    /// The thread's search words, and whether this message is the match the search is on.
     var query = ""
-    /// Whether this message holds the search's current match, which is washed more strongly.
-    var current = false
-    /// Scrolls to the message a tapped reply quote led to.
-    let reveal: (String) -> Void
-    /// Quotes this message in the composer.
-    let reply: () -> Void
-    /// Opens the agent's sheet, where its activity is.
-    let details: () -> Void
+    /// The match the search is on, when it is in this message.
+    var current: FindMatch?
+    /// Goes to the message a tapped quote was taken from.
+    var reveal: (String) -> Void = { _ in }
+    /// Quotes this message over the composer.
+    var reply: () -> Void = {}
+    /// Opens the agent's activity.
+    var details: () -> Void = {}
+    /// Set for the message on its way to Hath: quieter while it goes; when it failed, why, with Retry and Edit under it.
+    var outgoing: Outgoing?
 
-    /// How far the card a hold raises under an agent message reaches past its text.
-    private static let liftMargin = Spacing.x3
+    /// How a message not yet in the thread stands.
+    struct Outgoing: Equatable {
+        /// Why it was not sent; nil while it is on its way.
+        let failure: String?
+        let retry: () -> Void
+        let edit: () -> Void
 
-    /// What holding a message offers.
+        /// Equal on what it draws.
+        nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.failure == rhs.failure }
+    }
+
+    /// Equal on what it draws.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row && lhs.outgoing == rhs.outgoing && lhs.query == rhs.query && lhs.current == rhs.current
+    }
+
+    @Environment(\.linkMenu) private var linkMenu
+
+    /// The hold menu's sections.
     private var actions: [[HoldItem]] {
-        let content = message.content
+        let content = row.message.content
         return [
             [
                 HoldItem(title: "Copy", symbol: "doc.on.doc") { UIPasteboard.general.string = plainText(content); Health.shared.say("Copied") },
                 HoldItem(title: "Copy as Markdown", symbol: "doc.on.doc.fill") { UIPasteboard.general.string = content; Health.shared.say("Copied") },
             ],
             [HoldItem(title: "Reply", symbol: "arrowshape.turn.up.left", perform: reply), .share([content])],
-            message.fromUser ? [] : [HoldItem(title: "Show activity", symbol: "clock.arrow.circlepath", perform: details)],
+            row.message.fromUser ? [] : [HoldItem(title: "Show activity", symbol: "clock.arrow.circlepath", perform: details)],
         ]
     }
 
-    @ViewBuilder
     var body: some View {
-        if message.fromUser {
-            let parts = ReplyQuote(message.content)
-            let opening = FileLink.leading(in: parts.body)
+        if row.message.fromUser {
             VStack(alignment: .trailing, spacing: Spacing.x1) {
-                if !opening.links.isEmpty || parts.quote != nil || !opening.rest.isEmpty {
-                    HoldCell(corner: Radius.panel, hugs: true, menu: actions) {
-                    VStack(alignment: .leading, spacing: Spacing.x2) {
-                        if !opening.links.isEmpty {
-                            VStack(alignment: .leading, spacing: Spacing.x1) {
-                                ForEach(Array(opening.links.enumerated()), id: \.offset) { _, link in
-                                    FileLinkView(link: link, ink: .sageText) { Text(link.name).font(.body) }
-                                }
-                            }
-                        }
-                        if let quote = parts.quote {
-                            ReplyQuoteBlock(text: quote, onBubble: true) { reveal(quote) }
-                        }
-                        if !opening.rest.isEmpty {
-                            Text(ThreadMessage.marked(InlineMarkdown.attributed(opening.rest), query, current))
-                                .font(.body)
-                                .foregroundStyle(.ink)
-                                .tint(.sageText)
-                        }
+                HoldCell(corner: Radius.panel, hugs: true, menu: outgoing == nil ? actions : [], spotMenu: linkMenu) {
+                VStack(alignment: .leading, spacing: Spacing.x2) {
+                    ForEach(row.links) { link in
+                        FileLinkView(link: link) { Text(link.name).font(.body) }
                     }
-                    .padding(.horizontal, Spacing.x4)
-                    .padding(.vertical, Spacing.x3)
-                    .background(Color.sage.opacity(0.24), in: .rect(cornerRadius: Radius.panel, style: .continuous))
-                    }
+                    if let quote = row.quote { ReplyQuoteBlock(text: quote, onBubble: true) { reveal(quote) } }
+                    if !row.blocks.isEmpty { MessageText(blocks: row.blocks, query: query, current: current) }
                 }
-                time(message)
+                .padding(.horizontal, Spacing.x4)
+                .padding(.vertical, Spacing.x3)
+                .background(Color.sage.opacity(0.24), in: .rect(cornerRadius: Radius.panel, style: .continuous))
+                }
+                .opacity(outgoing != nil && outgoing?.failure == nil ? 0.6 : 1)
+                if let failure = outgoing?.failure {
+                    Text("Not sent: \(failure)").font(.caption).foregroundStyle(.lateInk).multilineTextAlignment(.trailing)
+                    HStack(spacing: Spacing.x2) {
+                        Button("Edit") { outgoing?.edit() }.buttonStyle(.glass)
+                        Button("Retry") { outgoing?.retry() }.buttonStyle(.glass)
+                    }
+                    .font(.footnote.weight(.medium))
+                } else if outgoing == nil {
+                    time
+                }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, 56)
         } else {
-            VStack(alignment: .leading, spacing: opening.map { if case .line(let gap) = $0 { gap } else { ThreadSpacing.gap } } ?? 0) {
-                if let opening { head(opening) }
-                // The card a hold raises sits a little outside the text, so the lifted message has a margin.
-                HoldCell(menu: actions) {
-                    Group {
-                        if searched { Text(ThreadMessage.marked(Self.searchable(message.content), query, current)).font(.body).foregroundStyle(.ink) }
-                        else { AgentMarkdown(source: message.content, selectable: false) }
+            VStack(alignment: .leading, spacing: row.above) {
+                HStack(spacing: Spacing.x2) {
+                    time.fixedSize()
+                    if case .line = row.opening {
+                        LinearGradient(colors: [.threadLine, .threadLine.opacity(0)], startPoint: .leading, endPoint: UnitPoint(x: 0.85, y: 0.5))
+                            .frame(maxWidth: ThreadSpacing.lineLength)
+                            .frame(height: 1)
+                            .accessibilityHidden(true)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Self.liftMargin)
-                    .padding(.vertical, Self.liftMargin / 2)
                 }
-                .padding(.horizontal, -Self.liftMargin)
-                .padding(.vertical, -Self.liftMargin / 2)
+                HoldCell(menu: actions, spotMenu: linkMenu) { MessageText(blocks: row.blocks, query: query, current: current).frame(maxWidth: .infinity, alignment: .leading) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    /// Whether the open search finds its words in this message, which then draws its text with the matches washed.
-    private var searched: Bool {
-        !query.isEmpty && plainText(message.content).range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-    }
-
-    /// The agent's markdown as styled text that keeps its line breaks, for washing matches in (MarkdownView has no way to mark
-    /// a range): bold, italics, code and links stay; lists and tables read as their source lines while the search is open.
-    static func searchable(_ markdown: String) -> AttributedString {
-        (try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(markdown)
-    }
-
-    /// `text` with every occurrence of `query` washed in sage, more strongly in the current match.
-    static func marked(_ text: AttributedString, _ query: String, _ current: Bool) -> AttributedString {
-        guard !query.isEmpty else { return text }
-        var out = text
-        var from = out.startIndex
-        while from < out.endIndex, let found = out[from...].range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) {
-            out[found].backgroundColor = Color.sage.opacity(current ? 0.55 : 0.28)
-            from = found.upperBound
-        }
-        return out
-    }
-
-    /// What opens an agent message: its time, and after another agent message a 1 pt line fading out to the right of it.
-    private func head(_ opening: ThreadSpacing.Opening) -> some View {
-        HStack(spacing: Spacing.x2) {
-            time(message).fixedSize()
-            if case .line = opening {
-                LinearGradient(colors: [.threadLine, .threadLine.opacity(0)], startPoint: .leading, endPoint: UnitPoint(x: 0.85, y: 0.5))
-                    .frame(maxWidth: ThreadSpacing.lineLength)
-                    .frame(height: 1)
-                    .accessibilityHidden(true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// A message's time, under Ankur's bubble and opening the agent's message; the day is the day mark's.
-    private func time(_ message: DurableMessage) -> some View {
-        Text(message.createdAt, format: .dateTime.hour().minute())
+    /// The message's time, under the owner's bubble and opening the agent's message; the day is the day mark's.
+    private var time: some View {
+        Text(row.message.createdAt, format: .dateTime.hour().minute())
             .font(.caption)
             .foregroundStyle(.inkMuted)
     }

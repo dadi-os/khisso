@@ -110,7 +110,7 @@ enum TaskLogic {
     }
 
     /// The course a task row names after its status, or nil when the title already says it: a title that starts
-    /// with the hub's course code ("IBIO 150 — …" under "IBIO 150 class") or contains the hub's whole title.
+    /// with the hub's course code ("BIO 150 — …" under "BIO 150 class") or contains the hub's whole title.
     static func courseLabel(_ task: PlanTask) -> String? {
         guard let hub = task.hub?.title.trimmingCharacters(in: .whitespaces) else { return nil }
         let code = hub.replacingOccurrences(of: #"\s+(class|course|lecture|lab|section)$"#, with: "", options: [.regularExpression, .caseInsensitive])
@@ -120,7 +120,7 @@ enum TaskLogic {
     }
 
     /// The one meta line under a task's title: its status with the course when the title does not name it
-    /// ("Past due by 12 days · IBIO 150").
+    /// ("Past due by 12 days · BIO 150").
     static func meta(_ task: PlanTask, now: Date, calendar: Calendar = .current) -> String? {
         let status = PlanTime.taskStatus(task, now: now, calendar: calendar)
         if status.tone == .none { return courseLabel(task) }

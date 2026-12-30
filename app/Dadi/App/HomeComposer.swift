@@ -42,9 +42,6 @@ struct HomeComposer: View {
                  placeholder: placeholder, brief: thread == nil ? placeholder : "Message\u{2026}", mark: thread == nil, working: routing,
                  busy: thread?.draft.sending ?? routing, enabled: online, focusing: draft?.focusing ?? $router.composing) {
             if let thread {
-                if let message = thread.draft.sendError {
-                    ProblemLabel(message).transition(.opacity)
-                }
                 if let quote = thread.draft.quote {
                     QuoteCard(message: quote, author: quote.fromUser ? "You" : thread.name) {
                         withAnimation(Motion.snap) { thread.draft.quote = nil }
@@ -63,7 +60,6 @@ struct HomeComposer: View {
             if let thread { thread.draft.send(threads: threads, files: fileStore, to: thread.id) } else { sendToRouter() }
         }
         .dadiAnimation(Motion.snap, value: thread?.draft.quote)
-        .dadiAnimation(Motion.snap, value: thread?.draft.sendError)
         .dadiAnimation(Motion.snap, value: router.sendError)
     }
 

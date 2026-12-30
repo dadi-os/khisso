@@ -32,8 +32,9 @@ struct CharterRow: View, Equatable {
                     Text(Self.size(charter)).font(.caption).foregroundStyle(.inkMuted).monospacedDigit()
                 }
             } content: {
-                AgentProse(key: "charter/\(agentId)", source: charter)
+                MessageText(blocks: MessageCache.shared.parsed("charter/\(agentId)", charter), compact: true)
             }
+            .task(id: charter) { await MessageCache.shared.prepare([.init(key: "charter/\(agentId)", source: charter)]) }
         }
     }
 

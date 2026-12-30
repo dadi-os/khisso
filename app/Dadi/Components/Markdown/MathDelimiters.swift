@@ -1,12 +1,13 @@
 import Foundation
 
-/// Which math a message holds, by thaali's rule (`src/shared/lib/content/math.ts`),
+/// Which math a message holds, after thaali's rule (`src/shared/lib/content/math.ts`),
 /// so prices stay prices: `$$…$$`, `\(…\)` and `\[…\]` are always math, while
-/// a single-dollar `$…$` is math only when it reads as LaTeX. Its opening `$`
+/// a single-dollar `$…$` is math only when it reads as math. Its opening `$`
 /// is not followed by whitespace, a digit or another `$`; its closing `$` is
 /// on the same line and not preceded by whitespace; neither touches a word
-/// character or another `$` outside; and it holds `\`, `^` or `_`. Any other
-/// lone `$` is money. Code spans and fenced code are left as written.
+/// character or another `$` outside; and it is a single letter or holds one of
+/// `\ ^ _ = + * / < > ( ) { }` (wider than thaali's `\ ^ _`, so `$T(n) = 2T(n/2) + n$`
+/// is set). Any other lone `$` is money. Code spans and fenced code are left as written.
 enum MathDelimiters {
     /// How a math span was delimited.
     enum Delimiter: Equatable {
@@ -146,7 +147,7 @@ enum MathDelimiters {
         }
         guard close < c.count, !c[close - 1].isWhitespace else { return nil }
         if close + 1 < c.count, isWord(c[close + 1]) || c[close + 1] == "$" { return nil }
-        guard c[(opening + 1)..<close].contains(where: { $0 == "\\" || $0 == "^" || $0 == "_" }) else { return nil }
+        guard close == opening + 2 && c[opening + 1].isLetter || c[(opening + 1)..<close].contains(where: { "\\^_=+*/<>(){}".contains($0) }) else { return nil }
         return close
     }
 

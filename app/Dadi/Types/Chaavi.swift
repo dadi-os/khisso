@@ -258,7 +258,7 @@ extension ChaaviItem {
 }
 
 /// A vault folder from GET /v1/folders. A slash in its name nests it, so
-/// "Development/fliks-gg" sits under "Development".
+/// "Development/films-site" sits under "Development".
 struct ChaaviFolder: Decodable, Sendable, Hashable, Identifiable {
     let id: String
     let name: String

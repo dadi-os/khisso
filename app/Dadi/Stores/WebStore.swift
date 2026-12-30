@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// The browser's tree as System's Browser section and the workspace popover share it: Ankur's workspaces with their pinned and
+/// The browser's tree as System's Browser section and the workspace popover share it: the owner's workspaces with their pinned and
 /// unpinned tabs, and the agents' live workspaces, and the pages lit on this phone this run (one WebKit page per tab). Nas announces changes on its event stream; each announcement, coalesced to one read every few seconds,
 /// reads the tree again, so a tab another device opened or a helper navigated shows without a refresh. The phone's own changes
 /// (a tab opened, pinned, deleted, a page's address) show at once and reach Nas through the outbox, so the tree shown is what the
@@ -35,7 +35,7 @@ final class WebStore {
     private(set) var problemStatus: Int?
     /// When the shown tree was read.
     private(set) var lastRead: Date?
-    /// Why a write that waits for the box (renaming or deleting a workspace) failed, until the page that shows it clears it.
+    /// Why a write that waits for the box (a workspace or folder renamed or deleted, a tab moved) failed, until the page that shows it clears it.
     var writeProblem: String?
     /// How long a notice stays.
     static let noticeWindow: Duration = .seconds(6)
@@ -62,7 +62,7 @@ final class WebStore {
 
     /// - Parameters:
     ///   - nas: the client.
-    ///   - chaavi: where the logins a page fill uses are read, after `vault` confirms Ankur.
+    ///   - chaavi: where the logins a page fill uses are read, after `vault` confirms the owner.
     ///   - outbox: where changes waiting for the box are kept across runs; nil keeps them in memory.
     ///   - undo: the app's undo ledger.
     init(nas: NasClient, chaavi: ChaaviClient, vault: VaultLock, outbox file: URL? = nil, undo: UndoLedger? = nil) {
@@ -93,6 +93,9 @@ final class WebStore {
     /// The tabs `area` holds, in the order its strip is swiped; empty before the tree is read.
     func tabs(in area: WebArea) -> [WebTab] { tree?.strip(of: area) ?? [] }
 
+    /// Every tab `area` lists, of every kind, in the list's order.
+    func shown(in area: WebArea) -> [WebTab] { tree?.shown(in: area) ?? [] }
+
     /// `tab` as the tree holds it now (its pin follows the menu), else `tab` itself.
     func current(_ tab: WebTab) -> WebTab { tree?.tabs.first { $0.id == tab.id } ?? tab }
 
@@ -103,9 +106,11 @@ final class WebStore {
     /// Whether `tab`'s page is loaded on this phone (see `loadedIds`). An agent's tab is a stream, never loaded here.
     func isLoaded(_ tab: WebTab) -> Bool { !tab.isBlank && pages[tab.id]?.committed == true }
 
-    /// The line the popover's foot shows: a notice, else a change that gave up (with Retry), else that changes wait for the box.
+    /// The line the popover's foot shows: a write the box refused or did not get, else a notice, else a change that gave up
+    /// (with Retry), else that changes wait for the box.
     var foot: WebNotice? {
         _ = queueChanges
+        if let writeProblem { return WebNotice(message: writeProblem, action: nil) }
         if let notice { return notice }
         if let failed = outbox.failedLabel { return WebNotice(message: "Couldn't \(failed).", action: .retry) }
         if reconnecting { return WebNotice(message: "Reconnecting. Your changes are kept.", action: nil) }
@@ -185,7 +190,7 @@ final class WebStore {
     /// Interrupts the helper working on a tab: it stops after the action it is in. A helper that already finished is not an error.
     func interrupt(_ driving: WebDriving) async -> String? {
         do {
-            _ = try await LocalNotice.watching("web.interrupt", "Couldn’t interrupt the helper", unless: { ($0 as? ServiceError)?.status == 409 }) { try await nas.interrupt(route: "browser/\(driving.run)") }
+            _ = try await LocalNotice.watching("web.interrupt", "Couldn’t interrupt the helper", unless: { ($0 as? ServiceError)?.status == 409 }) { try await nas.interrupt(route: driving.route) }
             await load()
             return nil
         } catch let error as ServiceError where error.status == 409 {

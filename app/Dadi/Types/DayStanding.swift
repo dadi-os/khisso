@@ -5,7 +5,7 @@ protocol ClockSpan {
     var startAt: Date { get }
     /// When it ends on the clock; nil for something with no end or that runs all day, which is never on or next.
     var clockEnd: Date? { get }
-    /// Ankur declined it: it is never on or next.
+    /// The owner declined it: it is never on or next.
     var declined: Bool { get }
 }
 

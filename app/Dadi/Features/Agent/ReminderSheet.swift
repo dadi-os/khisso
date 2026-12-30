@@ -5,7 +5,7 @@ import SwiftUI
 /// repeats, when it last ran and how many times it has; its note (What it does for a repeating one, Note for a one-shot),
 /// parsed once; the agent it belongs to; and
 /// the one control Khisso has for it, Cancel reminder or Stop repeating, which asks first. It opens at once from what the agent
-/// sheet holds and follows that sheet's refresh. The agent changes its own reminders; Hath has no edit for Ankur.
+/// sheet holds and follows that sheet's refresh. The agent changes its own reminders; Hath has no edit for the owner.
 struct ReminderSheet: View {
     let reminder: Reminder
     /// The owning agent's name.
@@ -27,7 +27,7 @@ struct ReminderSheet: View {
                 PopoverHeader(symbol: repeating ? "repeat" : "bell", title: ReminderFormat.name(reminder))
                 TimelineView(.everyMinute) { context in when(now: context.date) }
                 PopoverCard(title: repeating ? "What it does" : "Note") {
-                    AgentProse(key: "reminder/\(reminder.id)", source: reminder.note).padding(.bottom, Spacing.x1)
+                    MessageText(blocks: MessageCache.shared.parsed("reminder/\(reminder.id)", reminder.note), compact: true).padding(.bottom, Spacing.x1)
                 }
                 PopoverFact(label: "Agent") { Text(agentName) }
                 Button(role: .destructive) { confirming = true } label: {

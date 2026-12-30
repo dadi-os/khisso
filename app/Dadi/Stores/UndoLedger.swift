@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// UndoLedger is the app's one record of what Ankur can take back: each reversible action (a task checked off, an
+/// UndoLedger is the app's one record of what the owner can take back: each reversible action (a task checked off, an
 /// attendance answer, lights switched, a star) is recorded here under a key with its name, its real inverse and the action
 /// again. It registers them with the window's undo manager, so a shake offers "Undo Check Off" (and Redo after) by the
 /// system's own alert, and a text field keeps its own undo while it is edited. `revert` takes the last record under a key back
@@ -44,9 +44,10 @@ final class UndoLedger {
         self.manager = manager
     }
 
-    /// The undo manager of the app's key window, which the system's shake alert reads.
+    /// The undo manager of the app's key window, which the system's shake alert reads through the ``ShakeAnchor``.
     static func windowManager() -> UndoManager? {
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.undoManager
+        ShakeAnchor.settle()
+        return UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.undoManager
     }
 
     /// Records an action just done: `name` as the alert words it ("Check Off" reads "Undo Check Off"), `undo` its inverse and

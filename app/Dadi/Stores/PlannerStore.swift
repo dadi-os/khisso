@@ -34,12 +34,12 @@ final class PlannerStore {
         _ = try await LocalNotice.watching("task.\(task)", "Couldn’t update the task") { try await yaad.setDone(done, task: task) }
     }
 
-    /// Records whether Ankur attended a plan; nil clears the answer.
+    /// Records whether the owner attended a plan; nil clears the answer.
     func setAttended(_ attended: Bool?, plan: String) async throws {
         _ = try await LocalNotice.watching("attended.\(plan)", "Couldn’t save attendance") { try await yaad.setAttended(attended, plan: plan) }
     }
 
-    /// Records whether Ankur is going to a plan; nil clears the answer. Yaad announces nothing for this write, so the store
+    /// Records whether the owner is going to a plan; nil clears the answer. Yaad announces nothing for this write, so the store
     /// moves `changes` itself and the views read again.
     func setRsvp(_ rsvp: Rsvp?, plan: String) async throws {
         _ = try await LocalNotice.watching("rsvp.\(plan)", "Couldn’t save your answer") { try await yaad.setRsvp(rsvp, plan: plan) }

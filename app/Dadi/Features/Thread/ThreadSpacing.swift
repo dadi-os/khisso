@@ -1,7 +1,7 @@
 import Foundation
 
-/// ThreadSpacing is the even rhythm of a thread (the round 2 separation, Ankur's even-gap change): every block, an agent
-/// message or one of Ankur's bubbles with its time, has the same gap above and below it, and an agent message that follows
+/// ThreadSpacing is the even rhythm of a thread (the round 2 separation, the owner's even-gap change): every block, an agent
+/// message or one of the owner's bubbles with its time, has the same gap above and below it, and an agent message that follows
 /// another opens with its time on a fading line set midway between the two, the same gap on each side. Two agent one-liners
 /// less than two minutes apart close up to the burst gap, so a run of quick replies still reads as a chat.
 enum ThreadSpacing {
@@ -15,14 +15,14 @@ enum ThreadSpacing {
     /// The longest line of the separator.
     static let lineLength: CGFloat = 320
 
-    /// How an agent message opens: its time alone (after Ankur's bubble, a day's mark or at the thread's start), or its time on
+    /// How an agent message opens: its time alone (after the owner's bubble, a day's mark or at the thread's start), or its time on
     /// the fading line; either way the row has the same gap below it as above, as every opener does.
     enum Opening: Equatable {
         case time
         case line(gap: CGFloat)
     }
 
-    /// How `message` opens after `previous` (nil after a day's mark); nil for Ankur's bubbles, which keep their time under them.
+    /// How `message` opens after `previous` (nil after a day's mark); nil for the owner's bubbles, which keep their time under them.
     static func opening(of message: DurableMessage, after previous: DurableMessage?) -> Opening? {
         guard !message.fromUser else { return nil }
         guard let previous, !previous.fromUser else { return .time }

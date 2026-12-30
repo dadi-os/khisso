@@ -6,9 +6,18 @@ options:
     watchOS: "26.0"
   createIntermediateGroups: true
 packages:
-  MarkdownView:
-    url: https://github.com/LiYanan2004/MarkdownView
-    exactVersion: 3.0.0
+  swift-markdown:
+    url: https://github.com/swiftlang/swift-markdown.git
+    exactVersion: 0.9.0
+  SwiftMath:
+    url: https://github.com/mgriebling/SwiftMath.git
+    exactVersion: 1.7.3
+  Highlightr:
+    url: https://github.com/raspu/Highlightr.git
+    exactVersion: 2.3.0
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm.git
+    exactVersion: 1.11.2
   DadiTunnel:
     path: ../apple
 configFiles:
@@ -31,7 +40,11 @@ targets:
       - framework: ../build/Dadi.xcframework
         embed: false
       - sdk: libresolv.tbd
-      - package: MarkdownView
+      - package: swift-markdown
+        product: Markdown
+      - package: SwiftMath
+      - package: Highlightr
+      - package: SwiftTerm
       - target: DadiWatch
       - target: DadiNotify
       - target: DadiAutofill

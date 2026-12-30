@@ -12,7 +12,7 @@ final class DomainStores {
     let system: SystemStore
     let files: FilesStore
     let web: WebStore
-    /// What Ankur can take back, by a shake: one ledger for the app, which the stores and pages record into.
+    /// What the owner can take back, by a shake: one ledger for the app, which the stores and pages record into.
     let undo: UndoLedger
     /// The asks to schedule a Someday task, kept for the app so a guard outlives the sheet.
     let somedayAsks: SomedayAsks

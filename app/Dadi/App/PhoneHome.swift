@@ -180,7 +180,7 @@ struct PhoneHome: View {
         }
     }
 
-    /// Opens the thread of the agent a Planner item belongs to, with Ankur's RSVP ready in its composer when given.
+    /// Opens the thread of the agent a Planner item belongs to, with the owner's RSVP ready in its composer when given.
     private func plannerMessage(_ agentId: String, ready text: String?) {
         if let text { drafts.draft(for: agentId).text = text }
         show(.thread(agentId))

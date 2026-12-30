@@ -21,11 +21,20 @@ enum LiveReadOnly {
         return URL(fileURLWithPath: arguments[at + 1], isDirectory: true)
     }()
 
+    /// The box file or folder named by `-openFile <file:// link>`, which the first screen that opens links shows at once:
+    /// how a run looks at one real file without a message that links it.
+    static var fileToOpen: String? {
+        let arguments = CommandLine.arguments
+        guard let at = arguments.firstIndex(of: "-openFile"), arguments.indices.contains(at + 1) else { return nil }
+        return arguments[at + 1]
+    }
+
     /// Whether the app runs on this transport instead of the node.
     static var active: Bool { enabled || snapshot != nil }
 
-    /// The query endpoints that are POSTs: Yaad's planner reads send their question in the body and change nothing.
-    private static let readPosts: Set<String> = ["yaad.dadi/planner/plans", "yaad.dadi/planner/tasks"]
+    /// The query endpoints that are POSTs: Yaad's planner reads and Nas's search by name send their question in the body
+    /// and change nothing.
+    private static let readPosts: Set<String> = ["yaad.dadi/planner/plans", "yaad.dadi/planner/tasks", "nas.dadi/fs/find"]
 
     /// Whether a request may leave the app: reads, and the planner's query POSTs.
     static func allows(method: String, host: String, path: String) -> Bool {

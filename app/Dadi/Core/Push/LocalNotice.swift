@@ -23,7 +23,7 @@ enum LocalNotice {
         }
     }
 
-    /// Whether a failure is one to tell: not a cancelled request, and not Ankur closing Face ID himself.
+    /// Whether a failure is one to tell: not a cancelled request, and not the owner closing Face ID himself.
     static func tells(_ error: Error) -> Bool {
         if error is CancellationError { return false }
         if let error = error as? URLError, error.code == .cancelled { return false }
@@ -31,7 +31,7 @@ enum LocalNotice {
         return true
     }
 
-    /// Runs one of Ankur's actions: a failure is posted under `key` as `title` over its reason and thrown on to the caller,
+    /// Runs one of the owner's actions: a failure is posted under `key` as `title` over its reason and thrown on to the caller,
     /// who says it in place; a success takes an earlier one back. `unless` names a failure something else already tells.
     @MainActor
     static func watching<T>(_ key: String, _ title: String, unless told: (Error) -> Bool = { _ in false }, _ action: () async throws -> T) async throws -> T {

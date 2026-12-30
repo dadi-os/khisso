@@ -57,7 +57,7 @@ import UIKit
 /// on a bone platter with the same 16 pt continuous corners, so the card under the finger is the card that rises (no white
 /// slab appearing around the content, no copy swapped in). The system owns the dip, lift, haptic, dimmed page, menu and
 /// dismiss; the card fades out once the cell is set back, or 0.25 s after a tap, a cancel or a scroll. Chosen on the phone from
-/// HoldLab's variants (V7, Ankur, 2026-12-03). UIKit because SwiftUI's `.contextMenu` cannot set the preview's platter or
+/// HoldLab's variants (V7, the owner, 2026-12-03). UIKit because SwiftUI's `.contextMenu` cannot set the preview's platter or
 /// show a touch-down state that is not captured inside the lift. The cell is hosted, so SwiftUI's environment is passed in.
 /// A capsule passes half its height as `corner`, so the card and the platter are its shape. Every hold menu in the app is a
 /// HoldCell; a cell with nothing to do on a tap (a message, a service tile) passes no `action`.
@@ -72,15 +72,23 @@ struct HoldCell<Content: View>: UIViewRepresentable {
     var hugs = false
     /// The menu's sections, divided by separators; empty sections are left out.
     let menu: [[HoldItem]]
+    /// The menu of a spot inside the cell (a link in a message), by the spot's key; a hold on the spot lifts the spot
+    /// alone with this menu in place of the cell's. Nil, or no sections, leaves the cell's own.
+    var spotMenu: (@MainActor (String) -> [[HoldItem]])?
+    /// Lets the cell be moved once held (``HoldDrag``); nil keeps it in place.
+    var drag: HoldDrag?
     @ViewBuilder let content: Content
 
     func makeUIView(context: Context) -> HoldCellView {
-        HoldCellView(root: root(context))
+        HoldCellView(root: AnyView(EmptyView()))
     }
 
     func updateUIView(_ view: HoldCellView, context: Context) {
-        view.host.rootView = root(context)
+        view.host.rootView = root(context, view)
         view.menu = menu.filter { !$0.isEmpty }
+        view.spotMenu = spotMenu
+        view.mover.drag = drag
+        view.mover.place(in: view)
         view.answers = action != nil || !view.menu.isEmpty
         view.pressed = context.environment.holdCardShown
         view.title = title
@@ -92,10 +100,12 @@ struct HoldCell<Content: View>: UIViewRepresentable {
         return CGSize(width: hugs ? min(fit.width, proposal.width ?? fit.width) : proposal.width ?? fit.width, height: fit.height)
     }
 
-    private func root(_ context: Context) -> AnyView {
+    private func root(_ context: Context, _ view: HoldCellView) -> AnyView {
         let items = HoldItem.actions(menu)
         return AnyView(
             tappable
+                .coordinateSpace(.named(HoldSpot.space))
+                .onPreferenceChange(HoldSpot.Key.self) { [weak view] spots in view?.spots = spots }
                 .accessibilityActions {
                     ForEach(items) { item in
                         Button(role: item.destructive ? .destructive : nil) { item.perform?() } label: {
@@ -130,6 +140,14 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     var menu: [[HoldItem]] = []
     /// The menu's title.
     var title: String?
+    /// The spots inside the cell that have a menu of their own.
+    var spots: [HoldSpot] = []
+    /// Gives a spot's menu by its key.
+    var spotMenu: (@MainActor (String) -> [[HoldItem]])?
+    /// What moves the cell after a hold.
+    let mover = HoldMover()
+    /// The rectangles of the spot the open menu is about; empty when the menu is the cell's.
+    private var lifted: [CGRect] = []
     /// A tap or a hold does something, so the card rises under the finger; a cell with neither stays flat.
     var answers = true
     /// Holds the touch-down card up at rest (the harness's pressed-state shots).
@@ -142,7 +160,7 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     }
     private let card = UIView()
     /// True from the lift until the menu has closed, so the end of the touch leaves the card up under the lifted cell.
-    private var lifted = false
+    private var isLifted = false
 
     init(root: AnyView) {
         host = UIHostingController(rootView: root)
@@ -165,6 +183,10 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
         touch.delaysTouchesBegan = false
         touch.delegate = self
         addGestureRecognizer(touch)
+        mover.touches.cancelsTouchesInView = false
+        mover.touches.delaysTouchesEnded = false
+        mover.touches.delegate = self
+        addGestureRecognizer(mover.touches)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("HoldCellView is made in code") }
@@ -178,7 +200,7 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     @objc private func touched(_ gesture: UILongPressGestureRecognizer) {
         switch gesture.state {
         case .began: if answers { UIView.animate(withDuration: 0.12) { self.card.alpha = 1 } }
-        case .ended, .cancelled, .failed: if !lifted { settle() }
+        case .ended, .cancelled, .failed: if !isLifted { settle() }
         default: break
         }
     }
@@ -199,8 +221,11 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     }
 
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
-        guard !menu.isEmpty else { return nil }
-        let sections = menu, title = title ?? ""
+        let hit = spots.first { $0.rect.insetBy(dx: -6, dy: -6).contains(location) }
+        let own = hit.flatMap { spotMenu?($0.key) }?.filter { !$0.isEmpty } ?? []
+        lifted = own.isEmpty ? [] : spots.filter { $0.key == hit?.key }.map(\.rect)
+        let sections = own.isEmpty ? menu : own, title = own.isEmpty ? title ?? "" : ""
+        guard !sections.isEmpty else { return nil }
         return UIContextMenuConfiguration(identifier: "hold" as NSString, previewProvider: nil) { _ in
             UIMenu(title: title, children: sections.map { section in
                 UIMenu(options: .displayInline, children: section.map { $0.element() })
@@ -209,8 +234,8 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     }
 
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration, highlightPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
-        lifted = true
-        card.alpha = 1
+        isLifted = true
+        card.alpha = lifted.isEmpty ? 1 : 0
         return preview()
     }
 
@@ -219,15 +244,35 @@ final class HoldCellView: UIView, UIContextMenuInteractionDelegate, UIGestureRec
     }
 
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {
-        lifted = false
+        isLifted = false
         if let animator { animator.addCompletion { self.settle() } } else { card.alpha = 0 }
     }
 
     private func preview() -> UITargetedPreview {
         let parameters = UIPreviewParameters()
-        parameters.visiblePath = UIBezierPath(roundedRect: bounds, cornerRadius: corner)
+        let path = UIBezierPath()
+        for rect in lifted { path.append(UIBezierPath(roundedRect: rect.insetBy(dx: -4, dy: -2), cornerRadius: Radius.chip)) }
+        parameters.visiblePath = lifted.isEmpty ? UIBezierPath(roundedRect: bounds, cornerRadius: corner) : path
         parameters.backgroundColor = .boneRaised
         return UITargetedPreview(view: self, parameters: parameters)
+    }
+}
+
+/// HoldSpot is a place inside a HoldCell that has a menu of its own: a link in a message's text. What draws the place
+/// says where it is, in the cell's coordinate space, through the preference `Key`; the cell asks its `spotMenu` for
+/// the key's menu when a hold lands there.
+struct HoldSpot: Equatable {
+    /// The coordinate space of the cell's content, which `rect` is in.
+    static let space = "hold-cell"
+
+    /// What the spot is, as its menu's maker reads it (a link's address).
+    let key: String
+    let rect: CGRect
+
+    /// The spots under a view, gathered for the HoldCell above them.
+    struct Key: PreferenceKey {
+        static let defaultValue: [HoldSpot] = []
+        static func reduce(value: inout [HoldSpot], nextValue: () -> [HoldSpot]) { value += nextValue() }
     }
 }
 
@@ -239,13 +284,16 @@ extension EnvironmentValues {
 extension HoldItem {
     /// A Share line: the system share sheet for `items`, over whatever the window shows once the menu has closed.
     static func share(_ items: [Any]) -> HoldItem {
-        HoldItem(title: "Share", symbol: "square.and.arrow.up") {
-            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
-            guard var top = scene?.keyWindow?.rootViewController else { return }
-            while let next = top.presentedViewController { top = next }
-            let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-            sheet.popoverPresentationController?.sourceView = top.view
-            top.present(sheet, animated: true)
-        }
+        HoldItem(title: "Share", symbol: "square.and.arrow.up") { present(sharing: items) }
+    }
+
+    /// Shows the system share sheet for `items` over whatever the window shows.
+    static func present(sharing items: [Any]) {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        guard var top = scene?.keyWindow?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = top.view
+        top.present(sheet, animated: true)
     }
 }

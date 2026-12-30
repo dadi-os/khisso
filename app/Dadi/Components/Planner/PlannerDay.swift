@@ -1,6 +1,6 @@
 import Foundation
 
-/// DateMark is what a day carries on the week rail and in Go to date: whether it holds a plan Ankur keeps, how many open tasks
+/// DateMark is what a day carries on the week rail and in Go to date: whether it holds a plan the owner keeps, how many open tasks
 /// close on it, and whether one of those is past due.
 struct DateMark: Equatable {
     /// The day holds a plan that is not declined.
@@ -57,7 +57,7 @@ struct PlannerDay {
     let standing: DayStanding<Plan>?
     /// The day's tasks as the Checklist groups them; a ticked row stays in its group until it has left.
     let groups: TaskGroups
-    /// Tasks ticked, with Ankur's unsaved ticks counted.
+    /// Tasks ticked, with the owner's unsaved ticks counted.
     let done: Int
     /// Every task the day lists.
     let total: Int
@@ -97,7 +97,7 @@ struct PlannerDay {
     /// The pinned plans behind `+N`.
     var folded: [Plan] { Array(pinned.dropFirst(Self.chips)) }
 
-    /// The plans Ankur keeps that the day draws.
+    /// The plans the owner keeps that the day draws.
     var keptPlans: Int { (pinned + segments.map(\.block)).filter { !$0.declined }.count }
 
     /// Nothing is drawn on the day.

@@ -101,7 +101,7 @@ private extension Array where Element == String {
 /// Chaavi's flat folders nest by slash, as in thaali, and counts roll up.
 struct FolderTreeTests {
     private let folders = [
-        ChaaviFolder(id: "1", name: "Development/fliks-gg"),
+        ChaaviFolder(id: "1", name: "Development/films-site"),
         ChaaviFolder(id: "2", name: "Development/dadi"),
         ChaaviFolder(id: "3", name: "School"),
     ]
@@ -115,7 +115,7 @@ struct FolderTreeTests {
         let top = FolderTree.children(of: nil, folders: folders, items: items)
         #expect(top.map(\.path) == ["Development", "School"])
         #expect(top.map(\.count) == [2, 1])
-        #expect(FolderTree.children(of: "Development", folders: folders, items: items).map(\.name) == ["dadi", "fliks-gg"])
+        #expect(FolderTree.children(of: "Development", folders: folders, items: items).map(\.name) == ["dadi", "films-site"])
     }
 
     @Test func aFolderShowsItsWholeSubtree() {
@@ -186,7 +186,7 @@ struct ReadStateTests {
         #expect(got == [.threadRead(agentId: "finance-specialist", readSeq: 42, unread: 0)])
     }
 
-    @Test func onlyMessagesBetweenAnkurAndAnAgentCountForReadMarks() throws {
+    @Test func onlyMessagesBetweenTheOwnerAndAnAgentCountForReadMarks() throws {
         func message(from: String?, to: String?) -> DurableMessage {
             DurableMessage(seq: 27712, fromAgentId: from, toAgentId: to, content: "x", kind: nil, createdAt: .now)
         }
@@ -249,7 +249,8 @@ struct MathDelimiterTests {
         #expect(UnicodeMath.text(prices) == prices)
         #expect(MathDelimiters.pieces(prices).allSatisfy { if case .math = $0 { false } else { true } })
         #expect(MathDelimiters.normalize(prices) == #"That's \$412 left, \$5 and \$10"#)
-        #expect(MathDelimiters.normalize("$x$ costs $5") == #"\$x\$ costs \$5"#)
+        #expect(MathDelimiters.normalize("$x$ costs $5") == #"\(x\) costs \$5"#, "a lone letter is math; the price beside it is not")
+        #expect(MathDelimiters.normalize("a$x$ and $x$1 and $5$") == #"a\$x\$ and \$x\$1 and \$5\$"#)
     }
 
     @Test func latexIsMath() {
@@ -368,7 +369,7 @@ struct ChaaviNewItemTests {
     @Test func encodesCamelCaseKeysWithoutUnsetFields() throws {
         var item = ChaaviNewItem(type: "login", name: "GitHub")
         item.folderId = "f1"
-        item.login = ChaaviNewItem.Login(username: "ankur", password: "pw", totp: nil, uris: [ChaaviNewItem.Uri(uri: "github.com")])
+        item.login = ChaaviNewItem.Login(username: "alex", password: "pw", totp: nil, uris: [ChaaviNewItem.Uri(uri: "github.com")])
         let json = try #require(try JSONSerialization.jsonObject(with: ServiceJSON.verbatimEncoder.encode(item)) as? [String: Any])
         #expect(json["folderId"] as? String == "f1")
         #expect(json["folder_id"] == nil)

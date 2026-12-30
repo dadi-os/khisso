@@ -86,7 +86,7 @@ enum PlanOwner {
 }
 
 extension Plan {
-    /// "Attended", "Didn't attend", or nil while Ankur has not said.
+    /// "Attended", "Didn't attend", or nil while the owner has not said.
     var attendedLabel: String? {
         attended.map { $0 ? "Attended" : "Didn’t attend" }
     }

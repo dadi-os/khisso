@@ -5,7 +5,7 @@ import SwiftUI
 /// trailing on the title's line; a check once attended and a dashed ring on a past plan whose attendance nobody has
 /// answered. Under the title it writes as many lines as its height holds, in Thaali's order: where it stands while it is on
 /// or next ("Now · 12 min left"), where it is, the agent that keeps it (its name), where it stands otherwise
-/// ("Ended 2h ago · Attended"), its own local time when that differs, and how long it is. Its colour is Ankur's two answers
+/// ("Ended 2h ago · Attended"), its own local time when that differs, and how long it is. Its colour is the owner's two answers
 /// (`PlanCardLook`): bright while nobody has answered, quiet grey once he is going, hatched grey when he is not, sage once
 /// attended, light red when he was not there. The plan that is on carries the accent rim and a 2 pt line along its foot
 /// that fills as it passes. A short block is the title's line alone, centred. A tap opens the plan; a hold lifts the block
@@ -127,7 +127,7 @@ struct TimeBlock: View {
         .accessibilityHidden(true)
     }
 
-    /// "Study block, 12:35 PM to 2:05 PM, Now · 12 min left, Going, at Wells Hall, kept by Coach".
+    /// "Study block, 12:35 PM to 2:05 PM, Now · 12 min left, Going, at Sample Hall, kept by Coach".
     private func spoken(_ look: PlanCardLook) -> String {
         let range = plan.endAt.map { "\(Phrase.clock(plan.startAt)) to \(Phrase.clock($0))" } ?? Phrase.clock(plan.startAt)
         let agent = actions.agent(for: plan.owner).map { "kept by \(actions.name(of: $0))" }

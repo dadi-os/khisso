@@ -8,7 +8,7 @@ enum FolderTree {
 
     /// A folder directly under a scope, with the items in it and below it.
     struct Child: Hashable, Identifiable {
-        /// Full path, e.g. "Development/fliks-gg".
+        /// Full path, e.g. "Development/films-site".
         let path: String
         /// The last path segment.
         let name: String

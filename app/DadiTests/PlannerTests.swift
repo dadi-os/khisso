@@ -79,7 +79,7 @@ struct PlanFilterTests {
         #expect(PlanOwner.agent("health-specialist", active: { _ in false }) == nil)
         #expect(PlanOwner.agent("manual", active: { _ in true }) == nil)
         #expect(PlanOwner.agent("ingest", active: { _ in true }) == nil)
-        #expect(PlanOwner.keptBy("ingest") == nil && PlanOwner.keptBy("cse-300-specialist") == "cse-300-specialist")
+        #expect(PlanOwner.keptBy("ingest") == nil && PlanOwner.keptBy("cs-102-specialist") == "cs-102-specialist")
     }
 
     @Test func theMonthGridRunsWholeWeeksFromMonday() {
@@ -154,7 +154,7 @@ struct TimeStateTests {
         #expect(status(Day.plan("f", "00:00", "23:59", allDay: true)) == "All day")
     }
 
-    @Test func aPlanThatEndedAddsWhatAnkurSaid() {
+    @Test func aPlanThatEndedAddsWhatTheOwnerSaid() {
         let plan = Day.plan("a", "03:00", "04:00", attended: true)
         #expect(PlanTime.situation(plan, now: Day.noon, state: .past, calendar: calendar) == "Ended 8h ago · Attended")
     }
@@ -193,13 +193,13 @@ struct TaskLogicTests {
     }
 
     @Test func theMetaLineCombinesStatusAndCourseUnlessTheTitleNamesIt() {
-        let hub = Hub(id: "h", title: "IBIO 150 class")
+        let hub = Hub(id: "h", title: "BIO 150 class")
         func task(_ title: String, hub: Hub?) -> PlanTask {
             PlanTask(id: "t", title: title, body: nil, opensOn: "2026-11-01", closesAt: Day.at("23:59", "2026-11-03"), done: false, verifiedAt: nil, createdAt: Day.noon, updatedAt: Day.noon, pastDue: true, hub: hub, owner: "manual")
         }
-        #expect(TaskLogic.meta(task("Codon survey due", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d · IBIO 150 class")
-        #expect(TaskLogic.meta(task("IBIO 150 — Codon survey", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d")
-        #expect(TaskLogic.meta(task("Read IBIO 150 class notes", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d")
+        #expect(TaskLogic.meta(task("Codon survey due", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d · BIO 150 class")
+        #expect(TaskLogic.meta(task("BIO 150 — Codon survey", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d")
+        #expect(TaskLogic.meta(task("Read BIO 150 class notes", hub: hub), now: Day.noon, calendar: calendar) == "Past due by 11d")
         #expect(TaskLogic.meta(task("Pay rent", hub: nil), now: Day.noon, calendar: calendar) == "Past due by 11d")
     }
 
@@ -486,21 +486,21 @@ struct MeetingLinkTests {
     }
 
     @Test func aPlanWithoutACallLinkHasNone() {
-        #expect(meetingLink(plan(address: "619 Red Cedar Rd, East Lansing", body: "See https://example.com/syllabus")) == nil)
-        #expect(meetingLink(plan(title: "Wells Hall")) == nil)
+        #expect(meetingLink(plan(address: "100 Example Rd, Sampletown", body: "See https://example.com/syllabus")) == nil)
+        #expect(meetingLink(plan(title: "Sample Hall")) == nil)
     }
 
     @Test func aLinkIsNeverAStreetAddress() {
         #expect(plan(address: "https://zoom.us/j/1").street == nil)
-        #expect(plan(address: "619 Red Cedar Rd").street == "619 Red Cedar Rd")
+        #expect(plan(address: "100 Example Rd").street == "100 Example Rd")
         #expect(Directions.url(to: plan(address: "https://zoom.us/j/1").place) == nil)
-        #expect(Directions.url(to: plan(address: "619 Red Cedar Rd").place) != nil)
+        #expect(Directions.url(to: plan(address: "100 Example Rd").place) != nil)
     }
 }
 
 
 
-/// How a plan card looks: Ankur's two answers decide it, and attendance wins.
+/// How a plan card looks: the owner's two answers decide it, and attendance wins.
 struct PlanCardLookTests {
     @Test func theCardStateFollowsAttendanceThenGoing() {
         #expect(PlanCardState.of(Day.plan("p", "09:00", "10:00")) == .open)
@@ -605,5 +605,36 @@ struct SomedayAskRecordedTests {
         #expect(!dock.sending)
         #expect(dock.draft == "Move the rent reminder")
         #expect(dock.sendError?.isEmpty == false)
+    }
+
+    /// A send that fails keeps the words as the outgoing message with the reason and leaves the composer empty; Edit
+    /// takes them back; nothing else can be sent while it stands.
+    @MainActor @Test func aFailedSendStaysAsTheOutgoingMessageUntilEdited() async throws {
+        let session = Recording.session(status: 502, reply: #"{"error":{"type":"upstream_unreachable","message":"Hath is not reachable."}}"#)
+        let draft = ThreadDraft()
+        draft.text = "Is the quiz on Friday?"
+        draft.send(threads: ThreadsStore(hath: HathClient(session: session)), files: FilesStore(nas: NasClient(session: session)), to: "cs-101-specialist")
+        #expect(draft.text.isEmpty && draft.outgoing?.words == "Is the quiz on Friday?" && draft.outgoing?.failure == nil, "it shows at once")
+        for _ in 0..<100 where draft.sending { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(draft.outgoing?.failure?.isEmpty == false)
+        draft.text = "another"
+        #expect(!draft.canSend, "one message at a time")
+        draft.text = ""
+        draft.edit()
+        #expect(draft.text == "Is the quiz on Friday?" && draft.outgoing == nil)
+    }
+
+    /// A send Hath accepts stays as the outgoing message until the thread holds a message at or past its seq.
+    @MainActor @Test func anAcceptedSendStaysUntilTheThreadHoldsIt() async throws {
+        let session = Recording.session(status: 200, reply: #"{"to_agent_id":"cs-101-specialist","content":"Hello","seq":42,"created_at":"2026-12-25T10:00:00Z"}"#)
+        let draft = ThreadDraft()
+        draft.text = "Hello"
+        draft.send(threads: ThreadsStore(hath: HathClient(session: session)), files: FilesStore(nas: NasClient(session: session)), to: "cs-101-specialist")
+        for _ in 0..<100 where draft.sending { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(draft.outgoing?.seq == 42 && draft.delivered?.seq == 42)
+        draft.settle(held: 41)
+        #expect(draft.outgoing != nil)
+        draft.settle(held: 42)
+        #expect(draft.outgoing == nil)
     }
 }

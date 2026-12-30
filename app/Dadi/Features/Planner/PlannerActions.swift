@@ -35,13 +35,13 @@ enum PlannerDetail: Identifiable, Equatable {
     }
 }
 
-/// What Ankur can do with a plan or task from anywhere on the Planner: tick a task, say whether he is going to a plan and
+/// What the owner can do with a plan or task from anywhere on the Planner: tick a task, say whether he is going to a plan and
 /// whether he attended it (both saved to Yaad directly; no agent is asked), message the agent that keeps either, and open
 /// directions to a plan's place. Outcomes are said where they happen; nothing is a toast.
 @MainActor
 @Observable
 final class PlannerActions {
-    /// What Ankur has answered about a plan that Yaad has not yet reported back: each answer he has touched, set or cleared.
+    /// What the owner has answered about a plan that Yaad has not yet reported back: each answer he has touched, set or cleared.
     private struct Answer {
         var attended: Bool??
         var rsvp: Rsvp??
@@ -109,20 +109,20 @@ final class PlannerActions {
         message(agent, nil)
     }
 
-    /// Asks the agent that keeps `task` to schedule it on `day`, as Ankur; the ask shows on the task until it gains that day.
+    /// Asks the agent that keeps `task` to schedule it on `day`, as the owner; the ask shows on the task until it gains that day.
     func schedule(_ task: PlanTask, on day: Date, asks: SomedayAsks) {
         guard let agent = agent(for: task.owner) else { return }
         Task { await asks.ask(task: task.id, title: task.title, agentId: agent, agentName: name(of: agent), day: day, now: clock.now, calendar: clock.calendar) }
     }
 
-    /// Opens the keeping agent's chat with `Please move "…" to Someday.` ready, for Ankur to send.
+    /// Opens the keeping agent's chat with `Please move "…" to Someday.` ready, for the owner to send.
     func askSomeday(_ task: PlanTask) {
         guard let agent = agent(for: task.owner) else { return }
         sheet = nil
         message(agent, "Please move \"\(SomedayAsks.cleanTitle(task.title))\" to Someday.")
     }
 
-    /// `plan` with Ankur's unsaved answers over it.
+    /// `plan` with the owner's unsaved answers over it.
     func shown(_ plan: Plan) -> Plan {
         guard let answer = answers[plan.id] else { return plan }
         let attended = answer.attended.map { plan.answered(attended: $0) } ?? plan
@@ -134,7 +134,7 @@ final class PlannerActions {
         plans.map(shown)
     }
 
-    /// Records whether Ankur attended `plan` (nil clears it), on screen at once and put back if it is not saved; a failure
+    /// Records whether the owner attended `plan` (nil clears it), on screen at once and put back if it is not saved; a failure
     /// stays as a line on the page and in the plan's popover until the next answer. A shake takes it back.
     func setAttended(_ attended: Bool?, on plan: Plan) {
         let before = shown(plan).attended
@@ -148,7 +148,7 @@ final class PlannerActions {
         save(plan, what: "attendance", show: { $0.attended = .some(attended) }) { try await $0.setAttended(attended, plan: plan.id) }
     }
 
-    /// Records whether Ankur is going to `plan` (nil clears it), the same way: on screen at once, put back with the reason
+    /// Records whether the owner is going to `plan` (nil clears it), the same way: on screen at once, put back with the reason
     /// if Yaad refuses it (a plan that has ended takes no yes or no), and taken back by a shake.
     func setGoing(_ rsvp: Rsvp?, on plan: Plan) {
         let before = shown(plan).rsvp

@@ -8,7 +8,7 @@ struct RouterFailure: Identifiable, Equatable {
 
 /// The agent threads and the router for Home and every thread, from GET /threads, GET /agents/:id/thread and Hath's events:
 /// each thread's summary and unread count, the history each thread holds (its pages merged by key, ThreadHistory), whether the
-/// router is routing, and Ankur's words sent to an agent or the router.
+/// router is routing, and the owner's words sent to an agent or the router.
 @MainActor
 @Observable
 final class ThreadsStore {
@@ -22,7 +22,7 @@ final class ThreadsStore {
     private(set) var readingOlder: Set<String> = []
     /// Per agent, why the page before its oldest held could not be read.
     private(set) var olderErrors: [String: String] = [:]
-    /// True while the router is choosing whom Ankur's words go to: from `router_started` (or GET /router) until the next
+    /// True while the router is choosing whom the owner's words go to: from `router_started` (or GET /router) until the next
     /// router event.
     private(set) var routing = false
     /// The newest router failure, so a device that did not send the words can say so.
@@ -55,7 +55,7 @@ final class ThreadsStore {
     /// Units of history one page of a thread holds (Hath's default: each message and each work entry counts one).
     static let page = 100
 
-    /// Ankur's unread replies across every thread.
+    /// The owner's unread replies across every thread.
     var unread: Int { threads.reduce(0) { $0 + $1.unread } }
 
     /// The display name of an agent's thread; the id until the thread is known.
@@ -151,7 +151,7 @@ final class ThreadsStore {
         }
     }
 
-    /// Tells Hath that Ankur has read `agentId`'s thread through `seq`, so every device clears it, and clears it here at
+    /// Tells Hath that the owner has read `agentId`'s thread through `seq`, so every device clears it, and clears it here at
     /// once. A refusal is a side problem, a line over the list: it must not replace the agents list with an error.
     func markRead(agentId: String, through seq: Int) async {
         guard let thread = threads.first(where: { $0.agentId == agentId }), thread.readSeq.map({ $0 < seq }) ?? true else { return }
@@ -180,9 +180,12 @@ final class ThreadsStore {
         }
     }
 
-    /// Sends `content` to `agentId`.
+    /// The agent whose thread is open and in front, where a send that fails is said on the message itself.
+    var front: String?
+
+    /// Sends `content` to `agentId`. A failure is also posted as a notice unless that thread is in front, which says it.
     func send(_ content: String, to agentId: String) async throws -> PostMessageResponse {
-        try await LocalNotice.watching("send.\(agentId)", "Not sent to \(name(of: agentId))") { try await hath.send(content, to: agentId) }
+        try await LocalNotice.watching("send.\(agentId)", "Not sent to \(name(of: agentId))", unless: { _ in self.front == agentId }) { try await hath.send(content, to: agentId) }
     }
 
     /// Hands `content` to the router, which chooses whom it goes to.

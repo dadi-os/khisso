@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// System's Browser section: one row per workspace of Ankur's and, while an agent holds a live tab, one grayed Agents row
+/// System's Workspaces section: one row per workspace of the owner's and, while an agent holds a live tab, one grayed Agents row
 /// (system-owned). A tap pulls up that workspace's popover (`WebAreaSheet`); a hold offers Rename and Delete. A workspace is its
 /// name's letter tile and nothing more. The plus at the header's end opens a naming row in the card itself, never a modal. It has
 /// its own loading, empty, failed and out-of-date states, so the rest of System reads as it did.
@@ -22,7 +22,7 @@ struct WebSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "Browser") {
+            SectionHeader(title: "Workspaces") {
                 if store.tree != nil {
                     Button { begin(.new, with: "") } label: { Image(systemName: "plus").fontWeight(.semibold).foregroundStyle(Color.ink) }
                         .buttonStyle(.glass)
@@ -71,7 +71,7 @@ struct WebSection: View {
                     Text("No workspaces yet.").font(.subheadline).foregroundStyle(Color.inkMuted).padding(Spacing.x4)
                 }
                 ForEach(tree.spaces) { space in
-                    let count = tree.tabs.filter { $0.isWeb && $0.workspaceId == space.id }.count
+                    let count = tree.shown(in: .workspace(space.id)).count
                     if naming == .rename(space.id) {
                         WebNameRow(text: $name, submit: { finishNaming() }, cancel: { stopNaming() })
                     } else {
@@ -92,7 +92,7 @@ struct WebSection: View {
             }
         }
         .opacity(store.problem == nil ? 1 : 0.6)
-        .dadiAnimation(Motion.settle, value: tree.spaces.map { space in "\(space.id)\(tree.tabs.filter { $0.isWeb && $0.workspaceId == space.id }.count)" } + ["\(agentTabs.count)", "\(naming == nil)"])
+        .dadiAnimation(Motion.settle, value: tree.spaces.map { space in "\(space.id)\(tree.shown(in: .workspace(space.id)).count)" } + ["\(agentTabs.count)", "\(naming == nil)"])
     }
 
     private func line(_ space: WebWorkspace, count: Int) -> String {
@@ -143,7 +143,7 @@ struct WebSection: View {
             Spacer(minLength: 0)
             HStack(spacing: -Spacing.x2) {
                 ForEach(stack.prefix(4)) { tab in
-                    WebFavicon(name: tab.heading, size: 24, loaded: store.isLoaded(tab) || tab.place == .box, key: tab.faviconUrl) { await store.icon(of: tab) }
+                    WebFavicon(name: tab.name, size: 24, loaded: store.isLoaded(tab) || tab.place == .box, key: tab.faviconUrl) { await store.icon(of: tab) }
                 }
             }
             .accessibilityHidden(true)

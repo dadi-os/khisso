@@ -4,7 +4,7 @@ import SwiftUI
 /// over where it stands ("Past due by 5 days", "Closes Fri 11:59 PM · in 2 days", "Done"; an ask waiting on its agent under
 /// it), its actions as a row of glass buttons (check off or take back, message the agent, schedule), one card of its facts
 /// (Opens, Closes, Course, Owner, Last confirmed), and its notes. Schedule opens a card with a date and "Ask <agent>", which
-/// asks the agent that keeps the task for that day as Ankur.
+/// asks the agent that keeps the task for that day as the owner.
 struct PlanTaskSheet: View {
     let task: PlanTask
     let actions: PlannerActions

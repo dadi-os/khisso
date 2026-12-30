@@ -21,7 +21,7 @@ import UIKit
         for run in runs {
             let landscape = run.hasSuffix("Landscape")
             try await Self.turn(toLandscape: landscape)
-            let page: HomeView.Page = run.hasPrefix("thread") ? .thread("cse-431-specialist") : .dadi
+            let page: HomeView.Page = run.hasPrefix("thread") ? .thread("cs-101-specialist") : .dadi
             window.rootViewController = UIHostingController(rootView: AnyView(ShellHost(services: services, page: page).environment(\.scenePhase, .active)))
             window.makeKeyAndVisible()
             try await Task.sleep(for: .seconds(7))
@@ -137,7 +137,7 @@ import UIKit
             ("4 + five lines of words", foot, long, AnyView(LadderCarried(rest: .none) { LadderRow() })),
             ("5 + resting in the dock, layout alone", socket.maxY, "", AnyView(LadderLaidOut(rest: socket.maxY) { LadderField() }.ignoresSafeArea())),
             ("6 + resting in the dock, carried", socket.maxY, "", AnyView(LadderComposer(socket: socket))),
-            ("7 whole shell, thread", socket.maxY, long, AnyView(ShellHost(services: services, page: .thread("cse-431-specialist")).environment(\.scenePhase, .active))),
+            ("7 whole shell, thread", socket.maxY, long, AnyView(ShellHost(services: services, page: .thread("cs-101-specialist")).environment(\.scenePhase, .active))),
             ("8 whole shell, Talk to Dadi", socket.maxY, long, AnyView(ShellHost(services: services, page: .dadi).environment(\.scenePhase, .active))),
         ]
         var lines = ["rung | standing gap | gap while the keyboard is above the rest (min..max) | frames"]

@@ -100,7 +100,7 @@ struct HathClient: Sendable {
         try await client.get("/agents/\(agentId)/reminders")
     }
 
-    /// DELETE /reminders/:id: Ankur cancels a reminder.
+    /// DELETE /reminders/:id: the owner cancels a reminder.
     func cancelReminder(_ id: String) async throws {
         try await client.delete("/reminders/\(id)")
     }
@@ -111,7 +111,7 @@ struct HathClient: Sendable {
         return try await client.post("/agents/\(agentId)/stop", body: Body())
     }
 
-    /// POST /agents/:id/read: Ankur has read `agentId`'s thread through `seq`.
+    /// POST /agents/:id/read: the owner has read `agentId`'s thread through `seq`.
     func markRead(_ agentId: String, through seq: Int) async throws -> ThreadRead {
         try await client.post("/agents/\(agentId)/read", body: ThreadReadRequest(seq: seq))
     }
@@ -122,12 +122,12 @@ struct HathClient: Sendable {
         return response.routing
     }
 
-    /// POST /router: hand words to the router, which sends them on as Ankur. Files go as `file://` links in `content`.
+    /// POST /router: hand words to the router, which sends them on as the owner. Files go as `file://` links in `content`.
     func route(_ content: String) async throws -> PostRouterResponse {
         try await client.post("/router", body: RouterRequest(content: content), timeout: Self.routerTimeout)
     }
 
-    /// POST /messages: send a message to an agent as Ankur. Files go as `file://` links in `content`.
+    /// POST /messages: send a message to an agent as the owner. Files go as `file://` links in `content`.
     func send(_ content: String, to agentId: String) async throws -> PostMessageResponse {
         try await client.post("/messages", body: MessageRequest(toAgentId: agentId, content: content))
     }

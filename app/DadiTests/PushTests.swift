@@ -37,11 +37,11 @@ extension Recorded {
 struct PushRegistrationTests {
     @Test func registeringPostsTheTokenEnvironmentAndName() async throws {
         let hath = HathClient(session: Recording.session(reply: #"{"registered":true,"push":"off"}"#))
-        let answer = try await hath.registerPushDevice(PushDevice(token: "ab12cd", environment: .sandbox, name: "Ankur's iPhone"))
+        let answer = try await hath.registerPushDevice(PushDevice(token: "ab12cd", environment: .sandbox, name: "Test phone"))
         #expect(answer == PushRegistered(registered: true, push: .off))
         #expect(Recording.seen.count == 1 && Recording.seen[0].method == "POST" && Recording.seen[0].path == "/push/devices")
         let body = try #require(try JSONSerialization.jsonObject(with: Data(Recording.seen[0].body.utf8)) as? [String: String])
-        #expect(body == ["token": "ab12cd", "environment": "sandbox", "name": "Ankur's iPhone"])
+        #expect(body == ["token": "ab12cd", "environment": "sandbox", "name": "Test phone"])
     }
 
     @Test func aProductionBuildSaysProduction() throws {

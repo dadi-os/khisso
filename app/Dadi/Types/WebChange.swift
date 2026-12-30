@@ -1,10 +1,10 @@
 import Foundation
 
-/// A change to Ankur's browser that is already on screen and has still to reach Nas, as the outbox keeps it (on disk, in order).
+/// A change to the owner's browser that is already on screen and has still to reach Nas, as the outbox keeps it (on disk, in order).
 /// Every kind is safe to send twice: a create names its tab, and deleting what is gone counts as done.
 enum WebChange: Codable, Sendable, Equatable {
     /// Makes a tab under the id the phone minted; `after` places it in its partition (`""` is first, nil last).
-    case create(id: String, workspace: String, url: String, title: String?, after: String?, pinned: Bool)
+    case create(id: String, workspace: String, url: String, title: String?, after: String?, pinned: Bool, folder: String? = nil)
     case delete(id: String)
     /// Pins or unpins a tab, or changes a pinned tab's bookmark.
     case patch(id: String, WebTabPatch)
@@ -18,7 +18,7 @@ enum WebChange: Codable, Sendable, Equatable {
     /// The tab the change is about; nil for a workspace.
     var tab: String? {
         switch self {
-        case .create(let id, _, _, _, _, _), .delete(let id), .patch(let id, _), .local(let id, _), .opened(let id): id
+        case .create(let id, _, _, _, _, _, _), .delete(let id), .patch(let id, _), .local(let id, _), .opened(let id): id
         case .newWorkspace: nil
         }
     }
@@ -43,19 +43,22 @@ extension WebTree {
         var tabs = self.tabs
         for change in changes {
             switch change {
-            case .create(let id, let workspace, let url, let title, let after, let pinned):
+            case .create(let id, let workspace, let url, let title, let after, let pinned, let folder):
                 guard !tabs.contains(where: { $0.id == id }) else { continue }
-                let siblings = tabs.filter { $0.workspaceId == workspace && $0.pinned == pinned }.sorted { $0.order < $1.order }
+                // A folder's tabs are one list whatever their pin; at the top a tab stands among those pinned as it is.
+                func isSibling(_ tab: WebTab) -> Bool { tab.workspaceId == workspace && tab.folderId == folder && (folder != nil || tab.pinned == pinned) }
+                let siblings = tabs.filter(isSibling).sorted { $0.order < $1.order }
                 let index = after == nil ? siblings.count : after == "" ? 0 : min(siblings.count, (siblings.firstIndex { $0.id == after } ?? siblings.count - 1) + 1)
                 let order = index < siblings.count ? siblings[index].order : (siblings.last.map { $0.order + 1 } ?? 0)
-                for at in tabs.indices where tabs[at].workspaceId == workspace && tabs[at].pinned == pinned && tabs[at].order >= order { tabs[at].order += 1 }
-                tabs.append(WebTab(minted: id, workspace: workspace, order: order, url: url, title: title, pinned: pinned))
+                for at in tabs.indices where isSibling(tabs[at]) && tabs[at].order >= order { tabs[at].order += 1 }
+                tabs.append(WebTab(minted: id, workspace: workspace, folder: folder, order: order, url: url, title: title, pinned: pinned))
             case .delete(let id):
                 tabs.removeAll { $0.id == id }
             case .patch(let id, let patch):
                 guard let at = tabs.firstIndex(where: { $0.id == id }) else { continue }
                 if let pinned = patch.pinned, pinned != tabs[at].pinned {
-                    let others = tabs.filter { $0.workspaceId == tabs[at].workspaceId && $0.pinned == pinned }.map(\.order)
+                    let others = tabs.filter { $0.workspaceId == tabs[at].workspaceId && $0.folderId == nil && $0.pinned == pinned }.map(\.order)
+                        + (pinned ? folders.filter { $0.workspaceId == tabs[at].workspaceId }.map(\.order) : [])
                     tabs[at].order = pinned ? (others.max() ?? -1) + 1 : (others.min() ?? 1) - 1
                     tabs[at].pinned = pinned
                     tabs[at].pinnedUrl = pinned ? tabs[at].url : nil
@@ -74,7 +77,7 @@ extension WebTree {
                 workspaces.append(WebWorkspace(id: id, name: name, order: workspaces.filter { !$0.isAgent }.count, owner: nil, live: nil))
             }
         }
-        return WebTree(rev: rev, workspaces: workspaces, tabs: tabs)
+        return WebTree(rev: rev, workspaces: workspaces, folders: folders, tabs: tabs)
     }
 }
 
@@ -83,13 +86,13 @@ extension WebTree {
     func with(tab: WebTab) -> WebTree {
         var tabs = self.tabs
         if let at = tabs.firstIndex(where: { $0.id == tab.id }) { tabs[at] = tab } else { tabs.append(tab) }
-        return WebTree(rev: rev, workspaces: workspaces, tabs: tabs)
+        return WebTree(rev: rev, workspaces: workspaces, folders: folders, tabs: tabs)
     }
 
     /// This tree with the workspace the box made, in place of the temporary one `replacing` shows, or added.
     func with(workspace: WebWorkspace, replacing pending: String? = nil) -> WebTree {
         var workspaces = self.workspaces.filter { $0.id != pending }
         if !workspaces.contains(where: { $0.id == workspace.id }) { workspaces.append(workspace) }
-        return WebTree(rev: rev, workspaces: workspaces, tabs: tabs)
+        return WebTree(rev: rev, workspaces: workspaces, folders: folders, tabs: tabs)
     }
 }

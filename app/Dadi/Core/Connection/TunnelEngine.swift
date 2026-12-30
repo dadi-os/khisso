@@ -5,7 +5,7 @@ import os
 
 /// The device VPN engine: dadi's node runs in the packet-tunnel extension, which the system lists as a VPN named dadi, so the
 /// whole phone and the other extensions reach `*.dadi`. The app installs the VPN profile from the saved setup code, turns the
-/// tunnel on and off, and reads its status; Connect On Demand brings it back by itself until Ankur powers off, which saves the
+/// tunnel on and off, and reads its status; Connect On Demand brings it back by itself until the owner powers off, which saves the
 /// profile with on demand disabled. The service clients use a plain session, since the system routes `*.dadi`.
 final class TunnelEngine: DadiEngine, @unchecked Sendable {
     /// A plain session: the tunnel carries `*.dadi`, so no proxy is involved.

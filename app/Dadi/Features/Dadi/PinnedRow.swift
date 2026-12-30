@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// PinnedRow is one pinned agent (an agent with replies Ankur has not read, and nobody else): its full name, wrapping as it
+/// PinnedRow is one pinned agent (an agent with replies the owner has not read, and nobody else): its full name, wrapping as it
 /// must, with the busy mark in a slot before it while it also works or waits (NameStatus), and its unread count in a bubble on
 /// the right edge, centred against the name however many lines it takes. Nothing else: what the agent is doing is in the hold
 /// menu's Stop and VoiceOver, which hears the name, the state and the count. The page makes it a tap and a hold.

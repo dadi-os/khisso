@@ -2,13 +2,13 @@ import SwiftUI
 import UIKit
 
 /// PlanSheet is a plan's popover, in the app's popover language (Chaavi's item) and closed with a swipe down: the title over
-/// when it is and where the clock has it ("Starts in 25 min"), Ankur's answer as a chip in the plan card's look (Going, Not
+/// when it is and where the clock has it ("Starts in 25 min"), the owner's answer as a chip in the plan card's look (Going, Not
 /// going hatched, Attended sage, Didn't attend light red), its reach as a row of glass buttons (message the agent, join the
 /// call, directions), its one question (Going | Not going until the plan has ended, Attended | Didn't attend after; each
 /// saves directly and the chosen one clears on a second tap), one card of its facts once each (local time, where, the call,
 /// course, keeper), and its notes.
 struct PlanSheet: View {
-    /// The plan as it was opened; what shows is this with Ankur's unsaved answer over it.
+    /// The plan as it was opened; what shows is this with the owner's unsaved answer over it.
     let plan: Plan
     let actions: PlannerActions
 
@@ -44,14 +44,14 @@ struct PlanSheet: View {
         .popoverPresentation()
     }
 
-    /// Where the clock has the plan: "Starts in 25 min", "Now · 12 min left", "Ended 2h ago", "All day". What Ankur
+    /// Where the clock has the plan: "Starts in 25 min", "Now · 12 min left", "Ended 2h ago", "All day". What the owner
     /// answered is the chip's to say, so a plan he is not going to still says when it is.
     static func standing(_ plan: Plan, now: Date, calendar: Calendar = .current) -> String {
         let state: TimeState = plan.ended(now) ? .past : plan.startAt <= now && plan.endAt != nil ? .now : .later
         return PlanTime.status(plan, now: now, state: state, calendar: calendar)
     }
 
-    /// Ankur's answer in the plan card's look, under the header; nothing while he has not answered.
+    /// The owner's answer in the plan card's look, under the header; nothing while he has not answered.
     @ViewBuilder
     private func answerChip(_ plan: Plan) -> some View {
         let look = PlanCardLook(PlanCardState.of(plan))

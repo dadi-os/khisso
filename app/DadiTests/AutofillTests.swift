@@ -7,7 +7,7 @@ import Testing
 /// AutoFill: which logins fit a site, the identities the app stores, the passkey assertion the extension signs, and the
 /// shapes Chaavi answers with. The extension's view controller needs the system and is checked on a device.
 @Suite struct AutofillTests {
-    private func login(_ id: String, _ name: String, _ username: String? = "ankur", sites: [String], password: Bool = true, totp: Bool = false, favorite: Bool = false, passkeys: [ChaaviItem.Passkey]? = nil) -> ChaaviItem {
+    private func login(_ id: String, _ name: String, _ username: String? = "alex", sites: [String], password: Bool = true, totp: Bool = false, favorite: Bool = false, passkeys: [ChaaviItem.Passkey]? = nil) -> ChaaviItem {
         ChaaviItem(id: id, name: name, favorite: favorite, login: .init(username: username, uris: sites.map { .init(uri: $0) }, hasPassword: password, hasTotp: totp, passkeys: passkeys))
     }
 
@@ -41,9 +41,9 @@ import Testing
     }
 
     @Test func searchReadsNameUsernameAndSite() {
-        let item = login("1", "GitHub", "ankur-d", sites: ["https://github.com/login"])
+        let item = login("1", "GitHub", "alex-s", sites: ["https://github.com/login"])
         #expect(AutofillMatch.matches(item, query: "hub"))
-        #expect(AutofillMatch.matches(item, query: "ankur github.com"))
+        #expect(AutofillMatch.matches(item, query: "alex github.com"))
         #expect(!AutofillMatch.matches(item, query: "gitlab"))
         #expect(AutofillMatch.matches(item, query: " "))
     }
@@ -51,12 +51,12 @@ import Testing
     // MARK: Identities
 
     @Test func aLoginBecomesOnePasswordAndCodeIdentityPerSite() throws {
-        let item = login("a1", "GitHub", "ankur", sites: ["https://github.com/login", "gist.github.com"], totp: true)
+        let item = login("a1", "GitHub", "alex", sites: ["https://github.com/login", "gist.github.com"], totp: true)
         let identities = CredentialIdentities.identities(for: [item])
         let passwords = identities.compactMap { $0 as? ASPasswordCredentialIdentity }
         let codes = identities.compactMap { $0 as? ASOneTimeCodeCredentialIdentity }
         #expect(passwords.map(\.serviceIdentifier.identifier) == ["github.com", "gist.github.com"])
-        #expect(passwords.allSatisfy { $0.user == "ankur" && $0.recordIdentifier == "a1" && $0.serviceIdentifier.type == .domain })
+        #expect(passwords.allSatisfy { $0.user == "alex" && $0.recordIdentifier == "a1" && $0.serviceIdentifier.type == .domain })
         #expect(codes.map(\.serviceIdentifier.identifier) == ["github.com", "gist.github.com"])
         #expect(codes.allSatisfy { $0.label == "GitHub" && $0.recordIdentifier == "a1" })
     }
@@ -71,11 +71,11 @@ import Testing
     }
 
     @Test func aPasskeyBecomesAnIdentityWithoutItsKey() throws {
-        let item = login("p1", "GitHub", "ankur", sites: ["github.com"], password: false, passkeys: [.init(credentialId: Data([1, 2, 3]).base64EncodedString(), rpId: "github.com", userName: "ankur@work")])
+        let item = login("p1", "GitHub", "alex", sites: ["github.com"], password: false, passkeys: [.init(credentialId: Data([1, 2, 3]).base64EncodedString(), rpId: "github.com", userName: "alex@work")])
         let identities = CredentialIdentities.identities(for: [item])
         let identity = try #require(identities.first as? ASPasskeyCredentialIdentity)
         #expect(identities.count == 1)
-        #expect(identity.relyingPartyIdentifier == "github.com" && identity.userName == "ankur@work" && identity.recordIdentifier == "p1")
+        #expect(identity.relyingPartyIdentifier == "github.com" && identity.userName == "alex@work" && identity.recordIdentifier == "p1")
         #expect(identity.credentialID == Data([1, 2, 3]) && identity.userHandle == Data())
     }
 

@@ -9,7 +9,7 @@ private struct PlannerReload: Hashable {
 /// PlannerPage is the Planner: one page for one day. The bar holds the month and three buttons (the month view, Someday,
 /// the day's tasks); under it the week rail, then the day's all-day plans pinned, then the timeline, the only thing that
 /// scrolls. Swiping the rail moves a week, swiping the timeline a day. Arriving shows now; a tap on the Planner tab goes to
-/// today and to now. Plans and tasks are read-only here: Ankur ticks a task, says whether he attended a plan, and messages
+/// today and to now. Plans and tasks are read-only here: the owner ticks a task, says whether he attended a plan, and messages
 /// the agent that keeps either.
 struct PlannerPage: View {
     /// False while dadi is out of reach: the page shows the last answer.

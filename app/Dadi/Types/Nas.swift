@@ -113,7 +113,7 @@ struct NasTask: Decodable, Sendable, Hashable, Identifiable {
     /// The agent that owns it.
     let owner: String
     let purpose: String
-    /// working, paused (held by Ankur), idle, asking (it asked its agent), asleep or stopped (halted by Ankur or Hath).
+    /// working, paused (held by the owner), idle, asking (it asked its agent), asleep or stopped (halted by the owner or Hath).
     let status: String
     /// The browser slot or terminal id it holds; nil while it sleeps.
     let resource: String?
@@ -188,6 +188,21 @@ struct NasUploaded: Decodable, Sendable, Hashable {
     let path: String
     let name: String
     let size: Int64
+}
+
+/// What POST /fs/find answers: the paths whose names match, best first.
+struct NasFound: Decodable, Sendable {
+    /// One match.
+    struct Entry: Decodable, Sendable, Hashable, Identifiable {
+        let path: String
+        let isDir: Bool
+
+        var id: String { path }
+    }
+
+    let entries: [Entry]
+    /// True while Nas is still reading the home, when the answer may be short.
+    let indexing: Bool
 }
 
 /// The path Nas answers a folder, move or trash call with.

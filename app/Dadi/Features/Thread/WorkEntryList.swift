@@ -31,7 +31,15 @@ struct WorkEntryList: View {
                 .transition(.opacity)
             }
         }
-        .dadiAnimation(Motion.fast, value: entries.count)
+        .dadiAnimation(Motion.eased(0.2), value: entries.count)
+    }
+
+    /// What `block`'s turns said, to parse before the block is opened.
+    static func texts(_ block: WorkBlock) -> [MessageCache.Entry] {
+        block.entries.compactMap { entry in
+            guard case .turn(let turn) = entry, let text = turn.text else { return nil }
+            return MessageCache.Entry(key: "\(block.id)/\(turn.ord)", source: text)
+        }
     }
 
     /// The reminder firing that started the block, drawn above its pill instead.
@@ -54,7 +62,7 @@ private struct TurnBlock: View {
                 ThoughtRow(text: thought)
             }
             if let text = turn.text {
-                AgentProse(key: key, source: text)
+                MessageText(blocks: MessageCache.shared.parsed(key, text), compact: true)
             }
             ForEach(turn.calls) { call in
                 WorkCallRow(agentId: agentId, call: call)

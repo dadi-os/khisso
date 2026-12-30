@@ -1,6 +1,6 @@
 import Foundation
 
-/// One item of an agent's thread as GET /agents/:id/thread serves it (hath docs/thread-api.md): a message between Ankur and the
+/// One item of an agent's thread as GET /agents/:id/thread serves it (hath docs/thread-api.md): a message between the owner and the
 /// agent, or a block of the agent's work between two of them. Hath does the grouping; the app renders the list.
 enum ThreadItem: Decodable, Sendable, Hashable, Identifiable {
     case message(DurableMessage)

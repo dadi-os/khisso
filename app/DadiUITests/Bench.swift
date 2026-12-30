@@ -1,4 +1,5 @@
 import XCTest
+import notify
 
 /// Bench is the phone's remote control: one UI test that reads a short command script from the environment variable
 /// `BENCH_SCRIPT` (passed as `TEST_RUNNER_BENCH_SCRIPT` to `xcodebuild test-without-building`, so a new script needs no
@@ -86,6 +87,11 @@ final class Bench: XCTestCase {
             if at.count == 2 { point.tap() } else {
                 point.press(forDuration: 0.05, thenDragTo: point.withOffset(CGVector(dx: at[2], dy: at[3])), withVelocity: XCUIGestureVelocity(at.count > 4 ? at[4] : 200), thenHoldForDuration: at.count > 5 ? at[5] : 0)
             }
+        case "press":
+            // press <fx> <fy> [seconds]: a finger held still at a point of the window.
+            let at = argument.split(separator: " ").compactMap { Double($0) }
+            guard at.count >= 2 else { return XCTFail("press <fx> <fy> [seconds]") }
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: at[0], dy: at[1])).press(forDuration: at.count > 2 ? at[2] : 1)
         case "hold":
             let (target, seconds) = split(argument, default: 1.2)
             try guardRead(target, allowWrite)
@@ -100,16 +106,20 @@ final class Bench: XCTestCase {
             default: on.swipeUp()
             }
         case "drag":
-            // drag <target> <dx> <dy> [speed pt/s] [hold s]: a finger-speed drag from the target's centre, held at its end.
+            // drag <target> <dx> <dy> [speed pt/s] [hold s] [press s]: a finger-speed drag from the target's centre, held at its end;
+            // a press of a second first is the hold that lifts a row before it moves.
             let words = argument.split(separator: " ").map(String.init)
             let numbers = words.reversed().prefix { Double($0) != nil }.reversed().compactMap(Double.init)
-            guard numbers.count >= 2 else { return XCTFail("drag <target> <dx> <dy> [speed] [hold]") }
+            guard numbers.count >= 2 else { return XCTFail("drag <target> <dx> <dy> [speed] [hold] [press]") }
             let target = words.dropLast(numbers.count).joined(separator: " ")
             try guardRead(target, allowWrite)
             let on = target.isEmpty ? app.windows.firstMatch : try hittable(element(target), target)
             let start = on.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             let end = start.withOffset(CGVector(dx: numbers[0], dy: numbers[1]))
-            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity(numbers.count > 2 ? numbers[2] : 200), thenHoldForDuration: numbers.count > 3 ? numbers[3] : 0)
+            start.press(forDuration: numbers.count > 4 ? numbers[4] : 0.05, thenDragTo: end, withVelocity: XCUIGestureVelocity(numbers.count > 2 ? numbers[2] : 200), thenHoldForDuration: numbers.count > 3 ? numbers[3] : 0)
+        case "shake":
+            // The Simulator's own Shake, which UIKit answers with the undo alert.
+            notify_post("com.apple.UIKit.SimulatorShake")
         case "burst":
             // burst <name> <count> [from to]: shots as fast as they come while the next steps run, cut to the band of the
             // screen between the fractions `from` and `to` of its height (the foot by default), so a page's content stays out.
@@ -134,7 +144,7 @@ final class Bench: XCTestCase {
             element(target).pinch(withScale: scale, velocity: scale > 1 ? 1 : -1)
         case "type":
             let field = [app.searchFields.firstMatch, app.textFields.firstMatch, app.textViews.firstMatch].first { $0.exists && $0.hasFocus }
-            let keys = argument.replacingOccurrences(of: "\\b", with: XCUIKeyboardKey.delete.rawValue)
+            let keys = argument.replacingOccurrences(of: "\\b", with: XCUIKeyboardKey.delete.rawValue).replacingOccurrences(of: "\\n", with: "\n")
             if let field { field.typeText(keys) } else { app.typeText(keys) }
         case "wait":
             let (target, seconds) = split(argument, default: 10)
@@ -202,7 +212,7 @@ final class Bench: XCTestCase {
 /// A bench step refused because it would change real data.
 struct BenchRefusal: Error, CustomStringConvertible {
     let key: String
-    var description: String { "refused: \(key) would write; mark the line allowWrite and set BENCH_ALLOW_WRITE=1 only with Ankur's approval" }
+    var description: String { "refused: \(key) would write; mark the line allowWrite and set BENCH_ALLOW_WRITE=1 only with the owner's approval" }
 }
 
 /// The frames one `burst` has shot, each with its time in milliseconds since the burst began, filled from its own thread.

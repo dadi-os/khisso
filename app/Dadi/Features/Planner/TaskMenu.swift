@@ -3,7 +3,7 @@ import UIKit
 /// TaskMenu is the hold menu every task row offers (the Tasks popover and Someday), for a HoldCell: Check off or Take back;
 /// while an agent keeps an open task, a day to ask that agent for (Today, Tomorrow, the days after, or Pick a day, which
 /// opens the task with its date picker) and, for a task that has a day, Send to Someday (the agent's chat with the words
-/// ready); Message agent; Details; Copy title. Ankur never writes a task's day himself: the agent that keeps it does.
+/// ready); Message agent; Details; Copy title. The owner never writes a task's day himself: the agent that keeps it does.
 enum TaskMenu {
     /// The menu's sections for `task`.
     /// - Parameters:

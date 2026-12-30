@@ -76,7 +76,7 @@ struct AgentSurfaceTests {
         #expect(ReminderFormat.days(nil) == "Daily" && ReminderFormat.days([.mon, .tue, .wed, .thu, .fri]) == "Weekdays")
         #expect(ReminderFormat.days([.sun, .sat]) == "Weekends" && ReminderFormat.days([.wed, .mon]) == "Mon, Wed")
         #expect(ReminderFormat.time("09:00") == "9:00 AM" && ReminderFormat.time("00:05") == "12:05 AM" && ReminderFormat.time("x") == nil)
-        let json = #"{"reminders":[{"id":"r","agent_id":"a","title":"reddit-sprint","note":"Post the sprint","next_run_at":"2026-11-23T09:20:00.000Z","recurrence":{"kind":"daily","at_local":["09:20","13:10","19:40"],"days":null,"every_minutes":null,"max_runs":null,"month_days":null},"runs":4,"job_id":null,"last_run_at":"2026-11-22T19:40:00.000Z","last_job_id":null,"active":true,"created_at":"2026-11-01T00:00:00.000Z"},{"id":"o","agent_id":"a","title":null,"note":"Check the form\nthen tell Ankur","next_run_at":"2026-11-23T08:00:00.000Z","recurrence":null,"runs":0,"job_id":"j","last_run_at":null,"last_job_id":null,"active":true,"created_at":"2026-11-01T00:00:00.000Z"},{"id":"e","agent_id":"a","title":"ended","note":"n","next_run_at":"2026-11-20T08:00:00.000Z","recurrence":{"kind":"interval","at_local":null,"days":null,"every_minutes":20,"max_runs":3},"runs":3,"job_id":null,"last_run_at":null,"last_job_id":null,"active":false,"created_at":"2026-11-01T00:00:00.000Z"}]}"#
+        let json = #"{"reminders":[{"id":"r","agent_id":"a","title":"reddit-sprint","note":"Post the sprint","next_run_at":"2026-11-23T09:20:00.000Z","recurrence":{"kind":"daily","at_local":["09:20","13:10","19:40"],"days":null,"every_minutes":null,"max_runs":null,"month_days":null},"runs":4,"job_id":null,"last_run_at":"2026-11-22T19:40:00.000Z","last_job_id":null,"active":true,"created_at":"2026-11-01T00:00:00.000Z"},{"id":"o","agent_id":"a","title":null,"note":"Check the form\nthen tell the owner","next_run_at":"2026-11-23T08:00:00.000Z","recurrence":null,"runs":0,"job_id":"j","last_run_at":null,"last_job_id":null,"active":true,"created_at":"2026-11-01T00:00:00.000Z"},{"id":"e","agent_id":"a","title":"ended","note":"n","next_run_at":"2026-11-20T08:00:00.000Z","recurrence":{"kind":"interval","at_local":null,"days":null,"every_minutes":20,"max_runs":3},"runs":3,"job_id":null,"last_run_at":null,"last_job_id":null,"active":false,"created_at":"2026-11-01T00:00:00.000Z"}]}"#
         let reminders = try ServiceJSON.decoder.decode(Reminders.self, from: Data(json.utf8)).reminders
         #expect(ReminderFormat.listed(reminders).map(\.id) == ["o", "r"])
         #expect(ReminderFormat.cadence(reminders[0]) == "Daily 9:20 AM, 1:10 PM, 7:40 PM" && ReminderFormat.cadence(reminders[1]) == "Once")
@@ -84,22 +84,26 @@ struct AgentSurfaceTests {
         #expect(ReminderFormat.spoken(reminders[0]) == "repeats daily at 9:20 AM, 1:10 PM, 7:40 PM")
     }
 
+    /// The day a cadence ends is a day somewhere: the zone is named here, so the words do not depend on the machine's.
     @Test func wordsWhenACadenceEnds() throws {
         func reminder(_ recurrence: String) throws -> Reminder {
             let json = #"{"id":"r","agent_id":"a","title":null,"note":"n","next_run_at":"2026-12-02T14:20:00.000Z","recurrence":\#(recurrence),"runs":0,"last_run_at":null,"active":true,"created_at":"2026-12-01T00:00:00.000Z"}"#
             return try ServiceJSON.decoder.decode(Reminder.self, from: Data(json.utf8))
         }
         let now = try #require(Date.hathInstant("2026-12-01T12:00:00.000Z"))
+        let zone = try #require(TimeZone(identifier: "America/New_York")), east = try #require(TimeZone(identifier: "Asia/Seoul"))
         let daily = try reminder(#"{"kind":"daily","at_local":["09:20"],"days":null,"every_minutes":null,"max_runs":null,"until":"2026-12-20T17:00:00.000Z"}"#)
-        #expect(ReminderFormat.cadence(daily, now: now) == "Daily 9:20 AM, until Dec 20")
-        #expect(ReminderFormat.spoken(daily, now: now) == "repeats daily at 9:20 AM until December 20")
+        #expect(ReminderFormat.cadence(daily, now: now, zone: zone) == "Daily 9:20 AM, until Dec 20")
+        #expect(ReminderFormat.spoken(daily, now: now, zone: zone) == "repeats daily at 9:20 AM until December 20")
+        // 17:00 UTC on the 20th is already the 21st in Seoul.
+        #expect(ReminderFormat.cadence(daily, now: now, zone: east) == "Daily 9:20 AM, until Dec 21")
         let counted = try reminder(#"{"kind":"interval","at_local":null,"days":null,"every_minutes":20,"max_runs":3,"until":"2026-12-20T17:00:00.000Z"}"#)
-        #expect(ReminderFormat.cadence(counted, now: now) == "Every 20 min, 3 times, until Dec 20")
+        #expect(ReminderFormat.cadence(counted, now: now, zone: zone) == "Every 20 min, 3 times, until Dec 20")
         let nextYear = try reminder(#"{"kind":"weekly","at_local":["08:00"],"days":["mon"],"every_minutes":null,"max_runs":null,"until":"2027-01-15T17:00:00.000Z"}"#)
-        #expect(ReminderFormat.cadence(nextYear, now: now) == "Mon 8:00 AM, until Jan 15, 2027")
+        #expect(ReminderFormat.cadence(nextYear, now: now, zone: zone) == "Mon 8:00 AM, until Jan 15, 2027")
         let open = try reminder(#"{"kind":"interval","at_local":null,"days":null,"every_minutes":20,"max_runs":3,"until":null}"#)
-        #expect(open.recurrence?.until == nil && ReminderFormat.cadence(open, now: now) == "Every 20 min, 3 times")
-        #expect(ReminderFormat.spoken(open, now: now) == "repeats every 20 min")
+        #expect(open.recurrence?.until == nil && ReminderFormat.cadence(open, now: now, zone: zone) == "Every 20 min, 3 times")
+        #expect(ReminderFormat.spoken(open, now: now, zone: zone) == "repeats every 20 min")
     }
 
     @MainActor @Test func hidesTheRemindersCardWhenNothingIsListed() {

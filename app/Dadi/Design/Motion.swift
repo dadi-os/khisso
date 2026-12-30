@@ -24,6 +24,11 @@ enum Motion {
     static let exit = Animation.smooth(duration: 0.32)
     /// The status pill growing open or shut (Thaali's WorkPill: width and corners over 280 ms).
     static let grow = Animation.smooth(duration: 0.28)
+    /// A message arriving in a thread: thaali's ease, a quarter of a second.
+    static let arrive = eased(0.24)
+
+    /// Thaali's one ease (`--ease`, cubic-bezier(0.22, 0.61, 0.36, 1)) over `seconds`: the status pill's steps.
+    static func eased(_ seconds: Double) -> Animation { .timingCurve(0.22, 0.61, 0.36, 1, duration: seconds) }
     /// How long a ticked row waits before it changes group, so the tick is seen first.
     static let exitDelay: Duration = .milliseconds(380)
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Agents, as one list with the unread pinned above it: an agent with replies Ankur has not read leaves its row and flies up
+/// Agents, as one list with the unread pinned above it: an agent with replies the owner has not read leaves its row and flies up
 /// into the pinned rows (its name and a bubble with the unread count), and flies back into its place in the list once they are read. Nothing else pins: working and
 /// waiting agents stay in the list with the idle ones, in the same order, each saying what it is doing on its row. The grid
 /// is only there while something is unread (no placeholder), and the list under it has no header. Under Reduce Motion the

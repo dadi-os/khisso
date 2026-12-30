@@ -30,7 +30,7 @@ final class VaultLock {
     }
 
     /// Why the vault would not open, each said its own way: the device cannot confirm anyone, the face or passcode did not
-    /// match, or Ankur cancelled.
+    /// match, or the owner cancelled.
     struct Refused: LocalizedError, Equatable, QuietFailure {
         /// Which of the three it was.
         enum Reason { case unavailable, failed, cancelled }
@@ -72,7 +72,7 @@ final class VaultLock {
         }
     }
 
-    /// What a LocalAuthentication error means for Ankur.
+    /// What a LocalAuthentication error means for the owner.
     static func refusal(_ error: Error) -> Refused {
         switch (error as? LAError)?.code {
         case .passcodeNotSet:

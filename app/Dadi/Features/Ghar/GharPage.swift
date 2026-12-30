@@ -48,7 +48,7 @@ struct GharPage: View {
             .presentationDetents([.large])
         }
         .sheet(item: $making) { making in
-            DevicePicker(store: store, title: "New tag", action: "Make tag", devices: store.devices, naming: "Tag name, like Ankur's bed lights", preselected: making.preselected) { name, chosen in
+            DevicePicker(store: store, title: "New tag", action: "Make tag", devices: store.devices, naming: "Tag name, like Bed lights", preselected: making.preselected) { name, chosen in
                 await store.addTag(name, to: chosen)
             }
             .presentationDetents([.large])

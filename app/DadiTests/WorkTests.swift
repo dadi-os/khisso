@@ -101,6 +101,16 @@ struct ThreadHistoryTests {
         try WorkExamples.page(#"{"items":[\#(items.joined(separator: ","))],"next_before":\#(next.map { "\"\($0)\"" } ?? "null")}"#)
     }
 
+    /// The rows of `items`, their words left unparsed.
+    private func rows(_ items: [ThreadItem], carried: String? = nil) -> [ThreadRow] {
+        ThreadRow.rows(items, carried: carried) { _, _ in [] }
+    }
+
+    /// The keys of the rows of `items`, a day's mark as "day".
+    private func ids(_ items: [ThreadItem], carried: String? = nil) -> [String] {
+        rows(items, carried: carried).map { if case .day = $0 { "day" } else { $0.id } }
+    }
+
     private func entries(_ history: ThreadHistory, _ id: String) -> [Int] {
         history.items.compactMap { if case .work(let block) = $0, block.id == id { block.entries.map(\.ord) } else { nil } }.first ?? []
     }
@@ -133,16 +143,14 @@ struct ThreadHistoryTests {
 
     @Test func rowsLeaveTheRunningBlockToTheLivePill() throws {
         let history = ThreadHistory(try page([block("work-start", [0]), message(5), block("work-5", [0]), message(6), block("work-6", [0], running: true)], next: nil))
-        #expect(ThreadRow.rows(history.items).map(\.id) == ["work-start", "m5", "work-5", "m6"])
+        #expect(ids(history.items) == ["work-start", "day", "m5", "work-5", "m6"])
         #expect(history.running?.id == "work-6")
-        guard case .message(_, _, let afterWork) = ThreadRow.rows(history.items)[3] else { Issue.record("not a message"); return }
-        #expect(afterWork)
     }
 
     @Test func aWaitingAgentKeepsItsLastBlockInTheLivePill() throws {
         let history = ThreadHistory(try page([message(5), block("work-5", [0]), message(6), block("work-6", [0])], next: nil))
         #expect(history.carried(state: .waiting, held: nil)?.id == "work-6", "the block it ended with stays in the pill")
-        #expect(ThreadRow.rows(history.items, carried: "work-6").map(\.id) == ["m5", "work-5", "m6"], "and is not drawn in the thread")
+        #expect(ids(history.items, carried: "work-6") == ["day", "m5", "work-5", "m6"], "and is not drawn in the thread")
         #expect(history.carried(state: .idle, held: "work-6") == nil, "at rest the pill lets it go")
         #expect(history.carried(state: .working, held: "work-6")?.id == "work-6", "woken from a wait, the pill carries on before the page says running")
         #expect(history.carried(state: .working, held: nil) == nil, "a block the pill never held stays in the thread")
@@ -160,6 +168,17 @@ struct ThreadHistoryTests {
         let typing = frames.dropFirst(7).reduce(Duration.zero) { $0 + $1.after }
         #expect(typing <= .milliseconds(Retype.typing), "the whole line is typed within the limit")
         #expect(Retype.frames(from: "working", to: "working").isEmpty)
+    }
+
+    /// A body unfolds from under its header: the fold reports the shown share of its content's height at the content's
+    /// width, and nothing while it holds nothing.
+    @MainActor @Test func aFoldIsTheShownShareOfItsContent() {
+        let size = { (open: CGFloat) in
+            UIHostingController(rootView: Fold(open: open) { Color.clear.frame(width: 120, height: 200) }).sizeThatFits(in: CGSize(width: 300, height: 900))
+        }
+        #expect(size(0) == CGSize(width: 120, height: 0))
+        #expect(size(0.5) == CGSize(width: 120, height: 100))
+        #expect(size(1) == CGSize(width: 120, height: 200))
     }
 
     /// The pill under a cause line far wider than it is exactly as wide as the same pill alone, before and after it has been
@@ -187,17 +206,17 @@ struct ThreadHistoryTests {
 
     @MainActor @Test func theLivePillsTopSaysWhatHathSays() {
         let name = { (id: String) in id == "planner" ? "Planner" : id }
-        let browser = Presence.Target(kind: .helper, task: "task/browser/4", helper: "browser", status: "working", host: "cse.msu.edu", agentId: nil)
+        let browser = Presence.Target(kind: .helper, task: "task/browser/4", helper: "browser", status: "working", host: "cs.example.edu", agentId: nil)
         let other = Presence.Target(kind: .agent, task: nil, helper: nil, status: nil, host: nil, agentId: "planner")
-        let waiting = Presence(state: .waiting, activity: "Waiting on planner and a browser helper (cse.msu.edu)", waitingOn: [other, browser], since: .now)
+        let waiting = Presence(state: .waiting, activity: "Waiting on planner and a browser helper (cs.example.edu)", waitingOn: [other, browser], since: .now)
         #expect(LiveStatus.head(waiting) == "Waiting on" && LiveStatus.line(waiting) == nil)
-        #expect(LiveStatus.rows(waiting, name: name) == [.init(name: "Planner", detail: ""), .init(name: "browser helper", detail: "cse.msu.edu · working")])
+        #expect(LiveStatus.rows(waiting, name: name) == [.init(name: "Planner", detail: ""), .init(name: "browser helper", detail: "cs.example.edu · working")])
         let gone = Presence.Target(kind: .helper, task: "task/terminal/2", helper: "terminal", status: nil, host: nil, agentId: nil)
         #expect(LiveStatus.rows(Presence(state: .waiting, activity: nil, waitingOn: [gone], since: nil), name: name) == [.init(name: "terminal helper", detail: "")])
         let watching = Presence(state: .waiting, activity: "Waiting for a reply", waitingOn: [], since: nil)
         #expect(LiveStatus.head(watching) == "Waiting" && LiveStatus.line(watching) == "Waiting for a reply")
-        let working = Presence(state: .working, activity: "Reading cse.msu.edu", waitingOn: [], since: .now)
-        #expect(LiveStatus.head(working) == "Now" && LiveStatus.line(working) == "Reading cse.msu.edu" && LiveStatus.rows(working, name: name).isEmpty)
+        let working = Presence(state: .working, activity: "Reading cs.example.edu", waitingOn: [], since: .now)
+        #expect(LiveStatus.head(working) == "Now" && LiveStatus.line(working) == "Reading cs.example.edu" && LiveStatus.rows(working, name: name).isEmpty)
         #expect(LiveStatus.head(Presence(state: .working, activity: nil, waitingOn: [], since: nil)) == "Working")
     }
 }
@@ -240,18 +259,18 @@ struct WorkEntriesTests {
         func arrival(_ kind: MessageKind, from: String? = "statement-helper", title: String? = nil) -> DurableMessage {
             DurableMessage(seq: 1, fromAgentId: from, toAgentId: "a", content: "Pay rent: the note", kind: kind, reminderTitle: title, createdAt: .now)
         }
-        #expect(WorkWake.of(try woken(by: arrival(.reminder, title: " Pay rent ")), afterAnkur: false)?.header { $0 } == "Pay rent")
-        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.header { $0 } == "Reminder")
-        #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: false)?.header { $0 == "statement-helper" ? "Statements" : $0 } == "Woken by Statements")
-        func header(_ kind: MessageKind) throws -> String? { WorkWake.of(try woken(by: arrival(kind, from: nil)), afterAnkur: false)?.header { $0 } }
+        #expect(WorkWake.of(try woken(by: arrival(.reminder, title: " Pay rent ")), afterOwner: false)?.header { $0 } == "Pay rent")
+        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterOwner: false)?.header { $0 } == "Reminder")
+        #expect(WorkWake.of(try woken(by: arrival(.message)), afterOwner: false)?.header { $0 == "statement-helper" ? "Statements" : $0 } == "Woken by Statements")
+        func header(_ kind: MessageKind) throws -> String? { WorkWake.of(try woken(by: arrival(kind, from: nil)), afterOwner: false)?.header { $0 } }
         #expect(try header(.helperResult) == "Helper reported")
         #expect(try header(.toolResult) == "Tool result")
         #expect(try header(.watch) == "Wait timed out")
         #expect(try header(.failure) == "Stopped: Pay rent: the note")
-        #expect(WorkWake.of(try woken(by: arrival(.failure, from: nil)), afterAnkur: false)?.isFailure == true)
-        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterAnkur: false)?.spoken { $0 } == "Reminder: Reminder")
-        #expect(WorkWake.of(try woken(by: arrival(.message)), afterAnkur: true) == nil, "Ankur's message woke it")
-        #expect(WorkWake.of(try woken(by: arrival(.message), ord: 3), afterAnkur: false) == nil, "its first entries are not read yet")
+        #expect(WorkWake.of(try woken(by: arrival(.failure, from: nil)), afterOwner: false)?.isFailure == true)
+        #expect(WorkWake.of(try woken(by: arrival(.reminder)), afterOwner: false)?.spoken { $0 } == "Reminder: Reminder")
+        #expect(WorkWake.of(try woken(by: arrival(.message)), afterOwner: true) == nil, "The owner's message woke it")
+        #expect(WorkWake.of(try woken(by: arrival(.message), ord: 3), afterOwner: false) == nil, "its first entries are not read yet")
     }
 }
 

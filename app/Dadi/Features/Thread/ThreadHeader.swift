@@ -3,7 +3,7 @@ import SwiftUI
 /// The thread's title, as thaali's header draws it: one small line with the agent's name, no status
 /// sentence, in a glass capsule beside the system's back and menu buttons (the bar fades the messages under all three); the
 /// pill opens the agent's sheet. It is a tap on a plain view rather than a `Button`: as the principal toolbar item a button
-/// gets the system's title treatment, a small chevron beside the name, which Ankur did not want.
+/// gets the system's title treatment, a small chevron beside the name, which the owner did not want.
 struct ThreadHeader: View {
     let agentId: String
     /// Opens the agent's sheet.
@@ -12,14 +12,16 @@ struct ThreadHeader: View {
     @Environment(ThreadsStore.self) private var threads
 
     var body: some View {
-        let name = threads.name(of: agentId)
-        Text(name)
+        let name = threads.name(of: agentId), note = Health.shared.note
+        Text(note ?? name)
+            .contentTransition(.opacity)
             .font(.body.weight(.semibold))
-            .foregroundStyle(.ink)
+            .foregroundStyle(note == nil ? Color.ink : Color.inkMuted)
             .lineLimit(1)
             .padding(.vertical, Spacing.x2)
             .padding(.horizontal, Spacing.x5)
         .frame(maxWidth: 290)
+        .dadiAnimation(Motion.fast, value: note)
         .frostedBacking(.capsule)
         .glassEffect(.regular.interactive(), in: .capsule)
         .contentShape(.capsule)

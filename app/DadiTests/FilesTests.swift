@@ -5,13 +5,13 @@ import Testing
 /// `file://` links as messages carry them, the same as thaali writes and reads.
 struct FileLinkTests {
     @Test func writesEachSegmentEncodedAndAFolderWithATrailingSlash() {
-        #expect(FileLink(path: "/var/home/dadi/Inbox/2026-11/My Photo (1).jpg", folder: false).href == "file:///var/home/dadi/Inbox/2026-11/My%20Photo%20%281%29.jpg")
-        #expect(FileLink(path: "/var/home/dadi/Docs", folder: true).href == "file:///var/home/dadi/Docs/")
-        #expect(FileLink(path: "/var/home/dadi/Docs/", folder: true).href == "file:///var/home/dadi/Docs/")
+        #expect(FileLink(path: "/var/home/ankur/Inbox/2026-11/My Photo (1).jpg", folder: false).href == "file:///var/home/ankur/Inbox/2026-11/My%20Photo%20%281%29.jpg")
+        #expect(FileLink(path: "/var/home/ankur/Docs", folder: true).href == "file:///var/home/ankur/Docs/")
+        #expect(FileLink(path: "/var/home/ankur/Docs/", folder: true).href == "file:///var/home/ankur/Docs/")
     }
 
     @Test func readsWhatItWrites() {
-        for link in [FileLink(path: "/var/home/dadi/a b/c+d (2).pdf", folder: false), FileLink(path: "/var/home/dadi/Résumé", folder: true), FileLink(path: "/", folder: true)] {
+        for link in [FileLink(path: "/var/home/ankur/a b/c+d (2).pdf", folder: false), FileLink(path: "/var/home/ankur/Résumé", folder: true), FileLink(path: "/", folder: true)] {
             #expect(FileLink(href: link.href) == link)
         }
     }
@@ -19,26 +19,26 @@ struct FileLinkTests {
     @Test func refusesWhatIsNotAnAbsoluteBoxPath() {
         #expect(FileLink(href: "https://example.com/a") == nil)
         #expect(FileLink(href: "file://relative/a") == nil)
-        #expect(FileLink(href: "file:///var/home/dadi/../../etc/passwd") == nil)
+        #expect(FileLink(href: "file:///var/home/ankur/../../etc/passwd") == nil)
         #expect(FileLink(href: "file:///var/./home") == nil)
         #expect(FileLink(href: "file:///bad%ZZ") == nil)
     }
 
     @Test func writesMarkdownWithTheNameAsItsTextAndBracketsEscaped() {
-        #expect(FileLink(path: "/var/home/dadi/a [1].txt", folder: false).markdown == "[a \\[1\\].txt](file:///var/home/dadi/a%20%5B1%5D.txt)")
+        #expect(FileLink(path: "/var/home/ankur/a [1].txt", folder: false).markdown == "[a \\[1\\].txt](file:///var/home/ankur/a%20%5B1%5D.txt)")
     }
 
     @Test func putsUploadsInTheMonthsInboxInLocalTime() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "America/Detroit"))
         let lateOnTheLastDay = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 23, minute: 30)))
-        #expect(FileLink.inboxFolder(lateOnTheLastDay, calendar: calendar) == "/var/home/dadi/Inbox/2026-10")
-        #expect(FileLink.inboxFolder(lateOnTheLastDay.addingTimeInterval(3_600), calendar: calendar) == "/var/home/dadi/Inbox/2026-11")
+        #expect(FileLink.inboxFolder(lateOnTheLastDay, calendar: calendar) == "/var/home/ankur/Inbox/2026-10")
+        #expect(FileLink.inboxFolder(lateOnTheLastDay.addingTimeInterval(3_600), calendar: calendar) == "/var/home/ankur/Inbox/2026-11")
     }
 
     @Test func splitsTheLinksAMessageOpensWithFromTheText() {
-        let one = FileLink(path: "/var/home/dadi/Inbox/2026-11/a.pdf", folder: false)
-        let two = FileLink(path: "/var/home/dadi/Inbox/2026-11/b (2).jpg", folder: false)
+        let one = FileLink(path: "/var/home/ankur/Inbox/2026-11/a.pdf", folder: false)
+        let two = FileLink(path: "/var/home/ankur/Inbox/2026-11/b (2).jpg", folder: false)
         let opening = FileLink.leading(in: "\(one.markdown)\n\(two.markdown)\nsee these\nand \(one.markdown)")
         #expect(opening.links == [one, two])
         #expect(opening.rest == "see these\nand \(one.markdown)")
@@ -47,7 +47,7 @@ struct FileLinkTests {
     }
 
     @Test func keepsFileLinksWhenWordingMarkdownLinks() {
-        let link = FileLink(path: "/var/home/dadi/a b.pdf", folder: false).markdown
+        let link = FileLink(path: "/var/home/ankur/a b.pdf", folder: false).markdown
         #expect(LinkFormat.normalize("see \(link) and [x](javascript:alert(1))") == "see \(link) and x")
     }
 
@@ -70,9 +70,9 @@ struct InboxTests {
     private let now = Date(timeIntervalSince1970: 1_795_000_000)
 
     @Test func linksEachUploadedFileThenTheTypedWords() {
-        let paths = ["/var/home/dadi/Inbox/2026-11/a.pdf", "/var/home/dadi/Inbox/2026-11/b (2).pdf"]
-        #expect(Inbox.message(paths: paths, typed: "  here you go \n") == "[a.pdf](file:///var/home/dadi/Inbox/2026-11/a.pdf)\n[b (2).pdf](file:///var/home/dadi/Inbox/2026-11/b%20%282%29.pdf)\nhere you go")
-        #expect(Inbox.message(paths: paths.dropLast(), typed: " ") == "[a.pdf](file:///var/home/dadi/Inbox/2026-11/a.pdf)")
+        let paths = ["/var/home/ankur/Inbox/2026-11/a.pdf", "/var/home/ankur/Inbox/2026-11/b (2).pdf"]
+        #expect(Inbox.message(paths: paths, typed: "  here you go \n") == "[a.pdf](file:///var/home/ankur/Inbox/2026-11/a.pdf)\n[b (2).pdf](file:///var/home/ankur/Inbox/2026-11/b%20%282%29.pdf)\nhere you go")
+        #expect(Inbox.message(paths: paths.dropLast(), typed: " ") == "[a.pdf](file:///var/home/ankur/Inbox/2026-11/a.pdf)")
         #expect(Inbox.message(paths: [], typed: "hi") == "hi")
     }
 
@@ -138,14 +138,14 @@ struct InboxTests {
 struct NasFileDecodingTests {
     @Test func decodesAnEntryWithOrWithoutFractionalSeconds() throws {
         for modified in ["2026-11-26T15:38:54Z", "2026-11-26T15:38:54.123456789Z"] {
-            let json = #"{"name":"a.pdf","path":"/var/home/dadi/a.pdf","kind":"file","size":10,"modified":"\#(modified)","media_type":"application/pdf"}"#
+            let json = #"{"name":"a.pdf","path":"/var/home/ankur/a.pdf","kind":"file","size":10,"modified":"\#(modified)","media_type":"application/pdf"}"#
             let entry = try ServiceJSON.decoder.decode(NasFileEntry.self, from: Data(json.utf8))
             #expect(entry.kind == .file && entry.mediaType == "application/pdf" && entry.size == 10)
         }
     }
 
     @Test func decodesWhereAnUploadLanded() throws {
-        let uploaded = try ServiceJSON.decoder.decode(NasUploaded.self, from: Data(#"{"path":"/var/home/dadi/Inbox/2026-11/a (2).pdf","name":"a (2).pdf","size":4}"#.utf8))
+        let uploaded = try ServiceJSON.decoder.decode(NasUploaded.self, from: Data(#"{"path":"/var/home/ankur/Inbox/2026-11/a (2).pdf","name":"a (2).pdf","size":4}"#.utf8))
         #expect(uploaded.path.hasSuffix("a (2).pdf") && uploaded.size == 4)
     }
 }

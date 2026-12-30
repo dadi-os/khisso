@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// An agent's tab on the box, watched live in the workspace popover's viewer. While a helper works on it, what it was asked and Interrupt (it stops after the action
-/// it is in; its agent hears "interrupted by Ankur"). Take over lets Ankur tap, scroll and type into the page, for a captcha or a
+/// it is in; its agent hears "interrupted by the owner"). Take over lets the owner tap, scroll and type into the page, for a captcha or a
 /// code; any input restarts the tab's hour. A tab that has gone says so.
 struct WebAgentTab: View {
     let store: WebStore
@@ -48,7 +48,7 @@ struct WebAgentTab: View {
 
     private func details(_ tab: WebTab) -> some View {
         VStack(alignment: .leading, spacing: Spacing.x1) {
-            Text(tab.heading).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text(tab.name).font(.subheadline.weight(.semibold)).lineLimit(1)
             if let driving = tab.driving {
                 Text(driving.instruction).font(.subtext).foregroundStyle(Color.sageText).lineLimit(3)
             } else if let expires = tab.expiresAt {

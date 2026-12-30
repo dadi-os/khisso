@@ -13,9 +13,9 @@ struct ChaaviPageTests {
     }
 
     @Test func aLoginSaysItsUsernameElseItsSite() throws {
-        let named = try decode(#"{"id":"a","name":"A","favorite":false,"folderId":null,"type":"login","login":{"username":"ankur","uris":[{"uri":"github.com"}],"hasPassword":true,"hasTotp":false}}"#)
+        let named = try decode(#"{"id":"a","name":"A","favorite":false,"folderId":null,"type":"login","login":{"username":"alex","uris":[{"uri":"github.com"}],"hasPassword":true,"hasTotp":false}}"#)
         let bare = try decode(#"{"id":"b","name":"B","favorite":false,"folderId":null,"type":"login","login":{"username":null,"uris":[{"uri":"https://www.github.com/login"}],"hasPassword":true,"hasTotp":false}}"#)
-        #expect(named.summary(now: now) == "ankur")
+        #expect(named.summary(now: now) == "alex")
         #expect(bare.summary(now: now) == "www.github.com")
     }
 
@@ -36,7 +36,7 @@ struct ChaaviPageTests {
     }
 
     @Test func secretsComeFirstAndAPasswordLeads() throws {
-        let both = try decode(#"{"id":"a","name":"A","favorite":false,"type":"login","login":{"username":"ankur","uris":[],"hasPassword":true,"hasTotp":true}}"#)
+        let both = try decode(#"{"id":"a","name":"A","favorite":false,"type":"login","login":{"username":"alex","uris":[],"hasPassword":true,"hasTotp":true}}"#)
         #expect(both.copyFields.map(\.id) == ["password", "code", "username"])
         #expect(both.copyFields.filter(\.secret).count == 2)
         let only = try decode(#"{"id":"b","name":"B","favorite":false,"type":"login","login":{"username":null,"uris":[],"hasPassword":true,"hasTotp":false}}"#)
@@ -101,9 +101,9 @@ struct ChaaviPageTests {
         config.protocolClasses = [StubProtocol.self]
         var asked = 0
         let store = ChaaviStore(chaavi: ChaaviClient(session: URLSession(configuration: config)), vault: VaultLock(confirm: { asked += 1 }))
-        let item = ChaaviItem(id: "i1", name: "A", login: .init(username: "ankur", uris: [], hasPassword: true, hasTotp: true))
+        let item = ChaaviItem(id: "i1", name: "A", login: .init(username: "alex", uris: [], hasPassword: true, hasTotp: true))
         let fields = Dictionary(uniqueKeysWithValues: item.copyFields.map { ($0.id, $0) })
-        #expect(try await store.value(of: fields["username"]!, in: item) == "ankur")
+        #expect(try await store.value(of: fields["username"]!, in: item) == "alex")
         #expect(asked == 0)
         #expect(try await store.value(of: fields["password"]!, in: item) == "stub-secret-not-real")
         #expect(asked == 1)

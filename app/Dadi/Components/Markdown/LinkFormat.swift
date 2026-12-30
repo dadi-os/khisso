@@ -44,10 +44,10 @@ enum LinkFormat {
         text.trimmingCharacters(in: .whitespaces).isEmpty || isBare(text, url: url) ? bareLabel(url) : text
     }
 
-    private static let pattern = try! NSRegularExpression(pattern: #"\[([^\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|<(https?://[^>\s]+)>|(https?://[^\s<>()\[\]`]+)"#)
+    private static let pattern = try! NSRegularExpression(pattern: #"\[([^\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|<(https?://[^>\s]+)>|((?:https?://|(?<![\w/@.-])www\.(?=[\w-]+\.))[^\s<>()\[\]`]+)"#)
 
-    /// `markdown` with every link in the form the renderer draws: a bare URL becomes a link labelled by its host and
-    /// path, a link whose text is only its URL takes that label, and a link to anything but http(s) or the box is its text.
+    /// `markdown` with every link in the form the renderer draws: a bare URL (or a bare www. address, read as https)
+    /// becomes a link labelled by its host and path, a link whose text is only its URL takes that label, and a link to anything but http(s) or the box is its text.
     /// Fenced code and inline code are left as written.
     static func normalize(_ markdown: String) -> String {
         var fenced = false
@@ -80,7 +80,8 @@ enum LinkFormat {
                 let words = group(1) ?? ""
                 if let url = parseHTTP(destination) {
                     out += "[\(label(words, url: url))](\(destination))"
-                } else if FileLink(href: destination) != nil || destination.hasPrefix("tab://") || destination.hasPrefix("agent://") {
+                } else if FileLink(href: destination) != nil || destination.hasPrefix("tab://") || destination.hasPrefix("agent://") || out.hasSuffix("!") {
+                    // A picture keeps its source whatever it is: a document names its own by a path beside it.
                     out += source.substring(with: match.range)
                 } else {
                     out += words
@@ -90,7 +91,8 @@ enum LinkFormat {
             let raw = group(3) ?? group(4) ?? ""
             let trimmed = raw.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?'\""))
             let tail = String(raw.dropFirst(trimmed.count))
-            if let url = parseHTTP(trimmed) { out += "[\(bareLabel(url))](\(trimmed))\(tail)" } else { out += raw }
+            let address = trimmed.lowercased().hasPrefix("www.") ? "https://" + trimmed : trimmed
+            if let url = parseHTTP(address) { out += "[\(bareLabel(url))](\(address))\(tail)" } else { out += raw }
         }
         return out + source.substring(from: cursor)
     }

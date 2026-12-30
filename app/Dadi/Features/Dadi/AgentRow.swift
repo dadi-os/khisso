@@ -4,7 +4,7 @@ import SwiftUI
 /// Thaali's rail draws a conversation, straight on the field rather than on a white card: its name, with the busy mark in a
 /// slot before it while it works or waits (NameStatus); when it last wrote on the right; and one line under the name. That
 /// line is what the agent is doing now while it works or waits (Hath's own sentence, in the state's tone), and one line of its
-/// last message at rest (nothing when it has no thread with Ankur). The name wraps as it must. A stopped agent looks idle. The
+/// last message at rest (nothing when it has no thread with the owner). The name wraps as it must. A stopped agent looks idle. The
 /// page makes it a tap and a hold of its own.
 struct AgentRow: View {
     let entry: AgentEntry

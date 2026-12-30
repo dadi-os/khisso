@@ -12,7 +12,7 @@ enum PushCategory {
 /// What Hath's APNs pushes carry for the app. An alert names the thread and the message by id only, because message text
 /// must not pass through Apple; the clear push, silent, tells the app which delivered notifications of a thread are read.
 enum PushPayload: Equatable, Sendable {
-    /// An agent's message to Ankur: its agent and its seq.
+    /// An agent's message to the owner: its agent and its seq.
     case message(agentId: String, seq: Int)
     /// One of Hath's other notifications, read back by `id`; `agentId` is the agent it is about, when it is about one.
     case notice(id: String, kind: Kind, agentId: String?)

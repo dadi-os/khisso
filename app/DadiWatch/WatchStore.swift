@@ -73,7 +73,7 @@ final class WatchStore: NSObject {
         }
     }
 
-    /// Sends `text` to `agentId` as Ankur through the iPhone; `done` hears
+    /// Sends `text` to `agentId` as the owner through the iPhone; `done` hears
     /// why it failed, or nil once it is sent.
     func reply(_ text: String, to agentId: String, done: @escaping @MainActor (String?) -> Void) {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)

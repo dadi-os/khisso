@@ -35,14 +35,14 @@ struct TaskSheet: View {
 
     /// What the header leads with: the page's address without its scheme, else the helper's place (a terminal's name).
     private var title: String {
-        task.activeUrl.map(PinnedTasks.pageAddress).flatMap { $0.isEmpty ? nil : $0 } ?? HelperRow.place(of: task)
+        task.activeUrl.map(BrowserWindow.pageAddress).flatMap { $0.isEmpty ? nil : $0 } ?? HelperRow.place(of: task)
     }
 
     /// The facts a helper's popover lists, in order: whose it is, which task, the page in front, and when it last did
     /// anything. Only the true ones.
     static func facts(of task: NasTask, owner: String) -> [(label: String, value: String)] {
         var rows = [("Agent", owner), ("Task", task.route)]
-        if let url = task.activeUrl, !url.isEmpty { rows.append(("Page", PinnedTasks.pageAddress(url))) }
+        if let url = task.activeUrl, !url.isEmpty { rows.append(("Page", BrowserWindow.pageAddress(url))) }
         rows.append(("Last active", RelativeAge.text(task.lastActivity, now: .now)))
         return rows
     }
@@ -150,6 +150,8 @@ struct TaskSheet: View {
                 }
                 .defaultScrollAnchor(.bottom)
                 .defaultScrollAnchor(.bottom, for: .sizeChanges)
+                // Output shorter than the pane starts at its top; only a longer one rests on its last line.
+                .defaultScrollAnchor(.top, for: .alignment)
                 .frame(height: Self.paneHeight)
                 .padding(.vertical, Spacing.x3)
                 .accessibilityLabel("Terminal output")

@@ -9,6 +9,8 @@ struct ThreadTop: View {
     let history: ThreadHistory?
     /// Why the newest page could not be read.
     let loadError: String?
+    /// True while rows read earlier are held but not drawn yet, which View more brings before it reads a page.
+    var held = false
     /// Reads the page before.
     let older: () -> Void
 
@@ -18,7 +20,7 @@ struct ThreadTop: View {
         if let loadError {
             ProblemLabel(loadError, font: .callout)
         }
-        if history?.nextBefore != nil {
+        if held || history?.nextBefore != nil {
             VStack(spacing: Spacing.x1) {
                 Button(threads.readingOlder.contains(agentId) ? "Loading…" : "View more", action: older)
                     .buttonStyle(.glass)

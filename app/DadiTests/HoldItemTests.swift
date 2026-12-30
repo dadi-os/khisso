@@ -32,7 +32,7 @@ import UIKit
     }
 
     @Test func fileLinksOfferTheSameCopiesHeldAndInTheirMoreMenu() {
-        let link = FileLink(path: "/home/ankur/Documents/plan.pdf", folder: false)
+        let link = FileLink(path: "/home/user/Documents/plan.pdf", folder: false)
         #expect(FileLinkCopies.items(link).map(\.title) == ["Copy link", "Copy path"])
     }
 }

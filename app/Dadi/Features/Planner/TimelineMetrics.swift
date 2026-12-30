@@ -3,7 +3,7 @@ import SwiftUI
 /// TimelineMetrics is the timeline's measure: how tall an hour is at the reader's scale and text size, where a minute sits,
 /// and the width of the hour gutter.
 struct TimelineMetrics: Equatable {
-    /// Points to the hour until Ankur pinches: compact, most of a day on one screen.
+    /// Points to the hour until the owner pinches: compact, most of a day on one screen.
     static let defaultHour: CGFloat = 44
     /// The scale's range at the default text size: from a whole day on one screen to a quarter hour that reads comfortably.
     static let range: ClosedRange<CGFloat> = 26...132

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The router's one lane as the composer sees it: Ankur's draft, whether the composer is wanted on the keyboard, and whether
+/// The router's one lane as the composer sees it: the owner's draft, whether the composer is wanted on the keyboard, and whether
 /// his words are with the router. The composer writes Talk to Dadi's words through it on every tab root.
 @MainActor
 @Observable

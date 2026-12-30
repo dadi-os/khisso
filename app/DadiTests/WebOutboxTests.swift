@@ -7,7 +7,7 @@ private func tree() throws -> WebTree {
     func tab(_ id: String, order: Int, pinned: Bool, pin: String? = nil) -> String {
         #"{"id":"\#(id)","workspace_id":"w-1","order":\#(order),"pinned":\#(pinned),\#(pin.map { #""pinned_url":"\#($0)","# } ?? "")"where":"local","state":"frozen","loading":false,"url":"https://\#(id).test/","can_back":false,"can_forward":false,"created_by":"user"}"#
     }
-    let json = #"{"rev":1,"workspaces":[{"id":"w-1","name":"Personal","order":0,"icon":"flask","color":"teal"}],"tabs":["# + [tab("a", order: 0, pinned: true, pin: "https://a.test/"), tab("b", order: 1, pinned: true, pin: "https://b.test/home"), tab("c", order: 0, pinned: false), tab("d", order: 1, pinned: false)].joined(separator: ",") + "]}"
+    let json = #"{"rev":1,"workspaces":[{"id":"w-1","name":"Personal","order":0,"icon":"flask","color":"teal"}],"folders":[],"tabs":["# + [tab("a", order: 0, pinned: true, pin: "https://a.test/"), tab("b", order: 1, pinned: true, pin: "https://b.test/home"), tab("c", order: 0, pinned: false), tab("d", order: 1, pinned: false)].joined(separator: ",") + "]}"
     return try ServiceJSON.decoder.decode(WebTree.self, from: Data(json.utf8))
 }
 
@@ -15,22 +15,22 @@ private func tree() throws -> WebTree {
     /// A tab opened here shows at once, where it was asked for, and again applying it adds nothing.
     @Test func aCreatedTabShowsInPlace() throws {
         let made = try tree().applying([.create(id: "t-0a0b0c0d", workspace: "w-1", url: "about:blank", title: nil, after: "c", pinned: false)])
-        #expect(made.unpinned(in: "w-1").map(\.id) == ["c", "t-0a0b0c0d", "d"])
+        #expect(made.temporary(in: "w-1").map(\.id) == ["c", "t-0a0b0c0d", "d"])
         let first = try tree().applying([.create(id: "t-1", workspace: "w-1", url: "https://x.test/", title: nil, after: "", pinned: false)])
-        #expect(first.unpinned(in: "w-1").map(\.id) == ["t-1", "c", "d"])
+        #expect(first.temporary(in: "w-1").map(\.id) == ["t-1", "c", "d"])
         let last = try tree().applying([.create(id: "t-1", workspace: "w-1", url: "https://x.test/", title: nil, after: nil, pinned: false)])
-        #expect(last.unpinned(in: "w-1").map(\.id) == ["c", "d", "t-1"])
+        #expect(last.temporary(in: "w-1").map(\.id) == ["c", "d", "t-1"])
         #expect(made.applying([.create(id: "t-0a0b0c0d", workspace: "w-1", url: "about:blank", title: nil, after: "c", pinned: false)]) == made)
     }
 
     /// A delete takes the tab out; a pin moves it to the end of the pinned and sets its pin; an unpin puts it first among the rest.
     @Test func deletingAndPinning() throws {
-        #expect(try tree().applying([.delete(id: "c")]).unpinned(in: "w-1").map(\.id) == ["d"])
+        #expect(try tree().applying([.delete(id: "c")]).temporary(in: "w-1").map(\.id) == ["d"])
         let pinned = try tree().applying([.patch(id: "c", WebTabPatch(pinned: true))])
-        #expect(pinned.pinned(in: "w-1").map(\.id) == ["a", "b", "c"])
+        #expect(pinned.pinnedEntries(in: "w-1").flatMap(\.tabs).map(\.id) == ["a", "b", "c"])
         #expect(pinned.tabs.first { $0.id == "c" }?.pinnedUrl == "https://c.test/")
         let unpinned = try tree().applying([.patch(id: "b", WebTabPatch(pinned: false))])
-        #expect(unpinned.unpinned(in: "w-1").map(\.id) == ["b", "c", "d"])
+        #expect(unpinned.temporary(in: "w-1").map(\.id) == ["b", "c", "d"])
         #expect(unpinned.tabs.first { $0.id == "b" }?.pinnedUrl == nil)
     }
 
@@ -41,7 +41,7 @@ private func tree() throws -> WebTree {
         #expect(moved.tabs.first { $0.id == "c" }?.pinnedUrl == nil)
     }
 
-    /// A page report sets the address the tab shows, and a workspace just named is last among Ankur's, under a temporary id.
+    /// A page report sets the address the tab shows, and a workspace just named is last among the owner's, under a temporary id.
     @Test func reportsAndNewWorkspaces() throws {
         let moved = try tree().applying([.local(id: "d", WebLocalReport(url: "https://d.test/page", title: "Page", canBack: true))])
         let d = try #require(moved.tabs.first { $0.id == "d" })

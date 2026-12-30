@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Where a plan card stands for how it is drawn, from Ankur's two answers (is he going, was he there).
+/// Where a plan card stands for how it is drawn, from the owner's two answers (is he going, was he there).
 enum PlanCardState: Equatable {
     /// Nobody has said whether he is going: the card that still asks.
     case open
@@ -44,7 +44,7 @@ struct PlanCardLook: Equatable {
     let opacity: Double
     /// The title and its details are written muted.
     let muted: Bool
-    /// What the card says about Ankur's answer where there is room for it.
+    /// What the card says about the owner's answer where there is room for it.
     let caption: String?
     /// A check stands in for the tone dot.
     let check: Bool

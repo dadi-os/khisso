@@ -11,7 +11,7 @@ import Testing
       {"id":"w-c3ad2507","name":"application-bot-aerovironment","owner":{"kind":"agent","agent_id":"application-bot-aerovironment"},"live":false,"order":0,"created_at":"2026-12-17T08:23:24.507616436Z"},
       {"id":"w-12625c1c","name":"career-manager","owner":{"kind":"agent","agent_id":"career-manager"},"live":true,"order":105,"created_at":"2026-12-17T08:23:26.013268769Z"}],
      "favorites":["t-0959bd61"],
-     "tabs":[
+     "folders":[],"tabs":[
       {"id":"t-0959bd61","workspace_id":"w-bc0b1467","order":0,"pinned":true,"favorite":true,"where":"local","state":"frozen","loading":false,"url":"https://workspace.google.com/intl/en-US/gmail/#inbox","domain":"workspace.google.com","title":"Gmail","favicon_url":"/web/tabs/t-0959bd61/favicon?v=5d1630612955e092","snapshot_version":0,"can_back":true,"can_forward":false,"created_by":"user","created_at":"2026-12-18T05:16:19.261177715Z","last_used_at":"2026-12-18T22:44:45.332942183Z","last_opened_at":"2026-12-18T22:44:45.332942183Z"},
       {"id":"t-19eb4da6","workspace_id":"w-12625c1c","order":0,"pinned":false,"favorite":false,"where":"box","state":"live","loading":false,"url":"https://mail.google.com/mail/u/0/","domain":"mail.google.com","title":"Search results","favicon_url":"/web/tabs/t-19eb4da6/favicon?v=fa8b5a6bd1c983b5","snapshot_version":0,"can_back":true,"can_forward":false,"created_by":"agent:career-manager","created_at":"2026-12-18T22:20:08.422498016Z","last_used_at":"2026-12-18T22:28:41.180932362Z","expires_at":"2026-12-18T23:28:41.180932362Z","driving":{"task":"task/browser/5f74b0ee","since":"2026-12-18T22:26:09.172Z","instruction":"Stay on the Gmail inbox list"}}]}
     """#
@@ -25,10 +25,10 @@ import Testing
         let tree = try decode()
         #expect(tree.rev == 600 && tree.tabs.count == 2)
         #expect(tree.tabs[0].place == .local && tree.tabs[1].place == .box)
-        #expect(tree.tabs[1].driving?.run == "5f74b0ee")
+        #expect(tree.tabs[1].driving?.route == "browser/5f74b0ee")
     }
 
-    /// Ankur's spaces come apart from the agents'; only a live agent workspace is listed.
+    /// The owner's spaces come apart from the agents'; only a live agent workspace is listed.
     @Test func separatesSpacesAndLiveAgentWorkspaces() throws {
         let tree = try decode()
         #expect(tree.spaces.map(\.name) == ["Personal"])
@@ -38,8 +38,8 @@ import Testing
     /// A tab is pinned or not; an agent's tab is never pinned. Nas's `favorite` fields are in the fixture and change nothing.
     @Test func groupsATabsByTheirRole() throws {
         let tree = try decode()
-        #expect(tree.pinned(in: "w-bc0b1467").map(\.id) == ["t-0959bd61"])
-        #expect(tree.unpinned(in: "w-12625c1c").map(\.id) == ["t-19eb4da6"])
+        #expect(tree.pinnedEntries(in: "w-bc0b1467").flatMap(\.tabs).map(\.id) == ["t-0959bd61"])
+        #expect(tree.temporary(in: "w-12625c1c").map(\.id) == ["t-19eb4da6"])
     }
 }
 
@@ -48,12 +48,12 @@ import Testing
     @Test func decodesWithAndWithoutNasFavorites() throws {
         let tab = #"{"id":"t-1","workspace_id":"w-1","order":0,"pinned":true,EXTRA"where":"local","state":"frozen","loading":false,"can_back":false,"can_forward":false,"created_by":"user"}"#
         func tree(_ extra: String, _ top: String) -> Data {
-            Data((#"{"rev":1,"workspaces":[{"id":"w-1","name":"P","order":0}],"#+top+#""tabs":["#+tab.replacingOccurrences(of: "EXTRA", with: extra)+"]}").utf8)
+            Data((#"{"rev":1,"workspaces":[{"id":"w-1","name":"P","order":0}],"#+top+#""folders":[],"tabs":["#+tab.replacingOccurrences(of: "EXTRA", with: extra)+"]}").utf8)
         }
         let with = try ServiceJSON.decoder.decode(WebTree.self, from: tree(#""favorite":true,"#, #""favorites":["t-1"],"#))
         let without = try ServiceJSON.decoder.decode(WebTree.self, from: tree("", ""))
         #expect(with == without)
-        #expect(with.pinned(in: "w-1").map(\.id) == ["t-1"])
+        #expect(with.pinnedEntries(in: "w-1").flatMap(\.tabs).map(\.id) == ["t-1"])
     }
 
     /// Pinning is the only thing a tab write sends.
@@ -71,7 +71,7 @@ import Testing
     /// Two workspaces: `w-1` with pinned `p1`, `p2` (orders 5, 2) and unpinned `u1`, `u2`; `w-9` an agent's with live tab `a1`.
     private static func tree() throws -> WebTree {
         let tabs = [tab("u2", "w-1", order: 9), tab("p1", "w-1", order: 5, pinned: true), tab("u1", "w-1", order: 1), tab("p2", "w-1", order: 2, pinned: true), tab("a1", "w-9", order: 0)]
-        let json = #"{"rev":1,"workspaces":[{"id":"w-1","name":"Personal","order":0},{"id":"w-9","name":"agent","order":9,"owner":{"kind":"agent","agent_id":"x"},"live":true}],"tabs":["# + tabs.joined(separator: ",") + "]}"
+        let json = #"{"rev":1,"workspaces":[{"id":"w-1","name":"Personal","order":0},{"id":"w-9","name":"agent","order":9,"owner":{"kind":"agent","agent_id":"x"},"live":true}],"folders":[],"tabs":["# + tabs.joined(separator: ",") + "]}"
         return try ServiceJSON.decoder.decode(WebTree.self, from: Data(json.utf8))
     }
 
@@ -249,7 +249,7 @@ import Testing
     }
 
     private static func tree(_ tabs: [String]) throws -> WebTree {
-        let json = #"{"rev":1,"workspaces":[{"id":"w","name":"Personal","order":0,"created_at":"2026-12-18T05:16:11Z"}],"tabs":[\#(tabs.joined(separator: ","))]}"#
+        let json = #"{"rev":1,"workspaces":[{"id":"w","name":"Personal","order":0,"created_at":"2026-12-18T05:16:11Z"}],"folders":[],"tabs":[\#(tabs.joined(separator: ","))]}"#
         return try ServiceJSON.decoder.decode(WebTree.self, from: Data(json.utf8))
     }
 
@@ -263,7 +263,7 @@ import Testing
     @MainActor @Test func aBlankTabIsCalledABlankTabAndIsNeverLoaded() throws {
         let blank = try #require(try Self.tree([Self.tab("b", "w", url: "about:blank")]).tabs.first)
         #expect(blank.isBlank)
-        #expect(blank.heading == "a blank tab")
+        #expect(blank.name == "Blank page")
         let store = DomainStores(services: Services(transport: Transport(session: URLSession(configuration: .ephemeral)))).web
         #expect(!store.isLoaded(blank))
     }
@@ -307,10 +307,10 @@ import Testing
         for href in ["tab://", "tab:///x", "tab://a/b", "file:///a", "https://x.com"] { #expect(TabLink(href: href) == nil) }
     }
 
-    @Test func findsTheAreaOfAnAgentsTabAndNilForAGoneOrLocalOne() throws {
+    @Test func findsTheAreaOfAnAgentsTabAndOfHisOwnAndNilForAGoneOne() throws {
         let tree = try ServiceJSON.decoder.decode(WebTree.self, from: Data(WebTreeTests.tree.utf8))
         #expect(TabLink.area(of: "t-19eb4da6", in: tree) == .agents)
-        #expect(TabLink.area(of: "t-0959bd61", in: tree) == nil)
+        #expect(TabLink.area(of: "t-0959bd61", in: tree) != nil && TabLink.area(of: "t-0959bd61", in: tree) != .agents)
         #expect(TabLink.area(of: "t-gone", in: tree) == nil)
     }
 
@@ -319,19 +319,66 @@ import Testing
         func tab(_ id: String, _ extra: String) -> String {
             #"{"id":"\#(id)","workspace_id":"w-1","order":0,"pinned":false,"where":"box","state":"live","loading":false,"can_back":false,"can_forward":false,"created_by":"user",\#(extra)}"#
         }
-        let tabs = [tab("t-web", #""url":"https://a.example","domain":"a.example""#), tab("t-file", #""kind":"file","folder_id":"f-1","path":"file:///var/home/dadi/a.md","title":"a.md","view_state":{"mode":"edit"}"#),
+        let tabs = [tab("t-web", #""url":"https://a.example","domain":"a.example""#), tab("t-file", #""kind":"file","folder_id":"f-1","path":"file:///var/home/ankur/a.md","title":"a.md","view_state":{"mode":"edit"}"#),
                     tab("t-term", #""kind":"terminal","title":"build","terminal":{"alive":true,"busy":false}"#), tab("t-ended", #""kind":"terminal","title":"old""#).replacingOccurrences(of: #""state":"live""#, with: #""state":"gone""#),
                     tab("t-new", #""kind":"notebook""#)]
         let json = #"{"rev":1,"workspaces":[{"id":"w-1","name":"P","order":0}],"folders":[{"id":"f-1","workspace_id":"w-1","name":"F","order":0}],"tabs":["# + tabs.joined(separator: ",") + "]}"
         let tree = try ServiceJSON.decoder.decode(WebTree.self, from: Data(json.utf8))
         #expect(tree.tabs.map(\.kind) == ["web", "file", "terminal", "terminal", "notebook"])
-        #expect(tree.unpinned(in: "w-1").map(\.id) == ["t-web"])
-        #expect(TabLink.standing(of: "t-web", in: tree) == .browser)
-        #expect(TabLink.standing(of: "t-file", in: tree) == .desktop(kind: "file", title: "a.md"))
-        #expect(TabLink.standing(of: "t-term", in: tree) == .desktop(kind: "terminal", title: "build"))
-        #expect(TabLink.standing(of: "t-ended", in: tree) == .closed)
-        #expect(TabLink.standing(of: "t-nope", in: tree) == .closed)
-        #expect(TabLink.area(of: "t-file", in: tree) == nil)
+        #expect(tree.strip(of: .workspace("w-1")).map(\.id) == ["t-web"], "files and terminals are listed, and are not pages of the strip")
+        #expect(tree.shown(in: .workspace("w-1")).map(\.id) == ["t-file", "t-web", "t-term", "t-ended"], "a kind this app does not know is left out")
+        #expect(TabLink.area(of: "t-web", in: tree) == .workspace("w-1"))
+        #expect(TabLink.area(of: "t-file", in: tree) == .workspace("w-1"), "a file tab opens in its workspace's popover")
+        #expect(TabLink.area(of: "t-new", in: tree) == nil && TabLink.area(of: "t-nope", in: tree) == nil, "a kind this app does not know is not drawn")
+    }
+
+    @Test func aLinkToOneOfHisOwnPagesOpensInItsWorkspace() throws {
+        let json = #"{"rev":1,"workspaces":[{"id":"w-1","name":"P","order":0}],"folders":[],"tabs":[{"id":"t-own","workspace_id":"w-1","order":0,"pinned":true,"where":"local","state":"frozen","loading":false,"can_back":false,"can_forward":false,"created_by":"user","url":"https://www.piazza.com/class","title":"Piazza"}]}"#
+        let tree = try ServiceJSON.decoder.decode(WebTree.self, from: Data(json.utf8))
+        #expect(TabLink.area(of: "t-own", in: tree) == .workspace("w-1"), "a page on his devices is not a closed tab")
+    }
+
+    /// A tab of `kind` with `extra` fields, as the box sends it.
+    private static func boxTab(_ kind: String, _ extra: String) throws -> WebTab {
+        let json = #"{"id":"t-x","workspace_id":"w-1","kind":"\#(kind)","order":0,"pinned":false,"where":"box","state":"live","loading":false,"can_back":false,"can_forward":false,"created_by":"user",\#(extra)}"#
+        return try ServiceJSON.decoder.decode(WebTab.self, from: Data(json.utf8))
+    }
+
+    @Test func aTabIsNamedByWhatItShowsAndALinkWithoutWordsTakesThePagesTitle() throws {
+        let page = try Self.boxTab("web", #""url":"https://www.piazza.com/class/abc","title":"Quiz 7""#)
+        #expect(page.name == "piazza.com" && page.detail == "Quiz 7" && page.linkWords == "Quiz 7")
+        #expect(try Self.boxTab("web", #""url":"https://school.example/quiz/7","title":"""#).linkWords == "school.example")
+        #expect(try Self.boxTab("web", #""url":"about:blank""#).name == "Blank page")
+        let file = try Self.boxTab("file", #""path":"file:///var/home/ankur/Documents/gym%20plan.md","title":"renamed on an old desk""#)
+        #expect(file.name == "gym plan.md" && file.detail == "~/Documents" && file.linkWords == "gym plan.md", "only a page has a title")
+        #expect(file.file?.path == "/var/home/ankur/Documents/gym plan.md")
+        #expect(try Self.boxTab("file", #""path":"/var/home/ankur/Documents""#).name == "Documents")
+        #expect(try Self.boxTab("new", #""url":"""#).name == "New tab")
+    }
+
+    @Test func aTerminalIsNamedByItsCommandThenItsFolder() throws {
+        #expect(try Self.boxTab("terminal", #""terminal":{"alive":true,"busy":true,"cwd":"/var/home/ankur/Projects/thaali","command":"npm run dev"}"#).name == "npm run dev")
+        #expect(try Self.boxTab("terminal", #""terminal":{"alive":true,"busy":false,"cwd":"/var/home/ankur/Projects/thaali","command":"npm run dev"}"#).name == "thaali")
+        #expect(try Self.boxTab("terminal", #""terminal":{"alive":true,"busy":true,"cwd":"/var/home/ankur"}"#).name == "~", "an older box sends no command")
+        #expect(try Self.boxTab("terminal", #""terminal":{"alive":true,"busy":false,"cwd":"/"}"#).name == "/")
+        #expect(try Self.boxTab("terminal", #""title":"build""#).name == "Terminal", "a name given to it is never used")
+    }
+
+    @Test func aPinnedFileOrTerminalTabKnowsWhenItHasLeftItsPin() throws {
+        let pinned = #""pinned_path":"/var/home/ankur/Documents""#
+        #expect(try Self.boxTab("file", #""path":"file:///var/home/ankur/Documents/a.md""#).hasLeftPin == false, "an unpinned tab has no pin to leave")
+        let json = #"{"id":"t-x","workspace_id":"w-1","kind":"file","order":0,"pinned":true,"where":"box","state":"frozen","loading":false,"can_back":false,"can_forward":false,"created_by":"user","path":"file:///var/home/ankur/Documents/a.md",\#(pinned)}"#
+        #expect(try ServiceJSON.decoder.decode(WebTab.self, from: Data(json.utf8)).hasLeftPin)
+        #expect(try ServiceJSON.decoder.decode(WebTab.self, from: Data(json.replacingOccurrences(of: "/Documents/a.md", with: "/Documents").utf8)).hasLeftPin == false, "a link and a path to one place are the same place")
+    }
+
+    @Test func aLinkThatCannotOpenSaysWhy() {
+        #expect(LinkFault.agent("old", active: false, listed: true, rosterRead: true)?.words == "Agent retired")
+        #expect(LinkFault.agent("nobody", active: false, listed: false, rosterRead: true)?.words == "Agent not found")
+        #expect(LinkFault.agent("nobody", active: false, listed: false, rosterRead: false) == nil, "an unread roster is no verdict")
+        #expect(LinkFault.agent("on", active: true, listed: true, rosterRead: true) == nil)
+        #expect(LinkFault.isUnreachable(URLError(.cannotConnectToHost)) && !LinkFault.isUnreachable(ServiceError(status: 404, type: "not_found", message: "")))
+        #expect(LinkFault(kind: .tabClosed).words == "Tab closed" && LinkFault(kind: .unreachable).words == "Can’t reach the box")
     }
 
     /// An older build keeps the same sentence, minus the link, which is how a `tab://` target degrades there.

@@ -9,18 +9,21 @@ import Testing
     }
 
     @Test func matchesReadTheTextNotTheMarkdown() {
-        let thread = [message(1, "The **Spotify** charge"), message(2, "Thanks", mine: true), message(3, "spotify renews [monthly](https://x.test)")]
-        #expect(ThreadSearch.matches(in: thread, for: "SPOTIFY") == [1, 3])
-        #expect(ThreadSearch.matches(in: thread, for: "monthly") == [3])
-        #expect(ThreadSearch.matches(in: thread, for: "https") == [])
-        #expect(ThreadSearch.matches(in: thread, for: "  ") == [])
+        let thread = [message(1, "The **Spotify** charge"), message(2, "Thanks", mine: true), message(3, "spotify renews [monthly](https://x.test)\n\nSpotify, then spotify again")]
+        let found: (String) -> [[Int]] = { query in
+            ThreadSearch.matches(in: thread, for: query) { MessageBlock.parse($0.content) }.map { [$0.seq, $0.at.unit, $0.at.index] }
+        }
+        #expect(found("SPOTIFY") == [[1, 0, 0], [3, 0, 0], [3, 1, 0], [3, 1, 1]], "every occurrence is a match, not every message")
+        #expect(found("monthly") == [[3, 0, 0]])
+        #expect(found("https") == [])
+        #expect(found("  ") == [])
     }
 
     @Test func aRepeatedSearchWalksBackThenWraps() {
         #expect(ThreadSearch.next(after: nil, in: [1, 4, 9]) == 9)
         #expect(ThreadSearch.next(after: 9, in: [1, 4, 9]) == 4)
         #expect(ThreadSearch.next(after: 1, in: [1, 4, 9]) == 9)
-        #expect(ThreadSearch.next(after: nil, in: []) == nil)
+        #expect(ThreadSearch.next(after: nil, in: [Int]()) == nil)
     }
 
     @Test func theFirstUnreadIsTheAgentsFirstMessageAfterTheReadMark() {

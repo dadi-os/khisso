@@ -5,7 +5,8 @@ import UIKit
 /// to the safe areas), with one footer island floating over its foot: the tabs button, the address pill and the menu in a single
 /// glass capsule, the load running along its bottom edge. The page's content is inset by the island's height, so nothing hides
 /// under it, and the island rides above the keyboard. A pointer that is not loaded fills the popover with its title and a Load
-/// page button, since a pointer loads only when tapped. An agent's tab is the live stream.
+/// page button, since a pointer loads only when tapped. An agent's tab is the live stream. A tab that shows nothing yet,
+/// a blank page or a new tab made on the desk, shows the blank-tab page, where it becomes a page, a file tab or a terminal.
 ///
 /// Gestures: a swipe down from the grabber, or from the top edge of the page while its scroll is at the top, is the system
 /// sheet's and dismisses the popover; it never competes with the page's own scrolling, which wins anywhere else. A swipe down
@@ -37,6 +38,7 @@ struct WebTabViewer: View {
 
     /// Whether the blank-tab page shows: an own tab with no address, until a page has really started in it.
     private var blank: Bool {
+        if current.isNew { return true }
         guard tab.place == .local, current.isBlank else { return false }
         return WebTab.isBlankAddress(page?.state.url?.absoluteString)
     }
@@ -62,22 +64,23 @@ struct WebTabViewer: View {
 
     @ViewBuilder
     private var content: some View {
-        if tab.place == .box {
+        if blank {
+            WebBlankTab(store: store, content: store.tree?.blankPage(in: tab.workspaceId, excluding: tab.id) ?? WebBlankPage(pinned: [], recent: []),
+                        query: editor.isEditing ? editor.text : "", tabs: store.shown(in: area).filter { $0.id != tab.id }, open: go, show: show, turn: turn)
+                .padding(.bottom, footHeight)
+                .transition(.opacity)
+        } else if tab.place == .box {
             WebAgentTab(store: store, tabId: tab.id).id(tab.id)
                 .padding(.top, Spacing.x6)
                 .padding(.bottom, footHeight)
-        } else if blank {
-            WebBlankTab(store: store, content: store.tree?.blankPage(in: tab.workspaceId, excluding: tab.id) ?? WebBlankPage(pinned: [], recent: []), open: go)
-                .padding(.bottom, footHeight)
-                .transition(.opacity)
         } else if let page {
             WebPageView(controller: page, bottomInset: footHeight).id(tab.id)
                 .ignoresSafeArea()
                 .overlay { WebPageFailure(page: page, footHeight: footHeight) }
         } else {
             VStack(spacing: Spacing.x3) {
-                WebFavicon(name: tab.heading, size: 52, loaded: false) { await store.icon(of: tab) }
-                Text(tab.heading).font(.headline).multilineTextAlignment(.center).lineLimit(2)
+                WebFavicon(name: tab.name, size: 52, loaded: false) { await store.icon(of: tab) }
+                Text(tab.name).font(.headline).multilineTextAlignment(.center).lineLimit(2)
                 if let host = tab.domain { Text(host).font(.subtext).foregroundStyle(Color.inkMuted) }
                 Button { Task { _ = await store.light(tab) } } label: { Label("Load page", systemImage: "arrow.down.circle").fontWeight(.semibold).foregroundStyle(Color.ink) }
                     .buttonStyle(.glass)
@@ -159,7 +162,7 @@ struct WebTabViewer: View {
                 }
         } else {
             Button {
-                guard tab.place == .local else { return }
+                guard tab.place == .local || blank else { return }
                 editor.begin(with: blank ? "" : page?.state.url?.absoluteString ?? tab.url ?? "")
             } label: {
                 HStack(spacing: Spacing.x1) {
@@ -180,7 +183,19 @@ struct WebTabViewer: View {
 
     /// Opens `url` in this tab, lighting its page first when the tab has none yet.
     private func navigate(to url: URL) {
-        Task { await store.light(tab).load(url) }
+        Task {
+            if current.isNew {
+                if let made = await store.turn(current, intoPageAt: url) { _ = await store.light(made) }
+            } else {
+                await store.light(tab).load(url)
+            }
+        }
+    }
+
+    /// Makes this tab, which shows nothing, a file tab at `path`, or a terminal for nil, and shows what comes of it.
+    private func turn(_ path: String?) {
+        stopEditing()
+        Task { if let made = await store.turn(current, intoFileAt: path) { show(made) } }
     }
 
     /// A quick link on the blank page: its page opens here, in this tab.
@@ -199,7 +214,7 @@ struct WebTabViewer: View {
     }
 
     private var host: String {
-        tab.place == .box ? (tab.domain ?? tab.heading) : blank ? "a blank tab" : (page?.state.url?.host() ?? tab.domain ?? "New tab")
+        blank ? "a blank tab" : tab.place == .box ? (tab.domain ?? tab.name) : (page?.state.url?.host() ?? tab.domain ?? "New tab")
     }
 
     private var menu: some View {

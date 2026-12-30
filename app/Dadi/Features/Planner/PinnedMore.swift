@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// PinnedMore is the small popover behind the pinned strip's `+N`: the all-day plans that did not fit, as rows (the title, the
-/// span of one that runs several days, and Ankur's answer as a chip in the plan card's look). A row opens the plan; a hold lifts it with the plan's menu.
+/// span of one that runs several days, and the owner's answer as a chip in the plan card's look). A row opens the plan; a hold lifts it with the plan's menu.
 struct PinnedMore: View {
     let model: PlannerModel
 

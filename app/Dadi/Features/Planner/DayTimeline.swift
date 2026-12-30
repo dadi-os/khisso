@@ -42,7 +42,7 @@ struct DayTimeline: View {
     @State private var faded = false
     /// Where the day pager is between two days, for what moves with it above the hours.
     let pager: DayPagerTrack
-    /// Points to the hour at the default text size, as Ankur left it.
+    /// Points to the hour at the default text size, as the owner left it.
     @AppStorage("planner.hourHeight") private var storedHour = Double(TimelineMetrics.defaultHour)
     /// The scale while a pinch moves it; nil at rest.
     @State private var liveHour: CGFloat?

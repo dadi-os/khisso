@@ -119,7 +119,7 @@ final class ChaaviStore {
         await load()
     }
 
-    /// Stars or unstars `item` as Ankur asks, recorded in `undo` so a shake takes it back; a failure either way is said as
+    /// Stars or unstars `item` as the owner asks, recorded in `undo` so a shake takes it back; a failure either way is said as
     /// the store's `error`.
     func star(_ favorite: Bool, _ item: ChaaviItem, undo: UndoLedger) {
         undo.record(key: "chaavi-star-\(item.id)", name: favorite ? "Add to Favorites" : "Remove from Favorites") { [weak self] in

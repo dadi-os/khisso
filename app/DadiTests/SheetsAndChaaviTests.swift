@@ -52,8 +52,8 @@ struct BreadcrumbTests {
     }
 
     @Test func aBoxPathTrailsFromHome() {
-        #expect(FileLink.trail(of: "/var/home/dadi/Inbox/2026-11").map(\.path) == ["/var/home/dadi", "/var/home/dadi/Inbox", "/var/home/dadi/Inbox/2026-11"])
-        #expect(FileLink.trail(of: "/var/home/dadi").map(\.path) == ["/var/home/dadi"])
+        #expect(FileLink.trail(of: "/var/home/ankur/Inbox/2026-11").map(\.path) == ["/var/home/ankur", "/var/home/ankur/Inbox", "/var/home/ankur/Inbox/2026-11"])
+        #expect(FileLink.trail(of: "/var/home/ankur").map(\.path) == ["/var/home/ankur"])
         #expect(FileLink.trail(of: "/srv/data").map(\.path) == ["/", "/srv", "/srv/data"])
     }
 }

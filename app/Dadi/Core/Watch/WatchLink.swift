@@ -9,7 +9,7 @@ struct WatchSnapshot: Codable, Sendable, Equatable {
         let title: String
         let startAt: Date
         let endAt: Date
-        /// Ankur declined it: shown muted.
+        /// The owner declined it: shown muted.
         let declined: Bool
     }
 
@@ -28,14 +28,14 @@ struct WatchSnapshot: Codable, Sendable, Equatable {
 
         let agentId: String
         let name: String
-        /// The agent's latest message, or Ankur's when he spoke last.
+        /// The agent's latest message, or the owner's when he spoke last.
         let lastMessage: String
         let lastAt: Date
         let fromUser: Bool
         let state: AgentState
         /// What Hath says the agent is doing ("Reading piazza.com"); nil at rest.
         let activity: String?
-        /// The agent's messages Ankur has not read.
+        /// The agent's messages the owner has not read.
         let unread: Int
 
         var id: String { agentId }

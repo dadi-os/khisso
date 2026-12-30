@@ -138,7 +138,7 @@ struct ComposerFormsHost: View {
     }
 
     private func row(_ text: Binding<String>, open: Bool, busy: Bool = false, mark: Bool = false) -> some View {
-        ComposerRow(text: text, files: $files, prompt: mark ? "Talk to Dadi" : "Message cse-431-specialist\u{2026}", label: "Message", subject: "", mark: mark, working: false, busy: busy,
+        ComposerRow(text: text, files: $files, prompt: mark ? "Talk to Dadi" : "Message cs-101-specialist\u{2026}", label: "Message", subject: "", mark: mark, working: false, busy: busy,
                     enabled: true, open: open, morph: open ? 1 : 0, minHeight: open ? ComposerPlacement.rowHeight : 48, focused: $focused, problem: $problem) {}
     }
 }
@@ -169,7 +169,7 @@ struct PillPhasesHost: View {
     let services: Services
     let start: String
     let phases: [(after: Double, hath: String)]
-    @State private var page: HomeView.Page = .thread("cse-431-specialist")
+    @State private var page: HomeView.Page = .thread("cs-101-specialist")
 
     @State private var ready = false
 
@@ -190,13 +190,13 @@ struct PillPhasesHost: View {
                         try? await Task.sleep(for: .seconds(phase.after))
                         HarnessState.hathOverride = phase.hath
                         if phase.hath == "idle" {
-                            await stores.agents.apply(.workChanged(agentId: "cse-431-specialist"))
+                            await stores.agents.apply(.workChanged(agentId: "cs-101-specialist"))
                             try? await Task.sleep(for: .seconds(0.8))
                             await stores.agents.refresh()
                         } else {
                             await stores.agents.refresh()
                             try? await Task.sleep(for: .seconds(0.3))
-                            await stores.agents.apply(.workChanged(agentId: "cse-431-specialist"))
+                            await stores.agents.apply(.workChanged(agentId: "cs-101-specialist"))
                         }
                     }
                 }
@@ -485,7 +485,7 @@ struct AgentSheetHost: View {
 
     var body: some View {
         StoreHost(services: services) { stores in
-            let sheet = AgentSheet(agentId: "cse-431-specialist", selectAgent: { _ in }, openThread: { _ in })
+            let sheet = AgentSheet(agentId: "cs-101-specialist", selectAgent: { _ in }, openThread: { _ in })
                 .task { await stores.agents.refresh() }
             if tall {
                 sheet.frame(width: 393, height: 1900).scaleEffect(0.45, anchor: .topLeading).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -541,7 +541,7 @@ struct PowerButtonsHost: View {
 struct LinksHost: View {
     var body: some View {
         ScrollView {
-            AgentMarkdown(source: "A bare URL: https://cse.msu.edu/431/schedule/week-11/graph-algorithms-quiz-practice and one with a trailing stop https://example.com/short.\n\nA titled [syllabus link](https://example.com/syllabus) inside a sentence that wraps over two lines so the favicon baseline shows.\n\nA link whose text is its URL: [https://www.example.org/a/b](https://www.example.org/a/b)\n\nAn autolink <https://example.net/x>, a mail link [write the professor](mailto:prof@msu.edu), a relative [page](/relative), and code `https://code.example`.\n\n- A list item with [a link](https://swift.org/documentation)")
+            MessageText(blocks: MessageBlock.parse("A bare URL: https://cs.example.edu/101/schedule/week-11/graph-algorithms-quiz-practice and one with a trailing stop https://example.com/short.\n\nA titled [syllabus link](https://example.com/syllabus) inside a sentence that wraps over two lines so the favicon baseline shows.\n\nA link whose text is its URL: [https://www.example.org/a/b](https://www.example.org/a/b)\n\nAn autolink <https://example.net/x>, a mail link [write the professor](mailto:prof@example.edu), a relative [page](/relative), and code `https://code.example`.\n\n- A list item with [a link](https://swift.org/documentation)"))
                 .padding(20)
         }
         .padding(.top, 80)
@@ -584,7 +584,7 @@ struct WorkBlocksOpenHost: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(blocks) { block in
-                        WorkBlockRow(agentId: "cse-431-specialist", block: block, open: true, toggle: {})
+                        WorkBlockRow(agentId: "cs-101-specialist", block: block, open: true)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -606,7 +606,7 @@ struct WorkBlocksOpenHost: View {
 /// Breadcrumb trails of every length, in a wide and a narrow frame, with the long one folded.
 struct BreadcrumbsHost: View {
     var body: some View {
-        let trail = ["Vault", "Development", "fliks-gg", "infrastructure", "staging-cluster-with-a-very-long-name", "Item"]
+        let trail = ["Vault", "Development", "films-site", "infrastructure", "staging-cluster-with-a-very-long-name", "Item"]
         VStack(alignment: .leading, spacing: 24) {
             Breadcrumb(steps: [BreadcrumbStep(id: "a", label: "Vault", icon: "lock", action: {}), BreadcrumbStep(id: "b", label: "School")])
             Breadcrumb(steps: trail.enumerated().map { BreadcrumbStep(id: "\($0.offset)", label: $0.element, action: $0.offset == trail.count - 1 ? nil : {}) })
@@ -630,7 +630,7 @@ struct ChaaviScopedHost: View {
         }
         .task {
             let made = ChaaviStore(chaavi: services.chaavi)
-            made.scope = "Development/fliks-gg/infra"
+            made.scope = "Development/films-site/infra"
             store = made
             await made.load()
         }
@@ -721,12 +721,12 @@ struct RestoreHost: View {
     @State private var presentation = ReconnectPresentation.none
     @State private var drafts: ThreadDrafts = {
         let drafts = ThreadDrafts()
-        drafts.draft(for: "cse-431-specialist").text = "A draft that must survive the reconnect"
+        drafts.draft(for: "cs-101-specialist").text = "A draft that must survive the reconnect"
         return drafts
     }()
 
     var body: some View {
-        ShellHost(services: services, page: .thread("cse-431-specialist"), online: presentation == .none, drafts: drafts)
+        ShellHost(services: services, page: .thread("cs-101-specialist"), online: presentation == .none, drafts: drafts)
             .reconnecting(presentation, reconnect: {})
             .task {
                 try? await Task.sleep(for: .seconds(4))
@@ -746,8 +746,7 @@ struct RestoreHost: View {
 /// FixtureLaunch finds it by name): Home over the stubbed services on a thread or on the Agents list, for the phone bench.
 /// `thread:<mode>` opens the thread with Hath answering in that mode (`longdone`: a long thread whose last item is a
 /// Worked-for pill); `phases:<mode>:<seconds>=<mode>,…` opens it in a mode and moves Hath through the others (PillPhasesHost),
-/// so the live pill's changes can be recorded. On a simulator it also writes where the thread's end rests to `/tmp/khisso-end.log` four times a
-/// second (Drive.measureEnd), so a run of real drags can be read back.
+/// so the live pill's changes can be recorded. Where the thread rests is read by the app's own LandingLog (`-landingLog`).
 @objc(FixtureShell) final class FixtureShell: NSObject {
     @objc static func mount(_ page: String) {
         MainActor.assumeIsolated {
@@ -756,6 +755,7 @@ struct RestoreHost: View {
             let parts = page.split(separator: ":").map(String.init)
             if parts.count > 1 { HarnessState.hathOverride = parts[1] }
             let services = Services(session: PreviewHarness().session())
+            PtyLink.scripted = ScriptedShell.dial
             let shell: AnyView
             if parts.first == "phases", parts.count > 2 {
                 let phases = parts[2].split(separator: ",").compactMap { phase -> (after: Double, hath: String)? in
@@ -764,22 +764,9 @@ struct RestoreHost: View {
                 }
                 shell = AnyView(PillPhasesHost(services: services, start: parts[1], phases: phases))
             } else {
-                shell = AnyView(ShellHost(services: services, page: parts.first == "thread" ? .thread("cse-431-specialist") : .dadi))
+                shell = AnyView(ShellHost(services: services, page: parts.first == "thread" ? .thread("cs-101-specialist") : .dadi))
             }
             window.rootViewController = UIHostingController(rootView: AnyView(shell.environment(\.scenePhase, .active)))
-            #if targetEnvironment(simulator)
-            let log = "/tmp/khisso-end.log"
-            FileManager.default.createFile(atPath: log, contents: nil)
-            let began = Date()
-            Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
-                MainActor.assumeIsolated {
-                    guard let end = Drive.measureEnd(window), let handle = FileHandle(forWritingAtPath: log) else { return }
-                    handle.seekToEndOfFile()
-                    handle.write(Data(String(format: "%6.2f %@\n", Date().timeIntervalSince(began), end).utf8))
-                    handle.closeFile()
-                }
-            }
-            #endif
         }
     }
 }

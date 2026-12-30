@@ -10,7 +10,7 @@ enum LastActive: Equatable {
     case ended(Date)
 
     /// From the newest page of the thread: the newest work block's end, or working now while the agent works in it; with no
-    /// work on the page, when the agent last wrote to Ankur; else never.
+    /// work on the page, when the agent last wrote to the owner; else never.
     init(newest page: ThreadPage) {
         let blocks = page.items.compactMap { if case .work(let block) = $0 { block } else { nil } }
         if let block = blocks.last {

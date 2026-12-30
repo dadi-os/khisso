@@ -10,17 +10,20 @@ enum StatusPillKind: Equatable {
 }
 
 /// StatusPill is the one status pill, in two places: the live pill above a thread's composer (`working`, `waiting`) and every
-/// finished "Worked for" or "Failed after" block in the thread (Thaali's WorkPill, its spec in thaali
-/// src/features/chat/work/WorkPill.md). Khisso's status pill is the reference look and the blocks take it: a soft glass capsule
-/// 32 pt tall (it grows with the text size), a 1 pt rim, one line of 13 pt (footnote) with its glyph (the three dots,
-/// flowing while working and parked while waiting; a sage bolt worked, a warning in the late tone failed), its words and
-/// quieter facts, and a chevron when it opens. Working and waiting are one pill: the same sage capsule, never a muted or
-/// separate one, whose dots glide between the two poses and whose word fades over a width held for both (`holding`), so
-/// nothing around it moves; where the line does not fit, the facts drop before the words cut. Shut, it takes a tap across
-/// 44 pt though it is drawn 32. A tap opens it: a block grows out to the sides and down to the column's width, the live pill grows
-/// up over the thread with its face staying where it was; corners ease from the capsule to 18 pt and the content fades in
-/// under (or over) a hairline (WorkBody). It has no hold: a menu of figures is not a menu. Custom because Apple has no
-/// status pill; the glass is the system's.
+/// finished "Worked for" or "Failed after" block in the thread. It is Thaali's WorkPill, and its motion is that spec's
+/// (thaali src/features/chat/work/WorkPill.md and index.css), value for value: a soft glass capsule 32 pt tall (it grows with
+/// the text size), a 1 pt rim, one line of 13 pt (footnote) with its glyph (the three dots, flowing while working and parked
+/// while waiting; a sage bolt worked, a warning in the late tone failed), its words and quieter facts, and a caret when it
+/// opens. Its corner is half its height, shut or open, and never animates. Working and waiting are one pill whose word fades
+/// over a width held for both (`holding`); where the line does not fit, the facts drop before the words cut. Shut, it takes a
+/// tap across 44 pt though it is drawn 32.
+///
+/// A block (`down`) opens as its own card: the capsule takes the column's width at once, and an update later its body
+/// unfolds under the face from nothing to its full height over 220 ms (``Fold``, Thaali's grid rows 0fr to 1fr); closing, the
+/// body folds first and the capsule narrows when it has. A shut block builds no body. The live pill (`up`) never
+/// changes shape: its body is a separate card of the same glass and corner, 8 pt above the capsule, that fades and rises 6 pt
+/// over 180 ms. A body is at most `limit` tall and scrolls past that. Reduce Motion: every step at once. Custom because
+/// Apple has no status pill; the glass is the system's.
 struct StatusPill<Content: View>: View {
     /// Which way an open pill grows: down in the thread under its face, up over the thread above the composer.
     enum Grow {
@@ -34,43 +37,71 @@ struct StatusPill<Content: View>: View {
     var quiet = ""
     /// What VoiceOver reads for the face.
     var spoken: String?
-    /// True while it is open; the caller owns it, so a block stays open by its id.
+    /// True while it is open; the caller owns it.
     var open = false
     var grow = Grow.down
-    /// The widest it opens; the column's width when nil.
-    var maxOpen: CGFloat?
+    /// The tallest its body is before it scrolls: Thaali's min(60% of the window, 480).
+    var limit: CGFloat = 480
     /// Words whose width the face keeps room for, so a change between them ("working", "waiting") moves nothing.
     var holding: [String] = []
+    /// Small marks after the words, before the caret: the live pill's browsers and terminals.
+    var marks: AnyView?
+    /// The open live pill's pinned top, which stays while the body under it scrolls; `bodied` says a body follows it.
+    var summary: AnyView?
+    var bodied = true
     /// Opens or shuts it; nil when it does not open.
     var toggle: (() -> Void)?
     /// The face's accessibility identifier, for the UI bench.
     var identifier = "status-pill"
-    /// What it opens onto, built only while open.
+    /// What it opens onto, built while it is open.
     @ViewBuilder var content: () -> Content
 
-    /// The open pill's corner radius.
-    static var openRadius: CGFloat { 18 }
-
+    @ReducedMotion private var reduced
     @ScaledMetric(relativeTo: .footnote) private var height = StatusPillKind.height
     @ScaledMetric(relativeTo: .footnote) private var markScale = 1.0
+    /// The body is built, shut: from its opening until it has folded away or faded. A block's capsule is the column wide
+    /// meanwhile.
+    @State private var wide = false
+    /// The body is unfolded (a block) or shown (the live card).
+    @State private var unfolded = false
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: open ? Self.openRadius : height / 2, style: .continuous) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: height / 2, style: .continuous) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if open && grow == .up { panel; Hairline() }
-            // The facts drop before the words cut: the face with them when it fits, else the words alone.
-            ViewThatFits(in: .horizontal) {
-                head(facts: true)
-                head(facts: false)
+        Group {
+            switch grow {
+            case .down:
+                VStack(spacing: 0) {
+                    faces
+                    // Only while the capsule is wide, so a shut pill is exactly its own words wide.
+                    if wide {
+                        Fold(open: unfolded ? 1 : 0) { VStack(spacing: 0) { Hairline(); panel } }
+                            .clipped()
+                            .accessibilityHidden(!open)
+                            .transition(.identity)
+                    }
+                }
+                .frame(maxWidth: wide ? .infinity : nil)
+                .surface(shape, rim: rim, solid: wide)
+            case .up:
+                faces
+                    .surface(shape, rim: rim, solid: false)
+                    .overlay(alignment: .bottom) {
+                        if wide {
+                            // The card stands on the capsule's top edge, 8 pt clear of it, and rises its last 6 pt in.
+                            panel
+                                .containerRelativeFrame(.horizontal) { width, _ in min(width - 2 * Spacing.x4, 560) }
+                                .fixedSize(horizontal: false, vertical: true)
+                                .surface(shape, rim: rim, solid: true)
+                                .opacity(unfolded ? 1 : 0)
+                                .offset(y: (unfolded ? 0 : 6) - height - Spacing.x2)
+                                .allowsHitTesting(unfolded)
+                                .accessibilityHidden(!unfolded)
+                                .transition(.identity)
+                        }
+                    }
             }
-            if open && grow == .down { Hairline(); panel }
         }
-        .frame(maxWidth: open ? (maxOpen ?? .infinity) : nil)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(rim, lineWidth: 1))
-        .glassEffect(.regular.tint(Color.bone.opacity(open ? 0.92 : 0.6)), in: shape)
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
         .background {
             // The shut capsule is drawn 32 pt tall but takes a tap across 44: the bands above and below it open it too.
             if let toggle, !open {
@@ -80,6 +111,40 @@ struct StatusPill<Content: View>: View {
                     .onTapGesture(perform: toggle)
                     .accessibilityHidden(true)
             }
+        }
+        .onChange(of: open, initial: true) { was, now in
+            if reduced || was == now {
+                (wide, unfolded) = (now, now)
+            } else if !now {
+                unfold(false)
+            } else if wide {
+                unfold(true)
+            } else {
+                // This update builds the body shut at the open width; the next (below) unfolds it.
+                wide = true
+            }
+        }
+        .onChange(of: wide) { _, now in
+            if now, open, !unfolded { unfold(true) }
+        }
+    }
+
+    /// Unfolds or folds the body on Thaali's ease: 220 ms for a block, 180 ms for the live card. A folded block then narrows
+    /// and a hidden live card is let go, unless it was opened again meanwhile.
+    private func unfold(_ now: Bool) {
+        withAnimation(Motion.eased(grow == .down ? 0.22 : 0.18)) {
+            unfolded = now
+        } completion: {
+            guard !open else { return }
+            wide = false
+        }
+    }
+
+    /// The face with its facts when they fit, else its words alone: the facts drop before the words cut.
+    private var faces: some View {
+        ViewThatFits(in: .horizontal) {
+            head(facts: true)
+            head(facts: false)
         }
     }
 
@@ -112,18 +177,20 @@ struct StatusPill<Content: View>: View {
                     .id(label)
                     .transition(.opacity)
             }
+            if let marks { marks }
             if toggle != nil {
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.inkMuted)
                     .rotationEffect(.degrees(open ? 90 : grow == .up ? -90 : 0))
+                    .dadiAnimation(Motion.eased(0.18), value: open)
                     .accessibilityHidden(true)
             }
         }
         .padding(.leading, live ? Spacing.x2 + 2 : Spacing.x3 + 2)
         .padding(.trailing, Spacing.x3 + 2)
         .frame(height: height)
-        .frame(maxWidth: open ? .infinity : nil)
+        .frame(maxWidth: wide && grow == .down ? .infinity : nil)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken ?? label)
@@ -146,13 +213,25 @@ struct StatusPill<Content: View>: View {
         }
     }
 
-    /// What the pill opens onto, under (or over) the hairline, flat rows on the pill's surface.
+    /// What the pill opens onto: the pinned top when it has one, then flat rows on its surface, scrolling past `limit`; the
+    /// live card keeps its newest line in view.
     private var panel: some View {
-        content()
-            .padding(.horizontal, Spacing.x3)
-            .padding(.vertical, Spacing.x3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .transition(.opacity)
+        VStack(spacing: 0) {
+            if let summary {
+                summary.padding(Spacing.x3).frame(maxWidth: .infinity, alignment: .leading)
+                if bodied { Hairline() }
+            }
+            if bodied {
+                ScrollView {
+                    content()
+                        .padding(Spacing.x3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .defaultScrollAnchor(grow == .up ? .bottom : .top)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: limit)
+            }
+        }
     }
 
     private var ink: Color {
@@ -168,5 +247,40 @@ struct StatusPill<Content: View>: View {
         case .failed: Color.lateInk.opacity(0.45)
         case .working, .waiting, .worked: Color.sageLine.opacity(0.6)
         }
+    }
+}
+
+/// Fold shows the top `open` share of its content: nothing at 0, all of it at 1, with the content laid out at its full
+/// height throughout, so a body unfolds from under its header (Thaali's grid rows from 0fr to 1fr). The caller clips it.
+struct Fold: Layout {
+    /// The share shown, 0 to 1.
+    var open: CGFloat
+
+    /// The share shown, which animates.
+    var animatableData: CGFloat {
+        get { open }
+        set { open = newValue }
+    }
+
+    /// The content's width and the shown share of its height.
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let size = view.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: size.width, height: size.height * open)
+    }
+
+    /// The content at the top, at its full height.
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}
+
+private extension View {
+    /// The pill's surface: its shape, rim, glass (nearly solid when it is a card) and shadow.
+    func surface(_ shape: RoundedRectangle, rim: Color, solid: Bool) -> some View {
+        clipShape(shape)
+            .overlay(shape.strokeBorder(rim, lineWidth: 1))
+            .glassEffect(.regular.tint(Color.bone.opacity(solid ? 0.92 : 0.6)), in: shape)
+            .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
     }
 }

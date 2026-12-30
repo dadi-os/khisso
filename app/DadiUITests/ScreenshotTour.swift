@@ -47,7 +47,7 @@ final class ScreenshotTour: XCTestCase {
 
     /// The open thread's composer: its field, which takes the keyboard when tapped.
     private var messageBar: XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Message ' AND elementType != %d", XCUIElement.ElementType.button.rawValue)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Message '")).firstMatch
     }
 
     private func tab(_ name: String) {
@@ -106,40 +106,108 @@ final class ScreenshotTour: XCTestCase {
         app.scrollViews.firstMatch.swipeDown(velocity: .fast)
         settle(2)
         shot("live-thread-up")
-        let menu = app.buttons["thread-menu"].firstMatch
-        need(menu, "the thread's menu button")
-        menu.tap()
-        settle(1)
-        shot("live-thread-menu")
-        let search = app.buttons["Search in thread"].firstMatch
-        need(search, "Search in thread in the menu")
-        search.tap()
-        settle(1)
-        let field = app.searchFields.firstMatch
-        need(field, "the thread's search field")
-        if !field.hasFocus { field.tap() }
-        field.typeText("the")
-        settle(1.5)
-        shot("live-thread-search")
-        app.buttons["Close"].firstMatch.tap()
-        settle(1)
         app.navigationBars.buttons.firstMatch.tap()
-        tab("Agents")
+        settle(1)
+        app.swipeUp()
+        settle()
+        shot("live-agents-lower")
+        app.swipeDown()
+        settle()
         tab("Planner")
         settle(3)
         shot("live-planner-day")
         tab("Ghar")
         settle(2)
         shot("live-ghar")
-        tab("Chaavi")
-        settle(2)
-        shot("live-chaavi")
+        // Chaavi is never shot over the live vault (fixtures only).
         tab("System")
-        settle(3)
+        settle(4)
         shot("live-system")
         app.swipeUp()
         settle()
         shot("live-system-lower")
+        app.swipeUp()
+        settle()
+        shot("live-system-lowest")
+    }
+
+    /// The file popover over the real box, read-only: opens the Markdown file LIVE_FILE names (a `file://` link, whose
+    /// relative picture is read through Nas) and then searches its folder by name. The app notes how long each took in
+    /// its request log (NOTE lines). Run through `sim-live.sh` with `TEST_RUNNER_LIVE_FILE` set.
+    func testLiveFiles() {
+        guard let file = ProcessInfo.processInfo.environment["LIVE_FILE"], let cut = file.lastIndex(of: "/") else { return XCTFail("LIVE_FILE is not set") }
+        for (pass, link) in [file, String(file[...cut])].enumerated() {
+            app.terminate()
+            app.launchArguments = ["-liveReadOnly", "-landingLog", "-openFile", link]
+            launch()
+            tab("Agents")
+            let card = app.buttons.matching(NSPredicate(format: "identifier IN {'agent-card', 'agent-tile'}")).firstMatch
+            need(card, "an agent card")
+            card.tap()
+            settle(pass == 0 ? 14 : 6)
+            if pass == 1 {
+                let field = app.searchFields.firstMatch
+                need(field, "the folder's search field")
+                field.tap()
+                field.typeText("notes")
+                settle(6)
+            }
+            shot("live-files-\(pass)")
+        }
+    }
+
+    /// Where threads land, on real data (`TEST=testLandings sim-live.sh`): opens the first eight agents' threads, each
+    /// twice (from the network, then from what is held), flicks up and back in each, and leaves the frame-by-frame record
+    /// in the app's `tmp/landing.log` (LandingLog). `LANDINGS` in the environment names how many agents.
+    func testLandings() {
+        app.launchArguments = ["-liveReadOnly", "-landingLog"]
+        launch()
+        tab("Agents")
+        let named = (ProcessInfo.processInfo.environment["LANDING_THREADS"] ?? "").split(separator: ",").map(String.init)
+        let rows = app.buttons.matching(NSPredicate(format: "identifier IN {'agent-card', 'agent-tile'}"))
+        let count = named.isEmpty ? min(8, rows.count) : named.count
+        for index in 0..<count {
+            for pass in 0..<2 {
+                let card = named.isEmpty ? rows.element(boundBy: index) : rows.matching(NSPredicate(format: "label BEGINSWITH %@", named[index])).firstMatch
+                need(card, "agent card \(index)")
+                // The dock covers the foot of the list: bring the card above it before the tap.
+                for _ in 0..<8 where card.frame.midY > app.frame.height - 300 {
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+                    settle(0.8)
+                }
+                card.tap()
+                need(messageBar, "the thread's composer")
+                settle(pass == 0 ? 6 : 3)
+                shot("landing-\(index)-\(pass)")
+                if pass == 1 {
+                    app.scrollViews["thread-messages"].firstMatch.swipeDown(velocity: .fast)
+                    settle(2)
+                    app.scrollViews["thread-messages"].firstMatch.swipeUp(velocity: .fast)
+                    settle(2)
+                }
+                app.navigationBars.buttons["BackButton"].firstMatch.tap()
+                settle(1.5)
+                if messageBar.exists {
+                    shot("BACK-DID-NOTHING-\(index)-\(pass)")
+                    app.navigationBars.buttons["BackButton"].firstMatch.tap()
+                    settle(1.5)
+                }
+            }
+        }
+    }
+
+    /// The System page alone on real data (`TEST=testLiveSystem sim-live.sh`): its top, then each screen below.
+    func testLiveSystem() {
+        app.launchArguments = ["-liveReadOnly"]
+        launch()
+        tab("System")
+        settle(5)
+        shot("live-system")
+        for index in 1...3 {
+            app.swipeUp()
+            settle()
+            shot("live-system-\(index)")
+        }
     }
 
     /// Landscape on real data (`TEST=testLandscape sim-live.sh`): every tab turns with its tab bar still there and still
@@ -230,8 +298,8 @@ final class ScreenshotTour: XCTestCase {
         app.launchArguments = ["-liveReadOnly"]
         launch()
         tab("Agents")
-        let long = app.buttons.matching(NSPredicate(format: "(identifier == 'agent-card' OR identifier == 'agent-tile') AND label BEGINSWITH 'fliks-gg-project-manager'")).firstMatch
-        need(long, "the fliks agent card")
+        let long = app.buttons.matching(NSPredicate(format: "(identifier == 'agent-card' OR identifier == 'agent-tile') AND label BEGINSWITH 'films-project-manager'")).firstMatch
+        need(long, "the films agent card")
         long.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         for frame in 1...4 { shot("thread-open-\(frame)") }
         let bar = messageBar

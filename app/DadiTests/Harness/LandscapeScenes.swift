@@ -13,7 +13,7 @@ extension Scenes {
         }
         return [
             shot("landscapeAgents") { LandscapeShellHost(services: services, page: .dadi) },
-            shot("landscapeAgentThread") { LandscapeShellHost(services: services, page: .thread("cse-431-specialist")) },
+            shot("landscapeAgentThread") { LandscapeShellHost(services: services, page: .thread("cs-101-specialist")) },
             shot("landscapePlannerDay") { LandscapeShellHost(services: services, page: .planner) },
             shot("landscapePlannerDayDark", dark: true) { LandscapeShellHost(services: services, page: .planner) },
             shot("landscapeSomeday", wait: 9) { SomedayHost(services: services, online: true, action: .none) },
@@ -24,8 +24,8 @@ extension Scenes {
             shot("landscapeChaaviDark", dark: true) { LandscapeShellHost(services: services, page: .chaavi) },
             shot("landscapeSystem") { LandscapeShellHost(services: services, page: .system) },
             shot("landscapeSystemDark", dark: true) { LandscapeShellHost(services: services, page: .system) },
-            shot("landscapeAgentsType1", type: .accessibility1) { LandscapeShellHost(services: services, page: .thread("cse-431-specialist")) },
-            shot("landscapeAgentsType2", type: .accessibility2) { LandscapeShellHost(services: services, page: .thread("cse-431-specialist")) },
+            shot("landscapeAgentsType1", type: .accessibility1) { LandscapeShellHost(services: services, page: .thread("cs-101-specialist")) },
+            shot("landscapeAgentsType2", type: .accessibility2) { LandscapeShellHost(services: services, page: .thread("cs-101-specialist")) },
             shot("landscapePlannerDayType1", type: .accessibility1) { LandscapeShellHost(services: services, page: .planner) },
             shot("landscapePlannerDayType2", type: .accessibility2) { LandscapeShellHost(services: services, page: .planner) },
             shot("landscapeChaaviType1", type: .accessibility1) { LandscapeShellHost(services: services, page: .chaavi) },

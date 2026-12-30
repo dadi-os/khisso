@@ -5,7 +5,7 @@ import SwiftUI
 /// ago"), repeated titles folded into one counted row that opens, and the loose plans in a card of their own; the search
 /// field sits at the foot, within the thumb's reach, and rides the keyboard with the composer's gap. A task is given a day by
 /// asking the agent that keeps it: hold its row and choose a day under Schedule, or open it and pick one, and `SomedayAsks`
-/// sends that agent `Please schedule "…" for Fri, Nov 27.` as Ankur. The ring, or a swipe right, ticks a task, whose
+/// sends that agent `Please schedule "…" for Fri, Nov 27.` as the owner. The ring, or a swipe right, ticks a task, whose
 /// ring takes the tick back, and a shake takes it back.
 struct SomedaySheet: View {
     @Environment(PlannerStore.self) private var planner

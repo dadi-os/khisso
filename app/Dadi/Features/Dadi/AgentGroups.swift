@@ -3,7 +3,7 @@ import Foundation
 /// How the Agents page sorts its agents: the split into the pinned agents and the list (narrowed only by search), and how
 /// a conversation's time reads.
 enum AgentGroups {
-    /// What the page keeps of the agents: those pinned (replies Ankur has not read, and nothing else) and everyone else in
+    /// What the page keeps of the agents: those pinned (replies the owner has not read, and nothing else) and everyone else in
     /// one list, working, waiting and idle together.
     struct Split: Equatable {
         let pinned: [AgentEntry]

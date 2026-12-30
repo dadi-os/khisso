@@ -43,7 +43,7 @@ struct ReplyQuote: Equatable {
 /// quiet card. Tapping it goes to the original message.
 struct ReplyQuoteBlock: View {
     let text: String
-    /// True inside Ankur's bubble, where the card is a lighter inset.
+    /// True inside the owner's bubble, where the card is a lighter inset.
     let onBubble: Bool
     let open: () -> Void
 

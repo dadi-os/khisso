@@ -16,7 +16,7 @@ final class Push {
     enum Status: Equatable {
         /// Not asked yet: the phone has not reached dadi since launch.
         case idle
-        /// Ankur declined notifications, or the permission prompt failed.
+        /// The owner declined notifications, or the permission prompt failed.
         case denied
         /// Waiting for APNs to hand out a token.
         case requesting

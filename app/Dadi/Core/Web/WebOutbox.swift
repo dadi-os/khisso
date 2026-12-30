@@ -145,7 +145,7 @@ final class WebOutbox {
     /// A delete of a tab whose create has not been sent leaves nothing to tell the box: the create and everything queued after it
     /// for that tab go. False when the create is on its way (the delete then follows it) or was never queued.
     private func dropUnsent(_ id: String) -> Bool {
-        guard let creating = entries.firstIndex(where: { if case .create(let made, _, _, _, _, _) = $0.change { made == id } else { false } }),
+        guard let creating = entries.firstIndex(where: { if case .create(let made, _, _, _, _, _, _) = $0.change { made == id } else { false } }),
               entries[creating].id != inFlight else { return false }
         entries.removeAll { $0.change.tab == id }
         return true

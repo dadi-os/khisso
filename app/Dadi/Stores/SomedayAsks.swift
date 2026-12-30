@@ -1,7 +1,7 @@
 import Foundation
 
 /// Asking the agent that keeps a Someday task to give it a day, as thaali does: the words, the one-ask-per-task-and-day
-/// guard, and the send through Hath's message post as Ankur. An ask stays pending, shown on the task's row, until the task
+/// guard, and the send through Hath's message post as the owner. An ask stays pending, shown on the task's row, until the task
 /// gains a close date (the planner reloads and it leaves Someday) or `ttl` passes; a failed send is put back with a line saying why. One object for the app, so a guard outlives the sheet it was asked from.
 @MainActor
 @Observable
@@ -34,7 +34,7 @@ final class SomedayAsks {
         day.formatted(Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).month(.abbreviated).day())
     }
 
-    /// What Ankur says to the agent that keeps a task: `Please schedule "Organize the garage" for Fri, Nov 27.`
+    /// What the owner says to the agent that keeps a task: `Please schedule "Organize the garage" for Fri, Nov 27.`
     static func message(title: String, day: Date, calendar: Calendar = .current) -> String {
         "Please schedule \"\(cleanTitle(title))\" for \(dayLabel(day, calendar: calendar))."
     }
@@ -88,7 +88,7 @@ final class SomedayAsks {
     private var guardState = Guard()
     private let send: (_ content: String, _ agentId: String) async throws -> Void
 
-    /// - Parameter send: posts `content` to the agent with this id as Ankur.
+    /// - Parameter send: posts `content` to the agent with this id as the owner.
     init(send: @escaping (_ content: String, _ agentId: String) async throws -> Void) {
         self.send = send
     }

@@ -64,7 +64,7 @@ struct LightSheet: View {
             }
         }
         .alert("New tag", isPresented: $naming) {
-            TextField("Tag name, like Ankur's bed lights", text: $tagName)
+            TextField("Tag name, like Bed lights", text: $tagName)
             Button("Cancel", role: .cancel) { tagName = "" }
             Button("Add") {
                 let next = tagName.trimmingCharacters(in: .whitespacesAndNewlines)

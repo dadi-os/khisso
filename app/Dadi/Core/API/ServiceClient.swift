@@ -203,8 +203,8 @@ struct ServiceClient: Sendable {
     /// meaning "something changed, read again". Services ping every 20 s, so
     /// the stream fails after 45 quiet seconds rather than hang on a dead
     /// connection.
-    func changes(_ path: String) async throws -> AsyncThrowingStream<Void, Error> {
-        let lines = try await lines(path, idle: 45)
+    func changes(_ path: String, query: [URLQueryItem] = []) async throws -> AsyncThrowingStream<Void, Error> {
+        let lines = try await lines(path, query: query, idle: 45)
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -224,8 +224,8 @@ struct ServiceClient: Sendable {
     /// fails once `idle` seconds pass with nothing from the server, so a
     /// connection that died while the app was suspended or the network changed
     /// is noticed instead of waited on forever.
-    func lines(_ path: String, idle: TimeInterval) async throws -> AsyncLineSequence<URLSession.AsyncBytes> {
-        var req = request("GET", path, timeout: idle)
+    func lines(_ path: String, query: [URLQueryItem] = [], idle: TimeInterval) async throws -> AsyncLineSequence<URLSession.AsyncBytes> {
+        var req = request("GET", path, query: query, timeout: idle)
         req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         let (bytes, response) = try await session.bytes(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

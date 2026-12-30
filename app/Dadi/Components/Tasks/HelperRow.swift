@@ -11,7 +11,7 @@ struct HelperRow: View {
     let owner: String
     /// True where the row stands apart from its agent, as on System.
     var showsOwner = false
-    /// Reads the tasks again, after Ankur paused, resumed or stopped this one.
+    /// Reads the tasks again, after the owner paused, resumed or stopped this one.
     let changed: () async -> Void
 
     @State private var acting = false

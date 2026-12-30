@@ -6,6 +6,9 @@ struct NasClient: Sendable {
     static let baseURL = URL(string: "http://nas.dadi")!
 
     let client: ServiceClient
+    /// The same service for `/fs` calls, which say they come from the owner (`X-Dadi-By: user`), so Nas reads and writes as
+    /// his account and his private folders open, as thaali's file calls do.
+    let files: ServiceClient
 
     init(session: URLSession) {
         self.init(transport: Transport(session: session))
@@ -13,14 +16,16 @@ struct NasClient: Sendable {
 
     init(transport: Transport) {
         client = ServiceClient(transport: transport, baseURL: Self.baseURL)
+        files = ServiceClient(transport: transport, baseURL: Self.baseURL, headers: ["X-Dadi-By": "user"])
     }
 
     /// A file's bytes can take a while over the mesh.
     static let fileTimeout: TimeInterval = 120
 
-    /// GET /events: one element per change to the helper tasks, terminals and browsers.
+    /// GET /events?v=4: one element per change to the helper tasks, terminals and workspaces, a file or terminal tab's own
+    /// state included, which the box sends only to a reader of schema 4.
     func changes() async throws -> AsyncThrowingStream<Void, Error> {
-        try await client.changes("/events")
+        try await client.changes("/events", query: [URLQueryItem(name: "v", value: "4")])
     }
 
     /// GET /status.
@@ -67,12 +72,19 @@ struct NasClient: Sendable {
 
     /// GET /fs/stat: one entry. A path that is gone is a `not_found` error (404), which is how a removed file is told.
     func stat(_ path: String) async throws -> NasFileEntry {
-        try await client.get("/fs/stat", query: [URLQueryItem(name: "path", value: path)])
+        try await files.get("/fs/stat", query: [URLQueryItem(name: "path", value: path)])
     }
 
     /// GET /fs/list: a folder's entries, folders first and then by name, without dotfiles.
     func list(_ path: String) async throws -> NasFileList {
-        try await client.get("/fs/list", query: [URLQueryItem(name: "path", value: path)])
+        try await files.get("/fs/list", query: [URLQueryItem(name: "path", value: path)])
+    }
+
+    /// POST /fs/find: the paths under the owner's home whose names match `query`, best first, those under `near` ahead of the
+    /// rest.
+    func find(_ query: String, near: String) async throws -> NasFound {
+        struct Body: Encodable { let query: String; let near: String; let limit: Int }
+        return try await files.post("/fs/find", body: Body(query: query, near: near, limit: 50))
     }
 
     /// GET /fs/raw: the file's bytes, saved under its own name in a temporary folder for the caller to use and remove.
@@ -83,39 +95,39 @@ struct NasClient: Sendable {
 
     /// GET /fs/raw for the file at `path`, saved as `name` like `download(_:)`.
     func download(path: String, named name: String, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> URL {
-        try await client.download("/fs/raw", query: [URLQueryItem(name: "path", value: path)], filename: name, timeout: Self.fileTimeout, delegate: delegate)
+        try await files.download("/fs/raw", query: [URLQueryItem(name: "path", value: path)], filename: name, timeout: Self.fileTimeout, delegate: delegate)
     }
 
     /// POST /fs/mkdir: the folder at `path`; one that exists is fine, a file in the way is a `conflict`.
     func makeFolder(_ path: String) async throws {
         struct Body: Encodable { let path: String }
-        let _: NasPath = try await client.post("/fs/mkdir", body: Body(path: path))
+        let _: NasPath = try await files.post("/fs/mkdir", body: Body(path: path))
     }
 
     /// POST /fs/move: renames or moves `from` to `to`, whose folder must exist. A taken `to` is a `conflict`; nothing is
     /// overwritten.
     func move(_ from: String, to: String) async throws {
         struct Body: Encodable { let from: String; let to: String }
-        let _: NasPath = try await client.post("/fs/move", body: Body(from: from, to: to))
+        let _: NasPath = try await files.post("/fs/move", body: Body(from: from, to: to))
     }
 
     /// POST /fs/trash: moves `path` into the box's trash; nothing is deleted.
     func trash(_ path: String) async throws {
         struct Body: Encodable { let path: String }
-        let _: NasPath = try await client.post("/fs/trash", body: Body(path: path))
+        let _: NasPath = try await files.post("/fs/trash", body: Body(path: path))
     }
 
     /// POST /fs/write: replaces the file at `path` with `data`, which travels inside the request, so it is for small files.
     func write(_ data: Data, to path: String) async throws {
         struct Body: Encodable { let path: String; let data: Data }
         struct Written: Decodable { let bytes: Int }
-        let _: Written = try await client.post("/fs/write", body: Body(path: path, data: data), timeout: Self.fileTimeout)
+        let _: Written = try await files.post("/fs/write", body: Body(path: path, data: data), timeout: Self.fileTimeout)
     }
 
     /// POST /fs/upload: puts the file at `file` in `folder` (created when missing) under `name`. A taken name gets
     /// " (2)", so the answer's path is where it landed, and a link is built from that.
     func upload(_ file: URL, named name: String, mediaType: String, to folder: String) async throws -> NasUploaded {
-        try await client.upload("/fs/upload", fields: [(name: "path", value: folder)], file: file, filename: name, mediaType: mediaType, timeout: Self.fileTimeout)
+        try await files.upload("/fs/upload", fields: [(name: "path", value: folder)], file: file, filename: name, mediaType: mediaType, timeout: Self.fileTimeout)
     }
 
     private static func escaped(_ id: String) -> String {
