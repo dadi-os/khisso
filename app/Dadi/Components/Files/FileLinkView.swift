@@ -88,8 +88,8 @@ private struct FileLinks: ViewModifier {
             let keep = places("Keep") { space in
                 Task { if await web?.keep(link.path, named: link.name, in: space) == true { Health.shared.say("Kept in \(space.name)") } }
             }
-            let share = link.folder ? [] : [HoldItem(title: "Share", symbol: "square.and.arrow.up") { share(link) }]
-            return [keep + share, FileLinkCopies.items(link)]
+            let sharing = link.folder ? [] : [HoldItem(title: "Share", symbol: "square.and.arrow.up") { share(link) }]
+            return [keep + sharing, FileLinkCopies.items(link)]
         }
         guard TabLink(href: href) == nil, AgentLink(href: href) == nil, url.scheme == "http" || url.scheme == "https" else { return [[copy]] }
         let open = places("Open") { space in
