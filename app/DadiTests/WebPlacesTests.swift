@@ -109,6 +109,27 @@ import Testing
         #expect(store.tree?.temporary(in: "w-1").map(\.id).contains(shell.id) == true)
     }
 
+    @Test func aTabMadeSomethingElseOnAnotherDeviceKeepsItsRowAndLosesItsPageHere() async throws {
+        let store = try await store()
+        let blank = try tab("t-8", in: store)
+        _ = await store.light(blank)
+        #expect(store.pages["t-8"] != nil)
+        // The desk turns the page into a file tab in place, and a pinned page into a terminal.
+        _ = try await store.nas.become("t-8", WebBecome(kind: "file", path: "\(Self.home)/Documents"))
+        _ = try await store.nas.become("t-3", WebBecome(kind: "terminal"))
+        await store.load()
+        let file = try tab("t-8", in: store)
+        #expect(file.isFile && file.place == .box && file.order == blank.order && !file.pinned && file.url?.isEmpty != false)
+        #expect(store.pages["t-8"] == nil, "the page it was is let go")
+        let shell = try tab("t-3", in: store)
+        #expect(shell.isTerminal && shell.pinned && shell.pinnedCwd == Self.home && shell.pinnedUrl == nil, "a pinned tab stays pinned, at its new home")
+        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["t-1", "f-1", "t-3", "f-2", "t-docs", "t-term"], "and stays where it was")
+        // A terminal with a command running is not made something else unasked, and an agent's tab never is.
+        await #expect(throws: ServiceError.self) { _ = try await store.nas.become("t-term", WebBecome(kind: "file", path: Self.home)) }
+        await #expect(throws: ServiceError.self) { _ = try await store.nas.become("t-6", WebBecome(kind: "file", path: Self.home)) }
+        WebBox.reset()
+    }
+
     @Test func deletingATerminalWaitsForTheBoxAndAFileIsKeptAsAPinnedTab() async throws {
         let store = try await store()
         await store.deleteBoxTab(try tab("t-term", in: store))

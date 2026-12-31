@@ -43,7 +43,10 @@ struct WebTerminalTab: View {
                 }
             }
         }
-        .task(id: tab.id) {
+        // A tab keeps its id when its shell is replaced (started again after it ended, or the tab made something else and
+        // a terminal again from another device), so the session follows the shell, not only the tab.
+        .task(id: [tab.id, tab.terminalId ?? ""]) {
+            session?.stop()
             let made = store.terminal(tab)
             made.output = { [handle] in handle.feed($0) }
             session = made

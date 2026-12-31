@@ -6,11 +6,14 @@ import SwiftUI
 /// Each screen's menu shares the file, copies its link or path and, for code, chooses between wrapping and scrolling
 /// sideways; a removed path says so. In pick mode, the composer's Link from box, it starts in this month's
 /// Inbox (the home when there is none yet), each row has a selection circle, a file row selects rather than opens, and
-/// Insert hands back what was picked, in the order it was picked.
+/// Insert hands back what was picked, in the order it was picked. In choose mode, a move, it starts at the folder the
+/// thing is in, only folders open, and Move here hands back the folder on show once that is another one.
 struct FileViewer: View {
     let link: FileLink
     /// Pick mode: called with the picked files and folders when Insert is pressed.
     var pick: (([FileLink]) -> Void)?
+    /// Choose mode, for a move out of `link`: called with the folder on show when Move here is pressed.
+    var place: ((FileLink) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(FilesStore.self) private var files
@@ -48,8 +51,17 @@ struct FileViewer: View {
     }
 
     private func screen(_ shown: FileLink) -> some View {
-        FileScreen(link: shown, picked: pick == nil ? nil : $picked, open: { path.append($0) })
+        FileScreen(link: shown, picked: pick == nil ? nil : $picked, open: { path.append($0) }, choosing: place != nil)
             .toolbar {
+                if let place {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Move here") {
+                            place(shown)
+                            dismiss()
+                        }
+                        .disabled(!shown.folder || shown.path == link.path)
+                    }
+                }
                 if let pick {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Insert") {

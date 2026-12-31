@@ -464,7 +464,8 @@ struct WebBoxTabCreate: Encodable, Sendable {
     var after: String?
 }
 
-/// Body of POST /web/tabs/:id/become: what a tab that shows nothing yet turns into.
+/// Body of POST /web/tabs/:id/become: what one of the owner's tabs turns into, in place. The phone asks it only of a
+/// tab that shows nothing yet; the box takes it for a page, a file tab or an idle terminal as well.
 struct WebBecome: Encodable, Sendable {
     /// `web`, `file` or `terminal`.
     let kind: String

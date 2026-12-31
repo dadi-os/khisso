@@ -121,7 +121,12 @@ final class ProviderBox: Sendable {
             guard current.kind == .file, base.map({ ProviderIdentity.contentIsCurrent($0, entry: current) }) ?? true else { throw NSFileProviderError(.cannotSynchronize) }
             let size = try Int64(contents.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
             guard size <= Self.replaceLimit else { throw NSFileProviderError(.cannotSynchronize) }
-            try await nas.write(Data(contentsOf: contents, options: .mappedIfSafe), to: path)
+            do {
+                // The write names the version just checked, so a change in the moment between is refused, not overwritten.
+                try await nas.write(Data(contentsOf: contents, options: .mappedIfSafe), to: path, ifMatch: current.etag)
+            } catch let error as ServiceError where error.type == "file_conflict" {
+                throw NSFileProviderError(.cannotSynchronize)
+            }
         }
         var landed = path
         if moving, let target {

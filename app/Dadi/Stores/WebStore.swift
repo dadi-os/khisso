@@ -144,6 +144,7 @@ final class WebStore {
             let gone = Set(served?.workspaces.map(\.id) ?? []).subtracting(read.workspaces.map(\.id)).filter { !$0.hasPrefix(WebWorkspace.pendingPrefix) }
             serve(read)
             for id in gone { await forget(workspace: id) }
+            unlight(read)
             problem = nil
             problemStatus = nil
             lastRead = .now
@@ -152,6 +153,17 @@ final class WebStore {
         } catch {
             problem = error.localizedDescription
             problemStatus = (error as? ServiceError)?.status
+        }
+    }
+
+    /// Lets go of the pages of tabs that are no longer pages of this phone in the tree the box just said: a tab can be
+    /// made a file, a terminal or a page on the box in place, under the same id, from another device. What was still
+    /// to be reported of such a page is dropped with it.
+    private func unlight(_ read: WebTree) {
+        for tab in read.tabs where pages[tab.id] != nil && !(tab.isWeb && tab.place == .local) {
+            reporting[tab.id]?.cancel()
+            reporting[tab.id] = nil
+            drop(tab.id)
         }
     }
 

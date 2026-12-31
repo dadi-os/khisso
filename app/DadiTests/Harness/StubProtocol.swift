@@ -32,7 +32,7 @@ enum HarnessState {
 final class StubProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host()?.hasSuffix("dadi") == true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    override func stopLoading() { FileBox.closed(self) }
 
     override func startLoading() {
         guard let url = request.url, let host = url.host() else { return }
@@ -71,6 +71,11 @@ final class StubProtocol: URLProtocol {
                 return
             }
         }
+        // `-filesOffline`: no write of a file reaches the box in this launch.
+        if host == "nas.dadi", path == "/fs/write", FileBox.offline {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
         // A path under a folder named `unreachable` is the box not answering.
         if host == "nas.dadi", url.absoluteString.contains("unreachable") {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
@@ -89,6 +94,7 @@ final class StubProtocol: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if streaming {
             client?.urlProtocol(self, didLoad: Data(": ok\n\n".utf8))
+            if host == "nas.dadi" { FileBox.opened(self) }
             return
         }
         let refused = refusal.map { Data(#"{"error":{"type":"\#($0.type)","message":"\#($0.message)"}}"#.utf8) }

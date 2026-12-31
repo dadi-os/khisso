@@ -3,7 +3,7 @@ import os
 
 /// The queue behind the browser's changes. A change is applied on screen first and queued here; it is sent in order with bounded
 /// backoff, kept on disk so it survives the app ending, and a 404 counts as sent (the tab it was about is gone, which is what was
-/// wanted). Only a change that is refused, or runs out of attempts, is reported, and Retry sends it again.
+/// wanted), as does a page report for a tab that has since become something other than a page of a device. Only a change that is refused, or runs out of attempts, is reported, and Retry sends it again.
 @MainActor
 final class WebOutbox {
     /// Sends before a change is given up on, about a minute of backing off.
@@ -17,6 +17,13 @@ final class WebOutbox {
     nonisolated static func isTransient(_ error: Error) -> Bool {
         guard let error = error as? ServiceError else { return true }
         return error.status >= 500 || error.status == 408 || error.status == 429 || error.status == 0
+    }
+
+    /// Whether the box refused a page report because its tab is no longer a page of a device: the tab was made a file, a
+    /// terminal or a page on the box in place, from another device, so there is nothing left to tell.
+    nonisolated static func isOutdated(_ change: WebChange, _ error: ServiceError) -> Bool {
+        guard case .local = change else { return false }
+        return error.status == 409 && ["tab_not_local", "tab_not_web"].contains(error.type)
     }
 
     private struct Entry {
@@ -174,7 +181,7 @@ final class WebOutbox {
                 inFlight = entry.id
                 do {
                     try await send(entry.change)
-                } catch let error as ServiceError where error.status == 404 {
+                } catch let error as ServiceError where error.status == 404 || Self.isOutdated(entry.change, error) {
                     log.info("web_outbox_gone \(entry.change.label, privacy: .public)")
                 } catch {
                     inFlight = nil

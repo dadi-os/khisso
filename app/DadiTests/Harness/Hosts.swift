@@ -41,7 +41,8 @@ struct StoreHost<Content: View>: View {
     @ViewBuilder let content: (DomainStores) -> Content
 
     init(services: Services, follow: Bool = true, @ViewBuilder content: @escaping (DomainStores) -> Content) {
-        _stores = State(initialValue: DomainStores(services: services))
+        // `-fileDrafts`: unsaved words are kept on disk between launches, as in the app, to show them outliving it.
+        _stores = State(initialValue: DomainStores(services: services, fileDrafts: CommandLine.arguments.contains("-fileDrafts") ? FilesStore.draftsFolder : nil))
         self.follow = follow
         self.content = content
     }
@@ -763,6 +764,12 @@ struct RestoreHost: View {
                     return pair.count == 2 ? Double(pair[0]).map { ($0, pair[1]) } : nil
                 }
                 shell = AnyView(PillPhasesHost(services: services, start: parts[1], phases: phases))
+            } else if parts.first == "files" {
+                // `-fixture files` is the file popover on the stubbed home's Documents; `-fixture files:<name>` on one file of it.
+                HarnessState.hathOverride = nil
+                let documents = "\(FileLink.home)/Documents"
+                let link = parts.count > 1 ? FileLink(path: "\(documents)/\(parts[1])", folder: false) : FileLink(path: documents, folder: true)
+                shell = AnyView(StoreHost(services: services) { _ in FileViewer(link: link) }.fieldGround())
             } else {
                 shell = AnyView(ShellHost(services: services, page: parts.first == "thread" ? .thread("cs-101-specialist") : .dadi))
             }

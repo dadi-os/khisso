@@ -137,6 +137,23 @@ private func tree() throws -> WebTree {
         #expect(!failed && queue.waiting == 0)
     }
 
+    /// A tab made a file, a terminal or a page on the box in place, from another device, has no page of this phone left to
+    /// report: the box's refusal of the report counts as sent. Any other change it refuses is still told.
+    @Test func aReportForATabThatIsNoLongerAPageIsDropped() async {
+        let wire = Wire()
+        let refusal = ServiceError(status: 409, type: "tab_not_local", message: "tab t-1 runs on the box; this is for local tabs")
+        wire.failures = [refusal, refusal]
+        let queue = outbox(wire)
+        var failed: [String] = []
+        queue.onFailed = { label, _ in failed.append(label) }
+        queue.enqueue(.local(id: "t-1", WebLocalReport(url: "https://a.test/")))
+        await settle(queue)
+        #expect(failed.isEmpty && queue.waiting == 0 && queue.failedLabel == nil)
+        queue.enqueue(.patch(id: "t-1", WebTabPatch(pinned: true)))
+        await settle(queue)
+        #expect(failed.count == 1 && queue.failedLabel != nil)
+    }
+
     /// A box out of reach is waited for with growing, bounded pauses, and the change is sent once it answers.
     @Test func retriesWithBoundedBackoff() async {
         let wire = Wire()

@@ -14,6 +14,9 @@ struct ProviderEntry: Codable, Hashable, Sendable {
     let size: Int64
     /// Last modification, in milliseconds since 1970: the precision the versions keep.
     let modified: Int64
+    /// Nas's validator of a file's bytes, which a replacement names so nothing newer is written over; nil for a folder
+    /// and for an entry kept by a build that did not know it.
+    var etag: String?
 
     /// The last segment of `path`; the home itself is named dadi.
     var name: String { path == FileLink.home ? "dadi" : FileLink.baseName(path) }
@@ -21,7 +24,8 @@ struct ProviderEntry: Codable, Hashable, Sendable {
     /// The box home, the root every domain starts from.
     static let home = ProviderEntry(path: FileLink.home, kind: .folder, size: 0, modified: 0)
 
-    init(path: String, kind: Kind, size: Int64, modified: Int64) {
+    init(path: String, kind: Kind, size: Int64, modified: Int64, etag: String? = nil) {
+        self.etag = etag
         self.path = path
         self.kind = kind
         self.size = size
@@ -31,7 +35,7 @@ struct ProviderEntry: Codable, Hashable, Sendable {
     /// The entry Nas listed, or nil for a symlink.
     init?(_ entry: NasFileEntry) {
         switch entry.kind {
-        case .file: self.init(path: entry.path, kind: .file, size: entry.size, modified: Int64(entry.modified.timeIntervalSince1970 * 1000))
+        case .file: self.init(path: entry.path, kind: .file, size: entry.size, modified: Int64(entry.modified.timeIntervalSince1970 * 1000), etag: entry.etag)
         case .folder: self.init(path: entry.path, kind: .folder, size: 0, modified: Int64(entry.modified.timeIntervalSince1970 * 1000))
         case .symlink: return nil
         }

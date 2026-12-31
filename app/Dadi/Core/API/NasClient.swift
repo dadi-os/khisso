@@ -111,17 +111,53 @@ struct NasClient: Sendable {
         let _: NasPath = try await files.post("/fs/move", body: Body(from: from, to: to))
     }
 
-    /// POST /fs/trash: moves `path` into the box's trash; nothing is deleted.
-    func trash(_ path: String) async throws {
+    /// POST /fs/trash: moves `path` into the box's trash and answers where it now lies; nothing is deleted, and moving it
+    /// back from there restores it.
+    @discardableResult
+    func trash(_ path: String) async throws -> String {
         struct Body: Encodable { let path: String }
-        let _: NasPath = try await files.post("/fs/trash", body: Body(path: path))
+        let moved: NasPath = try await files.post("/fs/trash", body: Body(path: path))
+        return moved.path
     }
 
     /// POST /fs/write: replaces the file at `path` with `data`, which travels inside the request, so it is for small files.
-    func write(_ data: Data, to path: String) async throws {
-        struct Body: Encodable { let path: String; let data: Data }
-        struct Written: Decodable { let bytes: Int }
-        let _: Written = try await files.post("/fs/write", body: Body(path: path, data: data), timeout: Self.fileTimeout)
+    /// With `ifMatch`, the etag last seen, the box refuses (409 `file_conflict`) when the file is no longer that one, and
+    /// nothing is written. Answers the file's new etag.
+    @discardableResult
+    func write(_ data: Data, to path: String, ifMatch: String? = nil) async throws -> String {
+        struct Body: Encodable { let path: String; let data: Data; let ifMatch: String? }
+        struct Written: Decodable { let etag: String }
+        let written: Written = try await files.post("/fs/write", body: Body(path: path, data: data, ifMatch: ifMatch), timeout: Self.fileTimeout)
+        return written.etag
+    }
+
+    /// POST /fs/write with text, as thaali's editor saves: `ifMatch` as in `write(_:to:ifMatch:)`. Answers the new etag.
+    func write(text: String, to path: String, ifMatch: String?) async throws -> String {
+        struct Body: Encodable { let path: String; let content: String; let ifMatch: String? }
+        struct Written: Decodable { let etag: String }
+        let written: Written = try await files.post("/fs/write", body: Body(path: path, content: text, ifMatch: ifMatch), timeout: Self.fileTimeout)
+        return written.etag
+    }
+
+    /// GET /events, only its `fs_changed` events: each path of the home as it is written, moved, trashed or made.
+    func fileChanges() async throws -> AsyncThrowingStream<NasFileChange, Error> {
+        let lines = try await client.lines("/events", query: [URLQueryItem(name: "v", value: "4")], idle: 45)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await line in lines where line.hasPrefix("data:") {
+                        struct Kind: Decodable { let type: String }
+                        let data = Data(line.dropFirst(5).utf8)
+                        guard (try? ServiceJSON.decoder.decode(Kind.self, from: data))?.type == "fs_changed" else { continue }
+                        if let change = try? ServiceJSON.decoder.decode(NasFileChange.self, from: data) { continuation.yield(change) }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 
     /// POST /fs/upload: puts the file at `file` in `folder` (created when missing) under `name`. A taken name gets

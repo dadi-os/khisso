@@ -158,11 +158,13 @@ struct NasFileEntry: Decodable, Sendable, Hashable, Identifiable {
     let modified: Date
     /// By extension; empty for a folder, a symlink and an unknown extension.
     let mediaType: String
+    /// A file's validator, sent back as `if_match` on a write so nothing newer is written over. Nil for a folder.
+    let etag: String?
 
     var id: String { path }
 
     private enum CodingKeys: String, CodingKey {
-        case name, path, kind, size, modified, mediaType
+        case name, path, kind, size, modified, mediaType, etag
     }
 
     /// Nas writes `modified` as RFC 3339 with or without fractional seconds.
@@ -174,6 +176,28 @@ struct NasFileEntry: Decodable, Sendable, Hashable, Identifiable {
         size = try c.decode(Int64.self, forKey: .size)
         modified = try c.decodeInstant(forKey: .modified)
         mediaType = try c.decode(String.self, forKey: .mediaType)
+        etag = try c.decodeIfPresent(String.self, forKey: .etag)
+    }
+}
+
+/// An `fs_changed` event of GET /events: one path of the home was written, moved, trashed or made. Events are not
+/// replayed, so a reader stats what it has open again whenever the stream reopens.
+struct NasFileChange: Decodable, Sendable, Equatable {
+    let path: String
+    /// `user`, `helper:<task id>` or `unknown`.
+    let by: String
+    let at: Date
+
+    init(path: String, by: String, at: Date) { (self.path, self.by, self.at) = (path, by, at) }
+
+    private enum CodingKeys: String, CodingKey { case path, by, at }
+
+    /// Nas writes `at` as RFC 3339 with or without fractional seconds.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        path = try c.decode(String.self, forKey: .path)
+        by = try c.decode(String.self, forKey: .by)
+        at = try c.decodeInstant(forKey: .at)
     }
 }
 

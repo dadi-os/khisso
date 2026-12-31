@@ -211,10 +211,18 @@ enum WebBox {
             case ("POST", "tabs", 3) where parts[2] == "become":
                 guard let index = at(parts[1]) else { return StubRefusal.missing("tab") }
                 let kind = body["kind"] as? String ?? ""
-                if tabs[index]["kind"] as? String == kind { return tabs[index] }
-                guard tabs[index]["kind"] as? String == "new" else { return StubRefusal(status: 409, type: "tab_not_new", message: "the tab already shows something") }
-                var tab = tabs[index]
+                let was = tabs[index]
+                if was["kind"] as? String == kind { return was }
+                // Any of the owner's tabs becomes another kind in place: its id, workspace, folder, position and pin stay,
+                // everything of the old kind goes, and a terminal with a command running is kept unless told to end it.
+                if (was["created_by"] as? String ?? "").hasPrefix("agent:") { return StubRefusal(status: 403, type: "workspace_system_owned", message: "an agent's tab is not converted") }
+                if (was["terminal"] as? [String: Any])?["busy"] as? Bool == true, body["end_running"] as? Bool != true {
+                    return StubRefusal(status: 409, type: "terminal_busy", message: "a command is running")
+                }
+                var tab = blank(parts[1], was["workspace_id"] as? String ?? "", kind: kind)
+                for key in ["folder_id", "order", "pinned", "created_by", "created_at"] { tab[key] = was[key] }
                 if let refusal = fill(&tab, kind: kind, body) { return refusal }
+                if was["pinned"] as? Bool == true, let refusal = setPinned(&tab, true, [:]) { return refusal }
                 tabs[index] = tab
                 return tab
             case ("POST", "tabs", 3) where parts[2] == "opened":
@@ -223,6 +231,7 @@ enum WebBox {
                 return tabs[index]
             case ("PATCH", "tabs", 3) where parts[2] == "local":
                 guard let index = at(parts[1]) else { return StubRefusal.missing("tab") }
+                guard tabs[index]["where"] as? String == "local" else { return StubRefusal(status: 409, type: "tab_not_local", message: "the tab runs on the box; this is for local tabs") }
                 for key in ["url", "title", "can_back", "can_forward"] { if let value = body[key] { tabs[index][key] = value } }
                 if let url = body["url"] as? String { tabs[index]["domain"] = URL(string: url)?.host() ?? "" }
                 return tabs[index]

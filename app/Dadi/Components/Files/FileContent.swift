@@ -23,6 +23,24 @@ enum FileContent: Sendable {
         let dark: AttributedString
     }
 
+    /// Whether the file is text the app draws itself, which is what can be edited.
+    var isText: Bool {
+        switch self {
+        case .markdown, .lines: true
+        case .tooBig, .pdf, .preview: false
+        }
+    }
+
+    /// Whether the file called `name` is anything but prose (Markdown and `.txt`): code, a sheet, a log, a dotfile. It is
+    /// edited in the monospaced face with none of the keyboard's help with words, so what is typed is what is saved.
+    func isCode(named name: String) -> Bool {
+        switch Self.kind(of: name) {
+        case .markdown: false
+        case .text: !["txt", "text"].contains(name.split(separator: ".").last.map { $0.lowercased() } ?? "") || !name.contains(".")
+        case .code, .sheet, .other: true
+        }
+    }
+
     /// Every occurrence of `query`, case and accents ignored, in reading order: by line in text and code, by block in a
     /// document.
     func matches(_ query: String) -> [FindMatch] {

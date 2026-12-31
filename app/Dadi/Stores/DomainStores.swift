@@ -21,7 +21,8 @@ final class DomainStores {
     /// - Parameters:
     ///   - undo: the app's undo ledger; a test passes one over its own undo manager.
     ///   - webOutbox: where the browser's waiting changes are kept between runs; nil keeps them in memory (tests, the harness).
-    init(services: Services, undo: UndoLedger = UndoLedger(), webOutbox: URL? = nil) {
+    ///   - fileDrafts: where unsaved words of edited files are kept between runs; nil keeps them in memory.
+    init(services: Services, undo: UndoLedger = UndoLedger(), webOutbox: URL? = nil, fileDrafts: URL? = nil) {
         self.undo = undo
         threads = ThreadsStore(hath: services.hath, seeded: true)
         agents = AgentsStore(hath: services.hath, seeded: true)
@@ -29,7 +30,7 @@ final class DomainStores {
         ghar = GharStore(ghar: services.ghar, undo: undo)
         chaavi = ChaaviStore(chaavi: services.chaavi, remember: .standard, identities: CredentialIdentities(chaavi: services.chaavi))
         system = SystemStore(nas: services.nas)
-        files = FilesStore(nas: services.nas)
+        files = FilesStore(nas: services.nas, undo: undo, drafts: fileDrafts)
         web = WebStore(nas: services.nas, chaavi: services.chaavi, vault: chaavi.vault, outbox: webOutbox, undo: undo)
         somedayAsks = SomedayAsks(threads: threads)
         events = EventRouter(hath: services.hath, threads: threads, agents: agents)
@@ -44,6 +45,7 @@ final class DomainStores {
             group.addTask { await self.chaavi.follow() }
             group.addTask { await self.system.follow() }
             group.addTask { await self.web.follow() }
+            group.addTask { await self.files.follow() }
         }
     }
 }

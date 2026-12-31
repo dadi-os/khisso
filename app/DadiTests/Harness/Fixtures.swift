@@ -94,9 +94,10 @@ enum Fixtures {
         case ("nas.dadi", "GET", "/fs/stat"):
             let path = body["path"] as? String ?? "/", name = path.split(separator: "/").last.map(String.init) ?? "/"
             let file = name.contains(".")
-            return ["name": name, "path": path, "kind": file ? "file" : "folder", "size": file ? (name == "huge.log" ? 3_400_000 : name == "big.md" ? 1_050_000 : fileBytes(name).count) : 0, "modified": ago(60), "mediaType": ""]
+            return FileBox.stat(["name": name, "path": path, "kind": file ? "file" : "folder", "size": file ? (name == "huge.log" ? 3_400_000 : name == "big.md" ? 1_050_000 : fileBytes(name).count) : 0, "modified": ago(60), "mediaType": ""])
         case ("nas.dadi", "GET", "/fs/raw") where (body["path"] as? String ?? "").contains("/missing/"): return nil
-        case ("nas.dadi", "GET", "/fs/raw"): return fileBytes((body["path"] as? String ?? "").split(separator: "/").last.map(String.init) ?? "")
+        case ("nas.dadi", "GET", "/fs/raw"): return FileBox.raw(body["path"] as? String ?? "")
+        case ("nas.dadi", "POST", let route) where ["/fs/write", "/fs/mkdir", "/fs/move", "/fs/trash"].contains(route): return FileBox.change(route, body)
         case ("nas.dadi", "POST", "/fs/find"):
             let query = (body["query"] as? String ?? "").lowercased(), near = body["near"] as? String ?? ""
             let all = ["\(near)/lease.pdf", "\(near)/2026", "\(near)/2026/gym receipt.pdf", "/var/home/ankur/Documents/gym plan.md", "/var/home/ankur/School/CS 101/lease-notes.md",
@@ -104,9 +105,9 @@ enum Fixtures {
             return ["indexing": false, "entries": all.filter { ($0.split(separator: "/").last ?? "").lowercased().contains(query) }.map { ["path": $0, "is_dir": !($0.split(separator: "/").last ?? "").contains(".")] }]
         case ("nas.dadi", "GET", "/fs/list"):
             let path = body["path"] as? String ?? "/"
-            return ["path": path, "entries": [["Receipts", "folder", 0], ["budget.csv", "file", 412], ["gym plan.md", "file", 2_140], ["LandingPage.swift", "file", 3_870], ["lease.pdf", "file", 482_000], ["move-in photos.jpg", "file", 2_300_000], ["notes.txt", "file", 310], ["big.md", "file", 1_050_000], ["huge.log", "file", 3_400_000]].map { entry in
+            return FileBox.list(["path": path, "entries": [["Receipts", "folder", 0], ["budget.csv", "file", 412], ["gym plan.md", "file", 2_140], ["handoff.md", "file", 251], ["shared.md", "file", 251], ["swept.md", "file", 251], ["LandingPage.swift", "file", 3_870], ["lease.pdf", "file", 482_000], ["move-in photos.jpg", "file", 2_300_000], ["notes.txt", "file", 310], ["big.md", "file", 1_050_000], ["huge.log", "file", 3_400_000]].map { entry in
                 ["name": entry[0], "path": "\(path)/\(entry[0])", "kind": entry[1], "size": entry[2], "modified": ago(60 * 30), "mediaType": ""] as [String: Any]
-            }]
+            }])
         case ("nas.dadi", "GET", "/web/tree"): return HarnessState.nasMode == "dead" ? nil : WebBox.tree
         case ("nas.dadi", let method, let p) where method != "GET" && p.hasPrefix("/web/"): return WebBox.write(method, p, body)
         case ("nas.dadi", "GET", "/status"): return status

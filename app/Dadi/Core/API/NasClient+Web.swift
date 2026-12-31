@@ -12,7 +12,8 @@ extension NasClient {
         try await client.post("/web/workspaces/\(workspace)/tabs", body: body)
     }
 
-    /// POST /web/tabs/:id/become: turns a tab that shows nothing yet into a page, a file tab or a terminal, once.
+    /// POST /web/tabs/:id/become: turns a tab into a page, a file tab or a terminal in place, keeping its id and position. A
+    /// tab already of that kind is answered as it is.
     func become(_ tab: String, _ body: WebBecome) async throws -> WebTab {
         try await client.post("/web/tabs/\(tab)/become", body: body)
     }
