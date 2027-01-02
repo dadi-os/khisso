@@ -122,6 +122,18 @@ extension WebStore {
         TerminalSession(tab: tab.id, gone: tab.isGone) { [nas] id, cols, rows in try await nas.pty(tab: id, cols: cols, rows: rows) }
     }
 
+    /// Unloads a terminal tab: its shell ends with everything running in it, and the tab stays on every device at the
+    /// folder it was in. The box answers first; nothing brings what was running back.
+    func unloadTerminal(_ tab: WebTab) async {
+        await settle("unload the terminal") { try await nas.unloadTerminal(tab.id) }
+    }
+
+    /// Loads an unloaded terminal tab: the box starts a shell in the folder the tab was left in, with its history. The
+    /// box leaves a terminal whose shell runs as it is.
+    func loadTerminal(_ tab: WebTab) async {
+        await settle("start the shell") { _ = try await nas.opened(tab.id) }
+    }
+
     // MARK: Folders
 
     /// Makes a folder named `name` in `workspace` and, when `tab` is given, moves that tab into it.

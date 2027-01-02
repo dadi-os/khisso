@@ -202,7 +202,7 @@ struct WebTabViewer: View {
     private func go(_ link: WebTab) {
         editor.cancel()
         focused = false
-        guard let address = link.startAddress, let url = URL(string: address) else { return }
+        guard let address = link.url, let url = URL(string: address) else { return }
         navigate(to: url)
     }
 
@@ -221,11 +221,11 @@ struct WebTabViewer: View {
         WebPageMenu(store: store, tab: current, finish: finish, size: Self.islandHeight - Spacing.x2)
     }
 
-    /// Closes the loaded page (the tab stays as a pointer), or deletes the unloaded pointer and shows the next tab of the strip,
+    /// Unloads the loaded page (the tab stays as a pointer), or deletes the unloaded pointer and shows the next tab of the strip,
     /// else the one before, else the list.
     private func finish(_ end: WebTabEnd) {
-        if end == .close {
-            store.close(current)
+        if end == .unload {
+            store.unload(current)
             return
         }
         let successor = store.tree?.successor(closing: tab.id, in: area)

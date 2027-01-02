@@ -40,7 +40,7 @@ final class WebStore {
     /// How long a notice stays.
     static let noticeWindow: Duration = .seconds(6)
 
-    /// The pages lit this run by tab id: a pointer becomes a page only when it is tapped, and stays one until its tab is closed.
+    /// The pages lit this run by tab id: a pointer becomes a page only when it is tapped, and stays one until its tab is unloaded.
     var pages: [String: WebPageController] = [:]
     /// What the popover's foot says now (a pin updated); nil otherwise. Changes waiting on the box say so in
     /// `foot`.
@@ -100,7 +100,7 @@ final class WebStore {
     func current(_ tab: WebTab) -> WebTab { tree?.tabs.first { $0.id == tab.id } ?? tab }
 
     /// The ids of the tabs whose page is loaded on this phone: a live web view in memory whose page has committed. Nothing from Nas
-    /// says so, and nothing survives a relaunch, an eviction by iOS or a close.
+    /// says so, and nothing survives a relaunch, an eviction by iOS or an unload.
     var loadedIds: Set<String> { Set(pages.filter { $0.value.committed }.keys) }
 
     /// Whether `tab`'s page is loaded on this phone (see `loadedIds`). An agent's tab is a stream, never loaded here.

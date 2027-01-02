@@ -116,26 +116,27 @@ import Testing
     }
 }
 
-@Suite struct WebStartAddressTests {
+@Suite struct WebReopenAddressTests {
     private static func tab(_ extra: String, pinned: Bool) throws -> WebTab {
         let json = #"{"id":"t-1","workspace_id":"w-1","order":0,"pinned":\#(pinned),\#(extra)"url":"https://now.test/page","where":"local","state":"frozen","loading":false,"can_back":false,"can_forward":false,"created_by":"user"}"#
         return try ServiceJSON.decoder.decode(WebTab.self, from: Data(json.utf8))
     }
 
-    /// A pinned tab opens at its pinned address when Nas holds one; absent, or unpinned, it opens at where it is.
-    @Test func pinnedTabsOpenAtTheirPinnedAddress() throws {
-        #expect(try Self.tab(#""pinned_url":"https://pin.test/","#, pinned: true).startAddress == "https://pin.test/")
-        #expect(try Self.tab("", pinned: true).startAddress == "https://now.test/page")
-        #expect(try Self.tab(#""pinned_url":"https://pin.test/","#, pinned: false).startAddress == "https://now.test/page")
+    /// A pinned tab opens where it was left, never at its pinned address; the pin is only where Return to pin goes.
+    @Test func aPinnedTabOpensWhereItWasLeft() throws {
+        let pinned = try Self.tab(#""pinned_url":"https://pin.test/","#, pinned: true)
+        #expect(pinned.url == "https://now.test/page" && pinned.pinAddress == "https://pin.test/")
+        #expect(pinned.isAway(at: pinned.url), "so it can still be returned to its pin")
     }
+
 }
 
 @Suite struct WebTabEndTests {
-    /// A loaded page is closed, an unloaded pointer is deleted, and the words and the order of danger follow.
-    @Test func aLoadedTabClosesAndAnUnloadedOneDeletes() {
-        #expect(WebTabEnd(loaded: true) == .close && WebTabEnd(loaded: false) == .delete)
-        #expect(WebTabEnd.close.title == "Close" && WebTabEnd.delete.title == "Delete")
-        #expect(WebTabEnd.close.symbol != WebTabEnd.delete.symbol)
+    /// A loaded page is unloaded, an unloaded pointer is deleted, and the words and the order of danger follow.
+    @Test func aLoadedTabUnloadsAndAnUnloadedOneDeletes() {
+        #expect(WebTabEnd(loaded: true) == .unload && WebTabEnd(loaded: false) == .delete)
+        #expect(WebTabEnd.unload.title == "Unload" && WebTabEnd.delete.title == "Delete")
+        #expect(WebTabEnd.unload.symbol != WebTabEnd.delete.symbol)
     }
 
     /// A link's new tab asks Nas to place it right after the current tab, or first when the current tab is pinned (`""`); a plain

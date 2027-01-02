@@ -4,7 +4,9 @@ import SwiftUI
 /// while the popover shows it and the app is in front, and let go when either ends, which leaves the shell running
 /// and gives a wider screen elsewhere its size back. The key row rides the keyboard. What goes wrong is said at the
 /// foot, in place: a lost socket says it is reconnecting while the last screen stays, a box that stops answering
-/// offers Try again, and a shell that has ended says so and takes no more typing. The tabs button returns to the list.
+/// offers Try again, and a shell that has ended says so and takes no more typing. Opening an unloaded terminal (its
+/// shell ended, here or from another device) starts a shell in the folder it was left in; one that ends while it is on
+/// show says so and offers Load. The tabs button returns to the list.
 struct WebTerminalTab: View {
     let store: WebStore
     let tab: WebTab
@@ -22,7 +24,9 @@ struct WebTerminalTab: View {
             Group {
                 if let session {
                     if session.phase == .ended && !handle.drawn {
-                        ContentUnavailableView { Label(tab.name, systemImage: "terminal") } description: { Text("Shell ended") }
+                        ContentUnavailableView { Label(tab.name, systemImage: "terminal") } description: { Text("Shell ended") } actions: {
+                            Button("Load", action: load).accessibilityIdentifier("terminal-load")
+                        }
                     } else {
                         TerminalScreen(handle: handle, typed: session.send, sized: session.resize)
                             .padding(.horizontal, Spacing.x2)
@@ -51,6 +55,7 @@ struct WebTerminalTab: View {
             made.output = { [handle] in handle.feed($0) }
             session = made
             made.start()
+            if tab.isGone { await store.loadTerminal(tab) }
         }
         .onDisappear { session?.stop() }
         .onChange(of: scenePhase) { _, phase in
@@ -76,13 +81,18 @@ struct WebTerminalTab: View {
             switch session?.phase {
             case .live where handle.focused: TerminalKeyRow(handle: handle).transition(.opacity)
             case .reconnecting: said("Reconnecting…")
-            case .ended where handle.drawn: said("Shell ended")
+            case .ended where handle.drawn: said("Shell ended", "Load", load)
             case .unreachable: said("Can’t reach the box", "Try again") { session?.start() }
             default: EmptyView()
             }
         }
         .dadiAnimation(Motion.fast, value: session?.phase)
         .dadiAnimation(Motion.fast, value: handle.focused)
+    }
+
+    /// Starts a shell again where this one ended.
+    private func load() {
+        Task { await store.loadTerminal(tab) }
     }
 
     /// One line on a glass card, with its button when there is something to do.

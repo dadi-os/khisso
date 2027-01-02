@@ -6,8 +6,9 @@ import UIKit
 extension WebTabList {
     /// The hold menu of a tab. One of the owner's own offers, in order: Pin or Unpin (a tab in a folder is always pinned,
     /// so it is moved out instead) and, for a pinned tab that has left its pin, the return and the update; Move to folder
-    /// and, for a page, Move to workspace; its address or path; then Close (a loaded page, on this phone only) or Delete.
-    /// Deleting a terminal ends its shell, so it sits one press further in. An agent's tab offers only its address.
+    /// and, for a page, Move to workspace; its address or path; then Unload (a loaded page, on this phone only; a
+    /// terminal whose shell runs) or Delete. Unloading or deleting a running terminal ends its shell, so each sits one
+    /// press further in. An agent's tab offers only its address.
     func menu(for tab: WebTab, in tree: WebTree) -> [[HoldItem]] {
         let own = workspace != nil && (tab.place == .local || !tab.isWeb)
         var sections: [[HoldItem]] = []
@@ -34,13 +35,20 @@ extension WebTabList {
         }
         guard own else { return sections }
         if tab.isTerminal {
-            sections.append([HoldItem(title: "Delete", symbol: "trash", children: [
+            var ends: [HoldItem] = []
+            if !tab.isGone {
+                ends.append(HoldItem(title: WebTabEnd.unload.title, symbol: WebTabEnd.unload.symbol, children: [
+                    HoldItem(title: "End shell and unload", symbol: WebTabEnd.unload.symbol, destructive: true) { store.unload(tab) },
+                ]))
+            }
+            ends.append(HoldItem(title: WebTabEnd.delete.title, symbol: WebTabEnd.delete.symbol, children: [
                 HoldItem(title: tab.isGone ? "Delete terminal" : "End shell and delete", symbol: "trash", destructive: true) { store.delete(tab) },
-            ])])
+            ]))
+            sections.append(ends)
         } else {
             let end = WebTabEnd(loaded: store.isLoaded(tab))
             sections.append([HoldItem(title: end.title, symbol: end.symbol, destructive: end == .delete) {
-                if end == .close { store.close(tab) } else { store.delete(tab) }
+                if end == .unload { store.unload(tab) } else { store.delete(tab) }
             }])
         }
         return sections

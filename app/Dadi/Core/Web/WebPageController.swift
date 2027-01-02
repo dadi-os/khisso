@@ -41,7 +41,8 @@ final class WebPageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKS
 
     /// The workspace whose data store the page lives in.
     @ObservationIgnored let space: String
-    @ObservationIgnored private let startURL: URL
+    /// The address `start()` loads: where the tab was left.
+    @ObservationIgnored let startURL: URL
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
     /// A page in the data store of workspace `space`, which keeps its cookies and local data on this phone; `start()` loads it at `start`.

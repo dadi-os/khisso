@@ -20,6 +20,9 @@ struct WebTabRow: View, Equatable {
     /// Whether the name is drawn in ink: a page that is loaded or on the box, a file tab, a terminal whose shell runs.
     private var present: Bool { tab.isWeb ? lit || tab.place == .box : !tab.isGone && !tab.isNew }
 
+    /// Whether the tab is said to be Unloaded: a page of this phone with no page lit, a terminal whose shell has ended.
+    private var unloaded: Bool { tab.isWeb ? tab.place == .local && !lit : tab.isTerminal && tab.isGone }
+
     var body: some View {
         HStack(spacing: Spacing.x3) {
             glyph
@@ -41,7 +44,7 @@ struct WebTabRow: View, Equatable {
         .dadiAnimation(Motion.fast, value: active)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityValue([tab.place == .local && !lit ? "Not loaded" : "", active ? "Open" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityValue([unloaded ? "Unloaded" : "", active ? "Open" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     /// A page's letter tile or site icon; any other kind's own symbol on the same tile.

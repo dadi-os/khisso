@@ -142,15 +142,19 @@ extension WebStore {
         return (host.hasPrefix("www.") ? String(host.dropFirst(4)) : host) + path
     }
 
-    /// Closes a loaded tab: its page is unloaded on this phone and the tab stays, as a pointer. Nothing is sent: a pinned tab is not
+    /// Unloads a loaded page on this phone: the tab stays, as a pointer where it was left. Nothing is sent: a pinned tab is not
     /// set back to its pin and the shared address and history are left as they are; Return to pin is the only way back. A shake
-    /// lights the page again.
-    func close(_ tab: WebTab) {
+    /// lights the page again. A terminal is the box's, so its unload waits for the box (``unloadTerminal(_:)``).
+    func unload(_ tab: WebTab) {
+        guard !tab.isTerminal else {
+            Task { await unloadTerminal(tab) }
+            return
+        }
         let now = current(tab)
         let loaded = pages[tab.id] != nil
         drop(tab.id)
         guard loaded else { return }
-        undo?.record(key: "web-close-\(tab.id)", name: "Close Tab") { [weak self] in
+        undo?.record(key: "web-unload-\(tab.id)", name: "Unload Tab") { [weak self] in
             guard let self else { return }
             Task { _ = await self.light(self.current(now)) }
         } redo: { [weak self] in
@@ -195,7 +199,7 @@ extension WebStore {
         guard let tree else { return nil }
         let siblings = tree.tabs.filter { $0.workspaceId == tab.workspaceId && $0.folderId == tab.folderId && $0.pinned == tab.pinned }.sorted { $0.order < $1.order }
         let at = siblings.firstIndex { $0.id == tab.id } ?? 0
-        let gone = WebDeletion(tabId: tab.id, workspaceId: tab.workspaceId, url: tab.startAddress ?? tab.url ?? "about:blank", title: tab.title ?? "", pinned: tab.pinned, folder: tab.folderId, after: at > 0 ? siblings[at - 1].id : "")
+        let gone = WebDeletion(tabId: tab.id, workspaceId: tab.workspaceId, url: tab.url ?? "about:blank", title: tab.title ?? "", pinned: tab.pinned, folder: tab.folderId, after: at > 0 ? siblings[at - 1].id : "")
         discard(tab)
         return gone
     }
@@ -224,11 +228,11 @@ extension WebStore {
     func takeForeground() { foreground = nil }
 
     /// Lights `tab`: makes its page in the workspace's own data store (cookies and local data stay on this phone between runs),
-    /// loads it, and tells Nas it was opened. A pinned tab opens at the address it was pinned at when Nas holds one. A page
-    /// already lit is returned as it is, so a tab is one page for the run.
+    /// loads it, and tells Nas it was opened. Every tab, a pinned one too, opens where it was left, on this phone or the last
+    /// device to report it; only Return to pin goes to the pinned address. A page already lit is returned as it is, so a tab is one page for the run.
     func light(_ tab: WebTab) async -> WebPageController {
         if let held = pages[tab.id] { return held }
-        let page = WebPageController(space: tab.workspaceId, start: tab.startAddress.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!)
+        let page = WebPageController(space: tab.workspaceId, start: tab.url.flatMap(URL.init(string:)) ?? URL(string: "about:blank")!)
         page.onChange = { [weak self] state in self?.report(tab, state) }
         page.onTerminate = { [weak self] in self?.drop(tab.id) }
         page.onNewWindow = { [weak self] url in Task { await self?.openLinked(url, from: tab) } }

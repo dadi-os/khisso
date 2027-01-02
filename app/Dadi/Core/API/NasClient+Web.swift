@@ -39,7 +39,15 @@ extension NasClient {
         try await client.delete("/web/folders/\(id)")
     }
 
-    /// POST /web/tabs/:id/opened: this device lit the pointer, which restarts its 36 hours.
+    /// POST /web/tabs/:id/freeze on a terminal tab: unloads it. Its shell ends with everything running in it and the tab
+    /// stays, `gone`, at the folder the shell was in with its command history.
+    @discardableResult
+    func unloadTerminal(_ tab: String) async throws -> WebTab {
+        try await client.post("/web/tabs/\(tab)/freeze", body: WebNoBody())
+    }
+
+    /// POST /web/tabs/:id/opened: this device lit the pointer, which restarts its 36 hours. Opening a terminal tab whose
+    /// shell has ended starts a shell in the folder it was left in, with its history.
     func opened(_ tab: String) async throws -> WebTab {
         try await client.post("/web/tabs/\(tab)/opened", body: WebNoBody())
     }

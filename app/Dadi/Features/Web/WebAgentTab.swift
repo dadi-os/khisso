@@ -31,7 +31,7 @@ struct WebAgentTab: View {
                 }
                 .padding(Spacing.x4)
             } else {
-                ContentUnavailableView("This tab closed", systemImage: "globe", description: Text("An agent's tab closes an hour after its last use."))
+                ContentUnavailableView("This tab is gone", systemImage: "globe", description: Text("An agent's tab goes an hour after its last use."))
             }
         }
         .confirmationDialog("Interrupt the helper?", isPresented: $confirming, titleVisibility: .visible) {

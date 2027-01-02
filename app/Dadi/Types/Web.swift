@@ -174,9 +174,6 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         return pinnedUrl?.isEmpty == false && address != pin
     }
 
-    /// Where the page opens when lit: a pinned tab's pinned address when Nas holds one, else its current address.
-    var startAddress: String? { pinned ? (pinnedUrl ?? url) : url }
-
     /// The owner's home on the box, which a terminal there shows as `~`.
     static let home = "/var/home/ankur"
 
@@ -347,7 +344,7 @@ struct WebTree: Decodable, Sendable, Hashable {
         return strip[at + step]
     }
 
-    /// The tab to show once tab `id` is closed: the next in the strip, else the one before, else nil (the list shows).
+    /// The tab to show once tab `id` is deleted: the next in the strip, else the one before, else nil (the list shows).
     func successor(closing id: String, in area: WebArea) -> WebTab? {
         neighbour(of: id, step: 1, in: area) ?? neighbour(of: id, step: -1, in: area)
     }
@@ -400,19 +397,20 @@ struct WebTabCreate: Encodable, Sendable {
     }
 }
 
-/// What ends a tab: a page that is loaded on this phone is closed (unloaded, the tab stays as a pointer, a pinned one returning
-/// to its pinned address); a pointer that is not loaded is deleted. Deleting a loaded tab takes a close first.
+/// What ends a tab. A tab is Loaded or Unloaded: a page loaded on this phone, or a terminal whose shell runs, is unloaded
+/// (the tab stays where it was left, a pinned one too; a terminal's shell ends); an unloaded tab is deleted. Deleting a
+/// loaded tab takes an unload first.
 enum WebTabEnd: Equatable, Sendable {
-    case close, delete
+    case unload, delete
 
-    /// The end that applies to a tab whose page is `loaded` or not.
-    init(loaded: Bool) { self = loaded ? .close : .delete }
+    /// The end that applies to a tab that is `loaded` or not.
+    init(loaded: Bool) { self = loaded ? .unload : .delete }
 
     /// The word on its menu line.
-    var title: String { self == .close ? "Close" : "Delete" }
+    var title: String { self == .unload ? "Unload" : "Delete" }
 
     /// The SF Symbol on its menu line.
-    var symbol: String { self == .close ? "minus.circle" : "trash" }
+    var symbol: String { self == .unload ? "minus.circle" : "trash" }
 }
 
 /// A tab just deleted, kept so a shake can make it again in its workspace.

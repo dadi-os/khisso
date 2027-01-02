@@ -141,6 +141,44 @@ import Testing
         WebBox.reset()
     }
 
+    @Test func aPinnedPageOpensWhereItWasLeftAndUnloadingLeavesItThere() async throws {
+        let store = try await store(undo: UndoManager())
+        // Another device leaves the pinned tab somewhere other than its pin.
+        _ = try await store.nas.reportLocal("t-2", WebLocalReport(url: "https://left.test/class"))
+        await store.load()
+        let left = try tab("t-2", in: store)
+        #expect(left.pinned && left.pinnedUrl == "https://piazza.com/" && left.url == "https://left.test/class")
+        let page = await store.light(left)
+        #expect(page.startURL == URL(string: "https://left.test/class"), "it opens where it was left, not at its pin")
+        store.unload(left)
+        await store.load()
+        let unloaded = try tab("t-2", in: store)
+        #expect(store.pages["t-2"] == nil && unloaded.url == "https://left.test/class" && unloaded.pinnedUrl == "https://piazza.com/", "unloading sends it nowhere")
+        #expect(store.isAway(unloaded), "only Return to pin goes back to the pinned address")
+        WebBox.reset()
+    }
+
+    @Test func unloadingATerminalEndsItsShellAndOpeningItStartsOneWhereItWasLeft() async throws {
+        let store = try await store()
+        let shell = try tab("t-term", in: store)
+        let left = try #require(shell.terminal?.cwd)
+        await store.unloadTerminal(shell)
+        let unloaded = try tab("t-term", in: store)
+        #expect(unloaded.isGone && unloaded.pinned && unloaded.terminal?.alive == false && unloaded.terminal?.cwd == left && store.writeProblem == nil, "the tab stays, unloaded, at the folder its shell was in")
+        #expect(unloaded.detail == "Ended")
+        // A terminal whose shell runs is not started again; an unloaded one is, under a new session.
+        let running = try tab("t-shell", in: store)
+        await store.loadTerminal(running)
+        #expect(try tab("t-shell", in: store).terminalId == running.terminalId)
+        let ended = try tab("t-ended", in: store)
+        await store.loadTerminal(ended)
+        let loaded = try tab("t-ended", in: store)
+        #expect(!loaded.isGone && loaded.terminalId != ended.terminalId && loaded.terminal?.cwd == ended.terminal?.cwd && store.writeProblem == nil)
+        // A page is the phone's own: the box is never asked to unload it.
+        await #expect(throws: ServiceError.self) { _ = try await store.nas.unloadTerminal("t-1") }
+        WebBox.reset()
+    }
+
     @Test func wordsOnTheBlankPageFindTabsAndAnAddressFindsNothing() async throws {
         let tabs = try await store().shown(in: .workspace("w-1"))
         #expect(WebBlankTab.words(in: " gym plan ") == "gym plan")

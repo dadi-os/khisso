@@ -33,7 +33,7 @@ struct WebTabStrip: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(tab.name)
-                    .accessibilityValue(tab.id == current ? "Open" : store.isLoaded(tab) ? "" : "Not loaded")
+                    .accessibilityValue(tab.id == current ? "Open" : store.isLoaded(tab) ? "" : "Unloaded")
                 }
             }
             .dadiAnimation(Motion.settle, value: current)

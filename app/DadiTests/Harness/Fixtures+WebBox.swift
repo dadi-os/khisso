@@ -228,6 +228,22 @@ enum WebBox {
             case ("POST", "tabs", 3) where parts[2] == "opened":
                 guard let index = at(parts[1]) else { return StubRefusal.missing("tab") }
                 tabs[index]["last_opened_at"] = Fixtures.ago(0)
+                // Opening a terminal whose shell has ended starts one where it was left (its pin, when it has one).
+                if tabs[index]["kind"] as? String == "terminal", tabs[index]["state"] as? String == "gone" {
+                    let left = (tabs[index]["terminal"] as? [String: Any])?["cwd"] as? String
+                    tabs[index]["state"] = "live"
+                    tabs[index]["terminal_id"] = "sh-" + String(UUID().uuidString.prefix(6)).lowercased()
+                    tabs[index]["terminal"] = ["alive": true, "busy": false, "cwd": tabs[index]["pinned_cwd"] as? String ?? left ?? "/var/home/ankur"]
+                }
+                return tabs[index]
+            case ("POST", "tabs", 3) where parts[2] == "freeze":
+                guard let index = at(parts[1]) else { return StubRefusal.missing("tab") }
+                // Unloading a terminal ends its shell and keeps the tab, gone, at the folder the shell was in.
+                guard tabs[index]["kind"] as? String == "terminal" else { return StubRefusal(status: 409, type: "tab_not_web", message: "only a terminal is unloaded on the box from the phone") }
+                if (tabs[index]["created_by"] as? String ?? "").hasPrefix("agent:") { return StubRefusal(status: 403, type: "workspace_system_owned", message: "an agent's tab is not unloaded") }
+                let left = (tabs[index]["terminal"] as? [String: Any])?["cwd"] as? String
+                tabs[index]["state"] = "gone"
+                tabs[index]["terminal"] = ["alive": false, "busy": false, "cwd": left ?? "/var/home/ankur"]
                 return tabs[index]
             case ("PATCH", "tabs", 3) where parts[2] == "local":
                 guard let index = at(parts[1]) else { return StubRefusal.missing("tab") }
