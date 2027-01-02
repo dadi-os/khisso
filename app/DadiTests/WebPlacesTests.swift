@@ -23,11 +23,11 @@ import Testing
 
     @Test func theListHoldsEveryKindInTheBoxsOrder() async throws {
         let tree = try #require(try await store().tree)
-        #expect(tree.pinnedEntries(in: "w-1").map(\.id) == ["t-1", "f-1", "t-3", "f-2", "t-docs", "t-term"], "pinned tabs and folders share one order")
+        #expect(tree.pinnedEntries(in: "w-1").map(\.id) == ["t-1", "f-1", "t-3", "f-2", "t-docs", "t-term", "t-desk"], "pinned tabs and folders share one order")
         #expect(tree.tabs(inFolder: "f-1").map(\.id) == ["t-2", "t-file"])
-        #expect(tree.temporary(in: "w-1").map(\.kind) == ["web", "web", "web", "new", "terminal", "terminal", "file"])
+        #expect(tree.temporary(in: "w-1").map(\.kind) == ["web", "web", "web", "new", "terminal", "terminal", "file", "composed", "composed"])
         #expect(tree.strip(of: .workspace("w-1")).allSatisfy { $0.isWeb || $0.isNew }, "files and terminals are not pages of the strip")
-        #expect(tree.shown(in: .workspace("w-1")).count == 13)
+        #expect(tree.shown(in: .workspace("w-1")).count == 16, "a composed tab is one row, its panes none")
     }
 
     @Test func aTabMovesIntoAFolderWhereItIsPinnedAndOutAgain() async throws {
@@ -123,7 +123,7 @@ import Testing
         #expect(store.pages["t-8"] == nil, "the page it was is let go")
         let shell = try tab("t-3", in: store)
         #expect(shell.isTerminal && shell.pinned && shell.pinnedCwd == Self.home && shell.pinnedUrl == nil, "a pinned tab stays pinned, at its new home")
-        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["t-1", "f-1", "t-3", "f-2", "t-docs", "t-term"], "and stays where it was")
+        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["t-1", "f-1", "t-3", "f-2", "t-docs", "t-term", "t-desk"], "and stays where it was")
         // A terminal with a command running is not made something else unasked, and an agent's tab never is.
         await #expect(throws: ServiceError.self) { _ = try await store.nas.become("t-term", WebBecome(kind: "file", path: Self.home)) }
         await #expect(throws: ServiceError.self) { _ = try await store.nas.become("t-6", WebBecome(kind: "file", path: Self.home)) }
@@ -213,14 +213,14 @@ import Testing
         // Within a tier, and across the divider.
         #expect(tree.planDrop(.tab("t-5"), on: .tab("t-4"), .before) == .place(tab: "t-5", pinned: false, folder: nil, index: 0))
         #expect(tree.planDrop(.tab("t-4"), on: .tab("t-3"), .after) == .place(tab: "t-4", pinned: true, folder: nil, index: 3))
-        #expect(tree.planDrop(.tab("t-1"), on: .zone(pinned: false), .after) == .place(tab: "t-1", pinned: false, folder: nil, index: 7))
-        #expect(tree.planDrop(.tab("t-4"), on: .zone(pinned: true), .after) == .place(tab: "t-4", pinned: true, folder: nil, index: 6))
+        #expect(tree.planDrop(.tab("t-1"), on: .zone(pinned: false), .after) == .place(tab: "t-1", pinned: false, folder: nil, index: 9))
+        #expect(tree.planDrop(.tab("t-4"), on: .zone(pinned: true), .after) == .place(tab: "t-4", pinned: true, folder: nil, index: 7))
         // Into a folder: on the folder, or beside a tab inside it.
         #expect(tree.planDrop(.tab("t-4"), on: .folder("f-1"), .after) == .place(tab: "t-4", pinned: true, folder: "f-1", index: 2))
         #expect(tree.planDrop(.tab("t-4"), on: .tab("t-file"), .before) == .place(tab: "t-4", pinned: true, folder: "f-1", index: 1))
         // Out of a folder a tab stays pinned, wherever it is let go.
-        #expect(tree.planDrop(.tab("t-2"), on: .zone(pinned: false), .after) == .place(tab: "t-2", pinned: true, folder: nil, index: 6))
-        #expect(tree.planDrop(.tab("t-2"), on: .tab("t-4"), .after) == .place(tab: "t-2", pinned: true, folder: nil, index: 6))
+        #expect(tree.planDrop(.tab("t-2"), on: .zone(pinned: false), .after) == .place(tab: "t-2", pinned: true, folder: nil, index: 7))
+        #expect(tree.planDrop(.tab("t-2"), on: .tab("t-4"), .after) == .place(tab: "t-2", pinned: true, folder: nil, index: 7))
         #expect(tree.planDrop(.tab("t-2"), on: .tab("t-1"), .after) == .place(tab: "t-2", pinned: true, folder: nil, index: 1))
         // A tab that shows nothing is never pinned or put in a folder, and moves among the temporary tabs.
         #expect(tree.planDrop(.tab("t-new"), on: .folder("f-1"), .after) == .blocked)
@@ -245,7 +245,7 @@ import Testing
         func plan(_ dragged: WebDragged, _ target: WebDropTarget, _ edge: WebDropEdge) throws -> WebDropPlan { try #require(store.tree?.planDrop(dragged, on: target, edge)) }
 
         await store.carry(try plan(.tab("t-4"), .tab("t-3"), .before))
-        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["t-1", "f-1", "t-4", "t-3", "f-2", "t-docs", "t-term"], "across the divider pins it where it was let go")
+        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["t-1", "f-1", "t-4", "t-3", "f-2", "t-docs", "t-term", "t-desk"], "across the divider pins it where it was let go")
         let pinnedFour = try tab("t-4", in: store)
         #expect(pinnedFour.pinnedUrl != nil)
         manager.undo()
@@ -268,16 +268,16 @@ import Testing
         #expect(store.writeProblem == nil, "\(store.writeProblem ?? "")")
 
         await store.carry(try plan(.folder("f-2"), .tab("t-3"), .before))
-        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["f-1", "f-2", "t-3", "t-docs", "t-term"])
+        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["f-1", "f-2", "t-3", "t-docs", "t-term", "t-desk"])
         await store.carry(try plan(.folder("f-2"), .zone(pinned: true), .after))
         #expect(store.tree?.pinnedEntries(in: "w-1").last?.id == "f-2" && store.writeProblem == nil)
         #expect(manager.undoActionName == "Move Folder")
         manager.undo()
-        await settled(store) { $0.pinnedEntries(in: "w-1").map(\.id) == ["f-1", "f-2", "t-3", "t-docs", "t-term"] }
-        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["f-1", "f-2", "t-3", "t-docs", "t-term"], "a shake puts the folder back")
+        await settled(store) { $0.pinnedEntries(in: "w-1").map(\.id) == ["f-1", "f-2", "t-3", "t-docs", "t-term", "t-desk"] }
+        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id) == ["f-1", "f-2", "t-3", "t-docs", "t-term", "t-desk"], "a shake puts the folder back")
 
         await store.carry(try plan(.tab("t-2"), .tab("t-term"), .after))
-        #expect(store.tree?.pinnedEntries(in: "w-1").last?.id == "t-2" && store.tree?.tabs(inFolder: "f-1").map(\.id) == ["t-file"])
+        #expect(store.tree?.pinnedEntries(in: "w-1").map(\.id).suffix(3) == ["t-term", "t-2", "t-desk"] && store.tree?.tabs(inFolder: "f-1").map(\.id) == ["t-file"])
         manager.undo()
         await settled(store) { $0.tabs(inFolder: "f-1").first?.id == "t-2" }
         #expect(store.tree?.tabs(inFolder: "f-1").map(\.id) == ["t-2", "t-file"], "a tab dragged out of its folder goes back in at its place")

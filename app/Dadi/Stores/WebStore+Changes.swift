@@ -197,7 +197,7 @@ extension WebStore {
     /// Takes `tab` out, answering what it takes to make it again; nil before the tree is read.
     private func remove(_ tab: WebTab) -> WebDeletion? {
         guard let tree else { return nil }
-        let siblings = tree.tabs.filter { $0.workspaceId == tab.workspaceId && $0.folderId == tab.folderId && $0.pinned == tab.pinned }.sorted { $0.order < $1.order }
+        let siblings = tree.tabs.filter { !$0.isPane && $0.workspaceId == tab.workspaceId && $0.folderId == tab.folderId && $0.pinned == tab.pinned }.sorted { $0.order < $1.order }
         let at = siblings.firstIndex { $0.id == tab.id } ?? 0
         let gone = WebDeletion(tabId: tab.id, workspaceId: tab.workspaceId, url: tab.url ?? "about:blank", title: tab.title ?? "", pinned: tab.pinned, folder: tab.folderId, after: at > 0 ? siblings[at - 1].id : "")
         discard(tab)

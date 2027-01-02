@@ -33,6 +33,7 @@ struct TabLink: Hashable {
         case "file": "doc.text"
         case "terminal": "terminal"
         case "new": "plus.square.dashed"
+        case "composed": "rectangle.split.2x1"
         default: "macwindow"
         }
     }

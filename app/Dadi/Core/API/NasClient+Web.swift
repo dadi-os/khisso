@@ -46,6 +46,13 @@ extension NasClient {
         try await client.post("/web/tabs/\(tab)/freeze", body: WebNoBody())
     }
 
+    /// POST /web/tabs/:id/freeze on a composed tab: unloads every pane as its kind does (a terminal's shell ends) and
+    /// answers the composed tab. The arrangement, every address and every pin stay.
+    @discardableResult
+    func unloadComposed(_ tab: String) async throws -> WebTab {
+        try await client.post("/web/tabs/\(tab)/freeze", body: WebNoBody())
+    }
+
     /// POST /web/tabs/:id/opened: this device lit the pointer, which restarts its 36 hours. Opening a terminal tab whose
     /// shell has ended starts a shell in the folder it was left in, with its history.
     func opened(_ tab: String) async throws -> WebTab {

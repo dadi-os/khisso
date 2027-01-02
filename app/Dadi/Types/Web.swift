@@ -79,8 +79,17 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
 
     let id: String
     let workspaceId: String
-    /// `web`, `file` or `terminal`; a kind this app does not know is held as sent and not drawn.
+    /// `web`, `file`, `terminal`, `new` or `composed`; a kind this app does not know is held as sent and not drawn.
     let kind: String
+    /// The composed tab this tab is a pane of; nil for a tab with a row of its own. A pane has no seat: its workspace,
+    /// folder and pin are its composed tab's and its `order` is its place in the layout's reading order.
+    let composedIn: String?
+    /// A composed tab's name, the one name a tab is given; nil for every other kind.
+    let givenName: String?
+    /// A composed tab's arrangement of its panes; nil for another kind, and for one Nas sent that could not be read.
+    let layout: WebLayout?
+    /// The arrangement a pinned composed tab returns to; nil when it has none, or it could not be read.
+    let pinnedLayout: WebLayout?
     /// The folder it is in; nil at the top of its workspace. A tab in a folder is always pinned.
     var folderId: String?
     var order: Int
@@ -116,6 +125,8 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, kind, order, pinned, state, loading, url, pinnedUrl, domain, title, driving, path, pinnedPath, pinnedCwd, terminal
+        case composedIn, layout, pinnedLayout
+        case givenName = "name"
         case workspaceId, folderId, faviconUrl, canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt, terminalId
         case place = "where"
     }
@@ -148,6 +159,11 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         pinnedCwd = try c.decodeIfPresent(String.self, forKey: .pinnedCwd)
         terminalId = try c.decodeIfPresent(String.self, forKey: .terminalId)
         terminal = try c.decodeIfPresent(WebTerminal.self, forKey: .terminal)
+        composedIn = try c.decodeIfPresent(String.self, forKey: .composedIn)
+        givenName = try c.decodeIfPresent(String.self, forKey: .givenName)
+        // A layout that does not decode leaves its tab in the tree, shown as unreadable, rather than failing the read.
+        layout = try? c.decodeIfPresent(WebLayout.self, forKey: .layout)
+        pinnedLayout = try? c.decodeIfPresent(WebLayout.self, forKey: .pinnedLayout)
     }
 
     /// A tab id of the shape Nas takes from a device: `t-` and eight lowercase hex digits.
@@ -163,6 +179,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
         (self.url, pinnedUrl, domain, self.title, faviconUrl) = (url, pinned ? url : nil, URL(string: url)?.host(), title, nil)
         (canBack, canForward, createdBy, lastUsedAt, lastOpenedAt, expiresAt, driving) = (false, false, "user", .now, nil, nil, nil)
         (path, pinnedPath, pinnedCwd, terminalId, terminal) = (nil, nil, nil, nil, nil)
+        (composedIn, givenName, layout, pinnedLayout) = (nil, nil, nil, nil)
     }
 
     /// The address a pinned tab goes back to: its pin when Nas holds one, else the page it is on; nil for an unpinned tab.
@@ -177,9 +194,12 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     /// The owner's home on the box, which a terminal there shows as `~`.
     static let home = "/var/home/ankur"
 
+    /// What a composed tab is called until it is renamed.
+    static let composedName = "Composed Tab"
+
     /// What the tab is called, by what it shows and never by a name given to it: a page by its site without `www` ("Blank
     /// page" when it has none), a file tab by the file or folder it is at, a terminal by the command that runs in it, else
-    /// by the last folder of where its shell is.
+    /// by the last folder of where its shell is. A composed tab shows several things, so it alone carries a given name.
     var name: String {
         switch kind {
         case "file": return Self.plainPath(path).map { ($0 as NSString).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 } ?? "Files"
@@ -188,6 +208,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
             guard let cwd = terminal?.cwd, !cwd.isEmpty else { return "Terminal" }
             return cwd == Self.home ? "~" : cwd == "/" ? "/" : (cwd as NSString).lastPathComponent
         case "new": return "New tab"
+        case "composed": return givenName.flatMap { $0.isEmpty ? nil : $0 } ?? Self.composedName
         default:
             guard let host = url.flatMap({ URL(string: $0)?.host() }) ?? domain, !host.isEmpty else { return "Blank page" }
             return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
@@ -203,7 +224,7 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
             guard let cwd = terminal?.cwd, cwd != Self.home, cwd != "/" else { return nil }
             // Under a command, where it runs; under a folder's name, the folder that one is in.
             return Self.tilde(terminal?.busy == true && terminal?.command?.isEmpty == false ? cwd : (cwd as NSString).deletingLastPathComponent)
-        case "new": return nil
+        case "new", "composed": return nil
         default: return title.flatMap { $0.isEmpty || $0 == name ? nil : $0 }
         }
     }
@@ -242,9 +263,16 @@ struct WebTab: Decodable, Sendable, Hashable, Identifiable {
     var isTerminal: Bool { kind == "terminal" }
     /// A tab that shows nothing yet, waiting to become a page, a file or a terminal.
     var isNew: Bool { kind == "new" }
+    /// One row that holds two to four tabs, its panes.
+    var isComposed: Bool { kind == "composed" }
+    /// A tab inside a composed tab, which has no row of its own.
+    var isPane: Bool { composedIn != nil }
 
     /// Whether the phone draws this tab: a kind it knows. Nas may add kinds; a client leaves those out.
-    var isShown: Bool { isWeb || isFile || isTerminal || isNew }
+    var isShown: Bool { isWeb || isFile || isTerminal || isNew || isComposed }
+
+    /// Whether the tab stands as a row of its own: one the phone draws that is not a pane of a composed tab.
+    var isRow: Bool { isShown && !isPane }
 
     /// Whether a terminal tab's shell has ended.
     var isGone: Bool { state == "gone" }
@@ -298,28 +326,35 @@ struct WebTree: Decodable, Sendable, Hashable {
 
     /// The tabs of folder `id`, in order.
     func tabs(inFolder id: String) -> [WebTab] {
-        tabs.filter { $0.isShown && $0.folderId == id }.sorted { $0.order < $1.order }
+        tabs.filter { $0.isRow && $0.folderId == id }.sorted { $0.order < $1.order }
     }
 
     /// The pinned tier of a workspace: its pinned root tabs and its folders, merged by their one order.
     func pinnedEntries(in workspace: String) -> [WebEntry] {
-        let roots = tabs.filter { $0.isShown && $0.workspaceId == workspace && $0.folderId == nil && $0.pinned }.map(WebEntry.tab)
+        let roots = tabs.filter { $0.isRow && $0.workspaceId == workspace && $0.folderId == nil && $0.pinned }.map(WebEntry.tab)
         let groups = folders.filter { $0.workspaceId == workspace }.map { WebEntry.folder($0, tabs(inFolder: $0.id)) }
         return (roots + groups).sorted { $0.order < $1.order }
     }
 
     /// The temporary tier of a workspace: its unpinned root tabs, in order.
     func temporary(in workspace: String) -> [WebTab] {
-        tabs.filter { $0.isShown && $0.workspaceId == workspace && $0.folderId == nil && !$0.pinned }.sorted { $0.order < $1.order }
+        tabs.filter { $0.isRow && $0.workspaceId == workspace && $0.folderId == nil && !$0.pinned }.sorted { $0.order < $1.order }
     }
 
-    /// Every tab `area` shows, of every kind, in the order it lists them: a workspace's pinned tier (a folder's tabs where
-    /// the folder stands) then its temporary tabs; the agents' tabs by their workspace's order.
+    /// Every row `area` shows, of every kind, in the order it lists them: a workspace's pinned tier (a folder's tabs where
+    /// the folder stands) then its temporary tabs; the agents' tabs by their workspace's order. A composed tab is one row,
+    /// counted once; its panes are not rows (``opens(in:)`` has them).
     func shown(in area: WebArea) -> [WebTab] {
         switch area {
         case .workspace(let id): pinnedEntries(in: id).flatMap(\.tabs) + temporary(in: id)
         case .agents: agentSpaces.flatMap { temporary(in: $0.id) }
         }
+    }
+
+    /// Every tab `area` can put on show, in the list's order: each row, with a composed tab's panes in reading order in
+    /// its place (a composed tab shows nothing itself, and one that cannot be read opens nothing).
+    func opens(in area: WebArea) -> [WebTab] {
+        shown(in: area).flatMap { tab in tab.isComposed ? composed(tab)?.panes ?? [] : [tab] }
     }
 
     /// What a blank tab in `workspace` offers: the workspace's pinned tabs, then the ones opened most recently, `limit` at most,
@@ -435,6 +470,8 @@ struct WebTabPatch: Codable, Sendable, Equatable {
     /// The bookmark of a pinned file tab, and of a pinned terminal tab.
     var pinnedPath: String?
     var pinnedCwd: String?
+    /// A composed tab's name, the one thing the phone writes of it besides its return home.
+    var name: String?
     /// The folder the tab moves into; `""` is the top of its workspace.
     var folderId: String?
     /// The workspace a page moves to.

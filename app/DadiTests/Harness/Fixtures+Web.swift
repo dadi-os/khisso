@@ -18,6 +18,9 @@ extension Fixtures {
             if let folder { made["folder_id"] = folder }
             return made.merging(extra) { _, new in new }
         }
+        func desk(_ left: Double) -> [String: Any] {
+            ["split": "row", "sizes": [left, 1 - left], "children": [["pane": "t-desk-file"], ["split": "column", "sizes": [0.5, 0.5], "children": [["pane": "t-desk-docs"], ["pane": "t-desk-term"]]]]]
+        }
         let folders: [[String: Any]] = [["id": "f-1", "workspace_id": "w-1", "name": "Course", "order": 1], ["id": "f-2", "workspace_id": "w-1", "name": "Later", "order": 3]]
         let tabs: [[String: Any]] = [
             tab("t-1", "w-1", "Gmail", "mail.google.com", pinned: true),
@@ -27,7 +30,20 @@ extension Fixtures {
             box("t-docs", "file", pinned: true, order: 4, ["path": "\(home)/Documents/Receipts", "pinned_path": "\(home)/Documents/Receipts"]),
             box("t-term", "terminal", pinned: true, order: 5, ["state": "live", "terminal_id": "t7", "pinned_cwd": "\(home)/Projects/thaali",
                 "terminal": ["alive": true, "busy": true, "cwd": "\(home)/Projects/thaali/src", "command": "npm run dev"]]),
+            // A pinned composed tab, big on the left and two stacked on the right, its arrangement moved off its pin.
+            box("t-desk", "composed", pinned: true, order: 6, ["name": "Tidepool desk", "layout": desk(0.58), "pinned_layout": desk(0.5)]),
+            box("t-desk-file", "file", pinned: true, order: 0, ["composed_in": "t-desk", "path": "\(home)/Projects/tidepool/tides.ts", "pinned_path": "\(home)/Projects/tidepool/tides.ts"]),
+            tab("t-desk-docs", "w-1", "Installing Fernway", "docs.fernway.example", pinned: true, order: 1, extra: ["composed_in": "t-desk", "pinned_url": "https://docs.fernway.example/"]),
+            box("t-desk-term", "terminal", pinned: true, order: 2, ["composed_in": "t-desk", "state": "live", "terminal_id": "t10", "pinned_cwd": "\(home)/Projects/tidepool",
+                "terminal": ["alive": true, "busy": true, "cwd": "\(home)/Projects/tidepool", "command": "npm run dev"]]),
             tab("t-4", "w-1", "Hacker News", "news.ycombinator.com", order: 0, expires: 14),
+            // A temporary composed tab of two pages side by side, still under the name it was born with.
+            box("t-pair", "composed", order: 7, ["name": "Composed Tab", "layout": ["split": "row", "sizes": [0.5, 0.5], "children": [["pane": "t-pair-a"], ["pane": "t-pair-b"]]]]),
+            tab("t-pair-a", "w-1", "Kiln schedule", "kiln.example", order: 0, expires: 20, extra: ["composed_in": "t-pair"]),
+            tab("t-pair-b", "w-1", "Tide tables", "tides.example", order: 1, expires: 20, extra: ["composed_in": "t-pair"]),
+            // One whose layout names a pane that is not there: shown as unreadable, its pane never a row of its own.
+            box("t-torn", "composed", order: 8, ["name": "Torn", "layout": ["split": "column", "sizes": [0.5, 0.5], "children": [["pane": "t-torn-a"], ["pane": "t-lost"]]]]),
+            tab("t-torn-a", "w-1", "Orphan", "orphan.example", order: 0, expires: 20, extra: ["composed_in": "t-torn"]),
             tab("t-5", "w-1", "Swift documentation for WKWebsiteDataStore", "developer.apple.com", order: 1, expires: 31),
             tab("t-8", "w-1", "", "", order: 2, extra: ["url": "about:blank"]),
             box("t-new", "new", order: 3, [:]),

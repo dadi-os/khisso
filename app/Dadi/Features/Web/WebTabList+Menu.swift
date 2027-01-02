@@ -81,7 +81,8 @@ extension WebTabList {
         return sections
     }
 
-    private func copy(_ text: String) {
+    /// Copies `text`, with the haptic and the word that says so.
+    func copy(_ text: String) {
         UIPasteboard.general.string = text
         copies += 1
         Health.shared.say("Copied")

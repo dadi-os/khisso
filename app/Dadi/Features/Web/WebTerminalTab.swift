@@ -6,10 +6,13 @@ import SwiftUI
 /// foot, in place: a lost socket says it is reconnecting while the last screen stays, a box that stops answering
 /// offers Try again, and a shell that has ended says so and takes no more typing. Opening an unloaded terminal (its
 /// shell ended, here or from another device) starts a shell in the folder it was left in; one that ends while it is on
-/// show says so and offers Load. The tabs button returns to the list.
+/// show says so and offers Load. The tabs button returns to the list. A pane of a composed tab carries the layout key
+/// in the bar, which jumps to another pane.
 struct WebTerminalTab: View {
     let store: WebStore
     let tab: WebTab
+    /// Shows another tab: a pane of the composed tab this one is in.
+    let show: (WebTab) -> Void
     /// Returns to the list of tabs.
     let list: () -> Void
 
@@ -44,6 +47,9 @@ struct WebTerminalTab: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: list) { Label("Tabs", systemImage: "square.on.square") }.accessibilityIdentifier("web-tabs")
+                }
+                if let composed = store.composed(holding: tab) {
+                    ToolbarItem(placement: .topBarTrailing) { WebPaneKey(composed: composed, current: tab.id, show: show) }
                 }
             }
         }

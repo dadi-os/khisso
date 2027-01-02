@@ -3,11 +3,13 @@ import UIKit
 
 /// The ellipsis at the island's end: the page's moves (reload, back, forward), its address (copy, share), then the tab's own lines:
 /// Pin or Unpin, for a pinned tab that wandered Return to pin and Update pinned tab, and last Unload (a loaded page) or Delete (an
-/// unloaded pointer). The same lines a hold on a row offers.
+/// unloaded pointer). The same lines a hold on a row offers. A pane of a composed tab has no Pin, Unload or Delete of its own.
 struct WebPageMenu: View {
     let store: WebStore
     /// The tab, as the tree holds it now.
     let tab: WebTab
+    /// Whether the tab is a pane of a composed tab: it is pinned, unloaded and deleted only as a whole, from its row.
+    var pane = false
     /// Unloads or deletes the tab.
     let finish: (WebTabEnd) -> Void
     /// The height of the button, which is also its width.
@@ -28,13 +30,15 @@ struct WebPageMenu: View {
                 ShareLink(item: url)
                 Divider()
             }
-            Button(tab.pinned ? "Unpin" : "Pin", systemImage: tab.pinned ? "pin.slash" : "pin") { store.setPinned(tab, !tab.pinned) }
+            if !pane { Button(tab.pinned ? "Unpin" : "Pin", systemImage: tab.pinned ? "pin.slash" : "pin") { store.setPinned(tab, !tab.pinned) } }
             if tab.pinned && store.isAway(tab) {
                 Button("Return to pin", systemImage: "arrow.uturn.backward") { store.returnToPin(tab) }
                 Button("Update pinned tab", systemImage: "pin.circle") { store.updatePin(tab) }
             }
-            let end = WebTabEnd(loaded: store.isLoaded(tab))
-            Button(end.title, systemImage: end.symbol, role: end == .delete ? .destructive : nil) { finish(end) }
+            if !pane {
+                let end = WebTabEnd(loaded: store.isLoaded(tab))
+                Button(end.title, systemImage: end.symbol, role: end == .delete ? .destructive : nil) { finish(end) }
+            }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Color.ink)
                 .frame(width: size, height: size)

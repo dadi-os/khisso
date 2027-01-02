@@ -86,8 +86,8 @@ enum WebBox {
 
         /// The siblings a tab with these traits is ordered among: a folder's tabs, the pinned tier with its folders, or the temporary tabs.
         private func siblings(workspace: String, folder: String?, pinned: Bool, except id: String) -> [[String: Any]] {
-            if let folder { return tabs.filter { $0["folder_id"] as? String == folder && $0["id"] as? String != id } }
-            let roots = tabs.filter { $0["workspace_id"] as? String == workspace && $0["folder_id"] == nil && ($0["pinned"] as? Bool ?? false) == pinned && $0["id"] as? String != id }
+            if let folder { return tabs.filter { $0["composed_in"] == nil && $0["folder_id"] as? String == folder && $0["id"] as? String != id } }
+            let roots = tabs.filter { $0["composed_in"] == nil && $0["workspace_id"] as? String == workspace && $0["folder_id"] == nil && ($0["pinned"] as? Bool ?? false) == pinned && $0["id"] as? String != id }
             return pinned ? roots + folders.filter { $0["workspace_id"] as? String == workspace } : roots
         }
 
@@ -98,7 +98,8 @@ enum WebBox {
                 func entry(_ kind: String, _ row: [String: Any]) -> (kind: String, id: String, order: Double) {
                     (kind, row["id"] as? String ?? "", (row["order"] as? NSNumber)?.doubleValue ?? 0)
                 }
-                let own = tabs.filter { $0["workspace_id"] as? String == workspace }
+                // A pane has no seat: its order is its place in its composed tab's layout, which nothing here changes.
+                let own = tabs.filter { $0["workspace_id"] as? String == workspace && $0["composed_in"] == nil }
                 let roots = own.filter { $0["folder_id"] == nil }
                 let groups = folders.filter { $0["workspace_id"] as? String == workspace }
                 lists.append(roots.filter { $0["pinned"] as? Bool == true }.map { entry("tab", $0) } + groups.map { entry("folder", $0) })
@@ -238,6 +239,15 @@ enum WebBox {
                 return tabs[index]
             case ("POST", "tabs", 3) where parts[2] == "freeze":
                 guard let index = at(parts[1]) else { return StubRefusal.missing("tab") }
+                // Unloading a composed tab unloads every pane as its kind does: here, its shells end.
+                if tabs[index]["kind"] as? String == "composed" {
+                    for pane in tabs.indices where tabs[pane]["composed_in"] as? String == parts[1] && tabs[pane]["kind"] as? String == "terminal" {
+                        let left = (tabs[pane]["terminal"] as? [String: Any])?["cwd"] as? String
+                        tabs[pane]["state"] = "gone"
+                        tabs[pane]["terminal"] = ["alive": false, "busy": false, "cwd": left ?? "/var/home/ankur"]
+                    }
+                    return tabs[index]
+                }
                 // Unloading a terminal ends its shell and keeps the tab, gone, at the folder the shell was in.
                 guard tabs[index]["kind"] as? String == "terminal" else { return StubRefusal(status: 409, type: "tab_not_web", message: "only a terminal is unloaded on the box from the phone") }
                 if (tabs[index]["created_by"] as? String ?? "").hasPrefix("agent:") { return StubRefusal(status: 403, type: "workspace_system_owned", message: "an agent's tab is not unloaded") }
@@ -254,7 +264,9 @@ enum WebBox {
             case ("PATCH", "tabs", 2):
                 return patch(parts[1], body)
             case ("DELETE", "tabs", 2):
-                tabs.removeAll { $0["id"] as? String == parts[1] }
+                // The phone deletes a composed tab whole and never a pane alone.
+                if let index = at(parts[1]), tabs[index]["composed_in"] != nil { return StubRefusal(status: 409, type: "tab_is_pane", message: "a pane leaves its composed tab on the desk") }
+                tabs.removeAll { $0["id"] as? String == parts[1] || $0["composed_in"] as? String == parts[1] }
                 return [String: Any]()
             default:
                 return nil
@@ -266,8 +278,19 @@ enum WebBox {
             var tab = tabs[index]
             let kind = tab["kind"] as? String ?? "web"
             let pinnedNow = tab["pinned"] as? Bool ?? false
+            if body["layout"] != nil || body["pinned_layout"] != nil { return StubRefusal.invalid("the phone never arranges a composed tab") }
+            if kind == "composed", let name = body["name"] as? String {
+                guard (1...80).contains(name.count) else { return StubRefusal.invalid("name must be 1 to 80 characters") }
+                tab["name"] = name
+                tabs[index] = tab
+                return ["tab": tab, "reopened": false]
+            }
+            if tab["composed_in"] != nil, body["pinned"] != nil || body["after"] != nil || body["folder_id"] != nil || body["workspace_id"] != nil {
+                return StubRefusal(status: 409, type: "tab_is_pane", message: "a pane has no seat of its own")
+            }
             if body["home"] as? Bool == true {
                 guard pinnedNow else { return StubRefusal(status: 409, type: "tab_not_pinned", message: "the tab is not pinned") }
+                if kind == "composed" { tab["layout"] = tab["pinned_layout"] ?? tab["layout"] }
                 if kind == "file" { tab["path"] = tab["pinned_path"] }
                 if kind == "terminal" {
                     var shell = tab["terminal"] as? [String: Any] ?? [:]

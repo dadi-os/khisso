@@ -46,7 +46,7 @@ extension WebTree {
             case .create(let id, let workspace, let url, let title, let after, let pinned, let folder):
                 guard !tabs.contains(where: { $0.id == id }) else { continue }
                 // A folder's tabs are one list whatever their pin; at the top a tab stands among those pinned as it is.
-                func isSibling(_ tab: WebTab) -> Bool { tab.workspaceId == workspace && tab.folderId == folder && (folder != nil || tab.pinned == pinned) }
+                func isSibling(_ tab: WebTab) -> Bool { !tab.isPane && tab.workspaceId == workspace && tab.folderId == folder && (folder != nil || tab.pinned == pinned) }
                 let siblings = tabs.filter(isSibling).sorted { $0.order < $1.order }
                 let index = after == nil ? siblings.count : after == "" ? 0 : min(siblings.count, (siblings.firstIndex { $0.id == after } ?? siblings.count - 1) + 1)
                 let order = index < siblings.count ? siblings[index].order : (siblings.last.map { $0.order + 1 } ?? 0)
@@ -57,7 +57,7 @@ extension WebTree {
             case .patch(let id, let patch):
                 guard let at = tabs.firstIndex(where: { $0.id == id }) else { continue }
                 if let pinned = patch.pinned, pinned != tabs[at].pinned {
-                    let others = tabs.filter { $0.workspaceId == tabs[at].workspaceId && $0.folderId == nil && $0.pinned == pinned }.map(\.order)
+                    let others = tabs.filter { !$0.isPane && $0.workspaceId == tabs[at].workspaceId && $0.folderId == nil && $0.pinned == pinned }.map(\.order)
                         + (pinned ? folders.filter { $0.workspaceId == tabs[at].workspaceId }.map(\.order) : [])
                     tabs[at].order = pinned ? (others.max() ?? -1) + 1 : (others.min() ?? 1) - 1
                     tabs[at].pinned = pinned

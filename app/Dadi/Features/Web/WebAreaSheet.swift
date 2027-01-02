@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The popover a workspace row pulls up, in the app's page-popover language (grabber, the field held still behind, a swipe
 /// down closes it, no Close or Done): the workspace's tabs, and, once a tab opens, that tab in the same slot at the
-/// large detent, as what it is: a page, a file tab's files, a terminal. Nothing is stacked on the popover. A write the
+/// large detent, as what it is: a page, a file tab's files, a terminal. A composed tab's pane opens the same way, one
+/// pane at a time, with the layout key on its page to jump to another. Nothing is stacked on the popover. A write the
 /// box refused, or did not get, says so at the foot until the next act; the list shows what the box has. A page is laid out above one bottom bar, so nothing overlaps it, and the popover covers the tab bar and the
 /// Talk to Dadi dock, so the composer cannot meet the page or the bar.
 struct WebAreaSheet: View {
@@ -27,7 +28,7 @@ struct WebAreaSheet: View {
     }
 
     /// The tab on show, while it is still in the tree.
-    private var viewed: WebTab? { viewing.flatMap { id in store.shown(in: area).first { $0.id == id } } }
+    private var viewed: WebTab? { viewing.flatMap { id in store.opens(in: area).first { $0.id == id } } }
 
     /// Shows tab `id`'s page (or the list for nil) and, for a page, takes the sheet to its large detent in the same move, so the
     /// swap of content and the growth of the sheet are one motion. The set of detents never changes, so the sheet is never rebuilt.
@@ -42,9 +43,9 @@ struct WebAreaSheet: View {
     var body: some View {
         Group {
             if let viewed, viewed.isFile {
-                WebFileTab(store: store, tab: viewed, list: { show(nil) }).transition(.opacity)
+                WebFileTab(store: store, tab: viewed, show: { show($0.id) }, list: { show(nil) }).transition(.opacity)
             } else if let viewed, viewed.isTerminal {
-                WebTerminalTab(store: store, tab: viewed, list: { show(nil) }).transition(.opacity)
+                WebTerminalTab(store: store, tab: viewed, show: { show($0.id) }, list: { show(nil) }).transition(.opacity)
             } else if let viewed {
                 WebTabViewer(store: store, area: area, tab: viewed, show: { show($0.id) }, list: { show(nil) }).transition(.opacity)
             } else {
@@ -65,7 +66,7 @@ struct WebAreaSheet: View {
         }
         .onChange(of: store.foreground) { _, id in
             guard let id else { return }
-            if store.shown(in: area).contains(where: { $0.id == id }) { show(id) }
+            if store.opens(in: area).contains(where: { $0.id == id }) { show(id) }
             store.takeForeground()
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {

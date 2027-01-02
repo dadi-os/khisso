@@ -10,7 +10,8 @@ import UIKit
 ///
 /// Gestures: a swipe down from the grabber, or from the top edge of the page while its scroll is at the top, is the system
 /// sheet's and dismisses the popover; it never competes with the page's own scrolling, which wins anywhere else. A swipe down
-/// on the island dismisses it too; a swipe left or right on the island moves along the tabs; the system edge swipes stay the
+/// on the island dismisses it too; a swipe left or right on the island moves along the tabs (for a pane of a composed tab,
+/// along its panes, and the island carries the layout key, which jumps to one); the system edge swipes stay the
 /// page's back and forward. Moving to another tab swaps the page at once: the one left is never shown fading under the one
 /// arriving. A tap off the address field, on the page or the island, closes the field without navigating.
 struct WebTabViewer: View {
@@ -35,6 +36,8 @@ struct WebTabViewer: View {
 
     private var page: WebPageController? { store.pages[tab.id] }
     private var current: WebTab { store.current(tab) }
+    /// The composed tab this page is a pane of; nil for a tab with a row of its own.
+    private var composed: WebComposed? { store.composed(holding: tab) }
 
     /// Whether the blank-tab page shows: an own tab with no address, until a page has really started in it.
     private var blank: Bool {
@@ -66,7 +69,7 @@ struct WebTabViewer: View {
     private var content: some View {
         if blank {
             WebBlankTab(store: store, content: store.tree?.blankPage(in: tab.workspaceId, excluding: tab.id) ?? WebBlankPage(pinned: [], recent: []),
-                        query: editor.isEditing ? editor.text : "", tabs: store.shown(in: area).filter { $0.id != tab.id }, open: go, show: show, turn: turn)
+                        query: editor.isEditing ? editor.text : "", tabs: store.opens(in: area).filter { $0.id != tab.id }, open: go, show: show, turn: turn)
                 .padding(.bottom, footHeight)
                 .transition(.opacity)
         } else if tab.place == .box {
@@ -98,7 +101,7 @@ struct WebTabViewer: View {
     private var foot: some View {
         VStack(spacing: Spacing.x2) {
             fillPill
-            WebTabStrip(store: store, area: area, current: tab.id, show: show)
+            if composed == nil { WebTabStrip(store: store, area: area, current: tab.id, show: show) }
             island
         }
         .padding(.horizontal, Spacing.x4)
@@ -120,6 +123,7 @@ struct WebTabViewer: View {
             .accessibilityLabel("Tabs")
             .accessibilityIdentifier("web-tabs")
             pill
+            if let composed { WebPaneKey(composed: composed, current: tab.id, size: Self.islandHeight - Spacing.x2, show: show) }
             if tab.place == .local { menu }
         }
         .padding(.horizontal, Spacing.x1)
@@ -136,9 +140,15 @@ struct WebTabViewer: View {
         guard let swipe else { return }
         switch swipe {
         case .dismiss: dismiss()
-        case .next: if let next = store.tree?.neighbour(of: tab.id, step: 1, in: area) { show(next) }
-        case .previous: if let previous = store.tree?.neighbour(of: tab.id, step: -1, in: area) { show(previous) }
+        case .next: if let next = neighbour(1) { show(next) }
+        case .previous: if let previous = neighbour(-1) { show(previous) }
         }
+    }
+
+    /// The tab `step` places along: the next pane of its composed tab, or the next tab of the workspace's strip.
+    private func neighbour(_ step: Int) -> WebTab? {
+        if let composed { return composed.neighbour(of: tab.id, step: step) }
+        return store.tree?.neighbour(of: tab.id, step: step, in: area)
     }
 
     @ViewBuilder
@@ -218,7 +228,7 @@ struct WebTabViewer: View {
     }
 
     private var menu: some View {
-        WebPageMenu(store: store, tab: current, finish: finish, size: Self.islandHeight - Spacing.x2)
+        WebPageMenu(store: store, tab: current, pane: composed != nil, finish: finish, size: Self.islandHeight - Spacing.x2)
     }
 
     /// Unloads the loaded page (the tab stays as a pointer), or deletes the unloaded pointer and shows the next tab of the strip,

@@ -3,8 +3,8 @@ import UIKit
 
 /// A workspace's tabs as the popover lists them: its glyph and name and a glass New tab button (it opens a blank tab),
 /// which stay while the list scrolls under them, then the pinned tier, where pinned tabs and folders stand in one order
-/// and a folder opens in place, a thin divider, and the temporary tabs. Every kind is listed: page, file, terminal and a
-/// tab that shows nothing yet. Each row is a hold cell (``menu(for:in:)``) that a finger can move once it is held
+/// and a folder opens in place, a thin divider, and the temporary tabs. Every kind is listed: page, file, terminal, a
+/// tab that shows nothing yet, and a composed tab, which is one row that opens in place onto its panes (``group(_:in:last:inset:)``). Each row is a hold cell (``menu(for:in:)``) that a finger can move once it is held
 /// (``drag(_:)``): within a tier, into and out of a folder, and across the divider to pin or unpin. A folder's menu
 /// offers Rename and, once it is empty, Delete, and it is named in the card's own row.
 /// The agents' list groups the live tabs by agent and offers only Copy address. Loading, empty, failed and out-of-date
@@ -23,14 +23,16 @@ struct WebTabList: View {
     enum Naming: Equatable {
         case folder(holding: WebTab?)
         case rename(WebFolder)
+        /// A composed tab renamed.
+        case composed(WebTab)
     }
 
     /// How many addresses and paths were copied, for the haptic.
     @State var copies = 0
     @State var naming: Naming?
     @State var name = ""
-    /// The folders shown open.
-    @State private var opened: Set<String> = []
+    /// The folders and composed tabs shown open.
+    @State var opened: Set<String> = []
     /// The row a finger is moving.
     @State var dragged: WebDragged?
     /// The row or tier the moving row is over, and on which side.
@@ -40,7 +42,7 @@ struct WebTabList: View {
     @State var field = HoldDragField()
 
     /// The id of the row a name is typed in, which the list scrolls clear of the keyboard.
-    private static let namingRow = "naming"
+    static let namingRow = "naming"
 
     var workspace: WebWorkspace? {
         guard case .workspace(let id) = area else { return nil }
@@ -81,8 +83,10 @@ struct WebTabList: View {
             }
         }
         .onAppear(perform: listen)
+        .onAppear(perform: reveal)
+        .onChange(of: store.tree == nil) { reveal() }
         .dadiAnimation(Motion.fast, value: over)
-        .dadiAnimation(Motion.settle, value: store.shown(in: area).map { "\($0.id)\($0.pinned)\($0.folderId ?? "")\($0.order)" } + (store.tree?.folders.map { "\($0.id)\($0.order)" } ?? []) + opened.sorted() + [naming == nil ? "" : "naming"])
+        .dadiAnimation(Motion.settle, value: store.opens(in: area).map { "\($0.id)\($0.pinned)\($0.folderId ?? "")\($0.order)" } + (store.tree?.folders.map { "\($0.id)\($0.order)" } ?? []) + opened.sorted() + [naming == nil ? "" : "naming"])
         .reveals(on: store.tree == nil ? (store.problem == nil ? 0 : 1) : 2)
         .refreshable { await store.load() }
         .sensoryFeedback(.done, trigger: copies)
@@ -147,7 +151,16 @@ struct WebTabList: View {
         }
     }
 
+    @ViewBuilder
     private func row(_ tab: WebTab, in tree: WebTree, last: Bool, inset: CGFloat = 0) -> some View {
+        if let composed = tree.composed(tab) {
+            group(composed, in: tree, last: last, inset: inset)
+        } else {
+            plain(tab, in: tree, last: last, inset: inset)
+        }
+    }
+
+    private func plain(_ tab: WebTab, in tree: WebTree, last: Bool, inset: CGFloat) -> some View {
         VStack(spacing: 0) {
             HoldCell(action: { open(tab) }, corner: Radius.control, menu: menu(for: tab, in: tree), drag: workspace == nil ? nil : drag(.tab(tab.id))) {
                 WebTabRow(tab: tab, lit: store.isLoaded(tab), active: tab.id == active) { await store.icon(of: tab) }.equatable()
@@ -200,12 +213,14 @@ struct WebTabList: View {
         naming = next
     }
 
-    private func stopNaming() {
+    /// Puts the naming row away without writing.
+    func stopNaming() {
         naming = nil
         name = ""
     }
 
-    private func finishNaming() {
+    /// Puts the naming row away and writes the name typed to what it named.
+    func finishNaming() {
         let typed = name, was = naming
         stopNaming()
         guard let workspace else { return }
@@ -213,6 +228,7 @@ struct WebTabList: View {
             switch was {
             case .folder(let tab): await store.createFolder(named: typed, in: workspace.id, holding: tab)
             case .rename(let folder): await store.rename(folder, to: typed)
+            case .composed(let tab): await store.rename(tab, to: typed)
             case nil: break
             }
         }
